@@ -127,12 +127,15 @@ class SensorSceneTests(unittest.TestCase):
     def test_plan_track_and_home_use_sensor_evidence_and_charge_actions(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = self.runtime(Path(tmp) / "run")
+            r.backend.name = "libero-task:libero_10:0:joint"
             self.assertEqual(
                 r.tool("plan_joint_path", {"joints": [0.05, 0, 0.3]})["status"], "UNKNOWN"
             )
             r.tool("capture", {})
             plan = r.tool("plan_joint_path", {"joints": [0.05, 0, 0.3]})
             self.assertEqual(plan["status"], "PASS", plan)
+            self.assertEqual(plan["backend"], "libero")
+            self.assertEqual(r.motion.plans[plan["plan_id"]]["backend"], r.backend.name)
             result = r.tool("execute_joint_path", {"plan_id": plan["plan_id"], "max_steps": 20})
             self.assertEqual(result["status"], "PASS", result)
             self.assertGreater(result["actual_steps"], 0)

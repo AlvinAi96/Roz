@@ -13,7 +13,7 @@ def build_context(session):
         )
     return {
         "instruction": session.meta["instruction"],
-        "backend": session.backend.name,
+        "backend": session.access.backend_label(session.backend.name),
         "branch": session.branch,
         "information_access": session.access.json(),
         "depth_noise": session.meta["depth_noise"],
@@ -48,7 +48,8 @@ def build_context(session):
         "vla_configured": bool(session.vla_socket),
         "learned_policies": [
             {
-                key: copy.deepcopy(model[key])
+                key: (list(dict.fromkeys(map(session.access.backend_label, model[key])))
+                      if key == "backends" else copy.deepcopy(model[key]))
                 for key in (
                     "id",
                     "kind",

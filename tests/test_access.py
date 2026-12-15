@@ -63,6 +63,15 @@ class AccessTests(unittest.TestCase):
             self.assertEqual(r.tool("search_experience", {"query": "SECRET"})["matches"], [])
             self.assertEqual(list(forbidden.iterdir()), [])
 
+    def test_agent_context_hides_benchmark_identifier_but_report_retains_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            backend = Tabletop(1, 30)
+            backend.name = "libero-task:libero_10:0:joint"
+            r = Runtime(Path(tmp) / "run", backend, Limits(30, 2, 30, 2))
+            self.assertEqual(r.context()["backend"], "libero")
+            self.assertNotIn("libero_10", json.dumps(r.tool("task_context", {})))
+            self.assertEqual(r.meta["backend"], backend.name)
+
     def test_restricted_policy_cannot_spoof_model_accounting(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = Runtime(Path(tmp) / "run", Tabletop(1, 30))

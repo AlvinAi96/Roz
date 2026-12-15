@@ -209,7 +209,7 @@ class SensorMotion:
             r.records.artifact(result["artifact"], result)
             r.motion.plans[pid] = result
         result["evidence_event"] = r.event("motion_plan", result=result)["id"]
-        return result
+        return {**result, "backend": r.access.backend_label(result["backend"])}
 
     def execute(self, plan_id, gripper=-1.0, max_steps=300):
         """普通轨迹只能消耗任务预算，回位授权仅由 home 发出。"""
