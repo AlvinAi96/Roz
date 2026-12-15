@@ -2,11 +2,11 @@
 
 给机械臂一个任务，先看画面，再写一段 Python 控制动作。每段结束后查看实际结果和剩余步数，再决定下一段。支持人工操作和 Coding Agent 在线规划。
 
-**当前三例在线验收已封存。LIBERO 原生通过 2/3，蓝罐转移缺陷已修复并定点复核。** [逐例结果](artifacts/acceptance/README.md) · [开发进度](MILESTONES.md)
+**四套 LIBERO 各一例已完成在线验收，原生通过 4/4。** [逐例结果与评测口径](artifacts/acceptance/four-suite.md) · [开发进度](MILESTONES.md)
 
 ## 先看效果
 
-下载后打开 [三例演示](artifacts/demos/index.html)，播放蓝罐、抽屉和碗的双视角 MP4。[验收回放用法](artifacts/README.md#查看后台过程)可在同一张页面按视频进度定位任务阶段、实际程序、观测和检查结果。
+下载后打开 [四例演示](artifacts/demos/four-suite/index.html)，播放双视角 MP4。[验收回放用法](artifacts/README.md#查看后台过程)可在同一张页面按视频进度定位任务阶段、实际程序、观测和检查结果。
 
 ## 第一次运行
 

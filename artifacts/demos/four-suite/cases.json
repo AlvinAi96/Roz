@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "plan_id": "681ad51d0ca3fce259343cef625bcc78b87b533bb17d86b7099059c89d86d12c",
+  "official_revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+  "adapter_revision": "47aaa8038930bcdc84ab9ea2867e2ffc8039ab4a",
+  "cases": [
+    {
+      "id": "spatial-00-03",
+      "suite": "Spatial",
+      "title": "把指定黑碗放到盘上",
+      "official_initial_state": 3,
+      "backend": "libero-task:libero_spatial:0:joint",
+      "official_task_id": 0,
+      "assets": {
+        "case": "spatial-00-03",
+        "task": "libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+        "seed": 3,
+        "files": {
+          "bddl_files": {
+            "path": "bddl_files/libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.bddl",
+            "sha256": "9b59eb1287802868ad9bc78d58e6d36d4ba31134e679cfdbdf4b0feb660c959b",
+            "bytes": 3035
+          },
+          "init_files": {
+            "path": "init_files/libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.pruned_init",
+            "sha256": "cbbc73792ce546c9bec181fd328a411d3183074840b282671dee481511381d0a",
+            "bytes": 44271
+          }
+        }
+      },
+      "action_steps": 715,
+      "programs": 10,
+      "wall_s": 601.46,
+      "execution_status": "completed",
+      "native_status": "PASS",
+      "video": "spatial-00-03.mp4",
+      "source_result_hash": "a91ab89af3bd00315071648952893447ea37ec41a9ae7a568136f763d5a9311f"
+    },
+    {
+      "id": "object-06-31",
+      "suite": "Object",
+      "title": "黄油入篮",
+      "official_initial_state": 31,
+      "backend": "libero-task:libero_object:6:joint",
+      "official_task_id": 6,
+      "assets": {
+        "case": "object-06-31",
+        "task": "libero_object/pick_up_the_butter_and_place_it_in_the_basket",
+        "seed": 31,
+        "files": {
+          "bddl_files": {
+            "path": "bddl_files/libero_object/pick_up_the_butter_and_place_it_in_the_basket.bddl",
+            "sha256": "5d8053b40ff33246fdbcc38548db84032c6bb647b4b88b6646d9cf6b73a5006c",
+            "bytes": 2108
+          },
+          "init_files": {
+            "path": "init_files/libero_object/pick_up_the_butter_and_place_it_in_the_basket.pruned_init",
+            "sha256": "f0925a8653c5902c5a4d78a2053365382ad7d05be7f059abe19c2004ffc5dc59",
+            "bytes": 53551
+          }
+        }
+      },
+      "action_steps": 1122,
+      "programs": 15,
+      "wall_s": 914.506,
+      "execution_status": "completed",
+      "native_status": "PASS",
+      "video": "object-06-31.mp4",
+      "source_result_hash": "ca5eac3d04b49c809720ad55d18bfe40fb360226acfe934466037442f9a8bc7a"
+    },
+    {
+      "id": "goal-00-03",
+      "suite": "Goal",
+      "title": "打开中层抽屉",
+      "official_initial_state": 3,
+      "backend": "libero-task:libero_goal:0:joint",
+      "official_task_id": 0,
+      "assets": {
+        "case": "goal-00-03",
+        "task": "libero_goal/open_the_middle_drawer_of_the_cabinet",
+        "seed": 3,
+        "files": {
+          "bddl_files": {
+            "path": "bddl_files/libero_goal/open_the_middle_drawer_of_the_cabinet.bddl",
+            "sha256": "832ab48ec476807c767e8985666e295700f92d1f8daeae1c34eee1e75293769b",
+            "bytes": 2943
+          },
+          "init_files": {
+            "path": "init_files/libero_goal/open_the_middle_drawer_of_the_cabinet.pruned_init",
+            "sha256": "977efe1216bee72bb4e9fa9ec4be1bcfe37fb00ece815eac117feba019b34b9f",
+            "bytes": 37615
+          }
+        }
+      },
+      "action_steps": 568,
+      "programs": 10,
+      "wall_s": 756.059,
+      "execution_status": "completed",
+      "native_status": "PASS",
+      "video": "goal-00-03.mp4",
+      "source_result_hash": "eb4776f218da7872d22112fa2328c0847fea3d28668d1b9462154719305633e5"
+    },
+    {
+      "id": "long-00-31",
+      "suite": "Long",
+      "title": "字母汤罐和番茄酱罐入篮",
+      "official_initial_state": 31,
+      "backend": "libero-task:libero_10:0:joint",
+      "official_task_id": 0,
+      "assets": {
+        "case": "long-00-31",
+        "task": "libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+        "seed": 31,
+        "files": {
+          "bddl_files": {
+            "path": "bddl_files/libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket.bddl",
+            "sha256": "2e661058917f683a25bce480015197f0a2c1911bcbc2b9dd9d947199069c9618",
+            "bytes": 3284
+          },
+          "init_files": {
+            "path": "init_files/libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket.pruned_init",
+            "sha256": "1899fe54c51e24a41d5f9e32254730d6777f4894ab68e0e873f1fa7ae2062030",
+            "bytes": 58927
+          }
+        }
+      },
+      "action_steps": 1507,
+      "programs": 15,
+      "wall_s": 1100.352,
+      "execution_status": "completed",
+      "native_status": "PASS",
+      "video": "long-00-31.mp4",
+      "source_result_hash": "4bb8a7918eb7ba59d633cf8422a86afc71e048c9df82c27311b1763e5fe27266"
+    }
+  ]
+}
