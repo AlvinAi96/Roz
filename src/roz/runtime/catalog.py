@@ -1,6 +1,10 @@
 """按授权条件公开可用工具及其证据边界。"""
 
 CATALOG = [
+    dict(name="select_target", category="perception_measurement",
+         description="以当前候选、指令原句片段和可见依据记录待核对的目标实体"),
+    dict(name="verify_target", category="state_result_check",
+         description="按抓取前、抬升后、持物、松爪后阶段核对本轮同一实体的可见证据"),
     dict(
         name="basket_opening",
         category="perception_measurement",
@@ -9,8 +13,10 @@ CATALOG = [
     dict(
         name="check_place",
         category="perception_measurement",
-        description="以松爪后两次观测和最新实测口沿判断放置结果",
+        description="核对松爪后物体稳定性、位于支撑面上或进入测得的容器开口",
     ),
+    dict(name="placement_candidates", category="planning",
+         description="按物体可见足迹及实测支撑面或容器开口，寻找有余量的放置参考点"),
     dict(
         name="check_grasp",
         category="perception_measurement",
@@ -29,7 +35,7 @@ CATALOG = [
     {
         "name": "grasp_candidates",
         "category": "planning",
-        "description": "根据当前候选点云拟合直立圆罐，返回基座系抓取和接近位姿",
+        "description": "按可见截面及夹爪标定返回基座系抓取和接近位姿，支持一般表面和直立圆柱",
     },
     {
         "name": "measure",

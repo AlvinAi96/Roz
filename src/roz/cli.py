@@ -9,10 +9,17 @@ import urllib.request
 from pathlib import Path
 
 from roz.envs import BACKENDS, catalog
+from roz.envs.registry import libero_profile
 from roz.records.store import dumps
 from roz.runtime.client import SessionError, command
 from roz.runtime.factory import create
 from roz.runtime.transport import make_server, start_thread
+
+
+def backend_argument(name):
+    if name in BACKENDS or libero_profile(name) is not None:
+        return name
+    raise argparse.ArgumentTypeError("请使用 roz backends 中的环境或 LIBERO 套件任务编号")
 
 
 def demo(args):
@@ -162,7 +169,7 @@ def parser():
     for name in ("host", "demo"):
         cmd = sub.add_parser(name)
         cmd.add_argument("--run", required=True)
-        cmd.add_argument("--backend", choices=BACKENDS, default="tabletop")
+        cmd.add_argument("--backend", type=backend_argument, default="tabletop")
         cmd.add_argument("--seed", type=int, default=1)
         cmd.add_argument("--actions", type=int, default=1000)
         cmd.add_argument("--reserve", type=int, default=50)

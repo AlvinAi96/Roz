@@ -143,13 +143,14 @@ class LiberoManipulation(RobosuiteManipulation):
             raise ValueError(
                 "LIBERO seed is a canonical initial-state index in 0..49; no modulo aliases"
             )
-        from roz.envs.registry import LIBERO_TASKS
+        from roz.envs.registry import libero_profile
 
-        if name not in LIBERO_TASKS:
+        profile = libero_profile(name)
+        if profile is None:
             raise ValueError("unknown LIBERO task profile")
         self.name = name
-        task = LIBERO_TASKS[name]["task"]
-        self.controller_name = LIBERO_TASKS[name]["controller"]
+        task = profile["task"]
+        self.controller_name = profile["controller"]
         os.environ.setdefault("MUJOCO_GL", "egl")
         import mujoco
         import numpy as np
@@ -214,7 +215,7 @@ class LiberoManipulation(RobosuiteManipulation):
                 "controller": self.controller_name,
                 "revision": benchmark_revision(root),
                 "benchmark": task.split("/")[0],
-                "task_id": LIBERO_TASKS[name].get("task_id"),
+                "task_id": profile.get("task_id"),
                 "device": {
                     key: os.getenv(key)
                     for key in ("MUJOCO_GL", "MUJOCO_EGL_DEVICE_ID", "CUDA_VISIBLE_DEVICES")

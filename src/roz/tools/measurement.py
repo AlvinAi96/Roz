@@ -85,6 +85,8 @@ class Measurements:
         # 只保留参与测量的帧元数据，原图可从有限缓存中淘汰。
         self.observations = {}
         self.outcomes = {}
+        self.identities = {}
+        self.appearances = {}
 
     def current(self, obs_id):
         """分支或场景版本变化后，图像仍可回放，不能再用于规划。"""
@@ -129,10 +131,11 @@ class Measurements:
                 result["error"] = type(error).__name__
             else:
                 result.update(source=source, status="PASS", duration_s=time.monotonic() - started)
+                group = uuid.uuid4().hex
                 for mask, score in masks:
-                    result["candidates"].append(
-                        self.save(frame, mask, score, source, target.strip(), len(masks))
-                    )
+                    item = self.save(frame, mask, score, source, target.strip(), len(masks))
+                    item["measurement_group"] = group
+                    result["candidates"].append(item)
                 if not masks:
                     result["reason"] = "没有匹配候选"
         event = self.session.event("semantic_measurement", obs_id=obs_id, measurement=result)
@@ -145,6 +148,8 @@ class Measurements:
 
         if mask.shape != frame["rgb"].shape[:2] or not np.isfinite(score) or not 0 <= score <= 1:
             raise ValueError("分割服务返回的尺寸或分数无效")
+        from roz.tools.target_identity import appearance
+
         meta = frame["metadata"]
         quality, points = visible_points(mask, frame["depth"], meta["calibration"])
         y, x = np.nonzero(mask)
@@ -179,4 +184,5 @@ class Measurements:
         }
         self.observations[meta["obs_id"]] = meta
         self.candidates[cid] = item
+        self.appearances[cid] = appearance(frame["rgb"][mask])
         return item

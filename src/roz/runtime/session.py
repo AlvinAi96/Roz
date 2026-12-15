@@ -297,7 +297,7 @@ class Runtime:
     def context(self):
         return build_context(self)
 
-    def check(self, predicate, level="subtask"):
+    def check(self, predicate, level="subtask", *, submission_id=None, timing=None):
         if level not in ("subtask", "task"):
             raise ValueError("check level must be subtask or task")
         if level == "task" and predicate != {"kind": "task_success"}:
@@ -309,7 +309,12 @@ class Runtime:
                 check = Check(Verdict.UNKNOWN, "backend state uncertain")
             if level == "task":
                 self.task = check
-            event = self.event("check", level=level, predicate=predicate, check=check.json())
+            reference = (
+                {"submission_id": submission_id, "timing": timing}
+                if submission_id is not None
+                else {}
+            )
+            event = self.event("check", level=level, predicate=predicate, check=check.json(), **reference)
             self.persist()
             return {**check.json(), "evidence_event": event["id"]}
 

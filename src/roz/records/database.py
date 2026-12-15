@@ -206,13 +206,15 @@ class RunDatabase:
                         paths["calibration"],
                     ),
                 )
-            elif kind in ("grasp_check", "place_check"):
+            elif kind in ("grasp_check", "place_check", "target_identity"):
                 # 一个结果可以引用同一帧中的多个候选。保留各自的角色和候选编号。
-                roles = (
-                    ("before", "after", "lifted")
-                    if kind == "grasp_check"
-                    else ("first", "after", "basket")
-                )
+                if kind == "grasp_check":
+                    roles = ("before", "after", "lifted")
+                elif kind == "target_identity":
+                    roles = ("reference", "current")
+                else:
+                    request = event["result"].get("requested", {})
+                    roles = ("first", "after", "destination" if request.get("reference_id") else "basket")
                 for role, sample in zip(roles, event["result"]["observations"]):
                     db.execute(
                         "INSERT INTO check_observations VALUES (?,?,?,?)",

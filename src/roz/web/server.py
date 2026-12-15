@@ -102,6 +102,10 @@ def serve(root, port, *, plan=None, demos=None):
                 body = dumps(terminal_summary(root, completed)).encode()
             elif path == "/api/events":
                 body = dumps(read_events(root / "events.jsonl")[0]).encode()
+            elif path == "/api/execution":
+                from roz.records.execution import execution_trace
+
+                body = dumps(execution_trace(read_events(root / "events.jsonl")[0])).encode()
             elif path == "/api/costs":
                 from roz.records.accounting import load_run_report
 

@@ -124,8 +124,9 @@ async function update() {
       fetch("api/terminal"),
     ]);
     if (responses.some((r) => !r.ok)) throw Error("运行记录读取失败");
-    const [s, ev, costs, terminal, replay] = await Promise.all([
+    const [s, ev, costs, terminal, replay, execution] = await Promise.all([
       ...responses.map((r) => r.json()), replayInfo,
+      fetch("api/execution").then((r) => r.ok ? r.json() : null),
     ]);
     finished = terminal.available || Boolean(s.host_supervision?.termination_confirmed);
     $("error").textContent = "";
@@ -157,14 +158,14 @@ async function update() {
       : "";
     const m = costs.model;
     $("model-cost").textContent =
-      `动作：预算扣除 ${costs.budget.actions_used}，确认返回 ${costs.budget.actions_confirmed ?? "未知"}；已记录外部模型使用回执 ${m.reported_calls} 条（可汇总多轮推理/工具循环），已报告费用 ${m.reported_cost_usd === null ? "未知" : "$" + m.reported_cost_usd}，输入/输出 token ${m.input_tokens ?? "未知"} / ${m.output_tokens ?? "未知"}。${m.coverage === "not_used" ? "策略声明未调用外部模型；本地学习策略另列。" : m.coverage === "unavailable" ? (m.reported_calls ? "以上为已记录调用回执；总体调用覆盖未声明完整，金额未知。" : "客户端未提供完整模型记录；0 条记录不代表未调用模型，用量和费用保持未知。") : "记录由调用方报告，未获得服务商核验。"}`;
+      `模型回执 ${m.reported_calls} 条 · 输入 token ${m.input_tokens ?? "未报告"} · 其中缓存 ${m.cached_input_tokens ?? "未报告"} · 输出 token ${m.output_tokens ?? "未报告"}${m.coverage === "unavailable" ? " · 回执可能不完整" : ""}`;
     const learned = costs.learned_policy || {
       inferences: 0,
       inference_s: 0,
       models: [],
     };
     $("learned-cost").textContent =
-      `本地学习策略：${learned.inferences} 次推理，${learned.inference_s.toFixed(6)} s；硬件计费未知。`;
+      `本地学习策略 ${learned.inferences} 次推理 · ${learned.inference_s.toFixed(2)} 秒`;
     $("learned-models").replaceChildren();
     for (const model of learned.models) {
       const a = node("a", `${model.id} · ${model.kind} · 查看权重与训练来源`);
@@ -193,7 +194,7 @@ async function update() {
     lastSignature = signature;
     events = ev;
     if (!replay?.video) renderPlayback();
-    timelineView.update(events, s, replay);
+    timelineView.update(events, s, replay, execution);
     toolTable(events);
     $("checkpoints").replaceChildren();
     for (const e of ev.filter((e) =>

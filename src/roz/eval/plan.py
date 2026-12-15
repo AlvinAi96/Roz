@@ -13,7 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from roz.contracts import Limits
-from roz.envs.registry import FAMILIES, LIBERO_TASKS
+from roz.envs.registry import libero_profile, scene_family
 from roz.eval.evidence import load_plan, verify_results
 from roz.memory.library import ExperienceStore, file_hash
 from roz.records.accounting import load_run_report
@@ -37,7 +37,7 @@ def run_metadata(path):
     meta = evaluator_metadata(path)
     # 直接创建会话的早期开发记录未写 provenance.json。只有独立场景文件明确给出
     # 与注册表一致的任务、控制器和初态时才采纳，缺失仍按未知布局处理。
-    profile = LIBERO_TASKS.get(meta.get("backend"))
+    profile = libero_profile(meta.get("backend"))
     scenario = Path(path).parent / "private/scenario.json"
     if profile and scenario.is_file():
         saved = json.loads(scenario.read_text())
@@ -61,11 +61,12 @@ def run_metadata(path):
 
 def scene_key(meta):
     backend, seed = meta.get("backend"), meta.get("seed")
-    if backend not in FAMILIES or isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+    family = scene_family(backend)
+    if family is None or isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
         raise ValueError("source scenario needs a supported backend and nonnegative integer seed")
-    if backend in LIBERO_TASKS and seed >= 50:
+    if family.startswith("LIBERO-PRO/") and seed >= 50:
         raise ValueError("LIBERO seed must identify a canonical state in 0..49")
-    return FAMILIES[backend] + ":seed=" + str(seed)
+    return family + ":seed=" + str(seed)
 
 
 def tree_hash(root):
@@ -144,8 +145,9 @@ def development_ledger(roots, consumed_evaluations=()):
                 continue
             # Missing development layout evidence excludes the entire known task family.
             # Never infer a seed or silently discard this development feedback.
-            unknown_layout = meta.get("seed") is None and meta.get("backend") in FAMILIES
-            key = FAMILIES[meta["backend"]] + ":seed=*" if unknown_layout else scene_key(meta)
+            family = scene_family(meta.get("backend"))
+            unknown_layout = meta.get("seed") is None and family is not None
+            key = family + ":seed=*" if unknown_layout else scene_key(meta)
             try:
                 report = load_run_report(path.parent)
             except (OSError, ValueError, KeyError):
@@ -466,7 +468,7 @@ def freeze(spec_path, output):
                 backend=c["backend"],
                 initial_state_index=c["seed"],
                 seed=c["seed"],
-                profile=LIBERO_TASKS.get(c["backend"]),
+                profile=libero_profile(c["backend"]),
                 restore=False,
             )
             for c in normalized

@@ -1,6 +1,8 @@
 """按需加载环境，列目录时无需安装或启动仿真器。"""
 
 from dataclasses import asdict, dataclass
+from functools import lru_cache
+import re
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,55 @@ FAMILIES = {
     **{name: profile.scene_family for name, profile in PROFILES.items()},
     **{name: "LIBERO-PRO/" + profile["task"] for name, profile in LIBERO_TASKS.items()},
 }
+
+
+@lru_cache(maxsize=4)
+def _task_map(path):
+    """读上游公开任务表，无需导入 LIBERO 或启动模拟器。"""
+    import ast
+
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(name, ast.Name) and name.id == "libero_task_map" for name in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise ValueError("LIBERO 安装缺少公开任务清单")
+
+
+def libero_profile(name):
+    """固定的历史别名或由上游套件、任务编号、控制器定位任务。"""
+    if not isinstance(name, str):
+        return None
+    if name in LIBERO_TASKS:
+        return LIBERO_TASKS[name]
+    match = re.fullmatch(r"libero-task:(libero_[a-z0-9_]+):(0|[1-9][0-9]?):(osc|joint)", name)
+    if not match:
+        return None
+    from roz.envs.libero_pro import package_root
+
+    suite, number, controller = match.groups()
+    number = int(number)
+    root = package_root()
+    tasks = _task_map(root / "benchmark/libero_suite_task_map.py").get(suite, [])
+    if number >= len(tasks):
+        raise ValueError("上游任务清单中没有对应的 LIBERO 套件或任务编号")
+    name = tasks[number]
+    if not (root / "bddl_files" / suite / (name + ".bddl")).is_file() or not (
+        root / "init_files" / suite / (name + ".pruned_init")
+    ).is_file():
+        raise ValueError("本地 LIBERO 缺少对应任务或发布初态文件")
+    return {
+        "task": f"{suite}/{name}", "benchmark": suite, "task_id": number,
+        "robot": "Panda (task-configured mounting)", "gripper": "PandaGripper",
+        "controller": {"osc": "OSC_POSE", "joint": "JOINT_POSITION"}[controller],
+    }
+
+
+def scene_family(name):
+    if name in FAMILIES:
+        return FAMILIES[name]
+    profile = libero_profile(name)
+    return "LIBERO-PRO/" + profile["task"] if profile else None
 
 
 def catalog():

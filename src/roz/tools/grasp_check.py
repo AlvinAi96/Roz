@@ -59,19 +59,25 @@ def classify(before, after, lifted=None):
     return result
 
 
-def check_grasp(runtime, before_id, after_id, lifted_id=None):
+def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
     """可选 lifted_id 指向已抬起的中间帧。遮挡、过期和证据不全一律不能通过。"""
     samples = []
     try:
+        if target_id is not None:
+            from roz.tools.target_identity import verified_samples
+
+            verified_samples(runtime, target_id, {before_id: "before_grasp", (lifted_id or after_id): "after_lift"})
         for cid in (before_id, after_id) if lifted_id is None else (before_id, after_id, lifted_id):
-            samples.append(sample(runtime, cid))
+            samples.append(sample(runtime, cid, require_unique=target_id is None))
         if samples[1]["revision"] != runtime.scene_revision:
             raise ValueError("末次观测已过期")
         result = classify(*samples)
+        if target_id is not None and lifted_id is None:
+            result.update(task_target_identity="PASS", target_id=target_id)
     except (ValueError, TypeError, KeyError, IndexError):
         result = dict(
             status="UNKNOWN", outcome="uncertain", reason="目标不可见、观测过期或证据不完整"
         )
     result["observations"] = samples
-    result["requested"] = dict(before_id=before_id, after_id=after_id, lifted_id=lifted_id)
+    result["requested"] = dict(before_id=before_id, after_id=after_id, lifted_id=lifted_id, target_id=target_id)
     return record(runtime, "grasp_check", result)

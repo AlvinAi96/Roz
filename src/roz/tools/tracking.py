@@ -86,13 +86,13 @@ def follow(motion, plan, grip, max_steps, home):
                     bind_contact(model.world, r, plan.get("contact_region"))
                     if plan.get("held_profile"):
                         from roz.tools.gripper import width
-                        from roz.tools.payload import HeldCylinder
+                        from roz.tools.payload import attach_payload
 
                         try:
                             opening = width(
                                 r.access.observation(r.backend.observe(), r.meta["instruction"])
                             )
-                            HeldCylinder(model, plan["held_profile"], opening)
+                            attach_payload(model, plan["held_profile"], opening)
                         except ValueError as exc:
                             status, reason = "UNKNOWN", str(exc)
                             break

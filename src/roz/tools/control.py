@@ -133,10 +133,10 @@ class SensorMotion:
         if not model.scene.views:
             return {"status": "UNKNOWN", "reason": "capture current RGB-D before planning"}
         if held:
-            from roz.tools.payload import HeldCylinder
+            from roz.tools.payload import attach_payload
 
             try:
-                HeldCylinder(model, held, held["opening_m"])
+                attach_payload(model, held, held["opening_m"])
             except ValueError as exc:
                 return dict(status="UNKNOWN", reason=str(exc))
         region = None

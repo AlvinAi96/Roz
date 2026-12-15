@@ -61,6 +61,8 @@ roz report --run runs/can-local
 
 ## 继续使用或开发
 
+通用操作、工具条件及案例经验的写法见[技能规范](docs/skill-standard.md)。抓取、持物与放置的调用说明见[工具操作指南](docs/tool-guides.md)。
+
 - 换真实物理仿真环境，先按[安装说明](docs/installation.md)准备 Robosuite 或 LIBERO-PRO，再看[任务配置](configs/README.md)。配置中的 `agent: codex` 会启动在线模型并消耗额度。
 - 自己写程序，先看[接口和失败处理](docs/api.md)，再看[操作 Skill](.agents/skills/robot-use/SKILL.md)。
 - 读代码，从 [cli.py](src/roz/cli.py) 到[运行层](src/roz/runtime/README.md)，沿工具名进入[感知与控制](src/roz/tools/README.md)和[环境](src/roz/envs/README.md)。

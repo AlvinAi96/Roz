@@ -1,17 +1,19 @@
 // 用事件顺序还原计划版本和程序区间。场景步来自封存记录。
 function buildTimeline(events, state) {
   const stages = new Map(), plans = new Map(), versions = [], programs = [], starts = new Map();
-  const getStage = (branch, id, goal) => {
+  const getStage = (branch, id, goal, title) => {
     const key = JSON.stringify([branch, id, goal]);
     if (!stages.has(key)) stages.set(key, { key, branch, id, goal, programs: [] });
-    return stages.get(key);
+    const stage = stages.get(key);
+    if (title) stage.title = title;
+    return stage;
   };
   const keyFor = (e) => JSON.stringify([e.branch, e.segment_no ?? e.segment]);
   for (const event of events) {
     if (event.kind === "plan_updated") {
-      const plan = event.plan.map(({ id, goal }) => getStage(event.branch, id, goal));
+      const plan = event.plan.map(({ id, goal, title }) => getStage(event.branch, id, goal, title));
       plans.set(event.branch, plan);
-      versions.push({ event, plan });
+      versions.push({ event, plan: event.plan });
     }
     if (event.kind === "segment_started") {
       const id = event.segment;
@@ -31,8 +33,8 @@ function buildTimeline(events, state) {
     }
   }
 
-  const current = (state.plan || []).map(({ id, goal, status }) => {
-    const stage = getStage(state.branch, id, goal);
+  const current = (state.plan || []).map(({ id, goal, title, status }) => {
+    const stage = getStage(state.branch, id, goal, title);
     stage.status = status;
     return stage;
   });
@@ -57,6 +59,7 @@ const EVIDENCE_LABELS = {
   pose_ik: ["规划", "目标位姿求解"],
   ik_result: ["规划", "目标位姿求解"],
   cylinder_grasps: ["规划", "罐体抓取候选"],
+  surface_grasps: ["规划", "通用表面抓取候选"],
   basket_opening: ["输入", "篮口测量"],
   trajectory_execution: ["执行", "轨迹执行"],
   action_error: ["执行", "动作异常"],
@@ -65,6 +68,9 @@ const EVIDENCE_LABELS = {
   vla_inference_failed: ["执行", "本地动作策略失败"],
   gripper_motion: ["执行", "夹爪动作"],
   check: ["判定", "条件验证"],
+  target_selected: ["输入", "任务目标选择"],
+  target_identity: ["判定", "目标实体核对"],
+  placement_candidates: ["规划", "放置位置候选"],
   grasp_check: ["判定", "抓持检查"],
   place_check: ["判定", "放置检查"],
   segment_rejected: ["判定", "程序提交未通过前置检查"],

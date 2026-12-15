@@ -20,15 +20,18 @@ BASE = """你是仿真任务中的在线编程策略。只可调用 robot 工具
 
 SDK = """使用 robot(command, payload)。
 observe 和 context 传 {}。observe 返回 observation、frame 和 budget，末端位置在 observation.eef。
-plan 传 {"stages":[{"id":字符串,"goal":字符串},...]}。
+plan 传 {"stages":[{"id":字符串,"title":简短标题,"goal":完整目标},...]}。title 供回放展示。
 tool 传 {"name":工具名,"arguments":参数对象}。
 execute 传 {"segment":{"id":阶段编号,"code":Python源码,"estimated_actions":预计步数,
 "timeout_s":超时秒数,"preconditions":[检查条件,...],"postconditions":[检查条件,...]}}。
 至少声明一个后置条件。checkpoint 传 {}，restore 传 {"checkpoint":编号,"reflection":失败反思}。
 finish 传 {}，不可撤销。先查询 context 确认当前模式。
 可用工具及参数如下。
-observe(), measure(obs_id,target), inspect_candidate(candidate_id), grasp_candidates(candidate_id), check_grasp(before_id,after_id,lifted_id=null),
-basket_opening(candidate_id), check_place(first_id,after_id,basket_id), task_context(), capture(camera="agentview"
+observe(), measure(obs_id,target), inspect_candidate(candidate_id), grasp_candidates(candidate_id,geometry="auto"), check_grasp(before_id,after_id,lifted_id=null,target_id=null),
+select_target(candidate_id,instruction_fragment,basis,reference_ids=null), verify_target(target_id,reference_id,candidate_id,phase),
+placement_candidates(reference_id,candidate_id,relation="on" 或 "inside"),
+check_place(first_id,after_id,basket_id=null,reference_id=null,relation_kind="inside",target_id=null),
+basket_opening(candidate_id), task_context(), capture(camera="agentview"
 or "robot0_eye_in_hand",resolution=null or 256 or 512), measure_region(capture_id,bbox_xyxy=[x0,y0,x1,y1],seed_xy=[x,y]
 or null), triangulate(capture_id_a,pixel_xy_a,capture_id_b,pixel_xy_b), measure_color(capture_id,color="red"/"green"/"blue"), solve_ik(position,
 quaternion_wxyz=null), propose_grasps(capture_id=null,color="red",measurement_event=null), check_collision(joints=null),
@@ -37,7 +40,7 @@ go_home(max_steps=null), execute_learned_policy(policy_id,instruction,goal,gripp
 max_steps,tolerance), check(predicate), remember(key,value,evidence_event),
 stop_action(reason).
 observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左上角为原点。
-直立圆罐可用 grasp_candidates 拟合罐顶，返回基座系位姿，不能直接当作世界系坐标。
+阅读 task_context 中的工具适用条件。抓取位姿须按工具声明的坐标系解释。
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
 逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
 程序内可以使用上列函数和 step(action,repeat=1)，移动和策略执行只能在程序内调用。
@@ -53,6 +56,9 @@ abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/
 "from_event":earlier_ROI_event,"to_event":current_ROI_event,"min_translation":metres,
 "relative_tolerance":metres}.
 视觉估计依据两次可见表面与夹爪运动，无法证明物体身份或实际接触。运行中 grasped 和 task_success 返回 UNKNOWN。
+抓放任务先用 select_target 记录可见的语义依据，再用 verify_target 串接 before_grasp、after_lift、
+可重复的 while_held、after_release。每次 reference_id 来自上一轮已通过的候选。报告目标核对和抓持/放置判定。
+条件可声明 {"kind":"target_identity","target_id":目标编号,"phase":核对阶段}。
 其他可见关系条件如下。
 {"kind":"visual_drop_estimate","grasp_from_event":id,"grasp_to_event":id,"current_event":id};
 {"kind":"visible_relation","object_event":id,"reference_event":id,
@@ -94,6 +100,8 @@ ALLOWED = {
     "capture",
     "measure",
     "inspect_candidate",
+    "select_target",
+    "verify_target",
     "measure_region",
     "measure_color",
     "triangulate",
@@ -102,6 +110,7 @@ ALLOWED = {
     "check_grasp",
     "basket_opening",
     "check_place",
+    "placement_candidates",
     "propose_grasps",
     "check_collision",
     "plan_motion",

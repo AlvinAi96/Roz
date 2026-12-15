@@ -3,7 +3,7 @@
 
 def evaluate(session, predicate):
     """只根据指定证据做一次判断，证据不足由对应工具返回 UNKNOWN。"""
-    if predicate.get("kind") in ("grasp_check", "place_check"):
+    if predicate.get("kind") in ("grasp_check", "place_check", "target_identity"):
         from roz.contracts import Check, Verdict
 
         result = session.measurements.outcomes.get(predicate["kind"])
@@ -11,6 +11,9 @@ def evaluate(session, predicate):
             return Check(Verdict.NOT_CHECKED, "当前程序尚未执行该观测检查")
         if result["revision"] != session.scene_revision or result["branch"] != session.branch:
             return Check(Verdict.UNKNOWN, "检查后发生了运动或恢复")
+        for field in ("target_id", "phase"):
+            if field in predicate and predicate[field] != result.get(field):
+                return Check(Verdict.UNKNOWN, "目标或核对阶段与条件声明不一致")
         return Check(Verdict(result["status"]), result["reason"], result)
     if predicate.get("kind") == "not_declared":
         from roz.contracts import Check, Verdict

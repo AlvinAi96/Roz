@@ -9,13 +9,16 @@ def contact_region(runtime, hardware, target, *, approach=None):
     from roz.tools.pose_ik import world_target
 
     cid = target["candidate_id"]
-    result = grasp_candidates(runtime, cid)
+    result = grasp_candidates(runtime, cid, geometry=target.get("geometry", "auto"))
     if result["status"] != "PASS" or not any(
         p["grasp_pose"] == target and (approach is None or p["approach_pose"] == approach)
         for p in result["candidates"]
     ):
         raise ValueError("抓取位姿已失效或被修改")
     fit = result["fit"]
+    if fit["geometry"] == "surface":
+        top, _, _ = world_target(hardware, {**target, "position": [*target["position"][:2], fit["top_base_m"]]})
+        return dict(candidate_id=cid, top_world=top.tolist(), height=fit["visible_height_m"])
     top, _, _ = world_target(hardware, {**target, "position": fit["center_base_m"]})
     return dict(
         candidate_id=cid,
@@ -41,11 +44,9 @@ def bind_contact(world, runtime, region):
     h = world.hardware
     observed = pts @ h.data.xmat[1].reshape(3, 3).T + h.data.xpos[1]
     delta = world.points - region["top_world"]
-    near = (
-        (np.linalg.norm(delta[:, :2], axis=1) <= region["radius"] + 0.01)
-        & (delta[:, 2] <= 0.003)
-        & (delta[:, 2] >= -region["height"])
-    )
+    near = (delta[:, 2] <= 0.003) & (delta[:, 2] >= -region["height"])
+    if "radius" in region:
+        near &= np.linalg.norm(delta[:, :2], axis=1) <= region["radius"] + 0.01
     world.contact_points = np.zeros(len(delta), dtype=bool)
     ids = np.flatnonzero(near)
     # 同一表面在不同视角有少量采样差，按已验证的跨视角 3 毫米阈值匹配。

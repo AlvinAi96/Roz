@@ -26,6 +26,9 @@ class RuntimeTests(unittest.TestCase):
         self.r.set_plan(original)
         for stage in self.r.plan:
             stage["status"] = "PASS"
+        self.r.set_plan([{**stage, "title": "只改展示标题"} for stage in original])
+        self.assertEqual(self.r.plan[0]["title"], "只改展示标题")
+        self.assertTrue(all(stage["status"] == "PASS" for stage in self.r.plan))
         revised = [original[0], {"id": "put", "goal": "reobserve and place cup"}, original[2]]
         self.r.set_plan(revised)
         self.assertEqual(
@@ -134,6 +137,22 @@ class HostTests(unittest.TestCase):
         self.assertEqual(result["program"]["status"], "FAIL")
         self.assertEqual(result["subtask"]["status"], "NOT_CHECKED")
         self.assertEqual(self.r.actions, 0)
+
+    def test_replay_links_gate_measurements_to_accepted_and_rejected_submissions(self):
+        from roz.records.execution import execution_trace
+        from roz.records.store import read_events
+
+        self.segment(preconditions=[{"kind": "unimplemented"}])
+        self.segment(preconditions=[])
+        runs = execution_trace(read_events(self.r.records.root / "events.jsonl")[0])["submissions"]
+        rejected, admitted = runs
+        self.assertEqual(rejected["status"], "rejected")
+        (gate,) = rejected["preconditions"]["checks"]
+        self.assertEqual(gate["predicate"]["kind"], "unimplemented")
+        self.assertEqual(gate["result"]["status"], "UNKNOWN")
+        self.assertNotIn("program", rejected)
+        self.assertEqual(admitted["preconditions"]["state"], "undeclared")
+        self.assertEqual(admitted["postconditions"]["state"], "recorded")
 
     def test_stop_bypasses_active_command_and_allows_explicit_next_program(self):
         import threading

@@ -31,7 +31,7 @@ def families(plan, results):
     groups = defaultdict(list)
     for row in results:
         backend = row["case"]["backend"]
-        profile = LIBERO_TASKS.get(backend, {})
+        profile = plan.get("scenarios", {}).get(row["case"]["id"], {}).get("profile") or LIBERO_TASKS.get(backend, {})
         suite = profile.get("benchmark") or profile.get("task", backend).split("/")[0]
         groups[suite].append(row)
     report = {}

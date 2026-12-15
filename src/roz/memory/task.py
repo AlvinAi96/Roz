@@ -24,6 +24,11 @@ class TaskMemory:
                 raise ValueError("each stage needs an id")
             if stage["id"] in ids or not isinstance(stage.get("goal"), str):
                 raise ValueError("unique ids and text goals required")
+            title = stage.get("title")
+            if title is not None and (
+                not isinstance(title, str) or not 1 <= len(title.strip()) <= 80
+            ):
+                raise ValueError("阶段标题须为 1 到 80 个字符")
             ids.add(stage["id"])
             previous = self.plan[index] if index < len(self.plan) else None
             prefix_unchanged = bool(
@@ -36,6 +41,7 @@ class TaskMemory:
                 {
                     "id": stage["id"],
                     "goal": stage["goal"],
+                    **({"title": title.strip()} if title is not None else {}),
                     "status": previous["status"] if prefix_unchanged else "NOT_CHECKED",
                 }
             )

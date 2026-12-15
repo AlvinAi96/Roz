@@ -1,0 +1,23 @@
+# 工具操作指南
+
+按会话 `context` 中实际上报的控制器、工具与观测权限选用。以下方法聚焦工具和传感器，用于理解接口与证据的适用范围。
+
+## 获取候选与取证
+
+`observe` 读取场景和机器人状态。`capture(camera, resolution)` 取标定图，`measure(obs_id, target)` 返回语义候选。`inspect_candidate(candidate_id)` 按原始 RGB 裁图。比较相似目标时，先回看整张图上的位置关系，再核对裁图中的特征。RGB-D 模式下 `measure_region` 反投影可见深度。纯 RGB 可以用 `triangulate` 对应两张标定图中的同一像素特征。测量记录包含质量、来源和坐标系。
+
+## 抓取候选、控制和随动
+
+`grasp_candidates(candidate_id, geometry="auto")` 先尝试可靠的直立圆柱拟合，再按一般表面截面提出候选。通用模型要求足够的可见高度和两侧截面证据。结果给出基座系接近和抓取位姿。`propose_grasps` 接收 `measurement_event` 来读取通用 RGB-D 选区。执行前检查夹爪可达性、碰撞和预算。
+
+配有 PyRoki 的 `JOINT_POSITION` 会话可调用 `plan_motion`。传入 `frame="base"`、`position` 和 `quaternion_wxyz`，可加 `preview_grasp` 预检下降段。每段控制后重新取证。受限程序内 `execute(plan_id, max_steps=...)` 保持夹爪指令跟踪关节轨迹，`gripper("open")` 或 `gripper("close")` 单独开合。移动持物时传入新近观测的 `held_candidate_id`，可见表面之外的碰撞空间需保留不确定性。
+
+`check_grasp(before_id, after_id, lifted_id=None)` 衡量选中物体的随动以及是否空抓或掉落。输入应为闭爪后、试抬后的候选。`lifted_id` 用于夹持后疑似掉落时指向先前的成功抬升。具体阈值和结果字段见[工具模块](../src/roz/tools/README.md)。
+
+`select_target(candidate_id, instruction_fragment, basis, reference_ids)` 记录任务原句片段和 Agent 的可见依据，返回目标编号。`verify_target(target_id, reference_id, candidate_id, phase)` 依次核对 `before_grasp`、`after_lift`、可重复的 `while_held` 和 `after_release`。外观、位移、开度和同帧其他候选须支持同一实体。持物包络对非圆柱目标需要当前通过的随动核对。目标语义由 Agent 从图像解释，宿主验证引用和本轮观测连续性。
+
+## 放置检查与动作策略
+
+`placement_candidates(reference_id, candidate_id, relation)` 根据目标可见足迹估计净空。`on` 返回支撑接触点，`inside` 返回容器开口入口，需要再检查实际放置和松爪。`check_place(first_id, after_id, reference_id=..., relation_kind=..., target_id=...)` 比较松爪后间隔至少五步的两帧和最新目的地区域。矩形容器仍可通过 `basket_opening(candidate_id)` 和 `check_place(first_id, after_id, basket_id)` 复核。后置条件可以要求 `grasp_check`、`target_identity` 或 `place_check`。
+
+会话配置了 VLA 时，`run_vla(instruction, max_steps=15)` 可在受限程序中接管一小段动作。模型返回后核对实际步数和新观测，再决定继续。权重来源和是否使用基准数据应随运行结果报告。

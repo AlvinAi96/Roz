@@ -17,6 +17,8 @@ def dispatch(session, name, arguments):
     from roz.tools.grasp_check import check_grasp
     from roz.tools.gripper import gripper
     from roz.tools.place_check import check_place
+    from roz.tools.placement_geometry import placement_candidates
+    from roz.tools.target_identity import select_target, verify_target
     from roz.tools.vla import run_vla
 
     planner = session.motion if session.access.privileged else session.sensor_motion
@@ -31,6 +33,8 @@ def dispatch(session, name, arguments):
         "grasp_candidates": partial(grasp_candidates, session),
         "measure": session.measurements.measure,
         "inspect_candidate": partial(inspect_candidate, session),
+        "select_target": partial(select_target, session),
+        "verify_target": partial(verify_target, session),
         "measure_color": session.sensing.measure,
         "measure_region": session.sensing.measure_region,
         "triangulate": session.sensing.triangulate,
@@ -39,6 +43,7 @@ def dispatch(session, name, arguments):
         "check_collision": planner.collision,
         "basket_opening": partial(basket_opening, session),
         "check_place": partial(check_place, session),
+        "placement_candidates": partial(placement_candidates, session),
         "check_grasp": partial(check_grasp, session),
         "gripper": partial(gripper, session),
         "plan_motion": session.sensor_motion.plan_motion,

@@ -58,18 +58,30 @@ def main():
             **({"resolution": resolution} if resolution is not None else {}),
         ),
         "basket_opening": lambda candidate_id: call("basket_opening", candidate_id=candidate_id),
-        "check_place": lambda first_id, after_id, basket_id: call(
-            "check_place", first_id=first_id, after_id=after_id, basket_id=basket_id
+        "placement_candidates": lambda reference_id, candidate_id, relation: call(
+            "placement_candidates", reference_id=reference_id, candidate_id=candidate_id, relation=relation
         ),
-        "check_grasp": lambda before_id, after_id, lifted_id=None: call(
-            "check_grasp", before_id=before_id, after_id=after_id, lifted_id=lifted_id
+        "check_place": lambda first_id, after_id, basket_id=None, reference_id=None, relation_kind="inside", target_id=None: call(
+            "check_place", first_id=first_id, after_id=after_id, basket_id=basket_id,
+            reference_id=reference_id, relation_kind=relation_kind, target_id=target_id,
         ),
-        "grasp_candidates": lambda candidate_id: call(
-            "grasp_candidates", candidate_id=candidate_id
+        "check_grasp": lambda before_id, after_id, lifted_id=None, target_id=None: call(
+            "check_grasp", before_id=before_id, after_id=after_id, lifted_id=lifted_id, target_id=target_id
+        ),
+        "grasp_candidates": lambda candidate_id, geometry="auto": call(
+            "grasp_candidates", candidate_id=candidate_id, geometry=geometry
         ),
         "measure": lambda obs_id, target: call("measure", obs_id=obs_id, target=target),
         "inspect_candidate": lambda candidate_id: call(
             "inspect_candidate", candidate_id=candidate_id
+        ),
+        "select_target": lambda candidate_id, instruction_fragment, basis, reference_ids=None: call(
+            "select_target", candidate_id=candidate_id, instruction_fragment=instruction_fragment,
+            basis=basis, reference_ids=reference_ids,
+        ),
+        "verify_target": lambda target_id, reference_id, candidate_id, phase: call(
+            "verify_target", target_id=target_id, reference_id=reference_id,
+            candidate_id=candidate_id, phase=phase,
         ),
         "measure_color": lambda capture_id, color="red": call(
             "measure_color", capture_id=capture_id, color=color

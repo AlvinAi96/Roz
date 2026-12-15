@@ -123,7 +123,7 @@ class AccessPolicy:
             return Check(
                 Verdict.PASS if error <= tolerance else Verdict.FAIL,
                 "FK end-effector tolerance",
-                {"position": observation["eef"], "error_m": error},
+                {"position": observation["eef"], "error_m": error, "tolerance_m": tolerance},
             )
         return Check(
             Verdict.UNKNOWN, "predicate requires a sensor estimator or sealed terminal grading"

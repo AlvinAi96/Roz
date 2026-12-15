@@ -26,6 +26,8 @@
 
 网页和报表调用 `read_events(root / "events.jsonl")`，获取数据库中的事件及导出是否残缺。完整导出行与数据库冲突时直接报错。报表通过 `load_run_report(root)` 汇总账单。模型费用缺失时总额保持未知。
 
+回放使用 `/api/execution` 读取 [execution_trace](execution.py)。响应包含 `schema`、`plans` 和 `submissions`。每次程序由 `segment_submitted` 事件编号关联独立的前置检查、准入拒绝或执行起止、后置检查。条件组区分 `undeclared`、`unavailable` 和 `recorded`，实测值与阈值从检查证据读取。旧记录按同一调用、分支和阶段关联检查，缺少关联时保留缺失。`title` 来自计划提交。旧阶段可显示 `goal`。
+
 运行[首页示例](../../../README.md)后，在仓库根目录执行以下命令追查动作。
 
 ```bash

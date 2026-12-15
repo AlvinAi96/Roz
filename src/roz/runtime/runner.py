@@ -38,10 +38,20 @@ def execute(runtime, segment):
     runtime.usage.require_program()
     runtime.active = segment["id"]
     try:
-        pre = [runtime.check(p) for p in segment["preconditions"]]
+        submitted = runtime.event(
+            "segment_submitted",
+            stage=segment["id"],
+            preconditions=segment["preconditions"],
+            postconditions=segment["postconditions"],
+            estimated_actions=estimate,
+            timeout_s=timeout,
+        )
+        submission_id = submitted["id"]
+        pre = [runtime.check(p, submission_id=submission_id, timing="pre") for p in segment["preconditions"]]
         if any(p["status"] != Verdict.PASS for p in pre):
             rejected = runtime.event(
-                "segment_rejected", reason="preconditions not PASS", checks=pre
+                "segment_rejected", submission_id=submission_id,
+                reason="preconditions not PASS", checks=pre,
             )
             return {
                 "program": Check(
@@ -49,6 +59,7 @@ def execute(runtime, segment):
                 ).json(),
                 "subtask": Check(Verdict.NOT_CHECKED, "not executed").json(),
                 "preconditions": pre,
+                "submission_id": submission_id,
                 "evidence_event": rejected["id"],
             }
         # Preconditions may refer to the preceding stage's trajectory. Once
@@ -79,6 +90,7 @@ def execute(runtime, segment):
         runtime.event(
             "segment_started",
             segment_no=number,
+            submission_id=submission_id,
             request=f"artifacts/segments/{number:03d}/request.json",
             source_sha256=digest(segment["code"]),
             budget=runtime.budget(),
@@ -128,7 +140,7 @@ def execute(runtime, segment):
                 runtime.segment_token = None
                 # A cancelled loop stops between native simulator steps.
                 runtime.cancelled.clear()
-        post = [runtime.check(p) for p in segment["postconditions"]]
+        post = [runtime.check(p, submission_id=submission_id, timing="post") for p in segment["postconditions"]]
         statuses = [p["status"] for p in post]
         verdict = (
             Verdict.FAIL
@@ -143,6 +155,7 @@ def execute(runtime, segment):
         stages[0]["status"] = verdict
         entry = {
             "stage": segment["id"],
+            "submission_id": submission_id,
             "branch": runtime.branch,
             "program": program.json(),
             "subtask": subtask.json(),

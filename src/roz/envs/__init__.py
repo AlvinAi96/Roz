@@ -1,5 +1,5 @@
 from roz.envs.base import Backend
-from roz.envs.registry import BACKENDS, LIBERO_TASKS, PROFILES, catalog
+from roz.envs.registry import BACKENDS, PROFILES, catalog, libero_profile
 
 __all__ = ["BACKENDS", "catalog", "create_backend"]
 
@@ -9,7 +9,7 @@ def create_backend(name, seed, horizon) -> Backend:
         from roz.envs.tabletop import Tabletop
 
         return Tabletop(seed, horizon)
-    if name in LIBERO_TASKS:
+    if libero_profile(name) is not None:
         from roz.envs.libero_pro import LiberoManipulation
         from roz.envs.threaded import ThreadedBackend
 

@@ -1,18 +1,9 @@
 // 同一个媒体时钟驱动阶段、程序和证据定位。图片保留原始取证时的步数。
 const timelineView = (() => {
   const video = $("run-video");
-  let model, media, selected, rendered, state, lastStep;
+  let model, media, selected, rendered, state, lastStep, submissions;
   let follow = true;
   const verdicts = { PASS: "通过", FAIL: "未通过", UNKNOWN: "证据不足", NOT_CHECKED: "未检查" };
-  const titles = {
-    identify: "辨认目标", approach: "接近目标", open: "打开夹爪", descend: "下降对齐",
-    standoff: "降至悬停位", grip: "夹取", lift: "试提与复核", transfer: "转移",
-    release: "释放并撤离", rim_align: "对齐碗沿", test_lift: "试提",
-    hold_check: "复核夹持", lower: "降至盘面", verify: "最终复核",
-    approach_staging: "接近抽屉", approach_staging_adjusted: "调整接近方式",
-    align_open: "对齐拉手", engage_middle: "夹合中层拉手", pull_test: "短距离试拉",
-    extend_middle: "拉开中层抽屉", release_verify: "释放与复核",
-  };
   const reasons = {
     "FK end-effector tolerance": "夹爪末端到位检查",
     "start configuration is in collision": "运动规划器判断起始姿态存在碰撞",
@@ -26,7 +17,7 @@ const timelineView = (() => {
   const label = (value) => verdicts[value] || value || "待记录";
   const time = (seconds) => Number.isFinite(seconds) ? seconds.toFixed(2) + " 秒" : "—";
   const stepTime = (step) => (step / media.fps).toFixed(2);
-  const title = (stage) => titles[stage.id] || stage.goal || stage.id;
+  const title = (stage) => stage.title || stage.goal?.trim().replace(/\s+/g, " ").slice(0, 80) || stage.id;
   const programNumber = (p) => p.start.segment_no ?? model.programs.indexOf(p) + 1;
   const badge = (status, text = label(status)) => node("span", text, "pill " + (status || ""));
   const camera = (name) => ({ agentview: "主相机", robot0_eye_in_hand: "腕部相机" })[name] || name;
@@ -202,6 +193,8 @@ const timelineView = (() => {
     const info = node("p", [value.target && `目标 ${value.target}`, reason(value.reason)]
       .filter(Boolean).join(" · "), "muted");
     if (info.textContent) d.append(info);
+    const rejected = submissions.get(event.id);
+    if (event.kind === "segment_rejected" && rejected) d.append(conditionRows(rejected.preconditions));
     if (media && event.branch === "main")
       d.append(button("定位视频", () => {
         follow = true;
@@ -242,9 +235,36 @@ const timelineView = (() => {
     return box;
   }
 
+  function conditionRows(gate) {
+    const box = node("div", undefined, "record-list");
+    box.append(node("strong", "程序前置条件"));
+    if (gate?.state === "undeclared") box.append(node("p", "未声明", "muted"));
+    else if (gate?.state !== "recorded") box.append(node("p", "无完整的检查记录", "muted"));
+    for (const item of gate?.checks || []) {
+      const { predicate, result } = item;
+      const row = node("p");
+      const error = result.evidence?.error_m;
+      const tolerance = result.evidence?.tolerance_m ?? predicate.tolerance;
+      row.append(badge(result.status), " ", reason(result.reason) || predicate.kind,
+        Number.isFinite(error) ? ` · 实测误差 ${(error * 1000).toFixed(1)} mm` : "",
+        Number.isFinite(tolerance) && predicate.kind === "eef_at" ? ` · 上限 ${(tolerance * 1000).toFixed(1)} mm` : "");
+      const event = model.indexed.get(item.observation_event) || model.indexed.get(item.check_event);
+      const more = disclosure(`要求与实测 · 检查 #${item.check_event}`);
+      more.append(node("pre", JSON.stringify({ 要求: predicate, 实测: result.evidence }, null, 2)));
+      if (event) {
+        const frame = picture(event);
+        if (frame) more.append(frame);
+        if (media && event.branch === "main") more.append(button("定位取证动作步", () => seek(event.env_step), "quiet"));
+      }
+      box.append(row, more);
+    }
+    return box;
+  }
+
   function programCard(program) {
     const { start, finish } = program;
     const card = node("div", undefined, "program-card");
+    card.append(conditionRows(submissions.get(start.id)?.preconditions));
     const stepRange = finish ? `动作步 ${start.env_step} → ${finish.env_step}` : `起始动作步 ${start.env_step}`;
     const clip = media && finish && start.branch === "main" && finish.env_step > start.env_step
       ? ` · 视频 ${stepTime(start.env_step + 1)}–${stepTime(finish.env_step)} 秒` : "";
@@ -293,7 +313,7 @@ const timelineView = (() => {
       e.id <= (finish?.id ?? Infinity));
     const beforeProgram = model.evidence.filter((e) => e.branch === start.branch &&
       e.id > previous && e.id < start.id);
-    for (const [heading, list] of [["程序执行中的辅助记录", inProgram], ["程序启动前的观测与检查", beforeProgram]]) {
+    for (const [heading, list] of [["程序执行中的辅助记录", inProgram], ["前序观测与检查", beforeProgram]]) {
       if (!list.length) continue;
       const d = disclosure(`${heading}（${list.length}）`);
       d.addEventListener("toggle", () => {
@@ -333,9 +353,10 @@ const timelineView = (() => {
     draw("");
   }
 
-  function update(events, current, replay) {
+  function update(events, current, replay, execution) {
     state = current;
     model = buildTimeline(events, state);
+    submissions = new Map((execution?.submissions || []).map((item) => [item.start_event ?? item.rejection_event, item]));
     media = replay?.timing;
     $("video-area").hidden = !replay?.video;
     $("observation-area").hidden = Boolean(replay?.video);

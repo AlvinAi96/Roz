@@ -22,8 +22,7 @@ Robosuite 1.4.0 的包元数据未声明其导入使用的 termcolor，Roz 的 r
 
 ## LIBERO-PRO 可选依赖
 
-带任务资产的源码体积较大，单独安装到自己管理的目录；不需要 PyTorch或下载
-演示数据。支持 `roz backends` 列出的 12 项 LIBERO 任务配置；有资产不代表均已完成任务验收。
+带任务资产的源码体积较大，单独安装到自己管理的目录。启动仿真不需要 PyTorch 或演示数据。`roz backends` 列出常用别名，也可在 `backend` 中按上游任务表选用 `libero-task:<套件>:<任务编号>:<osc或joint>`，如 `libero-task:libero_10:0:joint`。`seed` 选择发布初态中的索引，范围是 0 到 49。已有场景资产的验收状态见[开发进度](../MILESTONES.md)。
 
 ```sh
 git clone https://github.com/uynitsuj/LIBERO-PRO.git ../Roz-LIBERO-PRO

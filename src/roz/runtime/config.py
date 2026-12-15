@@ -7,6 +7,7 @@ from pathlib import Path
 
 from roz.contracts import Limits
 from roz.envs import BACKENDS
+from roz.envs.registry import libero_profile
 
 
 def mapping(value, keys, where):
@@ -85,7 +86,7 @@ def task_options(path, run=None):
         "任务",
     )
     backend = raw.get("backend")
-    if backend not in BACKENDS:
+    if backend not in BACKENDS and libero_profile(backend) is None:
         raise ValueError("backend 必须是 roz backends 中登记的环境")
     seed = raw.get("seed", 0)
     if type(seed) is not int or seed < 0 or (backend.startswith("libero-") and seed >= 50):

@@ -23,18 +23,29 @@ def relation(cloud, opening):
     return "uncertain"
 
 
-def check_place(session, first_id, after_id, basket_id):
-    """先看松爪后是否稳定，再和末帧同一场景的篮口比较。"""
+def check_place(session, first_id, after_id, basket_id=None, *, reference_id=None,
+                relation_kind="inside", target_id=None):
+    """用两次松爪后观测核对稳定性及目的地关系。旧篮口接口继续可用。"""
     import numpy as np
+
+    from roz.tools.placement_geometry import placement_region, placement_relation, public_region
+    from roz.tools.target_identity import verified_samples
 
     observations = []
     result = dict(status="UNKNOWN", outcome="uncertain", reason="未能确认松爪后目标的位置")
     try:
-        for cid in (first_id, after_id, basket_id):
-            observations.append(sample(session, cid))
+        if (reference_id is None) == (basket_id is None):
+            raise ValueError("须提供一个目的地候选，请使用 reference_id 或旧版 basket_id")
+        destination = basket_id if reference_id is None else reference_id
+        if target_id is not None:
+            verified_samples(session, target_id, {first_id: "after_release", after_id: "after_release"})
+        for cid in (first_id, after_id, destination):
+            observations.append(sample(session, cid, require_unique=target_id is None or cid == destination))
         a, b, container = observations
         if b["revision"] != session.scene_revision or b["revision"] != container["revision"]:
             raise ValueError("目标或容器观测已过期")
+        if target_id is not None:
+            result.update(task_target_identity="PASS", target_id=target_id)
         if (
             a["camera"] != b["camera"]
             or a["target"] != b["target"]
@@ -49,21 +60,28 @@ def check_place(session, first_id, after_id, basket_id):
         def points(cid):
             return read_points(session, session.measurements.candidates[cid])
 
-        opening = fit_opening(points(basket_id))
-        result["opening"] = opening
-        locations = [relation(points(cid), opening) for cid in (first_id, after_id)]
-        if locations == ["inside", "inside"]:
+        if basket_id is not None:
+            opening = fit_opening(points(basket_id))
+            result["opening"] = opening
+            locations = [relation(points(cid), opening) for cid in (first_id, after_id)]
+        else:
+            region = placement_region(points(reference_id), relation_kind)
+            result["region"] = public_region(region)
+            locations = [placement_relation(points(cid), region) for cid in (first_id, after_id)]
+        result["relations"] = locations
+        if locations == [relation_kind, relation_kind]:
             result.update(
                 status="PASS",
-                outcome="inside",
-                reason="松爪后两次观测均在开口内、口沿下方且可见表面稳定",
+                outcome=relation_kind,
+                reason="松爪后两次观测均符合声明的目的地关系，可见表面稳定",
             )
-        elif locations == ["outside", "outside"]:
-            result.update(status="FAIL", outcome="outside", reason="松爪后两次观测均在口沿外侧")
+        elif locations[0] == locations[1] and locations[0] in {"outside", "above"}:
+            result.update(status="FAIL", outcome=locations[0], reason="松爪后物体表面未达到目的地关系")
     except ValueError as exc:
         result["reason"] = str(exc)
     except (OSError, KeyError, TypeError, IndexError):
         result["reason"] = "无法复核完整观测证据"
     result["observations"] = observations
-    result["requested"] = dict(first_id=first_id, after_id=after_id, basket_id=basket_id)
+    result["requested"] = dict(first_id=first_id, after_id=after_id, basket_id=basket_id,
+                               reference_id=reference_id, relation=relation_kind, target_id=target_id)
     return record(session, "place_check", result)

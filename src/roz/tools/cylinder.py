@@ -89,10 +89,10 @@ def top_grasps(fit, gripper):
     return poses
 
 
-def grasp_candidates(session, candidate_id):
+def grasp_candidates(session, candidate_id, geometry="auto"):
     """验证点云来源和时效。生成候选不会检查可达性或推进环境。"""
 
-    if not isinstance(candidate_id, str):
+    if not isinstance(candidate_id, str) or geometry not in {"auto", "cylinder", "surface"}:
         raise ValueError("需要测量返回的候选编号")
     result = dict(status="UNKNOWN", candidate_id=candidate_id, candidates=[])
     try:
@@ -100,11 +100,25 @@ def grasp_candidates(session, candidate_id):
         result["obs_id"] = item["obs_id"]
         from roz.tools.measurement import read_points
 
-        fit = fit_rim(read_points(session, item))
+        from roz.tools.surface_grasp import surface_grasps
+
+        points = read_points(session, item)
+        gripper = getattr(session.backend, "grasp_prior", None)
+        try:
+            if geometry == "surface":
+                fit, poses = surface_grasps(points, gripper)
+            else:
+                fit = {**fit_rim(points), "geometry": "cylinder"}
+                poses = top_grasps(fit, gripper)
+        except ValueError:
+            if geometry != "auto":
+                raise
+            fit, poses = surface_grasps(points, gripper)
         result["fit"] = fit
-        poses = top_grasps(fit, getattr(session.backend, "grasp_prior", None))
         for pose in poses:
             pose["grasp_pose"]["candidate_id"] = candidate_id
+            if fit["geometry"] == "surface":
+                pose["grasp_pose"]["geometry"] = "surface"
         result.update(
             status="PASS", reason="已生成几何候选，仍需检查可达性和碰撞", candidates=poses
         )
@@ -112,5 +126,6 @@ def grasp_candidates(session, candidate_id):
         result["reason"] = str(exc)
     except OSError:
         result["reason"] = "无法读取候选点云，请重新观测"
-    event = session.event("cylinder_grasps", proposal=result)
+    kind = "surface_grasps" if result.get("fit", {}).get("geometry") == "surface" else "cylinder_grasps"
+    event = session.event(kind, proposal=result)
     return {**result, "evidence_event": event["id"]}

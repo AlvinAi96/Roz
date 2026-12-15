@@ -2,6 +2,28 @@
 
 
 def held_profile(runtime, hardware, candidate_id):
+    """优先复用可靠的圆柱拟合。其余形状用已核对的实测点云建立包络。"""
+    try:
+        return _cylinder_profile(runtime, hardware, candidate_id)
+    except ValueError as cylinder_error:
+        from roz.tools.surface_payload import surface_payload_profile
+
+        try:
+            return surface_payload_profile(runtime, hardware, candidate_id)
+        except ValueError as surface_error:
+            raise ValueError(f"{surface_error}；圆柱模型也不适用（{cylinder_error}）") from surface_error
+
+
+def attach_payload(model, profile, opening):
+    """规划和执行刷新共用同一模型选择。旧版封存的圆柱描述继续有效。"""
+    if profile.get("geometry") == "surface_envelope":
+        from roz.tools.surface_payload import HeldSurface
+
+        return HeldSurface(model, profile, opening)
+    return HeldCylinder(model, profile, opening)
+
+
+def _cylinder_profile(runtime, hardware, candidate_id):
     """检查闭合后的目标是否在指间。测得的开度和表面必须同时支持圆柱假设。"""
     import numpy as np
 
@@ -29,6 +51,7 @@ def held_profile(runtime, hardware, candidate_id):
     if top > 0.01 or bottom < 0.025:
         raise ValueError("可见高度不足，无法验证指间目标")
     profile = dict(
+        geometry="cylinder",
         candidate_id=candidate_id,
         opening_m=opening,
         top_m=float(top),
