@@ -8,17 +8,23 @@ from tempfile import TemporaryDirectory
 
 from roz.envs import create_backend
 from roz.eval.evidence import verify_results
-from roz.records.store import read_events
+from roz.memory.library import file_hash
+from roz.records.store import atomic_json, digest, read_events
+
+FPS = 20
 
 
 def render_case(plan_path, plan, row, output, ffmpeg):
-    """重放默认模式的单分支记录。每两步渲染一次，画面不含模型等待时间。"""
+    """输出初始帧和每个已确认动作后的双视角帧，画面省去模型等待。"""
     import numpy as np
 
     case = row["case"]
     run = plan_path.parent / "cases" / case["id"] / "run"
     events, torn = read_events(run / "events.jsonl")
-    if torn or any(event["kind"] in ("restored", "action_error") for event in events):
+    if torn or any(
+        event["kind"] in ("restored", "action_error") or event["branch"] != "main"
+        for event in events
+    ):
         raise ValueError(f"{case['id']} 的记录不能逐动作重放")
     actions = [event for event in events if event["kind"] == "action"]
     total = row["report"]["actions_confirmed"]
@@ -39,7 +45,7 @@ def render_case(plan_path, plan, row, output, ffmpeg):
                 "-video_size",
                 "1024x512",
                 "-framerate",
-                "10",
+                str(FPS),
                 "-i",
                 "pipe:0",
                 "-an",
@@ -71,14 +77,13 @@ def render_case(plan_path, plan, row, output, ffmpeg):
                     for _ in range(event["actual_steps"]):
                         observation = backend.step(event["action"])
                         steps += 1
-                        if steps % 2 == 0 or steps == total:
-                            frame()
+                        frame()
                     for key in ("joints", "eef", "gripper_qpos"):
                         delta = np.abs(np.subtract(observation[key], event["observation"][key]))
                         max_error = max(max_error, float(delta.max()))
                         if not np.isfinite(delta).all() or delta.max() > 1e-5:
                             raise ValueError(f"{case['id']} 第 {steps} 步的 {key} 与封存不符")
-                    if observation["steps"] != event["env_step"]:
+                    if steps != event["env_step"] or observation["steps"] != steps:
                         raise ValueError(f"{case['id']} 的场景步数与封存不符")
             finally:
                 encoder.stdin.close()
@@ -87,7 +92,17 @@ def render_case(plan_path, plan, row, output, ffmpeg):
         native = backend.check({"kind": "task_success"}).status
         if native != row["task_status"]:
             raise ValueError(f"{case['id']} 的重放终局与封存不符")
-        return {"case": case["id"], "steps": steps, "native": native, "max_state_error": max_error}
+        return {
+            "schema": 1,
+            "case": case["id"],
+            "plan_id": plan["plan_id"],
+            "result_hash": digest(row),
+            "sha256": file_hash(output),
+            "fps": FPS,
+            "steps": steps,
+            "native": native,
+            "max_state_error": max_error,
+        }
     finally:
         backend.close()
 
@@ -110,4 +125,5 @@ if __name__ == "__main__":
             video = Path(temp) / (row["case"]["id"] + ".mp4")
             result = render_case(args.plan.resolve(), plan, row, video, args.ffmpeg)
             video.replace(args.out / video.name)
+            atomic_json(args.out / video.with_suffix(".json").name, result)
             print(json.dumps(result, ensure_ascii=False), flush=True)

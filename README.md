@@ -6,7 +6,7 @@
 
 ## 先看效果
 
-下载后打开 [三例演示](artifacts/demos/index.html)，播放蓝罐、抽屉和碗的双视角 MP4。查看带原始程序、观测和动作账的前端，见[验收回放用法](artifacts/README.md#查看后台过程)。
+下载后打开 [三例演示](artifacts/demos/index.html)，播放蓝罐、抽屉和碗的双视角 MP4。[验收回放用法](artifacts/README.md#查看后台过程)可在同一张页面按视频进度定位任务阶段、实际程序、观测和检查结果。
 
 ## 第一次运行
 

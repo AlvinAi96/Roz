@@ -1,0 +1,1 @@
+{"schema": 1, "case": "bowl-12", "plan_id": "f6f9dfff7e99773b747cf5ff7486bd38e4e48303ee0f661f0224b6abf0c6e3d1", "result_hash": "b7ef1202530f217e0a956ef163c1d7a3a6d5400db06589c892ca4dd161861241", "sha256": "b509185b85030ac9e246b90f0031fd8bfe0b85dbef3753ff1cb6fc655cd1cc99", "fps": 20, "steps": 469, "native": "PASS", "max_state_error": 0.0}

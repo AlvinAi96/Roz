@@ -1,0 +1,1 @@
+{"schema": 1, "case": "can-12", "plan_id": "f6f9dfff7e99773b747cf5ff7486bd38e4e48303ee0f661f0224b6abf0c6e3d1", "result_hash": "aa81eeafa089f0fc38d26c88aeabafc4beea163ad01d73c4309585c79557e27e", "sha256": "691a523c7771f0366b6978441fc07a465ebbc5ecdb577790d397457bea6b90a4", "fps": 20, "steps": 822, "native": "FAIL", "max_state_error": 0.0}

@@ -10,6 +10,7 @@ from urllib.request import Request, urlopen
 
 from roz.envs.tabletop import Tabletop
 from roz.eval.evidence import artifact_index
+from roz.memory.library import file_hash
 from roz.records.store import atomic_json, digest
 from roz.runtime.access import AccessPolicy
 from roz.runtime.session import Runtime
@@ -50,7 +51,24 @@ class ViewerTests(unittest.TestCase):
                         "artifacts": artifact_index(directory),
                     },
                 )
-            (batch / "first.mp4").write_bytes(b"0123456789")
+            video = batch / "first.mp4"
+            video.write_bytes(b"0123456789")
+            result = json.loads((batch / "cases/first/result.json").read_text())
+            atomic_json(
+                video.with_suffix(".json"),
+                {
+                    "schema": 1,
+                    "case": "first",
+                    "plan_id": plan_id,
+                    "result_hash": digest(result),
+                    "native": "FAIL",
+                    "sha256": file_hash(video),
+                    "fps": 20,
+                    "steps": 0,
+                },
+            )
+            (batch / "second.mp4").write_bytes(b"wrong-bytes")
+            video.with_name("second.json").write_bytes(video.with_suffix(".json").read_bytes())
             server = subprocess.Popen(
                 [
                     sys.executable,
@@ -76,6 +94,11 @@ class ViewerTests(unittest.TestCase):
                         return response.read()
 
                 self.assertIn(b"/videos/first.mp4", fetch("/"))
+                self.assertEqual(
+                    json.loads(fetch("/cases/first/api/replay"))["timing"],
+                    {"fps": 20, "steps": 0},
+                )
+                self.assertIsNone(json.loads(fetch("/cases/second/api/replay"))["timing"])
                 for case in cases[:2]:
                     key = case["id"]
                     self.assertIn(b"/assets/roz/", fetch(f"/cases/{key}/debug"))
@@ -88,7 +111,7 @@ class ViewerTests(unittest.TestCase):
                     "/cases/pending/",
                     "/cases/first/artifacts/host.json",
                     "/cases/first/artifacts/%2e%2e/result.json",
-                    "/videos/second.mp4",
+                    "/videos/pending.mp4",
                 ):
                     with self.assertRaises(HTTPError) as failure:
                         fetch(path)

@@ -44,6 +44,16 @@ def serve(root, port, *, plan=None, demos=None):
                     if slash:
                         selected = batch.runs.get(key)
                         path = "/" + subpath
+                        if selected is not None and path == "/api/replay":
+                            return self.send_body(
+                                200, dumps(batch.replays[key]).encode(), "application/json"
+                            )
+                        if selected is not None and path == "/debug":
+                            self.send_response(302)
+                            self.send_header("Location", f"/cases/{key}/")
+                            self.send_header("Content-Length", "0")
+                            self.end_headers()
+                            return
             if path in FILES and path.startswith("/assets/"):
                 body, content_type = page(path)
                 return self.send_body(200, body, content_type)

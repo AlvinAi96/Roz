@@ -3,7 +3,6 @@ let events = [],
   frames = [],
   frameIndex = 0,
   playing = null,
-  debug = false,
   lastSignature = "",
   currentRevision = null,
   currentBranch = "",
@@ -15,18 +14,14 @@ const node = (tag, text, cls) => {
   if (cls) el.className = cls;
   return el;
 };
-function setDebug(value) {
-  debug = value;
-  $("debug-panel").classList.toggle("visible", value);
-  $("perception-panel").classList.toggle("visible", value);
-  $("debug").setAttribute("aria-pressed", value);
-  $("demo").setAttribute("aria-pressed", !value);
-  renderPlayback();
-}
-$("demo").onclick = () => setDebug(false);
-$("debug").onclick = () => setDebug(true);
-if (location.pathname.endsWith("/debug")) setDebug(true);
-$("batch-link").hidden = !location.pathname.startsWith("/cases/");
+const isBatchCase = location.pathname.startsWith("/cases/");
+$("batch-link").hidden = !isBatchCase;
+const replayInfo = isBatchCase
+  ? fetch("api/replay").then((r) => r.ok ? r.json() : null).catch(() => null)
+  : Promise.resolve(null);
+$("advanced").ontoggle = () => {
+  if ($("advanced").open) renderAdvanced();
+};
 function showFrame() {
   const f = frames[frameIndex];
   $("frame").hidden = !f;
@@ -34,16 +29,16 @@ function showFrame() {
   if (f) {
     $("frame").src = "artifacts/" + f.frame;
     $("caption").textContent =
-      `${debug ? "所有分支" : "当前分支路径"} · 观测 ${frameIndex + 1} / ${frames.length} · #${f.id} · ${f.branch}`;
+      `最终执行路径 · 原始观测 ${frameIndex + 1} / ${frames.length} · #${f.id} · ${f.branch}`;
     $("scrubber").value = frameIndex;
   } else {
     $("frame").removeAttribute("src");
-    $("caption").textContent = "该回放范围暂无图像，可在调试视图查看事件。";
+    $("caption").textContent = "还没有保存该路径的相机观测。";
   }
 }
 function renderPlayback() {
   const previousId = frames[frameIndex]?.id;
-  frames = replayFrames(events, currentBranch, debug);
+  frames = replayFrames(events, currentBranch, false);
   frameIndex = Math.max(0, frames.findIndex((frame) => frame.id === previousId));
   $("scrubber").max = Math.max(0, frames.length - 1);
   $("scrubber").disabled = !frames.length;
@@ -51,7 +46,7 @@ function renderPlayback() {
   if (!frames.length && playing) {
     clearInterval(playing);
     playing = null;
-    $("play").textContent = "播放";
+    $("play").textContent = "播放观测";
   }
   showFrame();
 }
@@ -63,7 +58,7 @@ $("play").onclick = () => {
   if (playing) {
     clearInterval(playing);
     playing = null;
-    $("play").textContent = "播放";
+    $("play").textContent = "播放观测";
     return;
   }
   if (!frames.length) return;
@@ -129,22 +124,29 @@ async function update() {
       fetch("api/terminal"),
     ]);
     if (responses.some((r) => !r.ok)) throw Error("运行记录读取失败");
-    const [s, ev, costs, terminal] = await Promise.all(
-      responses.map((r) => r.json()),
-    );
+    const [s, ev, costs, terminal, replay] = await Promise.all([
+      ...responses.map((r) => r.json()), replayInfo,
+    ]);
     finished = terminal.available || Boolean(s.host_supervision?.termination_confirmed);
     $("error").textContent = "";
-    $("identity").textContent =
-      `${s.run_id} · ${s.backend} · ${s.branch} · P=${s.information_access?.privileged ?? "legacy"} / T=${s.information_access?.task_prior ?? "legacy"} · ${s.information_access?.sensors ?? "legacy"}${s.host_supervision ? " · 宿主 " + s.host_supervision.status : ""}`;
-    $("instruction").textContent = s.instruction;
-    $("terminal").textContent = terminal.available
-      ? "封存后的原生判定 " + terminal.status
-      : "终局评分在宿主结束后显示。";
-    $("terminal").className = terminal.available ? terminal.status : "muted";
-    $("phase").textContent = s.phase === "evaluation" ? "评测模式" : "开发探索";
-    $("result").hidden = terminal.available;
-    $("result").textContent = "任务检查 " + s.task.status;
-    $("result").className = "pill " + s.task.status;
+    const source = replay?.source_group?.split("/");
+    const suite = source?.[0] || s.backend;
+    const benchmark = source?.[1];
+    $("identity").textContent = [suite, benchmark, replay?.case || s.run_id,
+      Number.isInteger(replay?.seed) ? `官方初态 ${replay.seed}（seed）` : null,
+      s.model_versions?.["codex-cli"] || (s.agent === "external_coding_agent" ? "Coding Agent" : null),
+    ].filter(Boolean).join(" · ");
+    $("task-title").textContent = replay?.label || s.instruction || "任务回放";
+    $("instruction").textContent = replay?.label ? s.instruction : "";
+    $("task-source").hidden = !source;
+    $("task-key").textContent = source ? source.slice(2).join("/").split(":seed=")[0] : "";
+    const judge = terminal.available ? terminal.status : null;
+    $("terminal-label").textContent = suite.toLowerCase().startsWith("libero")
+      ? "LIBERO 原生终局" : "宿主终局判定";
+    $("terminal").textContent = judge === "PASS" ? "任务通过" : judge === "FAIL" ? "任务未通过"
+      : judge || "等待宿主评分";
+    $("terminal").className = judge || "";
+    $("terminal-note").textContent = judge ? `${judge} · 由宿主封存后读取` : "评分在运行结束后显示";
     const vla = costs.vla;
     $("vla-cost").textContent = vla?.requests
       ? "本地 VLA 请求 " +
@@ -175,49 +177,24 @@ async function update() {
     currentBranch = s.branch;
     const b = s.budget;
     $("actions").textContent = `${b.actions_used} / ${s.limits.actions}`;
-    $("programs").textContent = `${b.programs_used} / ${s.limits.programs}`;
-    $("time").textContent = Math.round(s.limits.seconds - b.seconds_remaining);
-    $("branch").textContent = s.branch;
-    $("wrap").textContent = b.wrap_up
-      ? "剩余时间不足四分之一，请准备收尾。"
-      : "";
-    $("plan").replaceChildren();
-    for (const p of s.plan) {
-      const li = node("li", p.goal);
-      li.append(node("span", p.status, "stage-status " + p.status));
-      $("plan").append(li);
+    if (Number.isInteger(b.actions_confirmed)) {
+      $("actions-caption").textContent = `确认执行 ${b.actions_confirmed} 步 · 已扣除 / 上限`;
     }
+    $("programs").textContent = `${b.programs_used} / ${s.limits.programs}`;
+    const elapsed = replay?.wall_s ?? s.host_supervision?.wall_s
+      ?? (s.limits.seconds - b.seconds_remaining);
+    $("time").textContent = Number.isFinite(elapsed) ? `${elapsed.toFixed(1)} 秒` : "—";
+    $("time-caption").textContent = replay ? "整例评测用时，含推理与等待" : "已消耗的运行时间";
+    $("branch").textContent = s.branch;
     $("memory").textContent = JSON.stringify(s.memory, null, 2);
     const signature =
       s.run_id + ":" + s.created + ":" + ev.length + ":" + s.branch;
     if (signature === lastSignature) return finished;
     lastSignature = signature;
     events = ev;
-    evidencePanel.render(events);
-    renderPlayback();
-    const ob = ev.filter((e) => e.kind === "observation").at(-1);
-    $("measurement").textContent = ob?.observation?.measurement || "";
-    const stats = {};
-    for (const e of ev) {
-      if (e.kind === "tool_started") {
-        stats[e.tool] ??= { count: 0, duration: 0 };
-        stats[e.tool].count++;
-      }
-      if (e.kind === "tool_finished" || e.kind === "tool_failed") {
-        stats[e.tool] ??= { count: 0, duration: 0 };
-        stats[e.tool].duration += e.duration_s || 0;
-      }
-    }
-    $("tools").replaceChildren();
-    for (const [name, st] of Object.entries(stats)) {
-      const tr = node("tr");
-      tr.append(
-        node("td", name),
-        node("td", st.count),
-        node("td", st.duration.toFixed(3) + " s"),
-      );
-      $("tools").append(tr);
-    }
+    if (!replay?.video) renderPlayback();
+    timelineView.update(events, s, replay);
+    toolTable(events);
     $("checkpoints").replaceChildren();
     for (const e of ev.filter((e) =>
       ["checkpoint", "restored", "restore_failed"].includes(e.kind),
@@ -245,38 +222,19 @@ async function update() {
       d.append(a);
       $("model-calls").append(d);
     }
-    $("program-artifacts").replaceChildren();
-    for (const e of ev.filter((e) => e.kind === "segment_finished")) {
-      const d = node("details");
-      d.append(
-        node(
-          "summary",
-          `${e.segment} · 程序 ${e.program.status} · 子任务 ${e.subtask.status} · ${e.branch}`,
-        ),
-      );
-      for (const [label, name] of [
-        ["源码", "program.py"],
-        ["提交条件", "request.json"],
-        ["结果", "result.json"],
-        ["输出", "stdout.txt"],
-        ["错误", "stderr.txt"],
-      ]) {
-        const a = node("a", label);
-        a.href = "artifacts/" + e.artifacts + "/" + name;
-        a.target = "_blank";
-        a.rel = "noopener";
-        d.append(a, document.createTextNode(" · "));
-      }
-      $("program-artifacts").append(d);
-    }
-    renderEvents();
-    renderSensing();
-    renderExperience();
+    if ($("advanced").open) renderAdvanced();
   } catch (error) {
     $("error").textContent = error.message;
     finished = false;
   }
   return finished;
+}
+
+function renderAdvanced() {
+  evidencePanel.render(events);
+  renderEvents();
+  renderSensing();
+  renderExperience();
 }
 
 let sensingEntries = [],
@@ -358,8 +316,9 @@ async function showSensing() {
       )
       .at(-1)?.measurement;
   sensingSelection = cap.capture_id;
+  const cameraName = cap.camera === "agentview" ? "主相机" : cap.camera === "robot0_eye_in_hand" ? "腕部相机" : cap.camera;
   $("sensing-status").textContent =
-    `${cap.camera} · 场景版本 ${cap.scene_revision} · ${m?.status || "NOT_CHECKED"} · ${cap.scene_revision !== currentRevision || cap.branch !== currentBranch ? "历史观测，当前已失效" : m?.reason || "尚未测量"}`;
+    `${cameraName} · 场景版本 ${cap.scene_revision} · ${m?.status || "NOT_CHECKED"} · ${cap.scene_revision !== currentRevision || cap.branch !== currentBranch ? "历史观测，当前已失效" : m?.reason || "尚未测量"}`;
   for (const [id, path] of [
     ["rgb-evidence", cap.artifacts.rgb],
     ["depth-evidence", cap.artifacts.depth_preview],
@@ -371,6 +330,9 @@ async function showSensing() {
     if (path) img.src = "artifacts/" + path;
     else img.removeAttribute("src");
   }
+  $("sensing-summary").textContent = m
+    ? "这是根据该帧可见区域估算的局部信息。遮挡、空洞或过少的有效深度会影响结果。"
+    : "当前只有当时的图像，未找到针对这帧的测量结果。";
   $("sensing-quality").textContent = JSON.stringify(
     {
       status: m?.status || "NOT_CHECKED",
@@ -434,7 +396,7 @@ function renderSensing() {
   for (const e of sensingEntries) {
     const opt = node(
       "option",
-      `${e.capture.camera} · ${e.capture.capture_id} · ${e.branch}`,
+      `${e.capture.camera === "agentview" ? "主相机" : e.capture.camera === "robot0_eye_in_hand" ? "腕部相机" : e.capture.camera} · 动作步 ${e.env_step} · #${e.id} · ${e.branch}`,
     );
     opt.value = e.capture.capture_id;
     $("capture-select").append(opt);
