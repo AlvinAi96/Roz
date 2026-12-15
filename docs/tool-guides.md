@@ -8,13 +8,13 @@
 
 ## 抓取候选、控制和随动
 
-`grasp_candidates(candidate_id, geometry="auto")` 先尝试可靠的直立圆柱拟合，再按一般表面截面提出候选。通用模型要求足够的可见高度和两侧截面证据。结果给出基座系接近和抓取位姿。`propose_grasps` 接收 `measurement_event` 来读取通用 RGB-D 选区。执行前检查夹爪可达性、碰撞和预算。
+`grasp_candidates(candidate_id, geometry="auto")` 先尝试可靠的直立圆柱拟合，再按一般表面提出候选。输出保留双侧截面、可见顶部轮廓或局部口沿等依据。目标仅见薄顶面时，可用同帧周围的实测支撑面估计接触高度。候选仍要复核可达性、避障与夹持结果。`propose_grasps` 接收 `measurement_event` 来读取通用 RGB-D 选区。
 
 配有 PyRoki 的 `JOINT_POSITION` 会话可调用 `plan_motion`。传入 `frame="base"`、`position` 和 `quaternion_wxyz`，可加 `preview_grasp` 预检下降段。每段控制后重新取证。受限程序内 `execute(plan_id, max_steps=...)` 保持夹爪指令跟踪关节轨迹，`gripper("open")` 或 `gripper("close")` 单独开合。移动持物时传入新近观测的 `held_candidate_id`，可见表面之外的碰撞空间需保留不确定性。
 
 `check_grasp(before_id, after_id, lifted_id=None)` 衡量选中物体的随动以及是否空抓或掉落。输入应为闭爪后、试抬后的候选。`lifted_id` 用于夹持后疑似掉落时指向先前的成功抬升。具体阈值和结果字段见[工具模块](../src/roz/tools/README.md)。
 
-`select_target(candidate_id, instruction_fragment, basis, reference_ids)` 记录任务原句片段和 Agent 的可见依据，返回目标编号。`verify_target(target_id, reference_id, candidate_id, phase)` 依次核对 `before_grasp`、`after_lift`、可重复的 `while_held` 和 `after_release`。外观、位移、开度和同帧其他候选须支持同一实体。持物包络对非圆柱目标需要当前通过的随动核对。目标语义由 Agent 从图像解释，宿主验证引用和本轮观测连续性。
+`select_target(candidate_id, instruction_fragment, basis, reference_ids)` 记录任务原句片段和 Agent 的可见依据，返回目标编号。`verify_target(target_id, reference_id, candidate_id, phase)` 依次核对 `before_grasp`、`after_lift`、可重复的 `while_held` 和 `after_release`。外观、位移、开度和同帧其他候选须支持同一实体。抬起薄物体时重点检查可见表面是否随夹爪上升。松爪时允许物体下落，并核对平面位置、外观和落点旁是否有已存在的同类对象。目标语义由 Agent 从图像解释，宿主验证引用和本轮观测连续性。
 
 ## 放置检查与动作策略
 

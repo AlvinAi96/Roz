@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from roz.tools.placement_geometry import placement_region, placement_relation
-from roz.tools.surface_grasp import surface_grasps
+from roz.tools.surface_grasp import fit_local_support, surface_grasps
 from roz.tools.surface_payload import HeldSurface
 from roz.tools.target_identity import appearance, select_target, verify_target
 
@@ -18,6 +18,7 @@ class TargetIdentityTests(unittest.TestCase):
         data.for_planning = data.candidates.__getitem__
         self.events = itertools.count(1)
         self.runtime = SimpleNamespace(measurements=data, scene_revision=0, branch="main",
+                                   backend=SimpleNamespace(grasp_prior={"maximum_opening_m": .08}),
                                    meta={"instruction": "pick up the blue packet by the mug"},
                                    event=lambda *args, **kw: {"id": next(self.events), **kw})
 
@@ -46,12 +47,27 @@ class TargetIdentityTests(unittest.TestCase):
         self.candidate("correct", 6, [0, 0, .1], [0, 0, .11], blue, group="pair")
         self.candidate("similar", 6, [.012, 0, .103], [0, 0, .11], blue, group="pair")
         self.assertEqual(compare("initial", "correct", "after_lift"), "UNKNOWN")
-        self.candidate("final_view", 7, [0, 0, .1], [0, 0, .11], blue, group="new")
+        self.candidate("final_view", 7, [0, 0, .1], [0, 0, .11], blue, opening=.0048, group="new")
         self.assertEqual(compare("initial", "final_view", "after_lift"), "PASS")
-        self.candidate("released", 13, [0, 0, .085], [0, 0, .13], blue, opening=.08)
-        self.assertEqual(compare("final_view", "released", "after_release"), "PASS")
+        self.candidate("during_transfer", 10, [0, 0, .29], [0, 0, .30], blue, opening=.0048)
+        self.assertEqual(compare("final_view", "during_transfer", "while_held"), "PASS")
+        self.candidate("released", 13, [0, 0, .085], [0, 0, .30], blue, opening=.08)
+        self.assertEqual(compare("during_transfer", "released", "after_release"), "PASS")
         self.runtime.branch = "alternate"
         self.assertEqual(compare("final_view", "released", "after_release"), "UNKNOWN")
+
+    def test_release_does_not_confirm_preexisting_lookalike_at_landing(self):
+        blue = (30, 90, 190)
+        self.candidate("initial", 0, [0, 0, .04], [0, 0, .05], blue)
+        target = select_target(self.runtime, "initial", "blue packet", "blue near the mug")["target_id"]
+        verify_target(self.runtime, target, "initial", "initial", "before_grasp")
+        self.candidate("lifted", 5, [0, 0, .19], [0, 0, .2], blue, group="held")
+        self.candidate("decoy", 5, [0, 0, .04], [0, 0, .2], blue, group="held")
+        self.assertEqual(verify_target(self.runtime, target, "initial", "lifted", "after_lift")["status"], "PASS")
+        self.candidate("landed", 9, [0, 0, .04], [0, 0, .2], blue, opening=.08)
+        check = verify_target(self.runtime, target, "lifted", "landed", "after_release")
+        self.assertEqual(check["status"], "UNKNOWN")
+        self.assertEqual(check["preexisting_at_landing"], ["decoy"])
 
 
 class GeometricGeneralizationTests(unittest.TestCase):
@@ -67,6 +83,35 @@ class GeometricGeneralizationTests(unittest.TestCase):
                                           "approach_offset_m": .1})
         self.assertEqual(fit["geometry"], "surface")
         self.assertTrue(any(.045 < p["required_opening_m"] < .055 for p in poses))
+
+    def test_wide_open_shape_proposes_local_rim_without_closing_across_opening(self):
+        theta = np.linspace(0, 2*np.pi, 300, endpoint=False)
+        xy = np.column_stack((np.cos(theta), np.sin(theta)))
+        strips = [np.column_stack((xy * radius, np.full(len(xy), z)))
+                  for radius, z in itertools.product(np.linspace(.076, .089, 9), [.04, .078])]
+        _, poses = surface_grasps(np.vstack(strips), {"closing_axis": "grip site local X",
+                                                     "maximum_opening_m": .08,
+                                                     "assumed_top_insertion_m": .015,
+                                                     "approach_offset_m": .1})
+        self.assertTrue(all(p["contact_evidence"] == "visible_local_rim" for p in poses))
+        self.assertTrue(all(p["required_opening_m"] < .04 for p in poses))
+
+    def test_thin_object_uses_surrounding_support_within_visible_depth(self):
+        target = np.array(list(itertools.product(np.linspace(-.035, .035, 20),
+                                                np.linspace(-.02, .02, 16), [.018])))
+        nearby = np.array(list(itertools.product(np.linspace(-.07, .07, 32),
+                                                np.linspace(-.05, .05, 33), [0.])))
+        clear = (np.abs(nearby[:, 0]) >= .036) | (np.abs(nearby[:, 1]) >= .021)
+        support = fit_local_support(nearby[clear], target)
+        self.assertAlmostEqual(support, 0.)
+        gripper = {"closing_axis": "grip site local X", "maximum_opening_m": .08,
+                   "assumed_top_insertion_m": .015, "approach_offset_m": .1}
+        with self.assertRaises(ValueError):
+            surface_grasps(target, gripper)
+        fit, poses = surface_grasps(target, gripper, support)
+        self.assertEqual(fit["support_clearance_m"], .018)
+        self.assertEqual({p["contact_evidence"] for p in poses},
+                         {"visible_top_outline", "supported_edge_clearance"})
 
     def test_placement_distinguishes_circle_container_and_flat_support(self):
         theta = np.linspace(0, 2*np.pi, 240, endpoint=False)
@@ -84,6 +129,9 @@ class GeometricGeneralizationTests(unittest.TestCase):
         region = placement_region(surface, "on")
         self.assertEqual(placement_relation(obj, region), "on")
         self.assertEqual(placement_relation(obj + [0, 0, .06], region), "above")
+        # 顶部外伸的物体由其窄底接触支撑面，顶部越出支撑边缘不等于物体掉落。
+        overhang = np.array(list(itertools.product(np.linspace(-.14, .14, 22), [-.10, .10], [.10])))
+        self.assertEqual(placement_relation(np.vstack((obj, overhang)), region), "on")
 
     def test_carried_surface_uses_rigid_pose_and_retains_static_obstacles(self):
         sample = np.array(list(itertools.product(np.linspace(-.02, .02, 15), [-.01, .01], [.02, .04])))

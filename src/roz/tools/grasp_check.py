@@ -3,18 +3,18 @@
 from roz.tools.evidence import record, sample
 
 
-def classify(before, after, lifted=None):
+def classify(before, after, lifted=None, *, tracked_opening=None):
     """要求明显抬升和目标随动。仅当已验证过抬升时，才允许报告掉落。"""
     import numpy as np
 
     if (
         before["revision"] >= after["revision"]
         or before["step"] >= after["step"]
-        or any(before[k] != after[k] for k in ("camera", "target"))
+        or (tracked_opening is None and any(before[k] != after[k] for k in ("camera", "target")))
     ):
         raise ValueError("需要同相机、同目标且按时间先后排列的测量")
     if lifted is not None:
-        if classify(before, lifted)["status"] != "PASS" or lifted["step"] >= after["step"]:
+        if classify(before, lifted, tracked_opening=tracked_opening)["status"] != "PASS" or lifted["step"] >= after["step"]:
             raise ValueError("缺少先前抓取成功的观测证据")
     movement = np.subtract(after["point"], before["point"])
     arm = np.subtract(after["eef"], before["eef"])
@@ -45,7 +45,7 @@ def classify(before, after, lifted=None):
     held = (
         all(0.012 < x["opening"] < 0.075 for x in (before, after))
         and abs(before["opening"] - after["opening"]) <= 0.006
-    )
+    ) if tracked_opening is None else after["opening"] < tracked_opening - 0.005
     nearby = all(np.linalg.norm(np.subtract(x["point"], x["eef"])) <= 0.07 for x in (before, after))
     if arm[2] >= 0.04 and movement[2] >= 0.03 and error <= 0.025 and held and nearby:
         result.update(status="PASS", outcome="lifted", reason="目标可见表面随夹爪抬升且开度稳定")
@@ -62,16 +62,20 @@ def classify(before, after, lifted=None):
 def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
     """可选 lifted_id 指向已抬起的中间帧。遮挡、过期和证据不全一律不能通过。"""
     samples = []
+    maximum = None
     try:
         if target_id is not None:
-            from roz.tools.target_identity import verified_samples
+            from roz.tools.target_identity import maximum_gripper_opening, verified_samples
 
             verified_samples(runtime, target_id, {before_id: "before_grasp", (lifted_id or after_id): "after_lift"})
+            maximum = maximum_gripper_opening(runtime)
+            if maximum is None:
+                raise ValueError("没有声明足够的夹爪开度标定")
         for cid in (before_id, after_id) if lifted_id is None else (before_id, after_id, lifted_id):
             samples.append(sample(runtime, cid, require_unique=target_id is None))
         if samples[1]["revision"] != runtime.scene_revision:
             raise ValueError("末次观测已过期")
-        result = classify(*samples)
+        result = classify(*samples, tracked_opening=maximum)
         if target_id is not None and lifted_id is None:
             result.update(task_target_identity="PASS", target_id=target_id)
     except (ValueError, TypeError, KeyError, IndexError):

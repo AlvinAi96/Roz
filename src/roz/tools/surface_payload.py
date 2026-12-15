@@ -9,14 +9,15 @@ def surface_payload_profile(runtime, hardware, candidate_id):
 
     from roz.tools.gripper import width
     from roz.tools.measurement import read_points
-    from roz.tools.target_identity import current_held_evidence
+    from roz.tools.target_identity import current_held_evidence, maximum_gripper_opening
 
     item = runtime.measurements.for_planning(candidate_id)
     evidence = current_held_evidence(runtime, candidate_id)
     observation = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
     opening = width(observation)
-    if opening is None or not 0.012 < opening < 0.075:
-        raise ValueError("指间开度不足以支持持物")
+    maximum = maximum_gripper_opening(runtime)
+    if opening is None or maximum is None or opening >= maximum - 0.005:
+        raise ValueError("没有观察到夹爪闭合")
     p, rotation, _ = hardware.evaluate(hardware.current_q)
     base = hardware.data.xmat[1].reshape(3, 3)
     points = (read_points(runtime, item) @ base.T + hardware.data.xpos[1] - p) @ rotation

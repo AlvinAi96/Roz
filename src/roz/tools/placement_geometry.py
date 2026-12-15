@@ -2,6 +2,18 @@
 
 def placement_region(points, relation):
     """拟合水平支撑面或大致水平的连续闭合口沿。覆盖有缺口则保留未知。"""
+    try:
+        return _polygon_region(points, relation)
+    except ValueError as polygon_error:
+        if relation != "inside":
+            raise
+        try:
+            return _rectangular_opening(points)
+        except ValueError:
+            raise polygon_error from None
+
+
+def _polygon_region(points, relation):
     import numpy as np
     from scipy.spatial import ConvexHull, QhullError
 
@@ -46,9 +58,38 @@ def placement_region(points, relation):
         horizontal = points[:, :2] @ hull.equations[:, :2].T + hull.equations[:, 2]
         if ((horizontal.max(axis=1) < -0.008) & (points[:, 2] < height - 0.012)).sum() < 12:
             raise ValueError("缺少开口内的低处表面证据")
-    return {"relation": relation, "height_m": height, "center_xy_m": center.tolist(),
+    return {"relation": relation, "model": "visible_polygon",
+            "height_m": height, "center_xy_m": center.tolist(),
             "polygon_xy_m": polygon.tolist(), "edges": hull.equations.tolist(),
             "support_points": surface, "margin_m": 0.006}
+
+
+def _rectangular_opening(points):
+    """四条直边可独立估计开口，无需把圆弧的连续取样条件套到矩形上。"""
+    import numpy as np
+    from scipy.spatial import ConvexHull
+
+    from roz.tools.basket import fit_opening
+
+    opening = fit_opening(points)
+    center = np.asarray(opening["center_base_m"])
+    axes = np.asarray(opening["axes_xy"])
+    half = np.asarray(opening["outer_half_m"])
+    near_top = points[np.abs(points[:, 2] - center[2]) <= .012]
+    relative = (near_top[:, :2] - center[:2]) @ axes / half
+    for axis in (0, 1):
+        for sign in (-1, 1):
+            side = sign * relative[:, axis]
+            along = relative[(side > .90) & (side < 1.07), 1-axis]
+            if min((along < -.32).sum(), (along > .32).sum()) < 3:
+                raise ValueError("实测边缘不能支持四条直线")
+    inner = np.asarray(opening["inner_half_m"])
+    corners = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * inner
+    polygon = corners @ axes.T + center[:2]
+    return {"relation": "inside", "model": "measured_rectangular_rim",
+            "height_m": float(center[2]), "center_xy_m": center[:2].tolist(),
+            "polygon_xy_m": polygon.tolist(), "edges": ConvexHull(polygon).equations.tolist(),
+            "support_points": near_top, "margin_m": .003}
 
 
 def signed_edges(points_xy, region):
@@ -76,10 +117,13 @@ def placement_relation(cloud, region):
         return "inside" if inside and (z < -0.005).mean() >= 0.9 else "uncertain"
     bottom = float(np.quantile(z, 0.08))
     low = cloud[z <= bottom + 0.004, :2]
-    if inside and bottom > 0.025:
+    contact_inside = len(low) >= 12 and (signed_edges(low, region) < -margin).mean() >= 0.95
+    if contact_inside and bottom > 0.025:
         return "above"
+    if len(low) >= 12 and (signed_edges(low, region) > margin).mean() >= 0.9:
+        return "outside"
     nearest = cKDTree(region["support_points"][:, :2]).query(low)[0]
-    if inside and -0.006 <= bottom <= 0.012 and (nearest < 0.025).mean() >= 0.6:
+    if contact_inside and -0.006 <= bottom <= 0.012 and (nearest < 0.025).mean() >= 0.6:
         return "on"
     return "uncertain"
 
@@ -104,12 +148,24 @@ def placement_candidates(runtime, reference_id, candidate_id, relation):
         region = placement_region(read_points(runtime, ref), relation)
         points = read_points(runtime, item)
         xy = points[:, :2]
-        radius = float(np.quantile(np.linalg.norm(xy - np.median(xy, axis=0), axis=1), 0.98))
+        if relation == "on":
+            # 宽口、窄底的物体可以跨出支撑边缘。用底部可见截面估计其接触足迹。
+            base = points[points[:, 2] <= np.quantile(points[:, 2], 0.12) + 0.004, :2]
+            if len(base) >= 24 and np.ptp(base, axis=0).min() >= 0.006:
+                xy = base
+                result["footprint"] = "visible_support_band"
+        footprint = xy - np.mean(np.quantile(xy, [0.02, 0.98], axis=0), axis=0)
+        radius = float(np.quantile(np.linalg.norm(footprint, axis=1), 0.98))
+        result["footprint_radius_m"] = radius
         hull = np.array(region["polygon_xy_m"])
         lo, hi = hull.min(axis=0), hull.max(axis=0)
         x, y = np.meshgrid(np.linspace(lo[0], hi[0], 11), np.linspace(lo[1], hi[1], 11))
         grid = np.column_stack((x.ravel(), y.ravel()))
-        clearance = -signed_edges(grid, region) - region["margin_m"] - radius
+        # 沿每条边的法线估计可见足迹的独立余量，保留细长物体的方向。
+        edges = np.asarray(region["edges"])
+        normals = edges[:, :2].T
+        extent = np.quantile(footprint @ normals, 0.98, axis=0)
+        clearance = -(grid @ normals + edges[:, 2] + extent).max(axis=1) - region["margin_m"]
         if relation == "on":
             from scipy.spatial import cKDTree
 

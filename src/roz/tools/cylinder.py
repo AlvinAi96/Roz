@@ -100,20 +100,28 @@ def grasp_candidates(session, candidate_id, geometry="auto"):
         result["obs_id"] = item["obs_id"]
         from roz.tools.measurement import read_points
 
-        from roz.tools.surface_grasp import surface_grasps
+        from roz.tools.surface_grasp import local_support_height, surface_grasps
 
         points = read_points(session, item)
         gripper = getattr(session.backend, "grasp_prior", None)
-        try:
-            if geometry == "surface":
-                fit, poses = surface_grasps(points, gripper)
-            else:
+        fit = None
+        if geometry != "surface":
+            try:
                 fit = {**fit_rim(points), "geometry": "cylinder"}
                 poses = top_grasps(fit, gripper)
-        except ValueError:
-            if geometry != "auto":
-                raise
-            fit, poses = surface_grasps(points, gripper)
+            except ValueError:
+                if geometry == "cylinder":
+                    raise
+                fit = None
+        if fit is None:
+            try:
+                fit, poses = surface_grasps(points, gripper)
+            except ValueError:
+                frame = session.measurements.current(item["obs_id"])
+                support = local_support_height(frame, item, points)
+                if support is None:
+                    raise
+                fit, poses = surface_grasps(points, gripper, support_height=support)
         result["fit"] = fit
         for pose in poses:
             pose["grasp_pose"]["candidate_id"] = candidate_id

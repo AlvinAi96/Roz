@@ -61,26 +61,42 @@ def select_target(runtime, candidate_id, instruction_fragment, basis, reference_
             "semantic_source": selection["semantic_source"]}
 
 
-def _prediction(phase, before, current):
+def _prediction(phase, before, current, maximum_opening):
     """比较静止、随夹爪运动、松开后的三种假设。"""
     import numpy as np
 
     arm = np.subtract(current["eef"], before["eef"])
     position = np.asarray(before["point"])
     if phase in {"after_lift", "while_held"}:
-        if not 0.012 < current["opening"] < 0.075:
-            raise ValueError("夹爪开度不足以支持持物")
-        if phase == "after_lift" and arm[2] < 0.025:
-            raise ValueError("抬升距离不足，无法与原处物体区分")
+        if maximum_opening is None or current["opening"] >= maximum_opening - 0.005:
+            raise ValueError("没有观察到夹爪闭合")
+        if phase == "after_lift":
+            rise = current["point"][2] - before["point"][2]
+            if arm[2] < 0.025 or rise < 0.02:
+                raise ValueError("夹爪和物体均需有明显抬升，才能与留在原处的物体区分")
         if "rotation" in before and "rotation" in current:
             local = np.subtract(position, before["eef"]) @ np.asarray(before["rotation"])
             return np.asarray(current["eef"]) + np.asarray(current["rotation"]) @ local, 0.032
         return position + arm, 0.032
     if phase == "after_release":
-        if current["opening"] < 0.075:
+        if maximum_opening is None or current["opening"] < maximum_opening - 0.005:
             raise ValueError("尚未观察到松爪")
+        if current["point"][2] - position[2] > 0.025:
+            raise ValueError("松爪后候选显著升高，需复核目标或当前观测")
+        # 自由落下时，垂直位移由释放高度和容器底面决定。用平面轨迹和外观核对身份。
         return position, 0.04
     return position, 0.022
+
+
+def maximum_gripper_opening(runtime):
+    """从会话声明的夹爪硬件参数读取最大开度，避免用目标尺寸决定阈值。"""
+    import math
+
+    hardware = getattr(runtime.backend, "grasp_prior", None) or {}
+    value = hardware.get("maximum_opening_m")
+    if type(value) in (int, float) and math.isfinite(value) and value > 0.005:
+        return float(value)
+    return None
 
 
 def verified_samples(runtime, target_id, phases):
@@ -127,11 +143,16 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
         current = sample(runtime, candidate_id, require_unique=False)
         result["observations"] = [before, current]
         item = measurements.for_planning(candidate_id)
-        if current["step"] < before["step"] or (phase != "before_grasp" and current["step"] == before["step"]):
+        if current["step"] < before["step"] or (
+            current["step"] == before["step"]
+            and (phase in {"after_lift", "after_release"} or
+                 (phase == "while_held" and current["obs_id"] == before["obs_id"]))
+        ):
             raise ValueError("需要当前阶段新取的观测")
         if phase == "while_held" and abs(current["opening"] - before["opening"]) > 0.006:
             raise ValueError("两次持物开度不一致")
-        predicted, tolerance = _prediction(phase, before, current)
+        maximum = maximum_gripper_opening(runtime) if phase != "before_grasp" else None
+        predicted, tolerance = _prediction(phase, before, current, maximum)
         reference = measurements.appearances[reference_id]
         if reference is None:
             raise ValueError("先前观测缺少足够的外观像素")
@@ -140,10 +161,11 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             color = measurements.appearances.get(other["candidate_id"])
             if color is None or other["visible_reference"] is None:
                 return None
-            distance = np.linalg.norm(predicted - other["visible_reference"])
+            displacement = np.subtract(other["visible_reference"], predicted)
+            distance = np.linalg.norm(displacement[:2] if phase == "after_release" else displacement)
             difference = np.abs(reference - color).sum() / 6
             return {"candidate_id": other["candidate_id"], "distance_m": float(distance),
-                    "appearance_distance": float(difference)}
+                    "appearance_distance": float(difference), "height_change_m": float(displacement[2])}
 
         observed = compare(item)
         if observed is None:
@@ -154,15 +176,41 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             if other is not item and group and other.get("measurement_group") == group
         )
         alternatives = [compare(other) for other in peers]
+        preexisting = []
+        anchor_group = measurements.candidates[reference_id].get("measurement_group")
+        if phase == "after_release" and anchor_group:
+            for other in measurements.candidates.values():
+                if (
+                    other["candidate_id"] == reference_id or other.get("measurement_group") != anchor_group
+                    or other["visible_reference"] is None
+                    or np.linalg.norm(np.subtract(current["point"], other["visible_reference"])) > .025
+                ):
+                    continue
+                old_color = measurements.appearances.get(other["candidate_id"])
+                if old_color is None or np.abs(old_color - reference).sum() / 6 <= .38:
+                    preexisting.append(other["candidate_id"])
         result.update(candidate=observed, alternatives=alternatives,
+                      preexisting_at_landing=preexisting,
+                      distance_mode="horizontal" if phase == "after_release" else "spatial",
                       position_tolerance_m=tolerance, appearance_tolerance=0.38)
         if phase in {"after_lift", "while_held"} and np.linalg.norm(
             np.subtract(current["point"], current["eef"])
         ) > 0.11:
             result.update(status="FAIL", reason="候选表面远离闭合夹爪")
+        elif (
+            phase == "before_grasp"
+            and observed["appearance_distance"] <= 0.38 and observed["distance_m"] > tolerance
+            and np.linalg.norm(predicted[:2] - np.asarray(current["point"][:2])) <= tolerance
+        ):
+            result["reason"] = "平面位置相符但可见高度变化，需检查物体是否已停稳或补取共享表面"
         elif observed["distance_m"] > tolerance or observed["appearance_distance"] > 0.38:
             result.update(status="FAIL", reason="候选外观或位置与本轮选定实体不符")
-        elif any(other is None or (other["distance_m"] <= tolerance and other["appearance_distance"] <= 0.38)
+        elif preexisting:
+            result["reason"] = "释放前的同类候选已在落点附近，无法仅凭当前观测排除混淆"
+        elif any(other is None or (
+            other["distance_m"] <= tolerance and other["appearance_distance"] <= 0.38
+            and (phase != "after_release" or other["height_change_m"] <= .025)
+        )
                  for other in alternatives):
             result["reason"] = "同一观测中存在无法排除的其他候选"
         else:

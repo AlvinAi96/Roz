@@ -18,7 +18,8 @@ def contact_region(runtime, hardware, target, *, approach=None):
     fit = result["fit"]
     if fit["geometry"] == "surface":
         top, _, _ = world_target(hardware, {**target, "position": [*target["position"][:2], fit["top_base_m"]]})
-        return dict(candidate_id=cid, top_world=top.tolist(), height=fit["visible_height_m"])
+        height = max(fit["visible_height_m"], fit.get("support_clearance_m") or 0)
+        return dict(candidate_id=cid, top_world=top.tolist(), height=height)
     top, _, _ = world_target(hardware, {**target, "position": fit["center_base_m"]})
     return dict(
         candidate_id=cid,
