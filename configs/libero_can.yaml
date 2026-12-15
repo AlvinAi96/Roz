@@ -1,0 +1,14 @@
+# 启动后会请求在线模型并消耗额度。只检查仿真时改为 manual。
+backend: libero-swap-can
+seed: 0
+agent: codex
+sensors: rgbd
+render:
+  backend: egl
+  gpu: 0
+  egl_vendor: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
+limits:
+  actions: 1000
+  reserve: 50
+  programs: 16
+  seconds: 5400

@@ -1,0 +1,77 @@
+"""比较闭爪后、抬升后和可选的第三次观测。只根据可见表面与夹爪运动估计结果。"""
+
+from roz.tools.evidence import record, sample
+
+
+def classify(before, after, lifted=None):
+    """要求明显抬升和目标随动。仅当已验证过抬升时，才允许报告掉落。"""
+    import numpy as np
+
+    if (
+        before["revision"] >= after["revision"]
+        or before["step"] >= after["step"]
+        or any(before[k] != after[k] for k in ("camera", "target"))
+    ):
+        raise ValueError("需要同相机、同目标且按时间先后排列的测量")
+    if lifted is not None:
+        if classify(before, lifted)["status"] != "PASS" or lifted["step"] >= after["step"]:
+            raise ValueError("缺少先前抓取成功的观测证据")
+    movement = np.subtract(after["point"], before["point"])
+    arm = np.subtract(after["eef"], before["eef"])
+    error = float(np.linalg.norm(movement - arm))
+    result = dict(
+        status="UNKNOWN",
+        outcome="uncertain",
+        reason="未能确认抬升和持续夹持",
+        object_rise_m=float(movement[2]),
+        eef_rise_m=float(arm[2]),
+        relative_error_m=error,
+    )
+    if lifted is not None:
+        separation = np.subtract(after["point"], after["eef"]) - np.subtract(
+            lifted["point"], lifted["eef"]
+        )
+        if (
+            separation[2] < -0.04
+            and after["point"][2] < lifted["point"][2] - 0.03
+            and after["opening"] < 0.012
+        ):
+            result.update(
+                status="FAIL",
+                outcome="dropped",
+                reason="已验证抬升，随后目标相对夹爪下落且指间闭空",
+            )
+            return result
+    held = (
+        all(0.012 < x["opening"] < 0.075 for x in (before, after))
+        and abs(before["opening"] - after["opening"]) <= 0.006
+    )
+    nearby = all(np.linalg.norm(np.subtract(x["point"], x["eef"])) <= 0.07 for x in (before, after))
+    if arm[2] >= 0.04 and movement[2] >= 0.03 and error <= 0.025 and held and nearby:
+        result.update(status="PASS", outcome="lifted", reason="目标可见表面随夹爪抬升且开度稳定")
+    elif (
+        lifted is None
+        and arm[2] >= 0.04
+        and np.linalg.norm(movement) <= 0.012
+        and after["opening"] < 0.012
+    ):
+        result.update(status="FAIL", outcome="empty", reason="夹爪闭空且已抬升，目标留在原处")
+    return result
+
+
+def check_grasp(runtime, before_id, after_id, lifted_id=None):
+    """可选 lifted_id 指向已抬起的中间帧。遮挡、过期和证据不全一律不能通过。"""
+    samples = []
+    try:
+        for cid in (before_id, after_id) if lifted_id is None else (before_id, after_id, lifted_id):
+            samples.append(sample(runtime, cid))
+        if samples[1]["revision"] != runtime.scene_revision:
+            raise ValueError("末次观测已过期")
+        result = classify(*samples)
+    except (ValueError, TypeError, KeyError, IndexError):
+        result = dict(
+            status="UNKNOWN", outcome="uncertain", reason="目标不可见、观测过期或证据不完整"
+        )
+    result["observations"] = samples
+    result["requested"] = dict(before_id=before_id, after_id=after_id, lifted_id=lifted_id)
+    return record(runtime, "grasp_check", result)

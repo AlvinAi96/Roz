@@ -1,0 +1,168 @@
+# 感知、规划和控制
+
+把传感器数据变成测量、候选动作和带证据的检查结果。
+
+## 设计思路
+
+每帧绑定分支和场景版本。机器人运动后，旧点云与轨迹不再用于新动作。默认只检查观测到的障碍和机器人自身，未知空间无法保证无碰撞。
+
+## 阅读顺序
+
+从 [工具表](../runtime/robot_api.py) 查工具名，再进入 Sensing.capture、measure_region 或 SensorMotion.plan。
+
+- [sensing.py](sensing.py) 保存图像、深度和标定，检查观测时效。
+- [perception.py](perception.py) 分割可见区域并反投影点云。
+- [candidate_image.py](candidate_image.py) 按当前候选的像素框裁出原图局部，保留观测来源。
+- [planning.py](planning.py) 数值逆解和关节路径搜索。
+- [control.py](control.py) 在观测模型中跟踪和复查轨迹。
+- [checks.py](checks.py) 将条件交给对应的证据检查函数。
+- [learned.py](learned.py) 校验学习策略并限制控制步数。
+
+## 接口与调用
+
+宿主调用 `session.tool("capture", {"camera": "agentview"})`。支持 RGB-D 的环境返回 capture_id、标定和文件引用。后续测量需使用当前帧，不能把 UNKNOWN 当成抓取成功。
+
+## 依赖方向
+
+传感器和机器人模型来自环境适配器。轨迹和学习策略都经会话扣费，不能直接推进仿真。
+
+## 验证
+
+在仓库根目录激活虚拟环境后运行以下命令。预期旧帧失效。未开启原生环境时会跳过物理仿真用例。
+
+```bash
+python -m unittest discover -s tests -p 'test_region_grasps.py' -v
+```
+
+## 同一帧测量多个目标
+
+[measurement.py](measurement.py) 通过 [sam3.py](sam3.py) 发送 RGB 图和文字。独立的 [sam3_service.py](sam3_service.py) 串行处理图像，请求不包含深度、仿真真值或资产标识。[实测记录](../../../MILESTONES.md)列出了漏检和误检。不要默认取第一项。
+
+宿主保留拍摄时的标定，用光轴深度将每个实例的像素中心反投影到基座坐标系。参考位置是可见点云的逐轴中位数。当前试用门槛为至少 16 个有效点且有效比例达到 50%，还需在真实画面上验证。缺少深度、标定不可靠或深度不足时只返回二维掩码。
+
+```python
+from roz.runtime.client import Client
+
+client = Client()
+obs = client.call("observe")
+result = client.call("measure", obs_id=obs["obs_id"], target="blue cup")
+for item in result["candidates"]:
+    print(item["candidate_id"], item["quality"], item["visible_reference"])
+```
+
+需将 ROZ_SESSION 设为当前宿主地址，任务配置中 sam3_socket 指向分割服务的绝对路径。
+相同 obs_id 可再次测量其他目标。只有状态 PASS 且候选列表为空时才表示没有匹配项。UNKNOWN 表示观测过期或服务不可用。
+`Measurements.for_planning(candidate_id)` 拒绝跨分支、过期和缺少三维数据的候选。
+
+`Client.call("inspect_candidate", candidate_id=...)` 或 `roz inspect-candidate --run 运行目录 --candidate-id 候选编号` 返回 `artifacts.rgb`、原图裁切框和证据编号。在线 Agent 同时收到 PNG。该操作仅使用当前 RGB 像素，兼容 RGB-only。裁图的 PASS 表示文件可用，身份仍需结合任务指令及可见细节确认。推进动作、换分支或原图缓存淘汰后，重新取图测量。
+
+```bash
+python -m unittest discover -s tests -p test_measurement.py -v
+```
+
+测试使用固定掩码和已知标定，不加载模型。
+
+
+启动[分割服务](../../../docs/installation.md)并配置原生渲染后，可以复测独立的标定场景。下面两项测试实际使用 MuJoCo，其中双杯测试会调用本地 SAM 3。
+
+```bash
+ROZ_SAM3_SOCKET="$HOME/.local/run/roz/sam3.sock" python -m unittest discover -s tests -p test_sam3_native.py -v
+```
+
+预期两个蓝杯有各自的掩码，标记中心的两次测量相差不到 3 毫米。没有服务地址时跳过。
+
+## 直立圆罐的抓取候选
+
+[几何拟合](cylinder.py)读取当前分支的原始基座系点云，核对文件摘要。在靠近顶部的 3 毫米截面上拟合圆，剔除局部离群点，检查圆弧覆盖范围和拟合误差。可见高度小于 30 毫米或直径加 6 毫米开口余量超过夹爪上限时拒绝生成候选。
+
+```python
+# 先根据画面、置信度与候选框选定物体，以下假设 selected 是选中的候选。
+proposal = client.call("grasp_candidates", candidate_id=selected["candidate_id"])
+if proposal["status"] == "PASS":
+    for pose in proposal["candidates"]:
+        print(pose["yaw_deg"], pose["approach_pose"], pose["grasp_pose"])
+else:
+    print(proposal["reason"])
+```
+
+生成的四个方向为 0、45、90、135 度。位置单位为米，姿态四元数顺序为 wxyz。抓取中心位于上半段，接近位置在罐顶正上方。此处 PASS 只说明几何可用。可达性、碰撞和实际夹持均需后续检查。
+
+```bash
+python -m unittest discover -s tests -p test_cylinder.py -v
+```
+
+设置 ROZ_TEST_LIBERO=1 和 ROZ_SAM3_SOCKET 可额外验证原生场景双视角拟合误差小于 3 毫米、规划不计动作、运动后拒绝旧候选。
+
+## 规划、运动和开合
+
+在任务配置中选择关节控制器，并按[安装说明](../../../docs/installation.md)启动 PyRoki 和 SAM 3。调用关系如下。
+
+1. 运行层把 `plan_motion(target_pose)` 交给 [SensorMotion](control.py)。目标采用基座系，只有当前 RGB-D 和独立硬件模型同时可用才规划。
+2. [pose_ik.py](pose_ik.py) 用机器人根坐标把目标转到硬件坐标系。[PyRoki 服务](pyroki_service.py)接收串联运动链、起始关节和目标位姿。[求解器](pyroki_solver.py)优化位置、旋转、限位和相对起点的关节变化。宿主复算起点和终点，目标位置误差超过 2 毫米或姿态误差超过 0.02 弧度时拒绝生成轨迹。
+3. [obstacles.py](obstacles.py) 用体素筛选附近点，再逐点检查包含测量误差的距离。[support.py](support.py) 从大面积水平点估计支撑面，检查机器人活动部件是否触及桌面。普通位姿先试关节直线插值，必要时使用双向路径搜索。指间可以容纳目标，位姿规划按手掌和手指的实际碰撞外形检查。独立的 `plan_joint_path` 另检查末端球形范围的可见性。
+4. [approach.py](approach.py) 对已选的抓取位姿单独处理。接近后重新测量，再选同一朝向的抓取位姿。每隔不超过 10 毫米求逆解。只有本次测得的目标点附近允许与手指内侧轻触，手掌、指背和其他障碍仍须避让。
+5. [tracking.py](tracking.py) 复核分支、场景版本和起始关节，超过 0.012 弧度返回偏差，实际动作数为 0。位姿跟踪每步读编码器，至多每 25 步更新一次障碍图。最终检查关节停稳、末端位置和姿态。遮挡区域和所持物体的隐蔽表面仍未知。采样通过不能保证连续运动全程无碰撞。
+
+以下片段在 `roz exec` 的受限程序里使用。变量 pose 由当前帧的候选选出。执行轨迹时保持夹爪指令。[gripper](gripper.py) 另行开合并计步，开度稳定无法证明抓住了物体。
+
+```python
+plan = plan_motion(pose["approach_pose"])
+assert_true(plan["status"] == "PASS")
+result = execute(plan["plan_id"], max_steps=200)
+```
+
+可检查 `result["actual_steps"]`、`opening_m`、`position_error_m` 和 `reason`。开合接口为 `gripper("open")` 和 `gripper("close")`。终端的 `roz exec` 提交整段程序，脚本内的 `execute` 只跟踪一条已规划轨迹。
+
+### 持物移动（开发中）
+
+闭爪后重新观测并选定目标。调用 `plan_motion(target_pose, held_candidate_id=当前候选编号)`，其中 target_pose 是抬升或转移的基座系位姿。[payload.py](payload.py) 比较指间开度与实测表面，建立随夹爪移动的圆柱估计。若可见点不足、开度明显变化、倾斜过大或遇到障碍则停止。此方法只适用于直立圆柱，不能证明目标已经被抓起。指间与固定障碍的分离仍有误报。
+
+```bash
+python -m unittest discover -s tests -p test_payload.py -v
+```
+
+预期外部障碍、靠近桌面和倾斜都能触发检查。夹爪失去开度或目标表面不可见时，拒绝继续持物规划。
+
+### 怎样选择方向和检查抓取
+
+在受限程序里，先给同一候选的两种位姿，预检接近和下降。预检不推进环境，成功只签发接近轨迹。接近后视角会变化，必须重测、重新选取同方向的候选并规划下降。腕部新发现的障碍仍能阻止执行。
+
+```python
+plan = plan_motion(g["approach_pose"], preview_grasp=g["grasp_pose"])
+if plan["status"] == "PASS":
+    result = execute(plan["plan_id"], max_steps=280)
+```
+
+[grasp_check.py](grasp_check.py) 的 `check_grasp(before_id, after_id, lifted_id=None)` 接收 **测量候选编号**。前两项取自闭爪后与抬升后的同一相机，末帧必须是当前场景。若有第三次观测，用 after_id 指最后一帧，lifted_id 指已抬升的中间帧。检查只复用历史帧的测量与编码器，不使历史规划重新生效。
+
+- 夹爪上升至少 40 毫米，可见目标上升至少 30 毫米，位移差不超过 25 毫米且指间开度稳定，返回 PASS / lifted。
+- 指间闭空且目标留在原处，返回 FAIL / empty。已证实随动、随后相对下落且指间闭空，返回 FAIL / dropped。
+- 多个同名候选、跨分支、遮挡或证据相互矛盾时返回 UNKNOWN。目标身份来自分割和描述，不能替代原生判定。
+- 持物运动中，可用独立相机在 1.5 毫米内的三个近邻复核罐沿。若宿主刚确认同一候选随夹爪抬升，也可对照抬升前保留的局部轮廓，要求当前边缘在夹爪坐标系内有两个 2.5 毫米以内的近邻。跟踪刷新时沿用取证相机的分辨率。确认点计入随动包络并相应扩大避障半径，未匹配点仍参加静态碰撞检查。
+
+### 怎样确认放置
+
+[basket.py](basket.py) 的 `basket_opening(candidate_id)` 在顶部高度带拟合旋转矩形，要求四条边都有实测点、中心没有明显遮挡。返回基座系口沿中心、水平轴、内外半尺寸和各边支持点数。只适用于水平的矩形容器。
+
+[place_check.py](place_check.py) 的 `check_place(first_id, after_id, basket_id)` 需要松爪后同一相机对目标的两次测量，至少相隔五个动作步。容器和末次目标必须属于当前场景，两者可以来自不同机位。两次目标可见表面位移不超过 6 毫米、各有至少 95% 的点位于开口内且低于口沿 5 毫米才判 PASS。明显在外返回 FAIL，靠边、移动中、遮住或缺少证据返回 UNKNOWN。视觉方法不能证明隐藏部分已经稳定。
+
+程序的后置条件可写 `{"kind":"grasp_check"}` 或 `{"kind":"place_check"}`。宿主只采纳本段最新且未过期的检查。两种回执的 `task_target_identity` 均为 `NOT_CHECKED`。其中的 PASS 只说明传入的可见表面满足对应条件，Agent 仍须根据图像核对任务目标。运行 `python -m unittest tests.test_grasp_check tests.test_place_check tests.test_payload`，核对随动、脱离、容器内外和拒绝路径。
+
+[组合脚本示例](../../../examples/can_to_basket.py) 是特定开发任务的受限程序，不载入默认 Agent。规划位姿变化时，持物表面在夹爪局部坐标系中保持固定，再转换到新位姿检查与掌心及臂的距离。原始场景点云不变，静态障碍仍留在原位置。
+
+## VLA 短段接管
+
+`run_vla(instruction, max_steps=15)` 由受限程序调用。任务配置填写 `vla_socket` 后可用。未配置服务、服务异常或权重身份校验失败时返回 UNKNOWN。依赖见安装说明，已验证结果见里程碑。
+
+- [vla_protocol.py](vla_protocol.py) 按 RLinf 的 LIBERO 输入约定转换两张 RGB、末端位姿和夹爪编码器。
+- [vla_service.py](vla_service.py) 校验权重和归一化文件并加载模型，在独立环境中一次推理一个动作块。
+- [vla.py](vla.py) 取同一时刻的双相机帧，记录推理输入证据、耗时和模型的峰值分配显存。逐动作检查宿主停止和预算。
+- [vla_action.py](vla_action.py) 在 OSC_POSE 下直接采用控制器边界，在 JOINT_POSITION 下先应用同版本 OSC 缩放，再根据当前末端位姿求逆解。每条动作最多扣一个环境步。逆解失败时交还控制。
+
+```python
+result = run_vla("pick up the alphabet soup can", max_steps=12)
+```
+
+返回实际执行步数、停止原因、最新观测和推理事件编号。调用位置要由当前画面和阶段目标决定。需要判断是否抓起时，再用该次观测与较早观测核对。LIBERO 的原生 done 携带任务成功，因此在运行中只检查可公开的环境步数上限，原生结果由封存器读取。
+
+在仓库根目录运行 `python -m unittest tests.test_vla` 验证图像朝向、轴角、预算截断及取消。原生单步、长期动作和配对指令的实测见里程碑。

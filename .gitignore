@@ -1,0 +1,13 @@
+__pycache__/
+*.egg-info/
+.venv/
+runs/
+*.pyc
+*.log
+install-results.txt
+docs/source/*.feishu.json
+*.sqlite3*
+build/
+dist/
+.ruff_cache/
+.pytest_cache/

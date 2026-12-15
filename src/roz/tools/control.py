@@ -1,0 +1,239 @@
+"""用当前观测和独立机械臂模型规划关节路径，跟踪交给 tracking 模块。"""
+
+import uuid
+
+from roz.contracts import finite_vector
+from roz.tools.scene import SensorJointModel, current_scene
+from roz.tools.tracking import track
+
+
+class SensorMotion:
+    def __init__(self, runtime, pyroki_socket=None):
+        self.pyroki_socket = pyroki_socket
+        self.runtime = runtime
+
+    def model(self, *, use_support=False):
+        hardware = self.runtime.motion._model()
+        return (
+            SensorJointModel(
+                hardware, current_scene(self.runtime, hardware=hardware), use_support=use_support
+            )
+            if hardware is not None
+            else None
+        )
+
+    def capture_current(self, rim_view=None):
+        """为毫米级罐沿核对保留取证相机的原生分辨率。"""
+        r = self.runtime
+        if r.access.sensors != "rgbd":
+            return
+        cameras = r.access.observation(r.backend.observe(), r.meta["instruction"]).get(
+            "cameras", []
+        )
+        for camera in cameras:
+            resolution = (rim_view or {}).get("resolution")
+            if camera != (rim_view or {}).get("camera") or resolution not in getattr(
+                r.backend, "capture_resolutions", ()
+            ):
+                resolution = None
+            if not any(
+                c["metadata"]["camera"] == camera
+                and c["metadata"]["scene_revision"] == r.scene_revision
+                and c["metadata"]["branch"] == r.branch
+                and (resolution is None or c["metadata"]["calibration"]["height"] == resolution)
+                for c in r.sensing.captures.values()
+            ):
+                r.sensing.capture(camera, resolution=resolution)
+
+    def collision(self, joints=None):
+        model = self.model()
+        if model is None:
+            return {"status": "UNKNOWN", "reason": "robot-only hardware model unavailable"}
+        q = (
+            model.current_q.tolist()
+            if joints is None
+            else finite_vector(joints, len(model.current_q))
+        )
+        if any(not lo <= x <= hi for x, (lo, hi) in zip(q, model.limits)):
+            return {"status": "FAIL", "reason": "joint limits violated"}
+        contacts = model.collisions(q)
+        status = (
+            "UNKNOWN"
+            if any(c.get("status") == "UNKNOWN" for c in contacts)
+            else "FAIL"
+            if contacts
+            else "PASS"
+        )
+        return {
+            "status": status,
+            "contacts": contacts,
+            "scope": model.scene.scope,
+            "observed_model_scope": "whole moving robot"
+            if model.world is not None
+            else "TCP proxy only",
+            "unobserved_geometry_status": "UNKNOWN",
+            "geometry_access": "robot-only hardware and current calibrated RGB-D",
+            "scene_revision": self.runtime.scene_revision,
+        }
+
+    def plan_motion(self, target_pose, held_candidate_id=None, preview_grasp=None):
+        """先以同一硬件模型核对逆解，再检查从当前关节位置出发的整段路径。"""
+        from roz.tools.pose_ik import inverse_kinematics
+
+        r = self.runtime
+        if not self.pyroki_socket:
+            return dict(status="UNKNOWN", reason="请先配置 pyroki_socket")
+        if getattr(r.backend, "controller_name", None) != "JOINT_POSITION":
+            return dict(status="UNKNOWN", reason="关节轨迹需要 JOINT_POSITION 控制器")
+        if r.access.privileged or r.access.sensors != "rgbd":
+            return dict(status="UNKNOWN", reason="当前规划只支持非特权 RGB-D 模式")
+        hardware = r.motion._model()
+        if hardware is None:
+            return dict(status="UNKNOWN", reason="缺少独立机械臂模型")
+        if preview_grasp is not None and (
+            held_candidate_id is not None
+            or not isinstance(preview_grasp, dict)
+            or not isinstance(preview_grasp.get("candidate_id"), str)
+            or "candidate_id" in target_pose
+        ):
+            raise ValueError("只有接近位姿可以预检对应的抓取候选")
+        held = None
+        if held_candidate_id is not None:
+            from roz.tools.payload import held_profile
+
+            if not isinstance(held_candidate_id, str) or "candidate_id" in target_pose:
+                raise ValueError("持物移动和新抓取必须分别规划")
+            try:
+                held = held_profile(r, hardware, held_candidate_id)
+            except (ValueError, OSError) as exc:
+                return dict(
+                    status="UNKNOWN",
+                    reason=str(exc) if isinstance(exc, ValueError) else "无法核对当前目标点云",
+                )
+        ik = inverse_kinematics(self.pyroki_socket, hardware, target_pose)
+        event = r.event("pose_ik", target_pose=target_pose, result=ik)
+        if ik["status"] != "PASS":
+            return {**ik, "evidence_event": event["id"]}
+        self.capture_current()
+        result = self._plan(
+            ik["joints"], target_pose=target_pose, held=held, preview_grasp=preview_grasp
+        )
+        return {**result, "ik": ik, "ik_event": event["id"]}
+
+    def plan(self, joints):
+        return self._plan(joints)
+
+    def _plan(self, joints, *, target_pose=None, held=None, preview_grasp=None):
+        from roz.tools.planning import plan_joint_path
+
+        r = self.runtime
+        model = self.model(use_support=target_pose is not None)
+        if model is None:
+            return {"status": "UNKNOWN", "reason": "robot-only hardware model unavailable"}
+        if not model.scene.views:
+            return {"status": "UNKNOWN", "reason": "capture current RGB-D before planning"}
+        if held:
+            from roz.tools.payload import HeldCylinder
+
+            try:
+                HeldCylinder(model, held, held["opening_m"])
+            except ValueError as exc:
+                return dict(status="UNKNOWN", reason=str(exc))
+        region = None
+        if target_pose is not None and "candidate_id" in target_pose:
+            from roz.tools.approach import bind_contact, contact_region, descend
+
+            try:
+                region = contact_region(r, model.hardware, target_pose)
+            except ValueError as exc:
+                return dict(status="UNKNOWN", reason=str(exc))
+            bind_contact(model.world, r, region)
+            result = descend(self.pyroki_socket, model, target_pose, r.guard)
+        else:
+            result = plan_joint_path(
+                model, finite_vector(joints, len(model.current_q)), guard=r.guard
+            )
+        if preview_grasp is not None and result["status"] == "PASS":
+            from roz.tools.approach import bind_contact, contact_region, descend
+
+            try:
+                preview_region = contact_region(
+                    r, model.hardware, preview_grasp, approach=target_pose
+                )
+            except ValueError as exc:
+                return dict(status="UNKNOWN", reason=str(exc))
+            bind_contact(model.world, r, preview_region)
+            # 预检仅筛选方向。实际到位后必须用新观测重新规划，不下发第二段轨迹。
+            preview = descend(
+                self.pyroki_socket, model, preview_grasp, r.guard, start_joints=joints
+            )
+            if preview["status"] != "PASS":
+                result = dict(preview)
+                result["reason"] = "下降预检未通过：" + preview["reason"]
+            result["descent_preview"] = {k: v for k, v in preview.items() if k != "waypoints"}
+        if result["status"] == "FAIL" and any(
+            c.get("status") == "UNKNOWN" for c in result.get("contacts", [])
+        ):
+            result.update(status="UNKNOWN", reason="start/goal proxy includes unobserved space")
+        result.update(
+            scene_revision=r.scene_revision,
+            branch=r.branch,
+            backend=r.backend.name,
+            payload_attached=False if not held else "UNKNOWN",
+            held_profile=held,
+            scope=model.scene.scope,
+            geometry_access="robot-only hardware + calibrated depth; no native scene/contact/grasp oracle",
+            hardware_sha256=model.hardware.hardware_sha256,
+            self_surface_points_removed=model.scene.self_surface_points_removed,
+            observed_cells=len(model.world.centers) if model.world is not None else None,
+            occupied_cell_size_m=model.world.voxel_size if model.world is not None else None,
+            capture_ids=[v[4] for v in model.scene.views],
+            tcp_proxy_radius_m=model.scene.radius if target_pose is None else None,
+            contact_region=region,
+            support=model.support,
+            unobserved_geometry_status="UNKNOWN",
+        )
+        if result["status"] == "PASS":
+            result["reason"] = (
+                "sampled path passes observed-model/self-contact and TCP free-ray checks"
+            )
+            if target_pose is not None:
+                result.update(
+                    reason="采样轨迹通过关节、机械臂自碰撞、实测障碍与桌面检查，遮挡区未知",
+                    target_pose=target_pose,
+                    tracking_scene="每 25 步更新 RGB-D 观测，逐步核对编码器",
+                )
+            pid = uuid.uuid4().hex[:12]
+            result.update(plan_id=pid, artifact="artifacts/planning/" + pid + ".json")
+            (r.records.root / "artifacts/planning").mkdir(exist_ok=True)
+            r.records.artifact(result["artifact"], result)
+            r.motion.plans[pid] = result
+        result["evidence_event"] = r.event("motion_plan", result=result)["id"]
+        return result
+
+    def execute(self, plan_id, gripper=-1.0, max_steps=300):
+        """普通轨迹只能消耗任务预算，回位授权仅由 home 发出。"""
+        return track(self, plan_id, gripper, max_steps, home=False)
+
+    def home(self, max_steps=None):
+        r = self.runtime
+        if getattr(r.backend, "controller_name", None) != "JOINT_POSITION":
+            return {"status": "UNKNOWN", "reason": "home requires JOINT_POSITION"}
+        observation = r.access.observation(r.backend.observe(), r.meta["instruction"])
+        fingers = observation.get("gripper_qpos", [])
+        if len(fingers) != 2 or abs(fingers[0] - fingers[1]) < 0.075:
+            return {
+                "status": "UNKNOWN",
+                "reason": "fully open declared PandaGripper encoder evidence required before home",
+            }
+        self.capture_current()
+        plan = self.plan(r.backend.home_joints.tolist())
+        if plan["status"] != "PASS":
+            return plan
+        return track(
+            self,
+            plan["plan_id"],
+            gripper=-1.0,
+            max_steps=min(100, r.budget()["actions_remaining"]) if max_steps is None else max_steps,
+            home=True,
+        )

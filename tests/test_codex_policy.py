@@ -1,0 +1,241 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from roz.agent.codex import TOOL, RobotBroker
+from roz.agent.provider import ProductClient, clean_profile, empty_resource_discovery
+from roz.envs.tabletop import Tabletop
+from roz.runtime.session import Runtime
+
+
+class ProductPolicyBoundaryTests(unittest.TestCase):
+    def test_fresh_profile_keeps_model_choice_and_omits_user_data_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original = root / "original"
+            original.mkdir()
+            (original / "auth.json").write_text("fixture authentication; never copied")
+            (original / "config.toml").write_text(
+                'model="fixture-model"\nmodel_reasoning_effort="high"\n[mcp_servers.private]\ncommand="NEVER_INHERIT_THIS"\n'
+            )
+            profile = root / "clean"
+            inherited = clean_profile(profile, original)
+            self.assertEqual(inherited["model"], "fixture-model")
+            self.assertTrue((profile / "auth.json").is_symlink())
+            content = (profile / "config.toml").read_text()
+            self.assertNotIn("NEVER_INHERIT_THIS", content)
+            self.assertIn("shell_tool = false", content)
+            self.assertIn("project_doc_max_bytes = 0", content)
+            self.assertIn('sandbox_mode = "read-only"', content)
+
+    def test_only_empty_resource_discovery_is_admitted(self):
+        def item(text):
+            return {"status": "completed", "result": {"content": [{"type": "text", "text": text}]}}
+
+        self.assertTrue(empty_resource_discovery(item('{"resources":[]}')))
+        self.assertTrue(
+            empty_resource_discovery(item('{"resourceTemplates":[],"nextCursor":null}'))
+        )
+        for value in (
+            '{"resources":[{"uri":"file:///private"}]}',
+            '{"contents":["secret"]}',
+            "not JSON",
+        ):
+            self.assertFalse(empty_resource_discovery(item(value)))
+
+    def client(self, events):
+        client = ProductClient()
+        client.cwd = Path("/fixture-empty-workspace")
+        client.inherited = {"model": "fixture-model"}
+        client.request = lambda method, params, **kwargs: {
+            "thread": {"id": "fixture-thread"},
+            "model": "fixture-model",
+        }
+        client.pending = list(events)
+        client.sent = []
+        client.send = lambda value: client.sent.append(value)
+        return client
+
+    def test_generated_tool_requests_and_actual_usage_have_auditable_transcript(self):
+        events = [
+            {
+                "id": 9,
+                "method": "item/tool/call",
+                "params": {"tool": "robot", "arguments": {"command": "observe", "payload": {}}},
+            },
+            {
+                "method": "thread/tokenUsage/updated",
+                "params": {"tokenUsage": {"total": {"inputTokens": 17, "outputTokens": 8}}},
+            },
+            {
+                "method": "item/completed",
+                "params": {"item": {"type": "reasoning", "text": "MUST_NOT_RECORD"}},
+            },
+            {
+                "method": "item/completed",
+                "params": {"item": {"type": "agentMessage", "text": "finished"}},
+            },
+            {"method": "turn/completed", "params": {"turn": {"status": "completed"}}},
+        ]
+        client = self.client(events)
+        result = client.run(
+            "instruction",
+            "generic base",
+            [TOOL],
+            lambda name, args: ({"success": True, "structuredContent": {}}, {"observed": True}),
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(len(result["tool_transcript"]), 1)
+        self.assertEqual(result["provider_usage"]["inputTokens"], 17)
+        self.assertNotIn("MUST_NOT_RECORD", json.dumps(result))
+
+    def test_terminal_failure_keeps_known_code_and_omits_provider_text(self):
+        for code, expected in (
+            ("usageLimitExceeded", {"code": "usageLimitExceeded"}),
+            (
+                {"responseStreamDisconnected": {"httpStatusCode": 503, "details": "PRIVATE"}},
+                {"code": "responseStreamDisconnected", "http_status": 503},
+            ),
+            ({"PRIVATE_ACCOUNT": {"httpStatusCode": 401}}, None),
+            (None, None),
+        ):
+            with self.subTest(code=code):
+                client = self.client(
+                    [
+                        {
+                            "method": "turn/completed",
+                            "params": {
+                                "turn": {
+                                    "status": "failed",
+                                    "error": {"codexErrorInfo": code, "message": "PRIVATE"},
+                                }
+                            },
+                        }
+                    ]
+                )
+                client.request = lambda method, params: {
+                    "thread": {"id": "fixture-thread"},
+                    "turn": {"id": "fixture-turn"},
+                }
+                result = client.run("instruction", "generic base", [TOOL], lambda *a: None)
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(result["provider_error"], expected)
+                self.assertNotIn("PRIVATE", json.dumps(result))
+                self.assertFalse(client.sent)
+
+    def test_connection_failure_before_first_event_interrupts_the_started_turn(self):
+        client = self.client([])
+        client.request = lambda method, params: {
+            "thread": {"id": "fixture-thread"},
+            "turn": {"id": "fixture-turn"},
+        }
+        with patch.object(client, "read", side_effect=TimeoutError("fixture deadline")):
+            result = client.run("instruction", "generic base", [TOOL], lambda *a: None)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(client.sent[0]["method"], "turn/interrupt")
+        self.assertEqual(client.sent[0]["params"]["turnId"], "fixture-turn")
+
+    def test_non_product_tool_invalidates_episode_before_robot_dispatch(self):
+        client = self.client(
+            [
+                {
+                    "method": "item/started",
+                    "params": {
+                        "item": {
+                            "type": "mcpToolCall",
+                            "server": "codex",
+                            "tool": "read_mcp_resource",
+                        }
+                    },
+                }
+            ]
+        )
+        calls = []
+        result = client.run("instruction", "generic base", [TOOL], lambda *a: calls.append(a))
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(calls, [])
+        self.assertEqual(result["protocol_violation"]["tool"], "read_mcp_resource")
+
+    def test_interrupted_usage_snapshot_is_not_a_complete_accounting_receipt(self):
+        from roz.agent.codex import run
+
+        for status in ("completed", "failed"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
+                result = {
+                    "thread_id": "fixture-thread",
+                    "model": "fixture-model",
+                    "status": status,
+                    "error": None if status == "completed" else "fixture interruption",
+                    "visible_messages": [],
+                    "tool_transcript": [],
+                    "isolation": {},
+                    "provider_usage": {"inputTokens": 17, "outputTokens": 8},
+                    "provider_usage_scope": "fixture cumulative receipt",
+                }
+                requests = []
+
+                def host(root, data):
+                    requests.append(data)
+                    return r.context() if data["command"] == "context" else {"sealed": True}
+
+                with (
+                    patch("roz.agent.codex.ProductClient") as factory,
+                    patch("roz.agent.codex.command", side_effect=host),
+                ):
+                    factory.return_value.run.return_value = result
+                    run(r.records.root)
+                call = next(x["call"] for x in requests if x["command"] == "model-call")
+                self.assertEqual(
+                    call["usage"]["input_tokens"], 17 if status == "completed" else None
+                )
+                self.assertEqual(
+                    call["usage"]["output_tokens"], 8 if status == "completed" else None
+                )
+                self.assertEqual(call["response"]["usage_receipt"]["snapshot"]["inputTokens"], 17)
+                self.assertEqual(
+                    call["response"]["usage_receipt"]["terminal_turn_observed"],
+                    status == "completed",
+                )
+
+    def test_unknown_future_tool_item_is_rejected(self):
+        client = self.client(
+            [
+                {
+                    "method": "item/started",
+                    "params": {"item": {"type": "futureFileTool", "tool": "read_file"}},
+                }
+            ]
+        )
+        result = client.run("instruction", "generic base", [TOOL], lambda *a: None)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["observed_item_types"], ["futureFileTool"])
+
+    def test_broker_cannot_read_private_images_or_override_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
+            broker = RobotBroker(r.records.root)
+            (r.records.root / "private/secret.png").write_bytes(b"not exposed")
+            (r.records.root / "artifacts/frames/link.png").symlink_to(
+                r.records.root / "private/secret.png"
+            )
+            for path in (
+                "private/secret.png",
+                "artifacts/frames/../private/secret.png",
+                "artifacts/frames/link.png",
+            ):
+                with self.assertRaises(ValueError):
+                    broker.image(path)
+            with patch("roz.agent.codex.command", return_value={"observation": {}}) as request:
+                broker.handle("robot", {"command": "observe", "payload": {"command": "model-call"}})
+                self.assertEqual(request.call_args.args[1]["command"], "observe")
+            with self.assertRaises(ValueError):
+                broker.handle(
+                    "robot", {"command": "tool", "payload": {"name": "record_model_call"}}
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

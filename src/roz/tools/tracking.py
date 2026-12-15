@@ -1,0 +1,206 @@
+"""轨迹执行、逐步预算检查、闭环跟踪与到位复核。"""
+
+import time
+
+from roz.contracts import finite_vector
+
+
+def track(motion, plan_id, gripper, max_steps, *, home):
+    """提交前核对分支、场景版本和实际关节起点，异常退出保留已扣动作。"""
+    import numpy as np
+
+    r = motion.runtime
+    plan = r.motion.plans.get(plan_id)
+    if plan is None or plan["scene_revision"] != r.scene_revision or plan["branch"] != r.branch:
+        return {"status": "UNKNOWN", "reason": "轨迹不存在或已因运动或恢复失效"}
+    if getattr(r.backend, "controller_name", None) != "JOINT_POSITION":
+        return {
+            "status": "UNKNOWN",
+            "reason": "关节跟踪需要 JOINT_POSITION 控制器",
+        }
+    if type(max_steps) is not int or not 1 <= max_steps <= 1000:
+        raise ValueError("max_steps must be 1..1000")
+    grip = finite_vector([gripper], 1)[0]
+    if abs(grip) > 1:
+        raise ValueError("gripper must be in [-1,1]")
+    # 同分支同版本也要复读编码器，避免在起点漂移后沿旧路径启动。
+    observation = r.access.observation(r.backend.observe(), r.meta["instruction"])
+    deviation = np.asarray(observation["joints"]) - plan["waypoints"][0]
+    if not np.isfinite(deviation).all() or np.max(np.abs(deviation)) > 0.012:
+        return dict(
+            status="UNKNOWN",
+            reason="起始关节位置已变化，请重新规划",
+            actual_steps=0,
+            start_difference_rad=deviation.tolist() if np.isfinite(deviation).all() else None,
+        )
+    r.guard(max_steps, reserve=not home)
+    started = time.monotonic()
+    before = r.actions
+    try:
+        state = follow(motion, plan, grip, max_steps, home)
+        return summarize(r, plan, state, before, started)
+    except Exception:
+        r.motion.last_execution = {
+            "status": "UNKNOWN",
+            "reason": "轨迹跟踪中断",
+            "scene_revision": r.scene_revision,
+            "branch": r.branch,
+        }
+        r.event(
+            "trajectory_aborted",
+            plan_id=plan_id,
+            error="轨迹跟踪中断",
+            actual_steps=r.actions - before,
+        )
+        raise
+
+
+def follow(motion, plan, grip, max_steps, home):
+    """每步根据实际关节读数检查到下一航点的运动，遇到遮挡只原地补测一次。"""
+    import numpy as np
+
+    r = motion.runtime
+    plan_id = plan["plan_id"]
+    before = r.actions
+    status = "PASS"
+    reason = "到达关节目标，已复核采样路径"
+    max_error = 0.0
+    # 一段位姿跟踪内复用障碍图，按编码器更新机械臂。遇到未知区域立即停下取图。
+    # 只允许在原地复核一次。新观测仍不充分或已发现接触时，交还调用方。
+    pose_tracking = "target_pose" in plan
+    fixed = None
+    last_view = -1
+    rejected = []
+    previous_q = None
+    drift = None
+    rim_view = (plan.get("held_profile") or {}).get("rim_evidence")
+    for index, waypoint in enumerate(plan["waypoints"][1:]):
+        while True:
+            r.guard(reserve=not home)
+            if fixed is None or r.actions - last_view >= 25:
+                motion.capture_current(rim_view)
+                model = motion.model(use_support=pose_tracking)
+                if pose_tracking and model is not None:
+                    from roz.tools.approach import bind_contact
+
+                    bind_contact(model.world, r, plan.get("contact_region"))
+                    if plan.get("held_profile"):
+                        from roz.tools.gripper import width
+                        from roz.tools.payload import HeldCylinder
+
+                        try:
+                            opening = width(
+                                r.access.observation(r.backend.observe(), r.meta["instruction"])
+                            )
+                            HeldCylinder(model, plan["held_profile"], opening)
+                        except ValueError as exc:
+                            status, reason = "UNKNOWN", str(exc)
+                            break
+                    fixed = model
+                    last_view = r.actions
+            else:
+                model = fixed
+                current = r.motion._model()
+                model.current_q = current.current_q
+                model.hardware.data.qpos[:] = current.data.qpos
+            if model is None:
+                status = "UNKNOWN"
+                reason = "无法获取机械臂模型"
+                break
+            if plan.get("held_profile"):
+                from roz.tools.gripper import width
+
+                opening = width(r.access.observation(r.backend.observe(), r.meta["instruction"]))
+                if opening is None or abs(opening - plan["held_profile"]["opening_m"]) > 0.006:
+                    status, reason = "UNKNOWN", "抓持开度已变化，请重新检查"
+                    break
+            error = float(np.max(np.abs(model.current_q - waypoint)))
+            max_error = max(max_error, error)
+            final = index == len(plan["waypoints"]) - 2
+            drift = (
+                None if previous_q is None else float(np.max(np.abs(model.current_q - previous_q)))
+            )
+            if final and pose_tracking:
+                if error <= 0.0025 and (drift is None or drift <= 0.0005):
+                    break
+            elif error <= (0.012 if final else 0.008 if plan.get("contact_region") else 0.025):
+                break
+            if r.actions - before >= max_steps:
+                status = "FAIL"
+                reason = "已用完轨迹跟踪步数"
+                break
+            checks = [
+                model.collisions(model.current_q + (np.array(waypoint) - model.current_q) * w)
+                for w in np.linspace(0, 1, 5)
+            ]
+            if any(checks):
+                rejected = [item for check in checks for item in check]
+                unknown = all(c.get("status") == "UNKNOWN" for c in rejected)
+                if unknown and pose_tracking and last_view < r.actions:
+                    r.event(
+                        "tracking_view_refresh",
+                        plan_id=plan_id,
+                        reason="路径被遮挡，原地更新传感器证据",
+                    )
+                    fixed = None
+                    rejected = []
+                    continue
+                status = "UNKNOWN" if unknown else "FAIL"
+                reason = "观测不足或存在碰撞，停止跟踪"
+                break
+            previous_q = model.current_q.copy()
+            action = r.backend.joint_action(waypoint, grip)
+            r._step(action, use_reserve=home)
+        if status != "PASS":
+            break
+    return status, reason, max_error, rejected, drift
+
+
+def summarize(r, plan, state, before, started):
+    """以实际到达状态复算误差，给后续程序和宿主检查留下可复核的证据。"""
+    import numpy as np
+
+    status, reason, max_error, rejected, drift = state
+    plan_id = plan["plan_id"]
+    pose_tracking = "target_pose" in plan
+    actual = r.access.observation(r.backend.observe(), r.meta["instruction"])
+    error = float(np.max(np.abs(np.array(actual["joints"]) - plan["waypoints"][-1])))
+    if status == "PASS" and error > 0.012:
+        status = "FAIL"
+        reason = "最终关节误差超限"
+    position_error = angle_error = None
+    if pose_tracking:
+        from roz.tools.planning import rotation_error
+        from roz.tools.pose_ik import world_target
+
+        h = r.motion._model()
+        goal, R, _ = world_target(h, plan["target_pose"])
+        p, actual_R, _ = h.evaluate(actual["joints"])
+        position_error = float(np.linalg.norm(p - goal))
+        angle_error = float(np.linalg.norm(rotation_error(actual_R, R)))
+        if status == "PASS" and (position_error > 0.003 or angle_error > 0.02):
+            status, reason = "FAIL", "实际末端位姿超出允许误差"
+    from roz.tools.gripper import width
+
+    result = {
+        "opening_m": width(actual),
+        "position_error_m": position_error,
+        "orientation_error_rad": angle_error,
+        "last_joint_change_rad": drift,
+        "contacts": rejected,
+        "status": status,
+        "reason": reason,
+        "plan_id": plan_id,
+        "actual": actual,
+        "actual_steps": r.actions - before,
+        "max_waypoint_error_rad": max_error,
+        "final_joint_error_rad": error,
+        "duration_s": time.monotonic() - started,
+        "budget": r.budget(),
+        "scene_revision": r.scene_revision,
+        "branch": r.branch,
+        "scope": plan["scope"],
+    }
+    r.motion.last_execution = result
+    result["evidence_event"] = r.event("trajectory_execution", result=result)["id"]
+    return result

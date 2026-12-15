@@ -1,0 +1,456 @@
+"""用 Codex app-server 启动独立策略会话。宿主通过工具代理提供仿真观测。"""
+
+import hashlib
+import json
+import os
+import select
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+DISABLED_FEATURES = (
+    "shell_tool",
+    "unified_exec",
+    "view_image",
+    "apply_patch_freeform",
+    "apps",
+    "plugins",
+    "memories",
+    "memory_tool",
+    "multi_agent",
+    "multi_agent_v2",
+    "browser_use",
+    "browser_use_external",
+    "browser_use_full_cdp_access",
+    "in_app_browser",
+    "image_generation",
+    "search_tool",
+    "tool_search",
+    "skill_search",
+    "stable_environment_tools",
+    "code_mode",
+    "code_mode_only",
+    "js_repl",
+    "agent_message_board",
+    "agent_message_board_mcp",
+)
+
+TURN_ERROR_CODES = frozenset(
+    """
+    contextWindowExceeded sessionBudgetExceeded usageLimitExceeded apiKeySpendLimitExceeded
+    projectSpendLimitExceeded organizationSpendLimitExceeded rateLimitExceeded flexUnavailable
+    serverOverloaded modelNotFound policyCapacityUnavailable cyberPolicy bioPolicy
+    misalignmentPolicyViolation tooManyDenials internalServerError unauthorized badRequest
+    threadRollbackFailed sandboxError other inferenceHookDenied activeTurnNotSteerable
+    httpConnectionFailed responseStreamConnectionFailed responseStreamDisconnected
+    responseTooManyFailedAttempts
+    """.split()
+)
+
+
+def describe_turn_error(error):
+    """只保留协议中的已知错误码和 HTTP 状态，避免把服务端自由文本写进产物。"""
+    if not isinstance(error, dict):
+        return None
+    kind = error.get("codexErrorInfo")
+    detail = None
+    if isinstance(kind, dict) and len(kind) == 1:
+        kind, detail = next(iter(kind.items()))
+    if not isinstance(kind, str) or kind not in TURN_ERROR_CODES:
+        return None
+    result = {"code": kind}
+    http_status = detail.get("httpStatusCode") if isinstance(detail, dict) else None
+    if type(http_status) is int and 100 <= http_status <= 599:
+        result["http_status"] = http_status
+    return result
+
+
+def empty_resource_discovery(item):
+    """Codex exposes inert resource discovery even with zero configured servers.
+
+    Accept only a proved empty result. No resource content/read operation is
+    admitted, and any nonempty or unrecognized response invalidates the run.
+    """
+    if item.get("error") or item.get("status") == "failed":
+        return True
+    result = item.get("result") or {}
+    values = []
+    if result.get("structuredContent") is not None:
+        values.append(result["structuredContent"])
+    for block in result.get("content", []):
+        if block.get("type") != "text":
+            return False
+        try:
+            values.append(json.loads(block.get("text", "")))
+        except (ValueError, TypeError):
+            return False
+    if not values:
+        return False
+    for value in values:
+        if not isinstance(value, dict) or set(value) - {
+            "resources",
+            "resourceTemplates",
+            "resource_templates",
+            "nextCursor",
+        }:
+            return False
+        if any(child not in ([], None, "") for child in value.values()):
+            return False
+    return True
+
+
+def clean_profile(path, original):
+    """Reuse existing CLI auth without reading/copying it; inherit model choice only."""
+    try:
+        import tomllib
+    except ImportError:
+        try:
+            import tomli as tomllib
+        except ImportError:
+            raise ValueError("install the agent extra for TOML support on Python 3.10") from None
+    path = Path(path)
+    original = Path(original)
+    auth = original / "auth.json"
+    if not auth.is_file():
+        raise ValueError("existing noninteractive Codex CLI authentication is required")
+    config = (
+        tomllib.loads((original / "config.toml").read_text())
+        if (original / "config.toml").exists()
+        else {}
+    )
+    inherited = {
+        k: config[k]
+        for k in ("model", "model_reasoning_effort", "model_reasoning_summary")
+        if k in config
+    }
+    if config.get("model_provider", "openai") != "openai":
+        raise ValueError("this policy adapter requires the existing built-in OpenAI CLI provider")
+    lines = [key + " = " + json.dumps(value) for key, value in inherited.items()]
+    lines += [
+        'approval_policy = "never"',
+        'sandbox_mode = "read-only"',
+        'web_search = "disabled"',
+        "project_doc_max_bytes = 0",
+        "[features]",
+    ]
+    lines += [key + " = false" for key in DISABLED_FEATURES]
+    lines += [
+        "[tools.update_plan]",
+        "enabled = false",
+        "[tools.experimental_request_user_input]",
+        "enabled = false",
+    ]
+    path.mkdir(parents=True, exist_ok=True)
+    path.chmod(0o700)
+    (path / "auth.json").symlink_to(auth)
+    (path / "config.toml").write_text("\n".join(lines) + "\n")
+    return inherited
+
+
+class ProductClient:
+    def __init__(self, codex="codex", original_home=None):
+        self.codex = codex
+        self.original_home = Path(
+            original_home or os.environ.get("CODEX_HOME", Path.home() / ".codex")
+        )
+        self.temporary = None
+        self.process = None
+        self.buffer = b""
+        self.sequence = 0
+        self.pending = []
+        self.inherited = {}
+
+    def open(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="roz-product-policy-")
+        root = Path(self.temporary.name)
+        profile = root / "profile"
+        cwd = root / "workspace"
+        cwd.mkdir()
+        self.cwd = cwd
+        self.inherited = clean_profile(profile, self.original_home)
+        allowed = (
+            "PATH",
+            "HOME",
+            "LANG",
+            "LC_ALL",
+            "TMPDIR",
+            "XDG_RUNTIME_DIR",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "NO_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "all_proxy",
+            "no_proxy",
+        )
+        env = {key: os.environ[key] for key in allowed if key in os.environ}
+        env["CODEX_HOME"] = str(profile)
+        self.process = subprocess.Popen(
+            [self.codex, "app-server", "--strict-config", "--listen", "stdio://"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=cwd,
+            env=env,
+        )
+        self.request(
+            "initialize",
+            {
+                "clientInfo": {"name": "roz-product-coding-policy", "version": "0.2"},
+                "capabilities": {"experimentalApi": True},
+            },
+        )
+        self.send({"method": "initialized"})
+        return self
+
+    def send(self, value):
+        self.process.stdin.write((json.dumps(value, ensure_ascii=False) + "\n").encode())
+        self.process.stdin.flush()
+
+    def read(self, deadline):
+        while True:
+            if b"\n" in self.buffer:
+                line, self.buffer = self.buffer.split(b"\n", 1)
+                return json.loads(line)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("model-policy deadline")
+            readable, _, _ = select.select(
+                [self.process.stdout, self.process.stderr], [], [], min(0.5, remaining)
+            )
+            if self.process.stderr in readable:
+                # Drain diagnostics without storing arbitrary account/provider text.
+                os.read(self.process.stderr.fileno(), 65536)
+            if self.process.stdout in readable:
+                chunk = os.read(self.process.stdout.fileno(), 65536)
+                if not chunk:
+                    raise RuntimeError("product app-server closed")
+                self.buffer += chunk
+
+    def request(self, method, params, timeout=45):
+        self.sequence += 1
+        identifier = self.sequence
+        self.send({"id": identifier, "method": method, "params": params})
+        deadline = time.monotonic() + timeout
+        while True:
+            value = self.read(deadline)
+            if value.get("id") == identifier:
+                if "error" in value:
+                    raise RuntimeError("app-server rejected " + method)
+                return value.get("result")
+            self.pending.append(value)
+
+    def run(self, prompt, base_instructions, tools, handler, timeout=600, max_tools=250):
+        start = time.monotonic()
+        deadline = start + timeout
+        session = self.request(
+            "thread/start",
+            {
+                "cwd": str(self.cwd),
+                "ephemeral": True,
+                "experimentalRawEvents": False,
+                "baseInstructions": base_instructions,
+                "developerInstructions": "Use only the declared product tools. No other data source is authorized.",
+                "dynamicTools": tools,
+                "environments": [],
+                "approvalPolicy": "never",
+                "sandbox": "read-only",
+            },
+        )
+        thread = session["thread"]["id"]
+        model = session.get("model")
+        started = self.request(
+            "turn/start", {"threadId": thread, "input": [{"type": "text", "text": prompt}]}
+        )
+        turn_id = ((started or {}).get("turn") or {}).get("id")
+        transcript = []
+        usage = None
+        text = []
+        calls = 0
+        status = "unknown"
+        error = None
+        provider_error = None
+        terminal_received = False
+        violation = None
+        seen_types = set()
+        declared = {tool["name"] for tool in tools}
+        try:
+            while True:
+                value = self.pending.pop(0) if self.pending else self.read(deadline)
+                method = value.get("method")
+                params = value.get("params", {})
+                if method == "item/tool/call" and "id" in value:
+                    calls += 1
+                    if calls > max_tools:
+                        raise RuntimeError("product tool-call cap exceeded")
+                    if params.get("tool") not in {t["name"] for t in tools}:
+                        raise RuntimeError("undeclared tool requested")
+                    arguments = params.get("arguments", {})
+                    if isinstance(arguments, str):
+                        arguments = json.loads(arguments)
+                    reply, record = handler(params["tool"], arguments)
+                    transcript.append(
+                        {"tool": params["tool"], "arguments": arguments, "reply": record}
+                    )
+                    self.send({"id": value["id"], "result": reply})
+                elif method in ("item/started", "item/completed"):
+                    item = params.get("item", {})
+                    seen_types.add(item.get("type", "unknown"))
+                    if (
+                        item.get("type") == "mcpToolCall"
+                        and item.get("server") == "codex"
+                        and item.get("tool")
+                        in ("list_mcp_resources", "list_mcp_resource_templates")
+                    ):
+                        if method == "item/completed":
+                            if not empty_resource_discovery(item):
+                                violation = {
+                                    "type": "nonempty_resource_discovery",
+                                    "tool": item["tool"],
+                                }
+                                raise RuntimeError("unexpected resource source exposed")
+                            transcript.append(
+                                {
+                                    "tool": item["tool"],
+                                    "arguments": item.get("arguments"),
+                                    "reply": {
+                                        "scope": "inert builtin discovery; configured servers/resources empty"
+                                    },
+                                }
+                            )
+                        continue
+                    allowed_item = (
+                        item.get("type")
+                        in ("userMessage", "agentMessage", "reasoning", "contextCompaction")
+                        or item.get("type") == "dynamicToolCall"
+                        and item.get("tool") in declared
+                    )
+                    if not allowed_item:
+                        violation = {k: item.get(k) for k in ("type", "server", "tool", "name")}
+                        raise RuntimeError("unexpected non-product tool: " + item["type"])
+                    if method == "item/completed" and item.get("type") == "agentMessage":
+                        text.append(item.get("text", ""))
+                elif method == "thread/tokenUsage/updated":
+                    usage = params.get("tokenUsage", {}).get("total")
+                elif method == "turn/completed":
+                    turn = params.get("turn", {})
+                    terminal_received = True
+                    status = turn.get("status", "unknown")
+                    if status != "completed":
+                        error = "provider turn " + status
+                        provider_error = describe_turn_error(turn.get("error"))
+                        if provider_error:
+                            error += " (" + provider_error["code"] + ")"
+                    break
+                elif "id" in value and "method" in value:
+                    self.send(
+                        {
+                            "id": value["id"],
+                            "error": {"code": -32601, "message": "unsupported product request"},
+                        }
+                    )
+        except Exception as failure:
+            status = "failed"
+            error = type(failure).__name__ + ": " + str(failure)
+        finally:
+            if turn_id and not terminal_received:
+                try:
+                    self.send(
+                        {
+                            "method": "turn/interrupt",
+                            "id": 999999,
+                            "params": {"threadId": thread, "turnId": turn_id},
+                        }
+                    )
+                except (OSError, ValueError):
+                    pass
+        return {
+            "thread_id": thread,
+            "model": model,
+            "inherited_model_config": self.inherited,
+            "status": status,
+            "error": error,
+            "provider_error": provider_error,
+            "visible_messages": text,
+            "tool_transcript": transcript,
+            "provider_usage": usage,
+            "provider_usage_scope": (
+                "last cumulative receipt at observed turn completion; billing not attested"
+                if status == "completed"
+                else "last received cumulative snapshot only; interrupted usage may be higher"
+            ),
+            "elapsed_s": time.monotonic() - start,
+            "protocol_violation": violation,
+            "observed_item_types": sorted(seen_types),
+            "isolation": {
+                "fresh_profile": True,
+                "fresh_ephemeral_thread": True,
+                "environments": [],
+                "disabled_features": list(DISABLED_FEATURES),
+                "project_doc_max_bytes": 0,
+                "resource_discovery": "inert builtins may appear; only verified empty results admitted, no resource read",
+                "information_scope": "robot data via broker; unapproved builtin calls invalidate episode; foundation-model pretraining remains",
+            },
+        }
+
+    def close(self):
+        if self.process is not None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+            for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
+                stream.close()
+        if self.temporary is not None:
+            self.temporary.cleanup()
+
+
+def launcher_fingerprint(codex="codex"):
+    """Fingerprint the actual owned CLI executable chain and public model config.
+
+    Reads neither authentication content nor provider account identifiers. No
+    model inference is started. A changed CLI/model configuration breaks freeze.
+    """
+    from roz.runtime.processes import observe_owned
+
+    executable = shutil.which(codex)
+    if executable is None:
+        raise ValueError("declared Codex launcher is unavailable")
+    executable = str(Path(executable).absolute())
+    client = ProductClient(codex=executable)
+    try:
+        client.open()
+        paths = {Path(executable).resolve()}
+        for pid in observe_owned(client.process.pid):
+            try:
+                paths.add(Path("/proc/" + str(pid) + "/exe").resolve(strict=True))
+            except OSError:
+                raise ValueError("cannot fingerprint owned Codex executable") from None
+        hashes = {}
+        for path in sorted(paths):
+            sha = hashlib.sha256()
+            with path.open("rb") as stream:
+                while chunk := stream.read(1024 * 1024):
+                    sha.update(chunk)
+            hashes[str(path)] = sha.hexdigest()
+        version = subprocess.run(
+            [executable, "--version"], capture_output=True, text=True, timeout=15, check=True
+        ).stdout.strip()
+        if not version.startswith("codex-cli "):
+            raise ValueError("unexpected Codex version receipt")
+        return {
+            "launcher": executable,
+            "version": version,
+            "executable_sha256": hashes,
+            "public_model_config": client.inherited,
+            "scope": "client executable/configuration fingerprint; server weights are not locally attested",
+        }
+    finally:
+        client.close()

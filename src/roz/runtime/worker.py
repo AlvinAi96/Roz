@@ -1,0 +1,153 @@
+"""默认使用受限解释器。脚本只能以本段的临时令牌调用工具。"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+
+def call(name, **arguments):
+    from roz.runtime.client import Client
+
+    client = Client(
+        timeout=float(os.environ["ROZ_TOOL_TIMEOUT"]), segment_token=os.environ["ROZ_SEGMENT_TOKEN"]
+    )
+    return client.request(name, arguments)["result"]
+
+
+def enforce_worker_limits():
+    """OS resource caps supplement AST/value limits; they do not grant file access."""
+    import resource
+
+    maximum = 512 * 1024 * 1024
+    _, hard = resource.getrlimit(resource.RLIMIT_AS)
+    cap = maximum if hard == resource.RLIM_INFINITY else min(maximum, hard)
+    resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    _, hard_cpu = resource.getrlimit(resource.RLIMIT_CPU)
+    cpu = 30 if hard_cpu == resource.RLIM_INFINITY else min(30, hard_cpu)
+    resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
+
+
+def main():
+    source = Path(sys.argv[1]).read_text()
+    namespace = {
+        "__name__": "__roz_segment__",
+        "observe": lambda camera=None: call("observe", camera=camera),
+        "step": lambda action, repeat=1: call("step", action=action, repeat=repeat),
+        "stop_action": lambda reason="program requested action stop": call(
+            "stop_action", reason=reason
+        ),
+        "run_vla": lambda instruction, max_steps=15: call(
+            "run_vla", instruction=instruction, max_steps=max_steps
+        ),
+        "execute_learned_policy": lambda policy_id, instruction, goal=None, gripper=-1.0, max_steps=50, tolerance=0.006: (
+            call(
+                "execute_learned_policy",
+                policy_id=policy_id,
+                instruction=instruction,
+                goal=goal,
+                gripper=gripper,
+                max_steps=max_steps,
+                tolerance=tolerance,
+            )
+        ),
+        "check": lambda predicate: call("check", predicate=predicate),
+        "capture": lambda camera="agentview", resolution=None: call(
+            "capture",
+            camera=camera,
+            **({"resolution": resolution} if resolution is not None else {}),
+        ),
+        "basket_opening": lambda candidate_id: call("basket_opening", candidate_id=candidate_id),
+        "check_place": lambda first_id, after_id, basket_id: call(
+            "check_place", first_id=first_id, after_id=after_id, basket_id=basket_id
+        ),
+        "check_grasp": lambda before_id, after_id, lifted_id=None: call(
+            "check_grasp", before_id=before_id, after_id=after_id, lifted_id=lifted_id
+        ),
+        "grasp_candidates": lambda candidate_id: call(
+            "grasp_candidates", candidate_id=candidate_id
+        ),
+        "measure": lambda obs_id, target: call("measure", obs_id=obs_id, target=target),
+        "inspect_candidate": lambda candidate_id: call(
+            "inspect_candidate", candidate_id=candidate_id
+        ),
+        "measure_color": lambda capture_id, color="red": call(
+            "measure_color", capture_id=capture_id, color=color
+        ),
+        "measure_region": lambda capture_id, bbox_xyxy, seed_xy=None: call(
+            "measure_region", capture_id=capture_id, bbox_xyxy=bbox_xyxy, seed_xy=seed_xy
+        ),
+        "triangulate": lambda capture_id_a, pixel_xy_a, capture_id_b, pixel_xy_b: call(
+            "triangulate",
+            capture_id_a=capture_id_a,
+            pixel_xy_a=pixel_xy_a,
+            capture_id_b=capture_id_b,
+            pixel_xy_b=pixel_xy_b,
+        ),
+        "solve_ik": lambda position, quaternion_wxyz=None: call(
+            "solve_ik", position=position, quaternion_wxyz=quaternion_wxyz
+        ),
+        "propose_grasps": lambda capture_id=None, color="red", measurement_event=None: call(
+            "propose_grasps",
+            capture_id=capture_id,
+            color=color,
+            measurement_event=measurement_event,
+        ),
+        "check_collision": lambda joints=None: call("check_collision", joints=joints),
+        "gripper": lambda command, max_steps=16: call(
+            "gripper", command=command, max_steps=max_steps
+        ),
+        "execute": lambda plan_id, max_steps=300: call(
+            "execute_joint_path", plan_id=plan_id, gripper=0, max_steps=max_steps
+        ),
+        "plan_motion": lambda target_pose, held_candidate_id=None, preview_grasp=None: call(
+            "plan_motion",
+            target_pose=target_pose,
+            held_candidate_id=held_candidate_id,
+            preview_grasp=preview_grasp,
+        ),
+        "plan_joint_path": lambda joints: call("plan_joint_path", joints=joints),
+        "execute_joint_path": lambda plan_id, gripper=-1.0, max_steps=300: call(
+            "execute_joint_path", plan_id=plan_id, gripper=gripper, max_steps=max_steps
+        ),
+        "go_home": lambda max_steps=None: call("go_home", max_steps=max_steps),
+        "task_context": lambda: call("task_context"),
+        "search_experience": lambda query, context=None, limit=5: call(
+            "search_experience", query=query, context=context, limit=limit
+        ),
+        "save_experience": lambda summary, conditions, evidence_events, approach="", possible_cause="", caveats="", scope="backend": (
+            call(
+                "save_experience",
+                summary=summary,
+                conditions=conditions,
+                evidence_events=evidence_events,
+                approach=approach,
+                possible_cause=possible_cause,
+                caveats=caveats,
+                scope=scope,
+            )
+        ),
+        "record_model_call": lambda **kwargs: call("record_model_call", **kwargs),
+        "remember": lambda key, value, evidence_event: call(
+            "remember", key=key, value=value, evidence_event=evidence_event
+        ),
+    }
+    if os.environ.get("ROZ_RESTRICTED") == "1":
+        enforce_worker_limits()
+        from roz.runtime.restricted import Interpreter
+
+        result = Interpreter(
+            {
+                k: v
+                for k, v in namespace.items()
+                if not k.startswith("_") and k != "record_model_call"
+            }
+        ).run(source)
+        namespace["result"] = result
+    else:
+        exec(compile(source, sys.argv[1], "exec"), namespace)
+    print(json.dumps({"result": namespace.get("result")}, ensure_ascii=False, default=str))
+
+
+if __name__ == "__main__":
+    main()

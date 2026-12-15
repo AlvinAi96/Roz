@@ -1,0 +1,181 @@
+import math
+import os
+import secrets
+import signal
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+from roz.contracts import Check, Verdict
+from roz.records.store import digest
+
+
+def execute(runtime, segment):
+    """宿主在程序退出后独立核对后置条件，分别记录两种结果。"""
+    if not isinstance(segment, dict) or not isinstance(segment.get("code"), str):
+        raise ValueError("segment needs Python code")
+    if not isinstance(segment.get("id"), str) or not segment["id"]:
+        raise ValueError("segment needs a stage id")
+    stages = [stage for stage in runtime.plan if stage["id"] == segment["id"]]
+    if len(stages) != 1:
+        raise ValueError("segment id must identify an existing plan stage")
+    for field in ("preconditions", "postconditions"):
+        if not isinstance(segment.get(field), list) or not all(
+            isinstance(p, dict) for p in segment[field]
+        ):
+            raise ValueError(f"{field} must be an explicit list of predicates")
+    if not segment["postconditions"]:
+        raise ValueError("at least one host-checked postcondition required")
+    timeout = float(segment.get("timeout_s", 120))
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout_s must be positive and finite")
+    estimate = segment.get("estimated_actions")
+    if isinstance(estimate, bool) or not isinstance(estimate, int) or estimate < 0:
+        raise ValueError("estimated_actions must be a nonnegative integer")
+    runtime.guard(estimate)
+    runtime.usage.require_program()
+    runtime.active = segment["id"]
+    try:
+        pre = [runtime.check(p) for p in segment["preconditions"]]
+        if any(p["status"] != Verdict.PASS for p in pre):
+            rejected = runtime.event(
+                "segment_rejected", reason="preconditions not PASS", checks=pre
+            )
+            return {
+                "program": Check(
+                    Verdict.NOT_CHECKED, "precondition gate rejected execution"
+                ).json(),
+                "subtask": Check(Verdict.NOT_CHECKED, "not executed").json(),
+                "preconditions": pre,
+                "evidence_event": rejected["id"],
+            }
+        # Preconditions may refer to the preceding stage's trajectory. Once
+        # admitted, this program must produce its own trajectory evidence;
+        # failing before motion must never borrow the old stage's PASS.
+        runtime.motion.last_execution = None
+        runtime.measurements.outcomes.clear()
+        number = runtime.usage.start_program()
+        folder = runtime.records.root / "artifacts/segments" / f"{number:03d}"
+        folder.mkdir()
+        runtime.records.artifact(f"artifacts/segments/{number:03d}/request.json", segment)
+        (folder / "program.py").write_text(segment["code"])
+        runtime.segment_token = secrets.token_urlsafe(32)
+        env = {
+            **os.environ,
+            "ROZ_SESSION": runtime.session_path,
+            "ROZ_SEGMENT_TOKEN": runtime.segment_token,
+            "ROZ_RESTRICTED": "0" if runtime.access.trusted_code else "1",
+            "ROZ_TOOL_TIMEOUT": str(min(timeout, runtime.budget()["seconds_remaining"]) + 5),
+        }
+        # The worker changes cwd to its evidence folder. Resolve import paths
+        # before that change so source checkouts work with PYTHONPATH=src too.
+        paths = [str(Path(__file__).resolve().parents[2])]
+        paths.extend(
+            str(Path(p).resolve()) for p in env.get("PYTHONPATH", "").split(os.pathsep) if p
+        )
+        env["PYTHONPATH"] = os.pathsep.join(dict.fromkeys(paths))
+        runtime.event(
+            "segment_started",
+            segment_no=number,
+            request=f"artifacts/segments/{number:03d}/request.json",
+            source_sha256=digest(segment["code"]),
+            budget=runtime.budget(),
+        )
+        runtime.segment_no = number
+        runtime.persist()
+        started = time.monotonic()
+        program = Check(Verdict.FAIL, "worker not started")
+        try:
+            with (
+                (folder / "stdout.txt").open("w") as stdout,
+                (folder / "stderr.txt").open("w") as stderr,
+            ):
+                process = subprocess.Popen(
+                    [sys.executable, "-m", "roz.runtime.worker", str(folder / "program.py")],
+                    env=env,
+                    stdout=stdout,
+                    stderr=stderr,
+                    start_new_session=True,
+                    cwd=folder,
+                )
+                runtime.active_process = process
+                if runtime.shutdown_requested.is_set() or runtime.cancelled.is_set():
+                    os.killpg(process.pid, signal.SIGKILL)
+                try:
+                    code = process.wait(timeout=min(timeout, runtime.budget()["seconds_remaining"]))
+                    program = Check(
+                        Verdict.PASS if code == 0 else Verdict.FAIL,
+                        "Python worker exited",
+                        {"exit_code": code},
+                    )
+                except subprocess.TimeoutExpired:
+                    runtime.cancelled.set()
+                    program = Check(Verdict.FAIL, "program deadline exceeded")
+                finally:
+                    # Also terminate descendants spawned by a completed program.
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait()
+                    runtime.active_process = None
+        except Exception:
+            program = Check(Verdict.FAIL, "worker error", {"traceback": traceback.format_exc()})
+        finally:
+            with runtime.tool_lock:
+                runtime.segment_token = None
+                # A cancelled loop stops between native simulator steps.
+                runtime.cancelled.clear()
+        post = [runtime.check(p) for p in segment["postconditions"]]
+        statuses = [p["status"] for p in post]
+        verdict = (
+            Verdict.FAIL
+            if Verdict.FAIL in statuses
+            else Verdict.UNKNOWN
+            if Verdict.UNKNOWN in statuses
+            else Verdict.NOT_CHECKED
+            if Verdict.NOT_CHECKED in statuses
+            else Verdict.PASS
+        )
+        subtask = Check(verdict, "host evaluated segment postconditions", {"checks": post})
+        stages[0]["status"] = verdict
+        entry = {
+            "stage": segment["id"],
+            "branch": runtime.branch,
+            "program": program.json(),
+            "subtask": subtask.json(),
+            "duration_s": time.monotonic() - started,
+            "artifacts": f"artifacts/segments/{number:03d}",
+            "budget": runtime.budget(),
+        }
+        if not runtime.access.trusted_code:
+            # Restricted workers have no file/network/scene access beyond tools.
+            # Return their actual diagnostics so the isolated model can repair code.
+            entry["program_output"] = {
+                name: (folder / (name + ".txt")).read_text(errors="replace")[-12000:]
+                for name in ("stdout", "stderr")
+                if (folder / (name + ".txt")).exists()
+            }
+        runtime.memory["history"].append(entry)
+        if program.status != Verdict.PASS or verdict != Verdict.PASS:
+            runtime.memory["failures"].append(
+                {
+                    "branch": runtime.branch,
+                    "stage": segment["id"],
+                    "evidence": f"artifacts/segments/{number:03d}/result.json",
+                }
+            )
+        runtime.records.artifact(f"artifacts/segments/{number:03d}/result.json", entry)
+        finished = runtime.event("segment_finished", **entry)
+        # The source result artifact remains the canonical event payload. This
+        # response/context pointer references its event without a circular hash.
+        entry["evidence_event"] = finished["id"]
+        runtime.observe()
+        return entry
+    finally:
+        runtime.active = None
+        runtime.segment_no = None
+        runtime.cancelled.clear()
+        runtime.persist()

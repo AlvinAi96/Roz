@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roz-robot-use"
+version = "0.2.0"
+description = "Evidence-driven, segmented Code-as-Policy for robot research"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6,<7"]
+
+[project.optional-dependencies]
+agent = ["tomli>=2; python_version<'3.11'"]
+libero = ["bddl==1.0.1", "easydict==1.9", "PyYAML>=6", "future>=1", "gym==0.26.2", "matplotlib>=3.7"]
+learning = ["numpy>=1.24,<3"]
+planning = ["numpy>=1.24,<3"]
+perception = ["numpy>=1.24,<3", "Pillow>=10"]
+robosuite = ["robosuite==1.4.0", "mujoco==3.3.0", "numpy<2", "Pillow>=10", "termcolor>=2"]
+
+[project.scripts]
+roz = "roz.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+roz = ["web/templates/*.html", "web/templates/*.css", "web/templates/*.js"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["README.md"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.setuptools.data-files]
+"share/roz/robot-use" = [".agents/skills/robot-use/SKILL.md"]

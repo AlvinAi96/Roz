@@ -1,0 +1,167 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+from roz.contracts import Limits
+from roz.envs.tabletop import Tabletop
+from roz.runtime.session import Runtime
+
+NUMERIC = all(importlib.util.find_spec(x) is not None for x in ("numpy", "PIL"))
+
+
+@unittest.skipUnless(NUMERIC, "requires NumPy/Pillow")
+class SensorSceneTests(unittest.TestCase):
+    def capture(self):
+        import numpy as np
+
+        return {
+            "metadata": {
+                "capture_id": "plane",
+                "calibration": {
+                    "width": 64,
+                    "height": 64,
+                    "intrinsics": [[40, 0, 32], [0, 40, 32], [0, 0, 1]],
+                    "world_position": [0, 0, 1],
+                    "world_rotation": np.eye(3).tolist(),
+                    "camera_convention": "mujoco_opengl",
+                    "image_origin": "top_left",
+                },
+            },
+            "depth": np.ones((64, 64)),
+        }
+
+    def test_free_surface_and_hidden_volume_are_distinct(self):
+        from roz.tools.scene import SensorScene
+
+        scene = SensorScene([self.capture()], 0.025)
+        self.assertEqual(scene.sphere([0, 0, 0.3])["status"], "PASS")
+        self.assertEqual(scene.sphere([0, 0, 0.01])["status"], "FAIL")
+        self.assertEqual(scene.sphere([0, 0, -0.2])["status"], "UNKNOWN")
+        self.assertEqual(scene.sphere([2, 0, 0.3])["status"], "UNKNOWN")
+        self.assertEqual(SensorScene([]).sphere([0, 0, 0.3])["status"], "UNKNOWN")
+
+    def test_proxy_samples_are_on_sphere_or_center(self):
+        import numpy as np
+
+        from roz.tools.scene import SensorScene
+
+        scene = SensorScene([self.capture()])
+        radii = np.linalg.norm(scene.offsets, axis=1)
+        self.assertEqual(len(radii), 27)
+        self.assertEqual(sum(radii == 0), 1)
+        np.testing.assert_allclose(radii[radii > 0], scene.radius, atol=1e-12)
+
+    def test_joint_drift_rejects_plan_before_any_action(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            r.tool("capture", {})
+            plan = r.tool("plan_joint_path", dict(joints=[0.05, 0, 0.3]))
+            r.backend.q[0] += 0.02
+            result = r.tool("execute_joint_path", dict(plan_id=plan["plan_id"], max_steps=20))
+            self.assertEqual(result["status"], "UNKNOWN")
+            self.assertAlmostEqual(result["start_difference_rad"][0], 0.02)
+            self.assertEqual(r.actions, 0)
+
+    def runtime(self, root):
+        import numpy as np
+
+        capture = self.capture()
+
+        class Hardware:
+            limits = np.array([[-1, 1]] * 3)
+            hardware_sha256 = "fixture-hardware"
+
+            def __init__(self, q):
+                self.current_q = np.array(q)
+
+            def evaluate(self, q):
+                return np.array(q), np.eye(3), np.vstack((np.eye(3), np.zeros((3, 3))))
+
+            def collisions(self, q):
+                return []
+
+        class Robot(Tabletop):
+            controller_name = "JOINT_POSITION"
+
+            def __init__(self):
+                super().__init__(1, 100)
+                self.q = np.array([0.0, 0.0, 0.3])
+                self.home_joints = self.q.copy()
+
+            def observe(self):
+                return {
+                    **super().observe(),
+                    "joints": self.q.tolist(),
+                    "eef": self.q.tolist(),
+                    "gripper_qpos": [0.04, -0.04],
+                    "cameras": ["agentview"],
+                    "controller": "JOINT_POSITION",
+                }
+
+            def step(self, action):
+                self.q += np.array(action[:3]) * 0.02
+                return self.observe()
+
+            def capture_rgbd(self, camera):
+                return (
+                    np.zeros((64, 64, 3), dtype=np.uint8),
+                    capture["depth"],
+                    capture["metadata"]["calibration"],
+                    0.0,
+                )
+
+            def joint_action(self, target, gripper):
+                return np.clip((np.array(target) - self.q) / 0.02, -1, 1).tolist() + [gripper]
+
+        robot = Robot()
+        r = Runtime(root, robot, Limits(100, 3, 60, 10))
+        r.motion._model = lambda: Hardware(robot.q)
+        # Any accidental fallback into the old privileged model/check is fatal.
+        robot.kinematic_model = lambda: (_ for _ in ()).throw(
+            AssertionError("native geometry forbidden")
+        )
+        robot.check = lambda p: (_ for _ in ()).throw(AssertionError("native predicate forbidden"))
+        return r
+
+    def test_plan_track_and_home_use_sensor_evidence_and_charge_actions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            self.assertEqual(
+                r.tool("plan_joint_path", {"joints": [0.05, 0, 0.3]})["status"], "UNKNOWN"
+            )
+            r.tool("capture", {})
+            plan = r.tool("plan_joint_path", {"joints": [0.05, 0, 0.3]})
+            self.assertEqual(plan["status"], "PASS", plan)
+            result = r.tool("execute_joint_path", {"plan_id": plan["plan_id"], "max_steps": 20})
+            self.assertEqual(result["status"], "PASS", result)
+            self.assertGreater(result["actual_steps"], 0)
+            self.assertEqual(r.actions, r.actions_confirmed)
+            self.assertNotIn("cube", result["actual"])
+            self.assertEqual(
+                r.tool("execute_joint_path", {"plan_id": plan["plan_id"], "max_steps": 20})[
+                    "status"
+                ],
+                "UNKNOWN",
+            )
+            used = r.actions
+            home = r.tool("go_home", {"max_steps": 20})
+            self.assertEqual(home["status"], "PASS", home)
+            self.assertGreater(r.actions, used)
+
+    def test_bad_depth_or_occluded_goal_never_passes_planning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            r.tool("capture", {})
+            self.assertEqual(
+                r.tool("check_collision", {"joints": [0, 0, -0.2]})["status"], "UNKNOWN"
+            )
+            self.assertEqual(
+                r.tool("plan_joint_path", {"joints": [0, 0, -0.2]})["status"], "UNKNOWN"
+            )
+            self.assertEqual(r.tool("check_collision", {"joints": [0, 0, 0.005]})["status"], "FAIL")
+            self.assertEqual(r.tool("plan_joint_path", {"joints": [3, 0, 0.3]})["status"], "FAIL")
+
+
+if __name__ == "__main__":
+    unittest.main()

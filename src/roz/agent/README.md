@@ -1,0 +1,43 @@
+# Coding Agent 接口
+
+组织可见上下文，向在线模型提供受控的机器人命令。
+
+## 设计思路
+
+每个任务使用独立模型会话。工具请求经 RobotBroker 转发，宿主裁剪观测与权限。最近四段反馈进入上下文，原生终局评分留在宿主。模型调用会消耗额度。
+
+在线模型异常时，保留已提交的工具回执。服务商提供已知错误码时同时记录错误码和可用的 HTTP 状态。缺失时仍按异常终止处理。宿主封存后的原生判定独立保存。
+
+## 阅读顺序
+
+先看 build_context 的返回字段，再从 RobotBroker.handle 跟到 [客户端](../runtime/client.py)。
+
+- [context.py](context.py) 从会话组织计划、观测、失败和预算信息。
+- [codex.py](codex.py) 声明机器人工具并处理请求。
+- [provider.py](provider.py) 启动模型客户端，核对请求和用量回执。
+
+## 接口与调用
+
+`session.context()` 调用 `build_context(session)`，其中 last_observation.current 表示最后一次观测在当前分支是否仍有效。在线策略通过 `run(root, codex="codex")` 连接已就绪的运行目录。
+
+开发会话恢复后，`recent_failures` 的恢复条目包含 Agent 的 `reflection` 和宿主的历史视觉 `checks`。核对其中的 `evidence_event`，用新分支的观测决定下一段动作。
+
+选择相似候选时，Agent 可用 `inspect_candidate(candidate_id)` 按需接收该候选的原始 RGB 局部图。回执记录图片摘要、原图坐标、相机和观测编号。工具只返回当前会话的图像证据。
+
+## 依赖方向
+
+模型端只能经客户端操作任务，不能自行访问模拟器或检查点文件。
+
+## 验证
+
+在仓库根目录激活虚拟环境后运行以下命令。测试使用协议样本，预期拒绝越界工具，不调用在线模型。
+
+```bash
+python -m unittest discover -s tests -p 'test_codex_policy.py' -v
+```
+
+## 启动前的检查
+
+[skill.py](skill.py) 从项目或安装包读取通用[操作说明](../../../.agents/skills/robot-use/SKILL.md)。
+模型只收到该说明、工具签名、任务原句和当前上下文。对照说明和本机其他技能不在输入中。
+`run.json` 的 source_manifest 含操作说明摘要。查看[配置示例](../../../configs/README.md)了解如何区分手动与在线模式。

@@ -1,0 +1,92 @@
+"""Unix 套接字的跨进程调用、权限、主机隔离与断线语义。"""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from roz.envs.tabletop import Tabletop
+from roz.runtime.client import Client, SessionError
+from roz.runtime.session import Runtime
+from roz.runtime.transport import make_server, start_thread
+
+
+class SessionProtocolTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def start(self, name):
+        runtime = Runtime(self.root / name, Tabletop(1, 100))
+        server = make_server(runtime)
+        start_thread(server)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return runtime, Client(runtime.session_path)
+
+    def test_isolation_and_call_linkage(self):
+        a, left = self.start("left")
+        b, right = self.start("right")
+        self.assertNotEqual(left.path, right.path)
+        self.assertEqual(Path(left.path).stat().st_mode & 0o777, 0o600)
+        left.call("step", action=[0, 0, 0, -1], call_id="step-01")
+        self.assertEqual(left.call("observe")["observation"]["steps"], 1)
+        self.assertEqual(right.call("observe")["observation"]["steps"], 0)
+        with self.assertRaises(SessionError) as raised:
+            left.call("step", action=[0, 0, 0, -1], call_id="step-01")
+        self.assertEqual(raised.exception.code, "DUPLICATE_CALL")
+        self.assertEqual(a.actions, 1)
+        self.assertEqual(b.actions, 0)
+        events = [
+            json.loads(line) for line in (a.records.root / "events.jsonl").read_text().splitlines()
+        ]
+        action = next(e for e in events if e["kind"] == "action")
+        self.assertEqual((action["call_id"], action["env_step"]), ("step-01", 1))
+
+    def test_cli_and_python_share_session(self):
+        session, client = self.start("cli")
+        client.call("step", action=[0, 0, 0, -1])
+        result = subprocess.check_output(
+            [sys.executable, "-m", "roz", "observe"], env={**os.environ, "ROZ_SESSION": client.path}
+        )
+        self.assertEqual(json.loads(result)["observation"]["steps"], 1)
+
+    def test_unavailable_invalid_and_expired_worker(self):
+        with self.assertRaises(SessionError) as caught:
+            Client(self.root / "missing").call("observe")
+        self.assertEqual(caught.exception.code, "SESSION_UNAVAILABLE")
+        session, client = self.start("test")
+        for peer, arguments in [
+            (client, {"action": [1, 2]}),
+            (Client(client.path, segment_token="expired"), {"action": [0, 0, 0, -1]}),
+        ]:
+            with self.assertRaises(SessionError) as caught:
+                peer.call("step", **arguments)
+            self.assertEqual(caught.exception.code, "INVALID_ARGUMENT")
+        self.assertEqual(session.actions, 0)
+
+    def test_sent_disconnect_is_not_retried(self):
+        path = str(self.root / "loss.sock")
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+            server.bind(path)
+            server.listen()
+            seen = []
+
+            def drop():
+                conn, _ = server.accept()
+                with conn, conn.makefile("rb") as stream:
+                    seen.append(json.loads(stream.readline()))
+
+            thread = threading.Thread(target=drop, daemon=True)
+            thread.start()
+            with self.assertRaises(SessionError) as caught:
+                Client(path, timeout=1).call("step", call_id="lost", action=[0, 0, 0, -1])
+            thread.join(2)
+            self.assertEqual(caught.exception.code, "RESULT_UNKNOWN")
+            self.assertEqual([row["call_id"] for row in seen], ["lost"])

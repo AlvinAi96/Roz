@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Roz · 分段仿真</title>
+  <link rel="stylesheet" href="/assets/roz/viewer.css">
+  <header>
+    <div class="brand">Roz<span>.</span></div>
+    <span class="muted">分段仿真</span>
+    <a id="batch-link" href="/" hidden>返回验收列表</a>
+    <nav aria-label="视图">
+      <button id="demo" aria-pressed="true">演示视图</button
+      ><button id="debug" aria-pressed="false">调试视图</button>
+    </nav>
+  </header>
+  <main>
+    <div id="error" class="error" role="alert"></div>
+    <p class="meta muted" id="identity">正在读取运行记录…</p>
+    <h1 id="instruction"></h1>
+    <span id="result" class="pill">NOT_CHECKED</span>
+    <span class="muted" id="phase"></span>
+    <p class="muted" id="terminal" aria-live="polite"></p>
+    <div class="stats">
+      <div class="panel stat">
+        <strong id="actions">—</strong><span>已执行动作 / 上限</span>
+      </div>
+      <div class="panel stat">
+        <strong id="programs">—</strong><span>程序次数 / 上限</span>
+      </div>
+      <div class="panel stat">
+        <strong id="time">—</strong><span>耗时（秒）</span>
+      </div>
+      <div class="panel stat">
+        <strong id="branch">—</strong><span>分支</span>
+      </div>
+    </div>
+    <div class="grid">
+      <section class="panel">
+        <h2>执行回放</h2>
+        <figure>
+          <img id="frame" alt="机器人执行画面" hidden />
+          <div id="no-frame" class="muted">此运行尚无图像</div>
+        </figure>
+        <div class="scrub">
+          <button id="play" aria-label="播放观测帧">播放</button
+          ><input
+            id="scrubber"
+            type="range"
+            min="0"
+            max="0"
+            value="0"
+            aria-label="观测帧"
+          />
+        </div>
+        <figcaption id="caption"></figcaption>
+      </section>
+      <section class="panel">
+        <h2>任务阶段</h2>
+        <ol id="plan"></ol>
+        <p id="wrap" class="UNKNOWN"></p>
+        <p class="meta muted" id="measurement"></p>
+      </section>
+    </div>
+    <div id="debug-panel" class="debug">
+      <section class="panel wide" aria-label="证据追溯">
+        <h2>按分支追溯</h2>
+        <div class="evidence-controls">
+          <label
+            >分支
+            <select id="evidence-branch"></select
+          ></label>
+          <label
+            >检查或失败事件
+            <select id="evidence-select"></select
+          ></label>
+        </div>
+        <p class="muted" id="evidence-lineage"></p>
+        <div id="evidence-detail"></div>
+      </section>
+      <div class="grid">
+        <section class="panel">
+          <h2>工具调用统计</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>工具</th>
+                <th>次数</th>
+                <th>累计耗时</th>
+              </tr>
+            </thead>
+            <tbody id="tools"></tbody>
+          </table>
+          <p class="muted" id="model-cost">模型记录读取中。</p>
+          <div id="model-calls"></div>
+          <p class="muted" id="learned-cost"></p>
+          <p class="muted" id="vla-cost"></p>
+          <div id="learned-models"></div>
+        </section>
+        <section class="panel">
+          <h2>检查点与分支</h2>
+          <div id="checkpoints"></div>
+        </section>
+      </div>
+      <section id="perception-panel" class="debug panel wide">
+        <h2>相机与测量证据</h2>
+        <label for="capture-select">相机与观测 </label
+        ><select id="capture-select" aria-label="选择相机观测"></select>
+        <p id="sensing-status" class="muted">此运行尚无相机捕获记录。</p>
+        <div class="sensing-images">
+          <div>
+            <img id="rgb-evidence" alt="相机 RGB 观测" hidden />
+            <p>RGB</p>
+          </div>
+          <div>
+            <img id="depth-evidence" alt="深度归一化预览" hidden />
+            <p>深度预览（原始米制深度另存）</p>
+          </div>
+          <div>
+            <img id="mask-evidence" alt="图像选区/分割掩码" hidden />
+            <p>图像选区/分割掩码</p>
+          </div>
+        </div>
+        <div class="grid">
+          <div id="cloud-panel">
+            <canvas
+              id="cloud"
+              width="640"
+              height="360"
+              aria-label="世界坐标表面点云，拖动旋转"
+              role="img"
+            ></canvas>
+            <p class="muted" id="cloud-caption">
+              拖动旋转点云。坐标轴：X 红、Y 绿、Z 蓝。
+            </p>
+            <label
+              >缩放
+              <input
+                id="cloud-zoom"
+                type="range"
+                min="50"
+                max="200"
+                value="100"
+                aria-label="点云缩放"
+            /></label>
+          </div>
+          <div>
+            <h2>质量与适用范围</h2>
+            <pre id="sensing-quality"></pre>
+            <div id="sensing-downloads"></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel wide">
+        <h2>程序与结果</h2>
+        <div id="program-artifacts"></div>
+      </section>
+      <section class="panel wide">
+        <h2>跨任务经验复用</h2>
+        <p class="muted" id="experience-mode">本次运行尚未检索经验。</p>
+        <p class="muted">
+          经验是 Agent
+          对历史证据的总结。使用前需核对当前观测，当前任务结果仍由宿主单独检查。
+        </p>
+        <div id="experience-cases"></div>
+        <div id="experience-rejected" class="error"></div>
+      </section>
+      <section class="panel wide">
+        <h2>事件时间线</h2>
+        <input
+          id="filter"
+          class="event-filter"
+          placeholder="筛选事件类型、阶段、工具或错误"
+          aria-label="筛选事件"
+        />
+        <p id="event-count" class="muted"></p>
+        <div id="events"></div>
+        <button id="more-events" hidden>再显示 200 条</button>
+      </section>
+      <section class="panel wide">
+        <h2>任务记忆与失败记录</h2>
+        <pre id="memory"></pre>
+      </section>
+    </div>
+    <footer>
+      记录来自同一运行的
+      events.jsonl。程序状态、子任务检查与最终任务检查分别记录。<br /><a
+        href="artifacts/run.json"
+        target="_blank"
+        rel="noopener"
+        >运行配置与代码版本</a
+      >
+      ·
+      <a href="artifacts/events.jsonl" target="_blank" rel="noopener"
+        >原始事件</a
+      >
+    </footer>
+  </main>
+  <script defer src="/assets/roz/playback.js"></script>
+  <script defer src="/assets/roz/viewer.js"></script>
+  <script defer src="/assets/roz/evidence.js"></script>
+</html>

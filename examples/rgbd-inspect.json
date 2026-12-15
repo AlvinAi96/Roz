@@ -1,0 +1,8 @@
+{
+  "id": "sense",
+  "estimated_actions": 0,
+  "timeout_s": 30,
+  "preconditions": [],
+  "postconditions": [{"kind": "measurement_valid", "camera": "agentview", "color": "red"}],
+  "code": "view = capture('agentview')\nmeasurement = measure_color(view['capture_id'], 'red')\nprint(measurement)\nif measurement['status'] == 'PASS':\n    remember('red_surface', measurement['surface'], measurement['evidence_event'])\nresult = measurement"
+}

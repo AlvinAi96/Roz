@@ -1,0 +1,16 @@
+# 本地开发。先按安装说明启动两个服务，再把下面两个地址改为实际绝对路径。
+backend: libero-swap-can-joint
+agent: manual
+seed: 0
+sensors: rgbd
+sam3_socket: /tmp/roz/sam3.sock
+pyroki_socket: /tmp/roz/ik.sock
+render:
+  backend: egl
+  gpu: 0
+  egl_vendor: /usr/share/glvnd/egl_vendor.d/10_nvidia.json
+limits:
+  actions: 1000
+  reserve: 50
+  programs: 16
+  seconds: 5400

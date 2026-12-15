@@ -1,0 +1,28 @@
+# Roz 开发约定
+
+先看 [MILESTONES.md](MILESTONES.md) 确认里程碑、缺口和验证顺序。用户的[需求说明书](https://my.feishu.cn/docx/VMw1dbOuwo9nMxxcIKwcRse6nep)和[独立开发方案](https://my.feishu.cn/docx/Wm4XdCjSsoZ8Brxe5OFcamNynjf)分别描述目标与实现约定。旧版实验只证明当时的结果。
+
+## 修改前后
+
+1. 说明修改入口、输入输出、错误处理、验收用例和可见结果。涉及需求、跨模块接口或评测口径变化，说明影响并由负责人决定取舍。
+2. 从 [CLI](src/roz/cli.py) 沿真实调用进入模块。一个文件聚焦一项职责。函数说明、关键调用、失败回退和状态变化用中文，接口标识符沿用英文。
+3. 同步更新模块 README，写明职责、设计、核心文件、阅读入口、接口示例、依赖与验证。运行时契约变化必须执行 `python -m unittest discover -s tests -v`。原生用例需按[安装文档](docs/installation.md)配置依赖。
+4. 保留失败记录，更新里程碑与证据。环境、模型、控制器、观测权限和代码版本要能复查。未验证、跳过和 UNKNOWN 均不能记为通过。
+5. 机器人任务先读 [操作 Skill](.agents/skills/robot-use/SKILL.md)。本项目只支持仿真，不添加隐式真机动作。保持 ASPIRE 独立，记录参考来源。
+
+## 模块依赖
+
+CLI 组装任务。Agent 只通过任务接口访问会话。运行层统一控制预算、分支、执行和记录。工具经环境接口读传感器，所有动作经预算入口。评测复用运行层，网页只读记录。
+
+## 信息与验收边界
+
+- 默认 `privileged=false`、`task_prior=false`、`trusted_code=false`。显式特权对照与默认模式分测。预训练知识仍存在。
+- 运行中禁止向默认 Agent、程序或网页提供奖励、完成标志、原生抓取或目标判定、资产几何、隐藏状态、原始检查点或旧任务解法。封存后独立评分，宿主结束后才展示。
+- 分开记录程序、子任务和任务判定。恢复不退还动作、程序或时间。保留所有声明的失败与中断，不擅自重试。
+- 新基准必须有该基准的实际在线观测、分段程序、宿主反馈、后续决策与原生终局证据。脚本、接口示例或其他基准的成绩不能替代。
+- [验收产物](artifacts/README.md)可独立复核。运行目录、认证数据、私有文档和本机维护脚本不进入产品仓库。
+
+## 目录索引
+
+- [编程策略](src/roz/agent/README.md) → [运行与分支](src/roz/runtime/README.md) → [工具](src/roz/tools/README.md) → [环境](src/roz/envs/README.md)
+- [任务记忆](src/roz/memory/README.md) · [运行记录](src/roz/records/README.md) · [评测](src/roz/eval/README.md) · [回放](src/roz/web/README.md)

@@ -1,0 +1,13 @@
+{
+  "name": "two arms and two tasks reference integration; not an LLM benchmark",
+  "development_roots": ["../runs"],
+  "policy": {"file": "reference/rgbd_manipulation.py", "kind": "scripted_reference", "model_usage": "not_used"},
+  "environment": {"MUJOCO_GL": "osmesa", "PYOPENGL_PLATFORM": "osmesa"},
+  "limits": {"actions": 1000, "programs": 16, "seconds": 600, "reserve": 50},
+  "cases": [
+    {"id": "panda-lift201", "backend": "robosuite-lift-joint", "seed": 201},
+    {"id": "ur5e-lift202", "backend": "robosuite-ur5e-lift-joint", "seed": 202},
+    {"id": "panda-stack203", "backend": "robosuite-stack-joint", "seed": 203},
+    {"id": "ur5e-stack204", "backend": "robosuite-ur5e-stack-joint", "seed": 204}
+  ]
+}

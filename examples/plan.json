@@ -1,0 +1,4 @@
+[
+  {"id": "inspect", "goal": "inspect task scene before choosing a manipulation"},
+  {"id": "lift", "goal": "lift the cube and verify native task success"}
+]

@@ -1,0 +1,9 @@
+# 本地入门。只检查会话、程序和记录，无需显卡或在线模型。
+backend: tabletop
+agent: manual
+seed: 1
+limits:
+  actions: 100
+  reserve: 10
+  programs: 8
+  seconds: 600

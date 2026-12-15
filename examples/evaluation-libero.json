@@ -1,0 +1,11 @@
+{
+  "name": "LIBERO canonical tomato integration; privileged scripted reference, not LLM or vision performance",
+  "development_roots": ["../runs"],
+  "policy": {"file": "reference/libero_tomato.py", "kind": "scripted_reference", "model_usage": "not_used"},
+  "environment": {"MUJOCO_GL": "osmesa", "PYOPENGL_PLATFORM": "osmesa", "CUDA_VISIBLE_DEVICES": ""},
+  "limits": {"actions": 1000, "programs": 16, "seconds": 600, "reserve": 50},
+  "cases": [
+    {"id": "tomato35", "backend": "libero-tomato", "seed": 35},
+    {"id": "tomato36", "backend": "libero-tomato", "seed": 36}
+  ]
+}

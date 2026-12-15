@@ -1,0 +1,287 @@
+"""在线编程策略。模型只能通过受控的 robot 工具观察和操作仿真。"""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+
+from roz.agent.provider import ProductClient
+from roz.agent.skill import robot_skill
+from roz.runtime.access import public_artifact
+from roz.runtime.client import command
+
+BASE = """你是仿真任务中的在线编程策略。只可调用 robot 工具。其他内置工具一律不可使用，
+包括命令行、文件、网页、图像工具、资源查询、时钟、补丁、目标管理和子代理。
+仅使用本次任务的指令、当前传感器、通用机器人硬件标定和当前回合反馈。
+独立生成和修订分段程序，禁止虚构结果。根据观测证据和预算决定何时封存，说明未解决的不确定性。"""
+
+SDK = """使用 robot(command, payload)。
+observe 和 context 传 {}。observe 返回 observation、frame 和 budget，末端位置在 observation.eef。
+plan 传 {"stages":[{"id":字符串,"goal":字符串},...]}。
+tool 传 {"name":工具名,"arguments":参数对象}。
+execute 传 {"segment":{"id":阶段编号,"code":Python源码,"estimated_actions":预计步数,
+"timeout_s":超时秒数,"preconditions":[检查条件,...],"postconditions":[检查条件,...]}}。
+至少声明一个后置条件。checkpoint 传 {}，restore 传 {"checkpoint":编号,"reflection":失败反思}。
+finish 传 {}，不可撤销。先查询 context 确认当前模式。
+可用工具及参数如下。
+observe(), measure(obs_id,target), inspect_candidate(candidate_id), grasp_candidates(candidate_id), check_grasp(before_id,after_id,lifted_id=null),
+basket_opening(candidate_id), check_place(first_id,after_id,basket_id), task_context(), capture(camera="agentview"
+or "robot0_eye_in_hand",resolution=null or 256 or 512), measure_region(capture_id,bbox_xyxy=[x0,y0,x1,y1],seed_xy=[x,y]
+or null), triangulate(capture_id_a,pixel_xy_a,capture_id_b,pixel_xy_b), measure_color(capture_id,color="red"/"green"/"blue"), solve_ik(position,
+quaternion_wxyz=null), propose_grasps(capture_id=null,color="red",measurement_event=null), check_collision(joints=null),
+plan_motion(target_pose,held_candidate_id=null,preview_grasp=null), plan_joint_path(joints), execute_joint_path(plan_id,gripper=-1,max_steps=300),
+go_home(max_steps=null), execute_learned_policy(policy_id,instruction,goal,gripper,
+max_steps,tolerance), check(predicate), remember(key,value,evidence_event),
+stop_action(reason).
+observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左上角为原点。
+直立圆罐可用 grasp_candidates 拟合罐顶，返回基座系位姿，不能直接当作世界系坐标。
+将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
+逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
+程序内可以使用上列函数和 step(action,repeat=1)，移动和策略执行只能在程序内调用。
+输入遵循 observation 中的 action_dim、action_bounds 和 control_spec。最后一维控制夹爪。
+普通函数和列表推导可用，不能使用 .get 等属性。数学和集合函数包括
+abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/asin/tan/exp/log/isfinite 和 pi。
+程序之间只通过当前会话的证据保留信息。step 返回值中也有 observation。
+条件格式如下，距离单位为米。
+{"kind":"eef_at","position":[x,y,z],"tolerance":metres};
+{"kind":"region_valid" or "stereo_valid","measurement_event":measurement_event};
+{"kind":"measurement_valid","camera":camera,"color":color};
+{"kind":"trajectory_complete"}; {"kind":"grasp_check"}; {"kind":"place_check"}; {"kind":"visual_motion" or "visual_grasp_estimate",
+"from_event":earlier_ROI_event,"to_event":current_ROI_event,"min_translation":metres,
+"relative_tolerance":metres}.
+视觉估计依据两次可见表面与夹爪运动，无法证明物体身份或实际接触。运行中 grasped 和 task_success 返回 UNKNOWN。
+其他可见关系条件如下。
+{"kind":"visual_drop_estimate","grasp_from_event":id,"grasp_to_event":id,"current_event":id};
+{"kind":"visible_relation","object_event":id,"reference_event":id,
+"relation":"above_visible_surface" or "near_visible_surface" or "within_visible_aabb",
+"tolerance":metres}.
+受限程序内可用 execute(plan_id,max_steps=300) 跟踪关节轨迹并保持当前夹爪指令，gripper("open" 或 "close",max_steps=16) 单独开合。
+可见范围不足以确认完整包含。execute_joint_path、go_home、execute_learned_policy 仅限在已批准的程序内调用。
+"""
+
+TOOL = {
+    "type": "function",
+    "name": "robot",
+    "description": "使用已声明的传感器、控制工具和受限 Python 程序操作仿真。",
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "command": {
+                "type": "string",
+                "enum": [
+                    "observe",
+                    "context",
+                    "tool",
+                    "plan",
+                    "execute",
+                    "checkpoint",
+                    "restore",
+                    "finish",
+                ],
+            },
+            "payload": {"type": "object"},
+        },
+        "required": ["command", "payload"],
+        "additionalProperties": False,
+    },
+}
+ALLOWED = {
+    "observe",
+    "task_context",
+    "capture",
+    "measure",
+    "inspect_candidate",
+    "measure_region",
+    "measure_color",
+    "triangulate",
+    "solve_ik",
+    "grasp_candidates",
+    "check_grasp",
+    "basket_opening",
+    "check_place",
+    "propose_grasps",
+    "check_collision",
+    "plan_motion",
+    "plan_joint_path",
+    "check",
+    "remember",
+    "stop_action",
+}
+
+
+class RobotBroker:
+    def __init__(self, root):
+        self.root = Path(root).resolve()
+        self.finished = False
+        self.access = json.loads((self.root / "run.json").read_text()).get("information_access", {})
+        if self.access.get("trusted_code"):
+            raise ValueError(
+                "product model evaluation does not permit trusted-code filesystem access"
+            )
+
+    def image(self, relative):
+        path = (self.root / relative).resolve()
+        if (
+            self.root not in path.parents
+            or not public_artifact(relative, self.access)
+            or not path.is_file()
+        ):
+            raise ValueError("image is not a public observation artifact")
+        if not public_artifact(path.relative_to(self.root).as_posix(), self.access):
+            raise ValueError("image resolves to private artifact")
+        if path.suffix != ".png" or path.stat().st_size > 4 * 1024 * 1024:
+            raise ValueError("expected bounded PNG observation")
+        data = path.read_bytes()
+        return {
+            "type": "inputImage",
+            "imageUrl": "data:image/png;base64," + base64.b64encode(data).decode(),
+        }, hashlib.sha256(data).hexdigest()
+
+    def handle(self, name, arguments):
+        if name != "robot" or not isinstance(arguments, dict):
+            raise ValueError("unexpected product request")
+        operation = arguments["command"]
+        payload = arguments.get("payload", {})
+        if operation not in TOOL["inputSchema"]["properties"]["command"]["enum"]:
+            raise ValueError("undeclared command")
+        if not isinstance(payload, dict):
+            raise ValueError("payload must be an object")
+        permitted = ALLOWED | (
+            {"search_experience", "save_experience"} if self.access.get("task_prior") else set()
+        )
+        if operation == "tool" and payload.get("name") not in permitted:
+            raise ValueError("undeclared robot tool")
+        # 命令名由宿主最后填写，禁止用模型传入的同名字段覆盖。
+        try:
+            result = command(self.root, {**payload, "command": operation})
+            if operation == "finish":
+                self.finished = True
+            items = [{"type": "inputText", "text": json.dumps(result, ensure_ascii=False)}]
+            record = {"result": result}
+            relative = (
+                result.get("frame")
+                if operation == "observe"
+                else result.get("artifacts", {}).get("rgb")
+                if operation == "tool" and payload.get("name") in {"capture", "inspect_candidate"}
+                else None
+            )
+            if relative:
+                item, sha = self.image(relative)
+                items.append(item)
+                record["inline_image"] = {"artifact": relative, "sha256": sha}
+            return {"success": True, "contentItems": items}, record
+        except (ValueError, KeyError, TypeError, RuntimeError, OSError) as failure:
+            result = {
+                "status": "UNKNOWN",
+                "error": type(failure).__name__,
+                "reason": "request rejected or failed; no physical success established",
+            }
+            return {
+                "success": False,
+                "contentItems": [{"type": "inputText", "text": json.dumps(result)}],
+            }, result
+
+
+def run(root, codex="codex", timeout=None):
+    root = Path(root).resolve()
+    broker = RobotBroker(root)
+    initial = command(root, {"command": "context"})
+    seconds = initial["budget"]["seconds_remaining"]
+    if timeout is not None:
+        seconds = min(seconds, timeout)
+    prompt = (
+        robot_skill()
+        + "\n"
+        + SDK
+        + "\n本轮任务原句\n"
+        + initial["instruction"]
+        + "\n初始上下文\n"
+        + json.dumps(initial, ensure_ascii=False)
+    )
+    if initial.get("vla_configured"):
+        prompt += "\n复杂接触可在受限程序内调用 run_vla(instruction, max_steps=15)。用当前任务或局部动作指令，查看实际步数与新观测后继续。"
+    if broker.access.get("task_prior"):
+        prompt += '\n操作者显式启用了 task_prior. search_experience(query,context=null,limit=5) 和 save_experience(summary,conditions,evidence_events,approach="",possible_cause="",caveats="",scope="backend") 可用。通用条目需要匹配硬件，历史结果不能代替当前验证。'
+    client = ProductClient(codex=codex)
+    result = None
+    started = time.monotonic()
+    try:
+        client.open()
+        result = client.run(prompt, BASE, [TOOL], broker.handle, timeout=max(1, seconds - 10))
+        result["agent_finished"] = broker.finished
+    finally:
+        client.close()
+    model = result.get("model") or client.inherited.get("model") or "unknown"
+    usage = result.get("provider_usage") or {}
+    request = {
+        "base_instructions": BASE,
+        "prompt": prompt,
+        "dynamic_tools": [TOOL],
+        "isolation": result["isolation"],
+    }
+    response = {
+        key: result[key]
+        for key in ("visible_messages", "tool_transcript", "status", "agent_finished")
+    }
+    if result.get("provider_error"):
+        response["provider_error"] = result["provider_error"]
+    response["usage_receipt"] = {
+        "snapshot": usage,
+        "scope": result.get("provider_usage_scope"),
+        "terminal_turn_observed": result["status"] == "completed",
+    }
+    # An interrupted stream may never send its final usage notification. Preserve
+    # its last snapshot for audit, but do not sum that snapshot as complete usage.
+    accounted_usage = usage if result["status"] == "completed" else {}
+    command(
+        root,
+        {
+            "command": "model-call",
+            "call": {
+                "call_id": "codex-policy-" + result["thread_id"],
+                "provider": "codex-cli",
+                "model": model,
+                "request": request,
+                "response": response,
+                "error": result.get("error"),
+                "usage": {
+                    "input_tokens": accounted_usage.get("inputTokens"),
+                    "cached_input_tokens": accounted_usage.get("cachedInputTokens"),
+                    "output_tokens": accounted_usage.get("outputTokens"),
+                },
+                "elapsed_s": time.monotonic() - started,
+            },
+        },
+    )
+    (root / "private/codex-policy-result.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    )
+    if not broker.finished:
+        command(root, {"command": "finish"})
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run", required=True)
+    parser.add_argument("--case-json")
+    parser.add_argument("--codex", default=os.environ.get("ROZ_CODEX_EXECUTABLE", "codex"))
+    parser.add_argument("--timeout", type=float)
+    args = parser.parse_args()
+    result = run(args.run, args.codex, args.timeout)
+    print(
+        json.dumps(
+            {
+                key: result.get(key)
+                for key in ("model", "status", "agent_finished", "error", "provider_usage")
+            }
+        )
+    )
+    return 0 if result["status"] == "completed" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
