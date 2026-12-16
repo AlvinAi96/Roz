@@ -49,7 +49,9 @@ go_home(max_steps=null), execute_learned_policy(policy_id,instruction,goal,gripp
 max_steps,tolerance), check(predicate), remember(key,value,evidence_event),
 stop_action(reason).
 observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左上角为原点。
-阅读 task_context 中的工具适用条件。抓取位姿须按工具声明的坐标系解释。
+阅读 task_context 中的工具适用条件。plan_motion 位姿写成 {"frame":"base" 或 "world",
+"position":[x,y,z],"quaternion_wxyz":[w,x,y,z]}，位置单位为米。observe 的 eef 是世界坐标；
+measure 得到的点云和 grasp_candidates 的位姿用基座坐标。已生成的抓取位姿原样传入。
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
 逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
 规划回执提供 plan_id、采样点数、关节端点和诊断。执行时使用 plan_id，宿主记录保存完整关节路径。

@@ -69,9 +69,10 @@ class SensorMotion:
         return self.planning_scene[1].planning_copy(hardware), reusable
 
     def collision(self, joints=None):
-        model = self.model()
-        if model is None:
+        hardware = self.runtime.motion._model()
+        if hardware is None:
             return {"status": "UNKNOWN", "reason": "robot-only hardware model unavailable"}
+        model, reused = self.planning_model(hardware, False)
         q = (
             model.current_q.tolist()
             if joints is None
@@ -97,6 +98,7 @@ class SensorMotion:
             "unobserved_geometry_status": "UNKNOWN",
             "geometry_access": "robot-only hardware and current calibrated RGB-D",
             "scene_revision": self.runtime.scene_revision,
+            "reused_obstacle_geometry": reused,
         }
 
     def plan_motion(self, target_pose, held_candidate_id=None, preview_grasp=None, *, elevated=False):
@@ -112,6 +114,8 @@ class SensorMotion:
             return dict(status="UNKNOWN", reason="关节轨迹需要 JOINT_POSITION 控制器")
         if r.access.privileged or r.access.sensors != "rgbd":
             return dict(status="UNKNOWN", reason="当前规划只支持非特权 RGB-D 模式")
+        if not isinstance(target_pose, dict) or target_pose.get("frame") not in ("base", "world"):
+            return dict(status="UNKNOWN", reason="请为目标位姿声明 frame=base 或 frame=world")
         hardware = r.motion._model()
         if hardware is None:
             return dict(status="UNKNOWN", reason="缺少独立机械臂模型")
@@ -136,7 +140,14 @@ class SensorMotion:
                     reason=str(exc) if isinstance(exc, ValueError) else "无法核对当前目标点云",
                     held_geometry_unavailable=True,
                 )
-        ik = inverse_kinematics(self.pyroki_socket, hardware, target_pose)
+        try:
+            ik = inverse_kinematics(self.pyroki_socket, hardware, target_pose)
+        except ValueError:
+            return dict(
+                status="UNKNOWN",
+                reason="位姿需要 position=[x,y,z]（米）和 quaternion_wxyz=[w,x,y,z]（单位四元数）。"
+                       "抓取候选须保留工具返回的 frame=base。",
+            )
         event = r.event("pose_ik", target_pose=target_pose, result=ik)
         if ik["status"] != "PASS":
             return {**ik, "evidence_event": event["id"]}

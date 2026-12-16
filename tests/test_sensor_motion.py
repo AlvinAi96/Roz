@@ -14,6 +14,28 @@ NUMERIC = all(importlib.util.find_spec(x) is not None for x in ("numpy", "PIL"))
 
 @unittest.skipUnless(NUMERIC, "requires NumPy/Pillow")
 class SensorSceneTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("mujoco"), "requires MuJoCo quaternion math")
+    def test_world_pose_agrees_with_base_pose_with_rotated_robot_root(self):
+        import mujoco
+        import numpy as np
+
+        from roz.tools.pose_ik import world_target
+
+        turn = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]], dtype=float)
+        hardware = SimpleNamespace(mj=mujoco, data=SimpleNamespace(
+            xmat=np.vstack((np.eye(3).ravel(), turn.ravel())),
+            xpos=np.array([[0, 0, 0], [0.2, 0.3, 0.4]]),
+        ))
+        a = {"frame": "base", "position": [0.1, 0.2, 0.3], "quaternion_wxyz": [1, 0, 0, 0]}
+        q = 2 ** -0.5
+        b = {"frame": "world", "position": [0, 0.4, 0.7], "quaternion_wxyz": [q, 0, 0, q]}
+        a_position, a_rotation, _ = world_target(hardware, a)
+        b_position, b_rotation, _ = world_target(hardware, b)
+        np.testing.assert_allclose(a_position, b_position, atol=1e-12)
+        np.testing.assert_allclose(a_rotation, b_rotation, atol=1e-12)
+        with self.assertRaises(ValueError):
+            world_target(hardware, {**b, "candidate_id": "not-a-base-candidate"})
+
     def test_tracking_keeps_junctions_and_contact_waypoints(self):
         from roz.tools.tracking import tracking_waypoints
 
@@ -351,6 +373,19 @@ class SensorSceneTests(unittest.TestCase):
             r.backend.q[0] += 0.01
             d = r.tool("plan_joint_path", {"joints": [0.08, 0, 0.3]})
             self.assertFalse(d["reused_obstacle_geometry"])
+
+    def test_collision_queries_reuse_same_scene_and_invalidate_after_observation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            r.tool("capture", {})
+            args = {"joints": [0, 0, 0.005]}
+            first = r.tool("check_collision", args)
+            second = r.tool("check_collision", args)
+            self.assertFalse(first.pop("reused_obstacle_geometry"))
+            self.assertTrue(second.pop("reused_obstacle_geometry"))
+            self.assertEqual(first, second)
+            r.tool("capture", {})
+            self.assertFalse(r.tool("check_collision", args)["reused_obstacle_geometry"])
 
     def test_prechecked_contact_requires_shared_local_surface_from_current_frame(self):
         import numpy as np

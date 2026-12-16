@@ -7,20 +7,24 @@ from roz.tools.planning import rotation_error
 
 
 def world_target(hardware, pose):
-    """硬件模型只含一个静止根节点，其坐标与相机标定采用同一个基座。"""
+    """按声明的基座系或世界系转换。抓取候选继续沿用测量返回的基座系。"""
     import numpy as np
 
-    if not isinstance(pose, dict) or pose.get("frame") != "base":
-        raise ValueError("目标位姿须声明 frame=base")
+    if not isinstance(pose, dict) or pose.get("frame") not in ("base", "world"):
+        raise ValueError("目标位姿须声明 frame=base 或 frame=world")
+    if "candidate_id" in pose and pose["frame"] != "base":
+        raise ValueError("测量生成的抓取位姿必须保留 frame=base")
     position = np.array(finite_vector(pose.get("position"), 3))
     quat = np.array(finite_vector(pose.get("quaternion_wxyz"), 4))
     if abs(np.linalg.norm(quat) - 1) > 0.0001:
         raise ValueError("需要 wxyz 单位四元数")
     rotation = np.empty(9)
     hardware.mj.mju_quat2Mat(rotation, quat / np.linalg.norm(quat))
-    base = hardware.data.xmat[1].reshape(3, 3)
-    position = hardware.data.xpos[1] + base @ position
-    rotation = base @ rotation.reshape(3, 3)
+    rotation = rotation.reshape(3, 3)
+    if pose["frame"] == "base":
+        base = hardware.data.xmat[1].reshape(3, 3)
+        position = hardware.data.xpos[1] + base @ position
+        rotation = base @ rotation
     hardware.mj.mju_mat2Quat(quat, rotation.ravel())
     return position, rotation, np.r_[quat, position].tolist()
 

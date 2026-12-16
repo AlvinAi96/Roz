@@ -30,7 +30,7 @@ CATALOG = [
     dict(
         name="plan_motion",
         category="planning",
-        description="PyRoki 基座系位姿逆解，经限位、自碰撞和已观测障碍检查后生成关节轨迹",
+        description="位姿声明 frame=base 或 frame=world，随后经 PyRoki、限位和碰撞检查生成轨迹",
     ),
     {
         "name": "grasp_candidates",
