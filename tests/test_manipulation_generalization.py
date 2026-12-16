@@ -91,6 +91,31 @@ class TargetIdentityTests(unittest.TestCase):
 
 
 class GeometricGeneralizationTests(unittest.TestCase):
+    def test_rim_ranking_prefers_opposing_observed_support(self):
+        from roz.tools.closed_grasp import rank_grasps
+        from roz.tools.surface_grasp import _rim_bilateral_span
+
+        tangent = np.arange(-0.009, 0.010, 0.002)
+        left = np.column_stack((np.zeros_like(tangent), tangent))
+        right = np.column_stack((np.full_like(tangent, 0.012), tangent))
+        paired = _rim_bilateral_span(np.vstack((left, right)), 0, 0.012)
+        separate = _rim_bilateral_span(np.vstack((left[:5], right[5:])), 0, 0.012)
+        self.assertGreaterEqual(paired, 0.018)
+        self.assertEqual(separate, 0)
+
+        def choice(x, support):
+            return {
+                "grasp_pose": {"position": [x, 0, 0.05], "quaternion_wxyz": [1, 0, 0, 0]},
+                "contact_evidence": "visible_local_rim",
+                "bilateral_support_m": support,
+            }
+
+        near, distant = choice(0.002, separate), choice(0.020, paired)
+        observation = {"eef": [0, 0, 0.15], "rotation": np.eye(3)}
+        aligned, ranked = rank_grasps([near, distant], observation)
+        self.assertEqual(ranked, [distant, near])
+        self.assertEqual(aligned, [near])
+
     def test_rectangular_grasp_without_cylindrical_model(self):
         z = np.linspace(.04, .10, 14)
         x = np.linspace(-.02, .02, 24)

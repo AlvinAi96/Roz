@@ -69,9 +69,23 @@ def _local_rim(upper, top, gripper):
         if len(edge_band) < 12 or np.ptp(edge_band[:, 1]) < .012:
             continue
         theta = math.atan2(axis[1], axis[0])
-        candidates.append(_pose(edge + axis * (low + high) / 2, top, .004, theta, width + .008, gripper,
-                                "visible_local_rim"))
+        pose = _pose(edge + axis * (low + high) / 2, top, .004, theta, width + .008, gripper,
+                     "visible_local_rim")
+        pose["bilateral_support_m"] = _rim_bilateral_span(local, low, high)
+        candidates.append(pose)
     return candidates
+
+
+def _rim_bilateral_span(local, low, high):
+    """统计内外侧在同一段切向位置连续可见的长度。"""
+    radial, tangent = local.T
+    window = np.abs(tangent) <= .010
+    inward = tangent[window & (np.abs(radial - low) <= .004)]
+    outward = tangent[window & (np.abs(radial - high) <= .004)]
+    cell = .002
+    common = np.intersect1d(np.floor((inward + .010) / cell), np.floor((outward + .010) / cell))
+    spans = np.split(common, np.flatnonzero(np.diff(common) > 1) + 1)
+    return cell * max(map(len, spans))
 
 
 def local_support_height(frame, item, points):

@@ -128,7 +128,7 @@ def clear_rejected_grasp(state, target_id, contact):
 
 
 def rank_grasps(candidates, observation, rejected_pose=None):
-    """先比较腕部转动和接近距离，下降只采用实测位姿已经对齐的候选。"""
+    """薄边优先用内外侧共同可见的位置，同等级按腕部转动和接近距离排序。"""
     import numpy as np
 
     current = pose_from_sample(observation)
@@ -147,7 +147,11 @@ def rank_grasps(candidates, observation, rejected_pose=None):
         rotation = 2 * np.arccos(np.clip(abs(q @ pose["quaternion_wxyz"]), 0, 1))
         planar = float(np.linalg.norm(offset[:2]))
         aligned = planar <= 0.005 and 0 < offset[2] <= 0.25 and rotation <= 0.05
-        ranked.append((choice, planar + 0.08 * rotation, aligned))
+        # 只有局部薄边候选提供这项证据。低支持的候选仍能参加正常避障规划。
+        weak_rim = choice.get("contact_evidence") == "visible_local_rim" and choice.get(
+            "bilateral_support_m", 0
+        ) < 0.008
+        ranked.append((choice, (weak_rim, planar + 0.08 * rotation), aligned))
     ranked.sort(key=lambda row: row[1])
     return [item for item, _, aligned in ranked if aligned], [item for item, _, _ in ranked]
 
