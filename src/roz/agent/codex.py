@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from roz.agent.provider import ProductClient
-from roz.agent.queries import query_batch
+from roz.agent.queries import PLAN_TOOLS, query_batch, result_for_model
 from roz.agent.skill import robot_skill
 from roz.runtime.access import public_artifact
 from roz.runtime.client import command
@@ -52,6 +52,8 @@ observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左�
 阅读 task_context 中的工具适用条件。抓取位姿须按工具声明的坐标系解释。
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
 逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
+规划回执提供 plan_id、采样点数、关节端点和诊断。执行时使用 plan_id，宿主记录保存完整关节路径。
+自定义程序需要逐航点诊断时，规划查询的 arguments 可以加 include_waypoints=true。
 程序内可以使用上列函数和 step(action,repeat=1)，移动和策略执行只能在程序内调用。
 简单抓放用一个受限程序调用 transfer_visible(target_id,candidate_id,destination_id,
 relation="on" 或 "inside",max_steps=1000)，后置 {"kind":"place_check"}。
@@ -191,10 +193,28 @@ class RobotBroker:
         try:
             if operation == "batch":
                 return query_batch(payload, self.handle)
+            include_waypoints = False
+            tool_arguments = payload.get("arguments")
+            if (
+                operation == "tool"
+                and payload.get("name") in PLAN_TOOLS
+                and isinstance(tool_arguments, dict)
+                and "include_waypoints" in tool_arguments
+            ):
+                tool_arguments = dict(tool_arguments)
+                include_waypoints = tool_arguments.pop("include_waypoints")
+                if type(include_waypoints) is not bool:
+                    raise ValueError("include_waypoints 必须是布尔值")
+                payload = {**payload, "arguments": tool_arguments}
             result = command(self.root, {**payload, "command": operation})
             if operation == "finish":
                 self.finished = True
-            items = [{"type": "inputText", "text": json.dumps(result, ensure_ascii=False)}]
+            visible = (
+                result_for_model(payload.get("name"), result, include_waypoints=include_waypoints)
+                if operation == "tool"
+                else result
+            )
+            items = [{"type": "inputText", "text": json.dumps(visible, ensure_ascii=False)}]
             record = {"result": result}
             relative = (
                 result.get("frame")

@@ -7,6 +7,7 @@ class ObservedCollisionWorld:
     def __init__(self, hardware, scene, voxel_size=0.025, max_cells=12000):
         import mujoco
         import numpy as np
+        from scipy.spatial import cKDTree
 
         if (
             isinstance(voxel_size, bool)
@@ -44,6 +45,8 @@ class ObservedCollisionWorld:
         else:
             self.centers = np.empty((0, 3))
             self.half_sizes = np.empty(0)
+        self.center_index = cKDTree(self.centers)
+        self.max_half_size = float(self.half_sizes.max(initial=0))
         # 每个体素都编译成碰撞体会放大孤立像素，也会在每次观测后重新编译整个模型。
         # 此处复用一个只含机器人和微小球形测距探针的模型。
         self.model = compile_distance_probe(hardware.source_xml)
@@ -65,9 +68,7 @@ class ObservedCollisionWorld:
         half = self.model.geom_aabb[gid, 3:]
         world_center = center + rotation @ origin
         extent = np.abs(rotation) @ half
-        near = np.flatnonzero(
-            np.all(np.abs(self.centers - world_center) <= extent + self.half_sizes[:, None], axis=1)
-        )
+        near = self.intersecting_cells(world_center, extent)
         if len(near):
             ids = np.concatenate([self.order[self.offsets[i] : self.offsets[i + 1]] for i in near])
             if self.held is not None:
@@ -79,6 +80,18 @@ class ObservedCollisionWorld:
         ):
             # 只允许指腹夹持。即使该连杆附近没有静态体素，也要检查随动点与掌心及臂的距离。
             yield from self.in_box(self.held.indices, carried_points, world_center, rotation, half)
+
+    def intersecting_cells(self, center, extent):
+        """先取能完整包住查询盒的球，再逐轴复核体素，保留原检查顺序。"""
+        np = self.np
+        radius = float(np.linalg.norm(extent + self.max_half_size)) + 1e-12
+        indices = np.asarray(
+            self.center_index.query_ball_point(center, radius, return_sorted=True), dtype=int
+        )
+        valid = (
+            np.abs(self.centers[indices] - center) <= extent + self.half_sizes[indices, None]
+        ).all(axis=1)
+        return indices[valid]
 
     def in_box(self, ids, points, center, rotation, half):
         """保留原始点的索引和不确定度，用候选位姿下的新坐标精查。"""

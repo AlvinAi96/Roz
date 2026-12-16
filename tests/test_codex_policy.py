@@ -286,6 +286,73 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             self.assertFalse(broker.finished)
             self.assertEqual(r.actions, 0)
 
+    def test_plan_replies_keep_full_host_record_and_send_endpoints_to_model(self):
+        plan = {
+            "status": "PASS",
+            "plan_id": "plan-1",
+            "reason": "planned",
+            "waypoints": [[0.0], [0.1], [0.2]],
+            "held_profile": {
+                "source_capture": "capture-1",
+                "points_gripper_m": [[0.01, 0.02, 0.03]],
+                "convex_hull": {"vertices": [[0.01, 0.02, 0.03]]},
+                "observed_sample_indices": [4],
+                "lift_evidence": {"status": "PASS", "surface_gripper_m": [[0.01, 0.02, 0.03]]},
+            },
+        }
+        compact = {
+            "status": "PASS",
+            "plan_id": "plan-1",
+            "reason": "planned",
+            "waypoint_count": 3,
+            "start_joints": [0.0],
+            "goal_joints": [0.2],
+            "held_profile": {"source_capture": "capture-1", "lift_evidence": {"status": "PASS"}},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Runtime(Path(tmp) / "run", Tabletop(1, 30))
+            broker = RobotBroker(runtime.records.root)
+            for name in ("plan_motion", "plan_joint_path", "plan_candidates"):
+                raw = (
+                    {"candidate_id": "candidate-1", "plan": plan}
+                    if name == "plan_candidates"
+                    else plan
+                )
+                expected = {**raw, "plan": compact} if name == "plan_candidates" else compact
+                with self.subTest(name=name), patch("roz.agent.codex.command", return_value=raw):
+                    reply, record = broker.handle(
+                        "robot", {"command": "tool", "payload": {"name": name, "arguments": {}}}
+                    )
+                    self.assertEqual(json.loads(reply["contentItems"][0]["text"]), expected)
+                    self.assertIs(record["result"], raw)
+
+            calls = [{"name": "plan_motion", "arguments": {}}]
+            with patch("roz.agent.codex.command", return_value=plan):
+                reply, record = broker.handle(
+                    "robot", {"command": "batch", "payload": {"calls": calls}}
+                )
+            self.assertEqual(
+                json.loads(reply["contentItems"][0]["text"])["results"][0]["result"], compact
+            )
+            self.assertIs(record["results"][0]["result"], plan)
+            self.assertEqual(plan["waypoints"], [[0.0], [0.1], [0.2]])
+            self.assertIn("surface_gripper_m", plan["held_profile"]["lift_evidence"])
+
+            detailed_call = {"name": "plan_motion", "arguments": {"include_waypoints": True}}
+            with patch("roz.agent.codex.command", return_value=plan) as request:
+                direct, _ = broker.handle("robot", {"command": "tool", "payload": detailed_call})
+                batch, _ = broker.handle(
+                    "robot", {"command": "batch", "payload": {"calls": [detailed_call]}}
+                )
+            detailed = {**compact, "waypoints": plan["waypoints"]}
+            self.assertEqual(json.loads(direct["contentItems"][0]["text"]), detailed)
+            self.assertEqual(
+                json.loads(batch["contentItems"][0]["text"])["results"][0]["result"], detailed
+            )
+            self.assertEqual(detailed_call["arguments"], {"include_waypoints": True})
+            for call in request.call_args_list:
+                self.assertEqual(call.args[1]["arguments"], {})
+
 
 if __name__ == "__main__":
     unittest.main()

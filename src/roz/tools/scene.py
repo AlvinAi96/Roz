@@ -23,6 +23,7 @@ class SensorScene:
         self.camera_slices = []
         start = 0
         uncertainties = []
+        filtered_frames = {}
         self.self_surface_points_removed = 0
         for capture in captures:
             depth = capture["depth"]
@@ -30,25 +31,38 @@ class SensorScene:
                 continue
             metadata = capture["metadata"]
             k, rotation, position = validate_calibration(metadata["calibration"], depth.shape)
-            valid = np.isfinite(depth) & (depth > 0) & (depth < 10)
-            # All pixels contribute occupied evidence. No instance labels or
-            # robot/object semantic masks are obtained from the simulator.
-            points, _ = unproject(depth, valid, metadata["calibration"])
             noise = metadata.get("depth_noise", {})
             depth_error = (
                 0.006
                 + 3 * float(noise.get("sigma_m", 0))
                 + float(noise.get("quantization_m", 0)) / 2
             )
-            alignment = depth[valid] * math.sqrt(2) / 2 / min(k[0, 0], k[1, 1]) + 0.006
-            footprint = alignment + depth_error - 0.006
-            if hardware is not None and callable(getattr(hardware, "visible_self_mask", None)):
-                own = hardware.visible_self_mask(
-                    points, position, tolerance=alignment, pixel_grid=(valid, k, rotation)
-                )
-                self.self_surface_points_removed += int(own.sum())
-                points = points[~own]
-                footprint = footprint[~own]
+            key = (
+                metadata.get("calibration_sha256"),
+                metadata.get("sha256", {}).get("depth_m.npy"),
+                depth_error,
+            )
+            reusable = bool(key[0] and key[1])
+            prior = filtered_frames.get(key) if reusable else None
+            if prior is not None and np.array_equal(prior[0], depth, equal_nan=True):
+                # 同姿态下的重复取图保留独立证据编号，共用已计算的占用样本。
+                _, points, footprint, removed = prior
+            else:
+                valid = np.isfinite(depth) & (depth > 0) & (depth < 10)
+                points, _ = unproject(depth, valid, metadata["calibration"])
+                alignment = depth[valid] * math.sqrt(2) / 2 / min(k[0, 0], k[1, 1]) + 0.006
+                footprint = alignment + depth_error - 0.006
+                removed = 0
+                if hardware is not None and callable(getattr(hardware, "visible_self_mask", None)):
+                    own = hardware.visible_self_mask(
+                        points, position, tolerance=alignment, pixel_grid=(valid, k, rotation)
+                    )
+                    removed = int(own.sum())
+                    points = points[~own]
+                    footprint = footprint[~own]
+                if reusable:
+                    filtered_frames[key] = depth, points, footprint, removed
+            self.self_surface_points_removed += removed
             clouds.append(points)
             self.camera_slices.append((metadata.get("camera"), slice(start, start + len(points))))
             start += len(points)

@@ -2,6 +2,8 @@
 
 import json
 
+PLAN_TOOLS = frozenset({"plan_motion", "plan_joint_path", "plan_candidates"})
+
 
 # 这些工具可以登记新的观测或候选，但不会执行动作、切换分支或登记任务结论。
 QUERIES = frozenset(
@@ -24,6 +26,37 @@ QUERIES = frozenset(
 )
 
 
+def result_for_model(name, result, *, include_waypoints=False):
+    """规划只发送可执行引用、端点和诊断。完整采样轨迹仍留在宿主回执。"""
+    if not isinstance(result, dict):
+        return result
+    if name == "plan_candidates" and isinstance(result.get("plan"), dict):
+        return {
+            **result,
+            "plan": result_for_model(
+                "plan_motion", result["plan"], include_waypoints=include_waypoints
+            ),
+        }
+    if name not in ("plan_motion", "plan_joint_path"):
+        return result
+    compact = dict(result)
+    path = compact.get("waypoints") if include_waypoints else compact.pop("waypoints", None)
+    if path:
+        compact.update(waypoint_count=len(path), start_joints=path[0], goal_joints=path[-1])
+    if isinstance(compact.get("held_profile"), dict):
+        profile = dict(compact["held_profile"])
+        for field in ("points_gripper_m", "convex_hull", "observed_sample_indices"):
+            profile.pop(field, None)
+        if isinstance(profile.get("lift_evidence"), dict):
+            profile["lift_evidence"] = {
+                key: value
+                for key, value in profile["lift_evidence"].items()
+                if key != "surface_gripper_m"
+            }
+        compact["held_profile"] = profile
+    return compact
+
+
 def query_batch(payload, handle):
     """先校验全部查询，再顺序复用普通工具入口及访问检查。"""
     calls = payload.get("calls")
@@ -38,7 +71,7 @@ def query_batch(payload, handle):
             or not isinstance(call["arguments"], dict)
         ):
             raise ValueError("batch accepts only declared queries with an arguments object")
-    results, images, image_records = [], [], {}
+    results, visible_results, images, image_records = [], [], [], {}
     for call in calls:
         reply, record = handle("robot", {"command": "tool", "payload": call})
         result = dict(name=call["name"], ok=reply["success"], result=record.get("result", record))
@@ -47,11 +80,15 @@ def query_batch(payload, handle):
             image_records[str(result["inline_image_index"])] = record["inline_image"]
             images.extend(item for item in reply["contentItems"] if item["type"] == "inputImage")
         results.append(result)
-    summary = {"results": results}
+        # 按普通入口的同一回执展示，包括按需返回完整航点的请求。
+        visible_results.append({**result, "result": json.loads(reply["contentItems"][0]["text"])})
     return {
         "success": True,
         "contentItems": [
-            {"type": "inputText", "text": json.dumps(summary, ensure_ascii=False)},
+            {
+                "type": "inputText",
+                "text": json.dumps({"results": visible_results}, ensure_ascii=False),
+            },
             *images,
         ],
-    }, {**summary, "inline_images": image_records}
+    }, {"results": results, "inline_images": image_records}

@@ -74,3 +74,24 @@ class ObservedWorldTests(unittest.TestCase):
                     )
                 )
             )
+
+    def test_cell_index_preserves_order_and_uncertainty_at_box_corners(self):
+        import numpy as np
+
+        from roz.tools.obstacles import ObservedCollisionWorld
+
+        rng = np.random.default_rng(7)
+        points = rng.uniform(-0.5, 0.5, (3000, 3))
+        world = ObservedCollisionWorld(
+            self.hardware(),
+            SimpleNamespace(points=points, uncertainty=rng.uniform(0, 0.03, len(points))),
+        )
+        centers = np.vstack(
+            (rng.uniform(-0.6, 0.6, (40, 3)), world.centers[0] + world.half_sizes[0])
+        )
+        extents = np.vstack((rng.uniform(0.03, 0.25, (40, 3)), [0, 0, 0]))
+        for center, extent in zip(centers, extents, strict=True):
+            expected = np.flatnonzero(
+                (np.abs(world.centers - center) <= extent + world.half_sizes[:, None]).all(axis=1)
+            )
+            np.testing.assert_array_equal(world.intersecting_cells(center, extent), expected)

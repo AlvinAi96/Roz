@@ -40,6 +40,31 @@ class SensorSceneTests(unittest.TestCase):
         self.assertEqual(scene.sphere([0, 0, 0.3])["status"], "PASS")
         self.assertEqual(scene.sphere([0, 0, 0.01])["status"], "FAIL")
         self.assertEqual(scene.sphere([0, 0, -0.2])["status"], "UNKNOWN")
+
+    def test_identical_depth_reuses_filtering_but_preserves_source_frames(self):
+        import numpy as np
+
+        from roz.tools.scene import SensorScene
+
+        first = self.capture()
+        first["metadata"].update(calibration_sha256="same-camera", sha256={"depth_m.npy": "same"})
+        same = {**first, "metadata": {**first["metadata"], "capture_id": "duplicate"}}
+        different = {
+            **same,
+            "metadata": {**first["metadata"], "capture_id": "different"},
+            "depth": np.full((64, 64), .9),
+        }
+        hardware = SimpleNamespace()
+
+        def keep_all(points, position, **kwargs):
+            return np.zeros(len(points), dtype=bool)
+
+        with patch.object(hardware, "visible_self_mask", create=True, side_effect=keep_all) as mask:
+            scene = SensorScene([first, same, different], hardware=hardware)
+        self.assertEqual(mask.call_count, 2)
+        self.assertEqual([view[4] for view in scene.views], ["plane", "duplicate", "different"])
+        np.testing.assert_array_equal(scene.points[:4096], scene.points[4096:8192])
+        self.assertFalse(np.array_equal(scene.points[:4096], scene.points[8192:]))
         self.assertEqual(scene.sphere([2, 0, 0.3])["status"], "UNKNOWN")
         self.assertEqual(SensorScene([]).sphere([0, 0, 0.3])["status"], "UNKNOWN")
 
