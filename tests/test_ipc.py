@@ -99,6 +99,10 @@ class SessionProtocolTests(unittest.TestCase):
                 "place_visible",
                 {"target_id": 1, "held_candidate_id": "a", "destination_id": "b", "relation": "on"},
             ),
+            (
+                "transfer_visible",
+                {"target_id": 1, "candidate_id": "a", "destination_id": "b", "relation": "on"},
+            ),
         )
         for name, args in operations:
             with self.subTest(name=name):
@@ -110,7 +114,7 @@ class SessionProtocolTests(unittest.TestCase):
             "execute",
             segment={
                 "id": "grasp",
-                "code": 'result = grasp_visible(1, "a")',
+                "code": 'result = transfer_visible(1, "a", "b", "on")',
                 "estimated_actions": 0,
                 "timeout_s": 5,
                 "preconditions": [],

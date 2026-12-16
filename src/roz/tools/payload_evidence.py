@@ -62,7 +62,7 @@ def rim_evidence(runtime, item, profile):
     }
 
 
-def lift_surface_matches(runtime, lift, world, local, pending):
+def lift_surface_matches(runtime, lift, world, local, pending, current_support=None):
     """补核抬升前被选中、当前随夹爪出现的局部表面，与已测静态点分开。"""
     from scipy.spatial import cKDTree
 
@@ -75,7 +75,10 @@ def lift_surface_matches(runtime, lift, world, local, pending):
     distances = reference.query(local[ids], k=2)[0]
     # 需要两个抬升前的选定表面点共同支持，按两次深度观测的误差合成余量。
     margin = np.minimum(np.hypot(world.uncertainty[ids], 0.006), 0.012)
-    ids = ids[(distances[:, 0] <= margin) & (distances[:, 1] <= margin + 0.001)]
+    supported = (distances[:, 0] <= margin) & (distances[:, 1] <= margin + 0.001)
+    if current_support is not None:
+        supported |= current_support[ids]
+    ids = ids[supported]
     if not len(ids):
         return out
     depth = frame["depth"]

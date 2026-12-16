@@ -47,7 +47,7 @@ class RobosuiteManipulation:
             initialization_noise=None,
             has_renderer=False,
             has_offscreen_renderer=True,
-            use_camera_obs=True,
+            use_camera_obs=False,
             camera_names=["agentview", "robot0_eye_in_hand"],
             camera_heights=256,
             camera_widths=256,
@@ -150,7 +150,6 @@ class RobosuiteManipulation:
         the full scene XML or obtain attachment information from native checks.
         """
         robot = self.env.robots[0]
-        names = list(robot.robot_joints) + list(robot.gripper.joints)
         import xml.etree.ElementTree as ET
 
         hardware = ET.fromstring(robot.robot_model.get_xml())
@@ -164,15 +163,17 @@ class RobosuiteManipulation:
             "xml": ET.tostring(hardware, encoding="unicode"),
             "arm_joints": list(robot.robot_joints),
             "eef_site": self.env.sim.model.site_id2name(robot.eef_site_id),
-            "joint_positions": {
-                name: float(
-                    self.env.sim.data.qpos[
-                        self.env.sim.model.jnt_qposadr[self.env.sim.model.joint_name2id(name)]
-                    ]
-                )
-                for name in names
-            },
+            "joint_positions": self.robot_joint_positions(),
             "source": "robot hardware specification and encoders; no environment model export",
+        }
+
+    def robot_joint_positions(self):
+        """按声明的腕部和夹爪关节读取当前编码器，不生成硬件 XML。"""
+        robot = self.env.robots[0]
+        model, data = self.env.sim.model, self.env.sim.data
+        return {
+            name: float(data.qpos[model.jnt_qposadr[model.joint_name2id(name)]])
+            for name in (*robot.robot_joints, *robot.gripper.joints)
         }
 
     def joint_action(self, target, gripper):
@@ -226,24 +227,18 @@ class RobosuiteManipulation:
         ):
             raise ValueError("capture resolution must be 256 or 512")
         size = resolution or 256
-        if size == 256:
-            rgb = self.raw[camera + "_image"][::-1].copy()
-            normalized = self.raw[camera + "_depth"][::-1, :, 0].astype(float)
-        else:
-            # More visible pixels from the same camera/FOV, without advancing
-            # physics or exposing scene labels. The renderer may resize its FBO
-            # through model.vis: restore those settings so capture does not
-            # invalidate a previously saved physical-model checkpoint hash.
-            visual = env.sim.model.vis.global_
-            original_size = (int(visual.offwidth), int(visual.offheight))
-            try:
-                raw_rgb, raw_depth = env.sim.render(
-                    width=size, height=size, camera_name=camera, depth=True
-                )
-                rgb = raw_rgb[::-1].copy()
-                normalized = raw_depth[::-1].astype(float)
-            finally:
-                visual.offwidth, visual.offheight = original_size
+        # 控制步只更新仿真与编码器。此处按当前位姿渲染，避免为未使用的控制步双路取图。
+        # 恢复渲染缓冲区尺寸字段，保持物理检查点的模型摘要可复查。
+        visual = env.sim.model.vis.global_
+        original_size = (int(visual.offwidth), int(visual.offheight))
+        try:
+            raw_rgb, raw_depth = env.sim.render(
+                width=size, height=size, camera_name=camera, depth=True
+            )
+            rgb = raw_rgb[::-1].copy()
+            normalized = raw_depth[::-1].astype(float)
+        finally:
+            visual.offwidth, visual.offheight = original_size
         near = float(env.sim.model.vis.map.znear) * float(env.sim.model.stat.extent)
         far = float(env.sim.model.vis.map.zfar) * float(env.sim.model.stat.extent)
         metric = near / (1.0 - normalized * (1.0 - near / far))
@@ -397,7 +392,8 @@ class RobosuiteManipulation:
         from PIL import Image
 
         output = io.BytesIO()
-        Image.fromarray(self.raw["agentview_image"][::-1]).save(output, format="PNG")
+        rgb, _, _, _ = self.capture_rgbd()
+        Image.fromarray(rgb).save(output, format="PNG")
         return output.getvalue()
 
     def close(self):

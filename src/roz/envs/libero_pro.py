@@ -170,6 +170,7 @@ class LiberoManipulation(RobosuiteManipulation):
             controller=self.controller_name,
             gripper_types="PandaGripper",
             initialization_noise=None,
+            use_camera_obs=False,
             camera_names=["agentview", "robot0_eye_in_hand"],
             camera_heights=256,
             camera_widths=256,

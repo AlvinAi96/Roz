@@ -22,6 +22,8 @@
 
 `catalog()` 只返回配置列表。`create_backend("tabletop", seed=1, horizon=100)` 返回一个环境，传给 Runtime，结束时在 finally 中调用 `backend.close()`。LIBERO 的 seed 对应官方初态索引，超出范围直接拒绝。
 
+在 LIBERO 和 Robosuite 中，`step()` 推进控制并返回当前反馈。需要图像时，`capture_rgbd(camera, resolution)` 在环境线程渲染当前姿态的指定相机，返回 RGB、米制深度、标定和仿真时间。`frame()` 使用同一取图入口输出主相机 PNG。
+
 ## 依赖方向
 
 运行层通过 Backend 调用适配器。环境不依赖在线模型。

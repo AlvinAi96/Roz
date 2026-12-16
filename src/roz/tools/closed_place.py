@@ -9,6 +9,12 @@ from roz.tools.target_identity import verified_samples
 def place_visible(
     runtime, target_id, held_candidate_id, destination_id, relation, *, max_steps=500
 ):
+    return place(runtime, target_id, held_candidate_id, destination_id, relation, max_steps)
+
+
+def place(
+    runtime, target_id, held_candidate_id, destination_id, relation, max_steps, preparation=None
+):
     state = Manipulation(runtime, "place_visible", max_steps)
     if not state.enabled or relation not in ("on", "inside"):
         return state.result("UNKNOWN", "admission", "需要非特权 RGB-D、关节控制和已支持的放置关系")
@@ -27,16 +33,24 @@ def place_visible(
         return state.result("UNKNOWN", "reference", str(exc))
 
     for attempt in range(3):
-        destination_now = reacquire_destination(state, destination_id, destination)
+        destination_now = reacquire_destination(state, destination_id, destination, preparation)
         if destination_now["status"] != "PASS":
             return state.stop("destination", destination_now, held_candidate_id=held_candidate_id)
-        proposal = state.call(
-            "placement_region",
-            "placement_candidates",
+        args = dict(
             reference_id=destination_now["candidate_id"],
             candidate_id=held_candidate_id,
             relation=relation,
         )
+        prepared = destination_now.get("prepared_region")
+        if prepared is not None:
+            from roz.tools.placement_geometry import placement_from_observation
+
+            proposal = state.note(
+                "placement_region",
+                placement_from_observation(runtime, **args, prepared_region=prepared),
+            )
+        else:
+            proposal = state.call("placement_region", "placement_candidates", **args)
         if proposal["status"] != "PASS":
             return state.stop("placement_region", proposal, held_candidate_id=held_candidate_id)
         state.supporting_view(held_candidate_id)
@@ -46,13 +60,33 @@ def place_visible(
             return state.stop("carry_plan", plan, held_candidate_id=held_candidate_id)
         target_pose = options[plan["selected_index"]]["target_pose"]
         moved = state.move("carry", plan["plan"], 1, 280)
-        if moved["status"] != "PASS" and not moved.get("actual_steps"):
+        refresh_payload = payload_obstructed(moved)
+        if moved["status"] != "PASS" and not moved.get("actual_steps") and not refresh_payload:
             return state.stop("carry", moved, held_candidate_id=held_candidate_id)
         at_goal = state.match(
             target_id, held_candidate_id, "while_held", held_obs["camera"], held["target"]
         )
         if at_goal["status"] != "PASS":
             return state.stop("while_held", at_goal)
+        for _ in range(2):
+            if not payload_obstructed(moved) or not state.remaining():
+                break
+            current_id = at_goal["candidate_id"]
+            state.supporting_view(current_id)
+            # 轮廓可能随闭爪后的小幅位移变化。用此刻的双视角从实际姿态重验相同落点。
+            retry = state.call(
+                "carry_recheck", "plan_motion", target_pose=target_pose, held_candidate_id=current_id
+            )
+            if retry["status"] != "PASS":
+                break
+            moved = state.move("carry_recheck", retry, 1, 280)
+            if not moved.get("actual_steps"):
+                break
+            at_goal = state.match(
+                target_id, current_id, "while_held", held_obs["camera"], held["target"]
+            )
+            if at_goal["status"] != "PASS":
+                return state.stop("while_held", at_goal)
         if moved["status"] == "PASS":
             return release_and_check(
                 state,
@@ -70,6 +104,11 @@ def place_visible(
             return state.stop("carry", moved, held_candidate_id=held_candidate_id)
         held = runtime.measurements.for_planning(held_candidate_id)
         held_obs = sample(runtime, held_candidate_id, require_unique=False)
+
+
+def payload_obstructed(result):
+    contacts = result.get("contacts", ())
+    return bool(contacts) and all(c.get("source") == "随动包络与实测障碍相交" for c in contacts)
 
 
 def release_candidates(runtime, item, observed, proposal):
@@ -97,10 +136,21 @@ def release_candidates(runtime, item, observed, proposal):
     return options
 
 
-def reacquire_destination(state, reference_id, observation):
-    measured = state.measure(
-        "destination", observation["camera"], observation["target"], reference_id
-    )
+def reacquire_destination(state, reference_id, observation, preparation=None):
+    if preparation is not None:
+        frame = state.capture("destination", observation["camera"], reference_id)
+        if frame["status"] != "PASS":
+            return frame
+        verified = state.note("verify_prepared_destination", preparation.confirm(frame["obs_id"]))
+        if verified["status"] == "PASS":
+            return verified
+        measured = state.call(
+            "destination", "measure", obs_id=frame["obs_id"], target=observation["target"]
+        )
+    else:
+        measured = state.measure(
+            "destination", observation["camera"], observation["target"], reference_id
+        )
     if measured["status"] != "PASS":
         return measured
     try:

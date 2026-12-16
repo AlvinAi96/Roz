@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from roz.contracts import Limits
 from roz.envs import create_backend
@@ -106,6 +107,14 @@ class NativeCaptureResolutionTests(unittest.TestCase):
                             "verify sensor-resolution change preserves checkpoint model hash",
                         )
                         self.assertEqual(restored["consistency"], "PASS", restored)
+                with patch.object(b.env.sim, "render", wraps=b.env.sim.render) as render:
+                    b.step([0.0] * (len(b.env.action_spec[0]) - 1) + [-1.0])
+                    render.assert_not_called()
+                    _, _, calibration, captured = b.capture_rgbd("robot0_eye_in_hand")
+                    render.assert_called_once()
+                    self.assertEqual(render.call_args.kwargs["camera_name"], "robot0_eye_in_hand")
+                    self.assertEqual(calibration["height"], 256)
+                    self.assertEqual(captured, b.env.sim.data.time)
         finally:
             b.close()
 

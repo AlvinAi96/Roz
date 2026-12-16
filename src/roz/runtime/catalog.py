@@ -133,6 +133,11 @@ CATALOG = [
         "description": "仅在受限程序中，将已核对持物放在观测支撑面或容器中并检查稳定关系",
     },
     {
+        "name": "transfer_visible",
+        "category": "execution_control",
+        "description": "仅在受限程序中完成一件已选物体的抓放，保持独立抓取和放置复核",
+    },
+    {
         "name": "go_home",
         "category": "execution_control",
         "description": "Plan and verify empty-gripper return to initial joints; may use protected reserve",

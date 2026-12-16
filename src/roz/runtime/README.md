@@ -50,4 +50,4 @@ python -m unittest discover -s tests -p 'test_session_boundaries.py' -v
 验证命令见[配置指南](../../../configs/README.md)。另运行
 `python -m unittest discover -s tests -p test_ipc.py -v`，核对无效请求、重复编号、跨进程调用与中断处理。
 
-`grasp_visible` 与 `place_visible` 的 IPC 请求须带本次已准入程序的临时令牌。步骤沿用会话动作入口，暂停、超时、动作计费和后置条件仍按同一套规则处理。参数和阶段回执见[工具指南](../tools/README.md#闭环抓放与多候选规划)。
+`grasp_visible`、`place_visible` 和 `transfer_visible` 的 IPC 请求须带本次已准入程序的临时令牌。步骤沿用会话动作入口，暂停、超时、动作计费和后置条件仍按同一套规则处理。`transfer_visible` 让两段动作共用一个程序的预算并保留分别可查的抓取、放置回执。参数和阶段回执见[工具指南](../tools/README.md#闭环抓放与多候选规划)。

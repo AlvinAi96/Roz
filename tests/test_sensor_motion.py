@@ -186,6 +186,78 @@ class SensorSceneTests(unittest.TestCase):
             self.assertEqual(refreshed_at[:2], [0, 2])
             self.assertEqual(refreshed_at[2:], list(range(7, r.actions + 1, 5)))
             self.assertEqual(r.actions, result["actual_steps"])
+            self.assertEqual(result["tracking_checks"]["on_demand_refreshes"], 1)
+
+    def test_sample_checks_only_reuse_identical_encoders_and_scene(self):
+        import numpy as np
+        from roz.tools.tracking import CollisionChecks
+
+        hardware = SimpleNamespace(
+            q_indices=np.array([0]), data=SimpleNamespace(qpos=np.array([0.0, 0.04]))
+        )
+        seen = []
+        model = SimpleNamespace(
+            hardware=hardware,
+            current_q=np.array([0.0]),
+            collisions=lambda q: seen.append(q.copy()) or [],
+        )
+        checks = CollisionChecks()
+        checks.sample(model, [0.1])
+        checks.sample(model, [0.1])
+        self.assertEqual(len(seen), 5)
+        hardware.data.qpos[1] = 0.035
+        checks.sample(model, [0.1])
+        checks.refreshed()
+        checks.sample(model, [0.1])
+        self.assertEqual(len(seen), 15)
+        self.assertEqual(checks.stats["samples_reused"], 5)
+
+    def test_background_destination_uses_fresh_depth_and_never_waits(self):
+        from threading import Event
+        import numpy as np
+        from roz.tools.destination_preparation import DestinationPreparation
+
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            captured = r.tool("capture", {})
+            initial = r.measurements.current(captured["obs_id"])
+            initial["metadata"]["calibration"]["T_base_from_camera"] = np.eye(4).tolist()
+            mask = np.ones(initial["depth"].shape, dtype=bool)
+            item = r.measurements.save(initial, mask, 1.0, "fixture", "surface", 1)
+            entered, finish = Event(), Event()
+
+            def fit(points, relation):
+                import time
+
+                begin = time.monotonic()
+                entered.set()
+                if not finish.wait(3):
+                    raise TimeoutError("test did not advance foreground")
+                return {"relation": relation}, begin, time.monotonic()
+
+            with patch("roz.tools.destination_preparation.prepare_region", side_effect=fit):
+                job = DestinationPreparation(r, item["candidate_id"], "on")
+                try:
+                    self.assertTrue(entered.wait(2))
+                    self.assertEqual(job.confirm(item["obs_id"])["status"], "UNKNOWN")
+                    finish.set()
+                    job.future.result(timeout=3)
+                    new = r.tool("capture", {})["obs_id"]
+                    r.measurements.current(new)["metadata"]["calibration"]["T_base_from_camera"] = (
+                        np.eye(4).tolist()
+                    )
+                    adopted = job.confirm(new)
+                    self.assertEqual(adopted["status"], "PASS")
+                    self.assertEqual(
+                        r.measurements.for_planning(adopted["candidate_id"])["obs_id"], new
+                    )
+                    r.sensing.captures[new]["depth"] = np.full((64, 64), 0.85)
+                    self.assertEqual(job.confirm(new)["status"], "UNKNOWN")
+                    r.scene_revision += 1
+                    self.assertEqual(job.confirm(new)["status"], "UNKNOWN")
+                finally:
+                    finish.set()
+                    job.close()
 
     def test_bad_depth_or_occluded_goal_never_passes_planning(self):
         with tempfile.TemporaryDirectory() as tmp:

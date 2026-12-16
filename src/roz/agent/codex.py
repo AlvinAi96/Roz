@@ -22,6 +22,10 @@ BASE = """你是仿真任务中的在线编程策略。只可调用 robot 工具
 SDK = """使用 robot(command, payload)。
 observe 和 context 传 {}。observe 返回 observation、frame 和 budget，末端位置在 observation.eef。
 plan 传 {"stages":[{"id":字符串,"title":简短标题,"goal":完整目标},...]}。title 供回放展示。
+按可独立验收的目标拆阶段。若是一个已选物体、一个已选目的地、同一抓放关系且场景清楚，
+提交一个搬放阶段；夹爪准备、下探、抬升和松爪通常作为本阶段内的程序步骤。
+多个物体、需要先打开的遮挡、不同控制方式或重要中间状态，按实际依赖分段。
+新观测显示目标歧义、先决条件改变或失败需接管时，可修订计划。
 tool 传 {"name":工具名,"arguments":参数对象}。
 同一场景下已能确定参数的多项查询，用 batch 传 {"calls":[{"name":工具名,"arguments":参数对象},...]}，
 一次最多 6 项，按输入顺序逐项返回。用于一次比较同帧的多个选区、物体或候选位姿，减少模型往返；
@@ -49,7 +53,11 @@ observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左�
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
 逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
 程序内可以使用上列函数和 step(action,repeat=1)，移动和策略执行只能在程序内调用。
-常规抓放优先让两个受限程序分别调用 grasp_visible(target_id,candidate_id,max_steps=600)
+简单抓放用一个受限程序调用 transfer_visible(target_id,candidate_id,destination_id,
+relation="on" 或 "inside",max_steps=1000)，后置 {"kind":"place_check"}。
+组合程序包含多段跟踪，提交时按剩余时间给足 timeout_s，可用 420 秒作为起点。
+软件在同一次程序中核对抓取及放置，可在抓取时准备目的地。复杂抓放可分别调用
+grasp_visible(target_id,candidate_id,max_steps=600)
 和 place_visible(target_id,held_candidate_id,destination_id,relation,max_steps=500)。
 用 measure 从同一场景定位物体与目的地，核对可见语义，并用 select_target 登记目标。
 如果初始为空爪而开度不足，用准备段 gripper("open")，保持关节停稳后再取图选择候选。

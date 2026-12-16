@@ -127,6 +127,10 @@ def main():
             "place_visible", target_id=target_id, held_candidate_id=held_candidate_id,
             destination_id=destination_id, relation=relation, max_steps=max_steps
         ),
+        "transfer_visible": lambda target_id, candidate_id, destination_id, relation, max_steps=1000: call(
+            "transfer_visible", target_id=target_id, candidate_id=candidate_id,
+            destination_id=destination_id, relation=relation, max_steps=max_steps
+        ),
         "execute_joint_path": lambda plan_id, gripper=-1.0, max_steps=300: call(
             "execute_joint_path", plan_id=plan_id, gripper=gripper, max_steps=max_steps
         ),

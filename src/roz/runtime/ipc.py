@@ -160,7 +160,7 @@ class SessionServer(socketserver.ThreadingUnixStreamServer):
             return execute(session, segment)
         if name == "execute":
             return execute(session, args["segment"])
-        if name in {"grasp_visible", "place_visible"}:
+        if name in {"grasp_visible", "place_visible", "transfer_visible"}:
             raise ValueError("闭环抓放需要已通过前置检查的程序令牌")
         if name == "check_task":
             return session.check({"kind": "task_success"}, level="task")

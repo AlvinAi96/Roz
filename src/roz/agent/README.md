@@ -27,7 +27,7 @@
 
 若已选出同一帧中的两个候选，可用 `robot(command="batch", payload={"calls":[{"name":"inspect_candidate","arguments":{"candidate_id":"候选 A"}},{"name":"inspect_candidate","arguments":{"candidate_id":"候选 B"}}]})` 一次比较。按顺序读 `results`，其中 `ok` 表示子请求是否返回，`result.status` 给出工具结论，`inline_image_index` 对应附图。批内逐项处理，编号依赖前一调用结果时须分开提交。动作、阶段提交、恢复与封存走各自入口。
 
-常规抓放可由 Agent 依据任务原句选择目标、目的地和关系，再提交使用 `grasp_visible` 与 `place_visible` 的受限程序。工具在本段内用新观测完成几何判断和回执，异常时把具体环节交还 Agent。见[闭环抓放与多候选规划](../tools/README.md#闭环抓放与多候选规划)。
+对一个物体、一个目的地且两者可见的抓放，Agent 依据任务原句选择目标、目的地和关系，可把同一个 `place_check` 目标交给调用 `transfer_visible` 的一个程序。空爪和视角准备可随场景安排。涉及多物体、遮挡后的重新定位或必须先满足的条件时，按这些依赖拆段，再用 `grasp_visible`、`place_visible` 或其他工具。工具传回停止环节和证据，供 Agent 只调整受影响的阶段。见[闭环抓放与多候选规划](../tools/README.md#闭环抓放与多候选规划)。
 
 ## 依赖方向
 

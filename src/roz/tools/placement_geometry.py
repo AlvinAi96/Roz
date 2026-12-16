@@ -134,6 +134,11 @@ def public_region(region):
 
 def placement_candidates(runtime, reference_id, candidate_id, relation):
     """在实际可见区域内找净空，按候选的可见足迹留余量。"""
+    return placement_from_observation(runtime, reference_id, candidate_id, relation)
+
+
+def placement_from_observation(runtime, reference_id, candidate_id, relation, prepared_region=None):
+    """宿主闭环可以复用已在当前图中确认的静止支撑区。"""
     import numpy as np
 
     from roz.tools.measurement import read_points
@@ -145,7 +150,9 @@ def placement_candidates(runtime, reference_id, candidate_id, relation):
         item = runtime.measurements.for_planning(candidate_id)
         if ref is item:
             raise ValueError("物体与目的地须有独立的测量")
-        region = placement_region(read_points(runtime, ref), relation)
+        region = prepared_region if prepared_region is not None else placement_region(
+            read_points(runtime, ref), relation
+        )
         points = read_points(runtime, item)
         xy = points[:, :2]
         if relation == "on":

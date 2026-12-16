@@ -64,22 +64,22 @@ class RobotKinematics:
             raise ValueError(
                 "every hardware joint requires an encoder reading, and no scene joints are allowed"
             )
-        for name, value in encoders.items():
-            if not np.isfinite(value):
-                raise ValueError("nonfinite encoder")
+        self.encoder_indices = {}
+        for name in encoders:
             j = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, name)
             if self.model.jnt_type[j] not in (
                 mujoco.mjtJoint.mjJNT_HINGE,
                 mujoco.mjtJoint.mjJNT_SLIDE,
             ):
                 raise ValueError("only scalar hardware joints supported")
-            self.data.qpos[self.model.jnt_qposadr[j]] = value
+            self.encoder_indices[name] = self.model.jnt_qposadr[j]
         jids = np.array(
             [mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, n) for n in names]
         )
         if (jids < 0).any():
             raise ValueError("arm joint missing from hardware description")
         self.q_indices = self.model.jnt_qposadr[jids].copy()
+        self.read_encoders(encoders)
         self.v_indices = self.model.jnt_dofadr[jids].copy()
         self.current_q = self.data.qpos[self.q_indices].copy()
         self.limits = self.model.jnt_range[jids].copy()
@@ -92,6 +92,16 @@ class RobotKinematics:
             "declared robot-only hardware + encoder readings; no scene geometry or grasp oracle"
         )
         self._set(self.current_q)
+
+    def read_encoders(self, encoders):
+        """保持同一硬件标定，只更新本次实测的全部关节位置。"""
+        if set(encoders) != self.encoder_indices.keys():
+            raise ValueError("encoder readings do not match the current hardware")
+        values = self.np.asarray([encoders[name] for name in self.encoder_indices], dtype=float)
+        if not self.np.isfinite(values).all():
+            raise ValueError("nonfinite encoder")
+        self.data.qpos[list(self.encoder_indices.values())] = values
+        self.current_q = self.data.qpos[self.q_indices].copy()
 
     def _set(self, joints):
         q = self.np.asarray(joints, dtype=float)

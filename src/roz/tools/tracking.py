@@ -6,6 +6,60 @@ from roz.contracts import finite_vector
 from roz.tools.gripper import width
 
 
+class CollisionChecks:
+    """每个障碍图拥有自己的采样回执。所有编码器姿态完全相同时才能复用。"""
+
+    def __init__(self):
+        self.results = {}
+        self.stats = dict(
+            samples_checked=0,
+            samples_reused=0,
+            scene_refreshes=0,
+            on_demand_refreshes=0,
+            encoder_updates=0,
+        )
+
+    def refreshed(self):
+        self.results.clear()
+        self.stats["scene_refreshes"] += 1
+
+    def sample(self, model, waypoint):
+        import numpy as np
+
+        hardware = model.hardware
+        qpos = hardware.data.qpos
+        q_indices = getattr(hardware, "q_indices", ())
+        non_arm = np.ones(len(qpos), dtype=bool)
+        non_arm[list(q_indices)] = False
+        context = qpos[non_arm].tobytes()
+        start = model.current_q
+        delta = np.asarray(waypoint) - start
+        results = []
+        for weight in np.linspace(0, 1, 5):
+            joint = start + delta * weight
+            key = context, joint.tobytes()
+            if key not in self.results:
+                self.results[key] = model.collisions(joint)
+                self.stats["samples_checked"] += 1
+            else:
+                self.stats["samples_reused"] += 1
+            results.append(self.results[key])
+        return results
+
+
+def update_robot(runtime, model):
+    encoders = getattr(runtime.backend, "robot_joint_positions", None)
+    update = getattr(model.hardware, "read_encoders", None)
+    if callable(encoders) and callable(update):
+        update(encoders())
+        model.current_q = model.hardware.current_q
+        return True
+    current = runtime.motion._model()
+    model.current_q = current.current_q
+    model.hardware.data.qpos[:] = current.data.qpos
+    return False
+
+
 def view_interval(runtime, plan, pose_tracking, grip):
     """普通关节轨迹只在夹爪全开、无已登记持物或接触时短暂复用障碍图。"""
     if pose_tracking:
@@ -91,12 +145,14 @@ def follow(motion, plan, grip, max_steps, home):
     rejected = []
     previous_q = None
     drift = None
+    collision = CollisionChecks()
     rim_view = (plan.get("held_profile") or {}).get("rim_evidence")
     for index, waypoint in enumerate(plan["waypoints"][1:]):
         while True:
             r.guard(reserve=not home)
             interval = view_interval(r, plan, pose_tracking, grip)
             if fixed is None or r.actions - last_view >= interval:
+                collision.refreshed()
                 motion.capture_current(rim_view)
                 model = motion.model(use_support=pose_tracking)
                 if pose_tracking and model is not None:
@@ -118,9 +174,7 @@ def follow(motion, plan, grip, max_steps, home):
                 last_view = r.actions
             else:
                 model = fixed
-                current = r.motion._model()
-                model.current_q = current.current_q
-                model.hardware.data.qpos[:] = current.data.qpos
+                collision.stats["encoder_updates"] += int(update_robot(r, model))
             if model is None:
                 status = "UNKNOWN"
                 reason = "无法获取机械臂模型"
@@ -145,18 +199,16 @@ def follow(motion, plan, grip, max_steps, home):
                 status = "FAIL"
                 reason = "已用完轨迹跟踪步数"
                 break
-            checks = [
-                model.collisions(model.current_q + (np.array(waypoint) - model.current_q) * w)
-                for w in np.linspace(0, 1, 5)
-            ]
+            checks = collision.sample(model, waypoint)
             if any(checks):
                 rejected = [item for check in checks for item in check]
                 unknown = all(c.get("status") == "UNKNOWN" for c in rejected)
-                if unknown and last_view < r.actions:
+                if last_view < r.actions:
+                    collision.stats["on_demand_refreshes"] += 1
                     r.event(
                         "tracking_view_refresh",
                         plan_id=plan_id,
-                        reason="路径被遮挡，原地更新传感器证据",
+                        reason="已有障碍图提示接触或遮挡，原地更新传感器证据",
                     )
                     fixed = None
                     rejected = []
@@ -169,14 +221,14 @@ def follow(motion, plan, grip, max_steps, home):
             r._step(action, use_reserve=home)
         if status != "PASS":
             break
-    return status, reason, max_error, rejected, drift
+    return status, reason, max_error, rejected, drift, collision.stats
 
 
 def summarize(r, plan, state, before, started):
     """以实际到达状态复算误差，给后续程序和宿主检查留下可复核的证据。"""
     import numpy as np
 
-    status, reason, max_error, rejected, drift = state
+    status, reason, max_error, rejected, drift, checks = state
     plan_id = plan["plan_id"]
     pose_tracking = "target_pose" in plan
     actual = r.access.observation(r.backend.observe(), r.meta["instruction"])
@@ -209,6 +261,7 @@ def summarize(r, plan, state, before, started):
         "actual_steps": r.actions - before,
         "max_waypoint_error_rad": max_error,
         "final_joint_error_rad": error,
+        "tracking_checks": checks,
         "duration_s": time.monotonic() - started,
         "budget": r.budget(),
         "scene_revision": r.scene_revision,

@@ -3,9 +3,11 @@
 import itertools
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
+from roz.tools.manipulation_evidence import static_destination
 from roz.tools.placement_geometry import placement_region, placement_relation
 from roz.tools.surface_grasp import fit_local_support, surface_grasps
 from roz.tools.surface_payload import HeldSurface
@@ -68,6 +70,24 @@ class TargetIdentityTests(unittest.TestCase):
         check = verify_target(self.runtime, target, "lifted", "landed", "after_release")
         self.assertEqual(check["status"], "UNKNOWN")
         self.assertEqual(check["preexisting_at_landing"], ["decoy"])
+
+    def test_static_destination_uses_overlapping_surface_when_partly_occluded(self):
+        grid = itertools.product(np.linspace(-.14, .14, 65), np.linspace(-.04, .04, 24), [.03])
+        original = np.array(list(grid))
+        visible = original[original[:, 0] > .035]
+        displaced = visible + [0, .10, 0]
+        color = (240, 220, 200)
+        points = {"original": original, "visible": visible, "displaced": displaced}
+        for i, (cid, cloud) in enumerate(points.items()):
+            self.candidate(cid, min(i, 1), np.median(cloud, axis=0).tolist(), [0, 0, .2], color)
+        with patch(
+            "roz.tools.measurement.read_points", side_effect=lambda _, item: points[item["candidate_id"]]
+        ):
+            self.assertEqual(
+                static_destination(self.runtime, "original", ["visible", "displaced"]), "visible"
+            )
+            with self.assertRaisesRegex(ValueError, "未确认唯一"):
+                static_destination(self.runtime, "original", ["displaced"])
 
 
 class GeometricGeneralizationTests(unittest.TestCase):

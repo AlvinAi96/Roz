@@ -173,8 +173,15 @@ class HeldSurface:
             from roz.tools.payload_evidence import lift_surface_matches
 
             nearby = ((local >= self.lower - 0.012) & (local <= self.upper + 0.012)).all(axis=1)
+            # 双视角均为当前帧时，把反投影像素与体素抽样误差纳入近邻检查。
+            # 最终仍由抬升前的静态观测排除原先存在的固定障碍。
+            observed = set(profile.get("observed_capture_ids", ()))
+            current_support = None
+            if len(observed) >= 2 and observed <= view_ids and profile.get("supporting_view_event"):
+                tolerance = np.clip(self.world.uncertainty / 2, .0025, .0035)
+                current_support = (distances[:, 0] <= tolerance) & (distances[:, 1] <= tolerance)
             carried |= lift_surface_matches(
-                runtime, lift, self.world, local, above & ~carried & nearby
+                runtime, lift, self.world, local, above & ~carried & nearby, current_support
             )
         if carried.sum() < 16:
             raise ValueError("新视角无法复核可见表面仍随夹爪运动")

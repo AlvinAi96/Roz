@@ -78,7 +78,7 @@ class Manipulation:
         event = self.runtime.event("manipulation_result", result=result)
         return {**result, "evidence_event": event["id"]}
 
-    def measure(self, step, camera, target, reference_id):
+    def capture(self, step, camera, reference_id):
         measurements = self.runtime.measurements
         item = measurements.candidates[reference_id]
         reference = measurements.observations[item["obs_id"]]
@@ -88,7 +88,10 @@ class Manipulation:
             self.runtime.backend, "capture_resolutions", ()
         ):
             options["resolution"] = resolution
-        frame = self.call(step, "capture", **options)
+        return self.call(step, "capture", **options)
+
+    def measure(self, step, camera, target, reference_id):
+        frame = self.capture(step, camera, reference_id)
         if frame["status"] != "PASS":
             return frame
         return self.call(step, "measure", obs_id=frame["obs_id"], target=target)
@@ -172,26 +175,39 @@ class Manipulation:
 
 
 def static_destination(runtime, anchor_id, candidate_ids):
-    """从新帧寻找原目的地。高度、平面位置和外观均需一致。"""
+    """从新帧寻找原目的地。部分遮挡时可用密集的重叠实测表面确认。"""
     import numpy as np
+    from scipy.spatial import cKDTree
+
+    from roz.tools.measurement import read_points
 
     anchor = sample(runtime, anchor_id, require_unique=False)
     appearance = runtime.measurements.appearances.get(anchor_id)
     if appearance is None:
         raise ValueError("缺少目的地外观")
+    anchor_tree = None
     matches = []
     for cid in candidate_ids:
         item = runtime.measurements.for_planning(cid)
         color = runtime.measurements.appearances.get(cid)
-        if item["target"] != anchor["target"] or color is None:
+        if (
+            item["target"] != anchor["target"]
+            or color is None
+            or np.abs(color - appearance).sum() / 6 > 0.30
+        ):
             continue
         shift = np.asarray(item["visible_reference"]) - anchor["point"]
-        if (
-            np.linalg.norm(shift[:2]) <= 0.035
-            and abs(shift[2]) <= 0.022
-            and (np.abs(color - appearance).sum() / 6 <= 0.30)
-        ):
+        if np.linalg.norm(shift[:2]) <= 0.035 and abs(shift[2]) <= 0.022:
             matches.append(cid)
+            continue
+        if anchor_tree is None:
+            anchor_points = read_points(runtime, runtime.measurements.candidates[anchor_id])
+            anchor_tree = cKDTree(anchor_points)
+        points = read_points(runtime, item)
+        if len(points) >= 64 and (anchor_tree.query(points)[0] <= 0.003).mean() >= 0.90:
+            covered = (cKDTree(points).query(anchor_points)[0] <= 0.003).mean()
+            if covered >= 0.30:
+                matches.append(cid)
     if len(matches) != 1:
         raise ValueError("当前观测未确认唯一的原目的地")
     return matches[0]
