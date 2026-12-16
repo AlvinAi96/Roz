@@ -4,7 +4,7 @@ from roz.tools.evidence import sample
 
 
 class Manipulation:
-    def __init__(self, runtime, name, max_steps):
+    def __init__(self, runtime, name, max_steps, *, require_segmenter=True):
         if type(max_steps) is not int or not 1 <= max_steps <= 1000:
             raise ValueError("max_steps 须在 1 到 1000 之间")
         self.runtime = runtime
@@ -17,7 +17,7 @@ class Manipulation:
             and runtime.access.sensors == "rgbd"
             and getattr(runtime.backend, "controller_name", None) == "JOINT_POSITION"
             and bool(runtime.sensor_motion.pyroki_socket)
-            and runtime.measurements.segmenter is not None
+            and (not require_segmenter or runtime.measurements.segmenter is not None)
         )
 
     def note(self, step, result):

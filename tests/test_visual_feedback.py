@@ -122,6 +122,30 @@ class VisualFeedbackTests(unittest.TestCase):
             r.sensing.measurements[after["evidence_event"]]["camera"] = "different_camera"
             self.assertEqual(r.check(predicate)["status"], "UNKNOWN")
 
+    def test_translation_tracks_fresh_depth_and_rejects_stationary_surface(self):
+        import numpy as np
+
+        from roz.tools.approach import read_current_region
+        from roz.tools.contact_translation import track_patch
+
+        for attached in (False, True):
+            with self.subTest(attached=attached), tempfile.TemporaryDirectory() as tmp:
+                runtime = self.runtime(Path(tmp) / "run", attached)
+                initial = self.measure(runtime)
+                _, points = read_current_region(runtime, initial["evidence_event"])
+                runtime.step([.05, 0., 0., 1.])
+                after = runtime.tool("capture", {})
+                frame = runtime.sensing.captures[after["capture_id"]]
+                result = track_patch(points, np.array([1., 0., 0.]), 0., .05,
+                                     np.array([.05, 0., .4]), frame)
+                if not attached:
+                    self.assertIsNone(result)
+                else:
+                    self.assertIsNotNone(result)
+                    displacement, _, _, moved, stationary = result
+                    self.assertAlmostEqual(displacement, .05, places=2)
+                    self.assertGreaterEqual(moved, 2 * stationary)
+
     def test_stale_other_branch_and_closed_fingers_are_unknown(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = self.runtime(Path(tmp) / "run", True)

@@ -103,6 +103,7 @@ class SessionProtocolTests(unittest.TestCase):
                 "transfer_visible",
                 {"target_id": 1, "candidate_id": "a", "destination_id": "b", "relation": "on"},
             ),
+            ("translate_visible", {"contact_measurement_event": 1, "displacement_world": [.05, 0., 0.]}),
         )
         for name, args in operations:
             with self.subTest(name=name):

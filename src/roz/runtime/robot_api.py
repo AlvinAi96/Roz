@@ -17,6 +17,7 @@ def dispatch(session, name, arguments):
     from roz.tools.closed_place import place_visible
     from roz.tools.closed_transfer import transfer_visible
     from roz.tools.contact_alignment import propose_contact_alignment
+    from roz.tools.contact_translation import translate_visible
     from roz.tools.cylinder import grasp_candidates
     from roz.tools.grasp_check import check_grasp
     from roz.tools.gripper import gripper
@@ -56,6 +57,7 @@ def dispatch(session, name, arguments):
         "grasp_visible": partial(grasp_visible, session),
         "place_visible": partial(place_visible, session),
         "transfer_visible": partial(transfer_visible, session),
+        "translate_visible": partial(translate_visible, session),
         "plan_joint_path": planner.plan,
         "execute_joint_path": planner.execute,
         "go_home": planner.home,

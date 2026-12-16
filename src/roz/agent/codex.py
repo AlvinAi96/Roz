@@ -63,6 +63,8 @@ propose_contact_alignment(part_event,support_event) 取得可见几何支持的�
 在空爪接近位调用 gripper("preset", max_steps=42, opening_m=建议开度)。开度到位后重新取证，用同一程序比较 contact_pose 并以 gripper=0 保持开度入位。入位通过才闭爪。
 闭爪后同时核对开度和图像。开度若明显大于候选的 visible_jaw_span_m，先确认夹指接触了哪处表面。
 用当前 RGB-D 选区测量夹指间的可见接触表面，传入 contact_measurement_event，单次最多 0.06 米。
+已经夹稳并且知道运动方向和目标距离时，在一个受限程序内用 translate_visible(contact_measurement_event, displacement_world, max_steps=300)。
+位移是世界系三维向量，单位为米。每段会重新取图对比部件随动与静止，异常后查看 verified_motion_m 和实际末端位置。
 在同一受限程序里串起计划、执行和取图检查。遇到碰撞、滑脱或证据不足时停止，引用本次回执。
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
 逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。

@@ -139,6 +139,10 @@ def main():
             "transfer_visible", target_id=target_id, candidate_id=candidate_id,
             destination_id=destination_id, relation=relation, max_steps=max_steps
         ),
+        "translate_visible": lambda contact_measurement_event, displacement_world, max_steps=300: call(
+            "translate_visible", contact_measurement_event=contact_measurement_event,
+            displacement_world=displacement_world, max_steps=max_steps
+        ),
         "execute_joint_path": lambda plan_id, gripper=-1.0, max_steps=300: call(
             "execute_joint_path", plan_id=plan_id, gripper=gripper, max_steps=max_steps
         ),
