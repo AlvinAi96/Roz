@@ -164,3 +164,26 @@ class PayloadTests(unittest.TestCase):
         with patch("roz.tools.payload_evidence.unproject", return_value=(world.points[:1], None)):
             moved = lift_surface_matches(runtime, lift, world, local, np.ones(2, dtype=bool))
         np.testing.assert_array_equal(moved, [False, True])
+
+    def test_exact_mask_sample_only_counts_in_its_own_capture(self):
+        from roz.tools.surface_payload import HeldSurface
+
+        model, _ = self.model()
+        position, rotation, _ = model.hardware.evaluate(model.current_q)
+        sample = np.array([0.05, 0, 0.012])
+        point = sample @ rotation.T + position
+        ring = (model.world.points[:36] - position) @ rotation
+        profile = {
+            "opening_m": 0.06,
+            "points_gripper_m": np.vstack((ring, ring + [0, 0, 0.001], sample)).tolist(),
+            "min_gripper_m": [-0.036, -0.036, -0.018],
+            "max_gripper_m": [0.052, 0.036, 0.036],
+            "observed_capture_ids": ["source"],
+        }
+        model.world.points[-1] = point
+        model.scene = SimpleNamespace(views=[(None, None, None, None, "source", None)])
+        self.assertTrue(HeldSurface(model, profile, 0.06).carried[-1])
+        prior_only = {**profile, "observed_sample_indices": list(range(2 * len(ring)))}
+        self.assertFalse(HeldSurface(model, prior_only, 0.06).carried[-1])
+        model.scene.views = [(None, None, None, None, "after-motion", None)]
+        self.assertFalse(HeldSurface(model, profile, 0.06).carried[-1])

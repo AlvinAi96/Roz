@@ -25,13 +25,16 @@ def surface_payload_profile(
     p, rotation, _ = hardware.evaluate(hardware.current_q)
     base = hardware.data.xmat[1].reshape(3, 3)
     surface = read_points(runtime, item)
+    observed_captures = [item["obs_id"]]
     supporting_event = None
     supporting = runtime.measurements.supporting_views.get(candidate_id)
     if supporting is not None:
         additional = runtime.measurements.for_planning(supporting[0])
         surface = np.vstack((surface, read_points(runtime, additional)))
+        observed_captures.append(additional["obs_id"])
         supporting_event = supporting[1]
-    if pre_contact_id is not None:
+    observed_count = len(surface)
+    if trial_evidence is not None and pre_contact_id is not None:
         from scipy.spatial import cKDTree
 
         earlier = read_points(runtime, runtime.measurements.candidates[pre_contact_id])
@@ -73,11 +76,14 @@ def surface_payload_profile(
         "max_gripper_m": (hi + 0.004).tolist(),
         "target_evidence_event": evidence,
         "supporting_view_event": supporting_event,
+        "observed_capture_ids": observed_captures,
         "pre_contact_candidate_id": pre_contact_id,
         "surface_sampling_m": spacing,
         "trial_lift": trial_evidence is not None,
         "scope": "根据当前可见形状给出的随动包络，遮挡下真实几何未知",
     }
+    if trial_evidence is not None and pre_contact_id is not None:
+        profile["observed_sample_indices"] = np.flatnonzero(retained < observed_count).tolist()
     if supporting_event is not None:
         from scipy.spatial import ConvexHull, QhullError
 
@@ -151,8 +157,17 @@ class HeldSurface:
             self.minimum_height = min(self.minimum_height, max(bottom - 0.001, self.floor - 0.008))
         local = (self.world.points - p) @ rotation
         above = self.world.points[:, 2] > self.floor + 0.003
-        distances, _ = cKDTree(profile["points_gripper_m"]).query(local, k=2)
+        distances, neighbors = cKDTree(profile["points_gripper_m"]).query(local, k=2)
         carried = above & (distances[:, 0] <= 0.0025) & (distances[:, 1] <= 0.0045)
+        scene = getattr(model, "scene", None)
+        view_ids = {view[4] for view in getattr(scene, "views", ())}
+        if view_ids.intersection(profile.get("observed_capture_ids", ())):
+            # 当前点云中直接来自选定掩码的实测点可能只占一个采样格。
+            # 同帧的精确重合足以确认该点归属。后续帧仍需要局部双点支持。
+            exact = above & (distances[:, 0] <= 0.000001)
+            if "observed_sample_indices" in profile:
+                exact &= np.isin(neighbors[:, 0], profile["observed_sample_indices"])
+            carried |= exact
         lift = profile.get("lift_evidence")
         if runtime is not None and lift is not None:
             from roz.tools.payload_evidence import lift_surface_matches
