@@ -49,4 +49,6 @@ roz evaluate report --plan runs/batches/can/plan.json --summary
 - [trial_worker.py](trial_worker.py) 将 `restricted_program` 交给 `roz exec`。另两种策略是可信 Python 适配器，只有来源可信才允许运行。每个会话使用自己的套接字、程序限额、子目录和数据库。
 - 查看 `report.json` 的 task_groups 了解每组计划数、有效原生结果、异常、未完成和成功数。有效用例成功率与全计划成功率的分母不同。throughput 统计各用例时间区间并集，忽略续跑空档。evaluation.wall_s 是逐例累计时长。
 
+对照单任务耗时，配置只列一个设备且 `concurrency: 1`，复用相同的任务、初态、模型、传感器和预算。用不同目录封存复测，与原结果逐例比较墙钟耗时及原生判定。
+
 运行 `python -m unittest tests.test_parallel tests.test_evaluation`，预期两个轻量会话执行区间重叠，续跑不改写前两例，批次文件变化后拒绝复用。

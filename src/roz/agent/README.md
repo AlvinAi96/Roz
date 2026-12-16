@@ -14,6 +14,7 @@
 
 - [context.py](context.py) 从会话组织计划、观测、失败和预算信息。
 - [codex.py](codex.py) 声明机器人工具并处理请求。
+- [queries.py](queries.py) 把至多 6 项参数已确定的查询放入一次模型往返，仍逐项走宿主工具入口。
 - [provider.py](provider.py) 启动模型客户端，核对请求和用量回执。
 
 ## 接口与调用
@@ -23,6 +24,8 @@
 开发会话恢复后，`recent_failures` 的恢复条目包含 Agent 的 `reflection` 和宿主的历史视觉 `checks`。核对其中的 `evidence_event`，用新分支的观测决定下一段动作。
 
 选择相似候选时，Agent 可用 `inspect_candidate(candidate_id)` 按需接收该候选的原始 RGB 局部图。回执记录图片摘要、原图坐标、相机和观测编号。工具只返回当前会话的图像证据。
+
+若已选出同一帧中的两个候选，可用 `robot(command="batch", payload={"calls":[{"name":"inspect_candidate","arguments":{"candidate_id":"候选 A"}},{"name":"inspect_candidate","arguments":{"candidate_id":"候选 B"}}]})` 一次比较。按顺序读 `results`，其中 `ok` 表示子请求是否返回，`result.status` 给出工具结论，`inline_image_index` 对应附图。批内逐项处理，编号依赖前一调用结果时须分开提交。动作、阶段提交、恢复与封存走各自入口。
 
 ## 依赖方向
 

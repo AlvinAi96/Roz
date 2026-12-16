@@ -194,8 +194,9 @@ class SensorMotion:
             unobserved_geometry_status="UNKNOWN",
         )
         if result["status"] == "PASS":
-            result["reason"] = (
-                "sampled path passes observed-model/self-contact and TCP free-ray checks"
+            result.update(
+                reason="sampled path passes observed-model/self-contact and TCP free-ray checks",
+                tracking_scene="RGB-D 非特权模式下，仅全开爪且无持物或接触声明时每 5 步刷新，其他情况逐步刷新",
             )
             if target_pose is not None:
                 result.update(

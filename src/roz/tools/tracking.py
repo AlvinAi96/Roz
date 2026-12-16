@@ -3,6 +3,24 @@
 import time
 
 from roz.contracts import finite_vector
+from roz.tools.gripper import width
+
+
+def view_interval(runtime, plan, pose_tracking, grip):
+    """普通关节轨迹只在夹爪全开、无已登记持物或接触时短暂复用障碍图。"""
+    if pose_tracking:
+        return 25
+    if (
+        grip != -1
+        or plan.get("held_profile")
+        or plan.get("contact_region")
+        or runtime.access.privileged
+        or runtime.access.sensors != "rgbd"
+    ):
+        return 1
+    observation = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
+    opening = width(observation)
+    return 5 if opening is not None and opening >= 0.075 else 1
 
 
 def track(motion, plan_id, gripper, max_steps, *, home):
@@ -65,7 +83,7 @@ def follow(motion, plan, grip, max_steps, home):
     status = "PASS"
     reason = "到达关节目标，已复核采样路径"
     max_error = 0.0
-    # 一段位姿跟踪内复用障碍图，按编码器更新机械臂。遇到未知区域立即停下取图。
+    # 新鲜的障碍图可以短暂复用，仍按实时编码器逐步检查采样路径。
     # 只允许在原地复核一次。新观测仍不充分或已发现接触时，交还调用方。
     pose_tracking = "target_pose" in plan
     fixed = None
@@ -77,7 +95,8 @@ def follow(motion, plan, grip, max_steps, home):
     for index, waypoint in enumerate(plan["waypoints"][1:]):
         while True:
             r.guard(reserve=not home)
-            if fixed is None or r.actions - last_view >= 25:
+            interval = view_interval(r, plan, pose_tracking, grip)
+            if fixed is None or r.actions - last_view >= interval:
                 motion.capture_current(rim_view)
                 model = motion.model(use_support=pose_tracking)
                 if pose_tracking and model is not None:
@@ -85,7 +104,6 @@ def follow(motion, plan, grip, max_steps, home):
 
                     bind_contact(model.world, r, plan.get("contact_region"))
                     if plan.get("held_profile"):
-                        from roz.tools.gripper import width
                         from roz.tools.payload import attach_payload
 
                         try:
@@ -96,8 +114,8 @@ def follow(motion, plan, grip, max_steps, home):
                         except ValueError as exc:
                             status, reason = "UNKNOWN", str(exc)
                             break
-                    fixed = model
-                    last_view = r.actions
+                fixed = model
+                last_view = r.actions
             else:
                 model = fixed
                 current = r.motion._model()
@@ -108,8 +126,6 @@ def follow(motion, plan, grip, max_steps, home):
                 reason = "无法获取机械臂模型"
                 break
             if plan.get("held_profile"):
-                from roz.tools.gripper import width
-
                 opening = width(r.access.observation(r.backend.observe(), r.meta["instruction"]))
                 if opening is None or abs(opening - plan["held_profile"]["opening_m"]) > 0.006:
                     status, reason = "UNKNOWN", "抓持开度已变化，请重新检查"
@@ -136,7 +152,7 @@ def follow(motion, plan, grip, max_steps, home):
             if any(checks):
                 rejected = [item for check in checks for item in check]
                 unknown = all(c.get("status") == "UNKNOWN" for c in rejected)
-                if unknown and pose_tracking and last_view < r.actions:
+                if unknown and last_view < r.actions:
                     r.event(
                         "tracking_view_refresh",
                         plan_id=plan_id,
@@ -180,8 +196,6 @@ def summarize(r, plan, state, before, started):
         angle_error = float(np.linalg.norm(rotation_error(actual_R, R)))
         if status == "PASS" and (position_error > 0.003 or angle_error > 0.02):
             status, reason = "FAIL", "实际末端位姿超出允许误差"
-    from roz.tools.gripper import width
-
     result = {
         "opening_m": width(actual),
         "position_error_m": position_error,

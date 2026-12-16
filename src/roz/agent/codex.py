@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from roz.agent.provider import ProductClient
+from roz.agent.queries import query_batch
 from roz.agent.skill import robot_skill
 from roz.runtime.access import public_artifact
 from roz.runtime.client import command
@@ -22,6 +23,9 @@ SDK = """使用 robot(command, payload)。
 observe 和 context 传 {}。observe 返回 observation、frame 和 budget，末端位置在 observation.eef。
 plan 传 {"stages":[{"id":字符串,"title":简短标题,"goal":完整目标},...]}。title 供回放展示。
 tool 传 {"name":工具名,"arguments":参数对象}。
+同一场景下已能确定参数的多项查询，用 batch 传 {"calls":[{"name":工具名,"arguments":参数对象},...]}，
+一次最多 6 项，按输入顺序逐项返回。用于一次比较同帧的多个选区、物体或候选位姿，减少模型往返；
+查询间不能引用同批才返回的编号。失败项单独返回。动作、目标核对、记忆和程序命令仍用单独入口。
 execute 传 {"segment":{"id":阶段编号,"code":Python源码,"estimated_actions":预计步数,
 "timeout_s":超时秒数,"preconditions":[检查条件,...],"postconditions":[检查条件,...]}}。
 至少声明一个后置条件。checkpoint 传 {}，restore 传 {"checkpoint":编号,"reflection":失败反思}。
@@ -81,6 +85,7 @@ TOOL = {
                     "observe",
                     "context",
                     "tool",
+                    "batch",
                     "plan",
                     "execute",
                     "checkpoint",
@@ -165,6 +170,8 @@ class RobotBroker:
             raise ValueError("undeclared robot tool")
         # 命令名由宿主最后填写，禁止用模型传入的同名字段覆盖。
         try:
+            if operation == "batch":
+                return query_batch(payload, self.handle)
             result = command(self.root, {**payload, "command": operation})
             if operation == "finish":
                 self.finished = True

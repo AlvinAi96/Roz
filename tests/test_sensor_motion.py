@@ -2,6 +2,8 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from roz.contracts import Limits
 from roz.envs.tabletop import Tabletop
@@ -74,6 +76,7 @@ class SensorSceneTests(unittest.TestCase):
 
             def __init__(self, q):
                 self.current_q = np.array(q)
+                self.data = SimpleNamespace(qpos=self.current_q.copy())
 
             def evaluate(self, q):
                 return np.array(q), np.eye(3), np.vstack((np.eye(3), np.zeros((3, 3))))
@@ -95,6 +98,7 @@ class SensorSceneTests(unittest.TestCase):
                     "joints": self.q.tolist(),
                     "eef": self.q.tolist(),
                     "gripper_qpos": [0.04, -0.04],
+                    "gripper_model": "PandaGripper",
                     "cameras": ["agentview"],
                     "controller": "JOINT_POSITION",
                 }
@@ -151,6 +155,37 @@ class SensorSceneTests(unittest.TestCase):
             home = r.tool("go_home", {"max_steps": 20})
             self.assertEqual(home["status"], "PASS", home)
             self.assertGreater(r.actions, used)
+
+    def test_open_tracking_reuses_depth_and_refetches_before_advancing_from_unknown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            r.tool("capture", {})
+            plan = r.tool("plan_joint_path", {"joints": [0.28, 0, 0.3]})
+            self.assertEqual(plan["status"], "PASS", plan)
+            motion = r.sensor_motion
+            make_model = motion.model
+            refreshed_at = []
+
+            def visible_model(*args, **kwargs):
+                model = make_model(*args, **kwargs)
+                view_step = r.actions
+                refreshed_at.append(view_step)
+                collisions = model.collisions
+
+                def check(joints):
+                    if r.actions >= 2 and view_step == 0:
+                        return [{"status": "UNKNOWN"}]
+                    return collisions(joints)
+
+                model.collisions = check
+                return model
+
+            with patch.object(motion, "model", side_effect=visible_model):
+                result = r.tool("execute_joint_path", {"plan_id": plan["plan_id"], "max_steps": 25})
+            self.assertEqual(result["status"], "PASS", result)
+            self.assertEqual(refreshed_at[:2], [0, 2])
+            self.assertEqual(refreshed_at[2:], list(range(7, r.actions + 1, 5)))
+            self.assertEqual(r.actions, result["actual_steps"])
 
     def test_bad_depth_or_occluded_goal_never_passes_planning(self):
         with tempfile.TemporaryDirectory() as tmp:

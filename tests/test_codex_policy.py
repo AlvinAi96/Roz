@@ -236,6 +236,56 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                     "robot", {"command": "tool", "payload": {"name": "record_model_call"}}
                 )
 
+    def test_batch_validates_before_dispatching_and_keeps_order_and_evidence(self):
+        from roz.runtime.client import SessionError
+
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
+            broker = RobotBroker(r.records.root)
+            relative = "artifacts/frames/sample.png"
+            (r.records.root / relative).write_bytes(b"fixture image")
+            queries = [
+                {"name": "capture", "arguments": {"camera": "agentview"}},
+                {"name": "measure_region", "arguments": {"capture_id": "old-frame"}},
+                {"name": "solve_ik", "arguments": {"position": [0, 0, 0]}},
+            ]
+            with patch("roz.agent.codex.command") as request:
+                for invalid in (
+                    [*queries, {"name": "step", "arguments": {}}],
+                    [*queries, {"name": "record_model_call", "arguments": {}}],
+                    [*queries, {"name": "measure", "arguments": {}, "command": "finish"}],
+                    queries * 3,
+                ):
+                    reply, _ = broker.handle(
+                        "robot", {"command": "batch", "payload": {"calls": invalid}}
+                    )
+                    self.assertFalse(reply["success"])
+                    request.assert_not_called()
+                request.side_effect = [
+                    {"artifacts": {"rgb": relative}},
+                    SessionError("TOOL_FAILED", "fixture private detail", "123"),
+                    {"status": "PASS", "evidence_event": 32},
+                ]
+                reply, record = broker.handle(
+                    "robot", {"command": "batch", "payload": {"calls": queries}}
+                )
+            self.assertTrue(reply["success"])
+            items = json.loads(reply["contentItems"][0]["text"])["results"]
+            self.assertEqual(items, record["results"])
+            self.assertEqual([x["name"] for x in items], [x["name"] for x in queries])
+            self.assertEqual([x["ok"] for x in items], [True, False, True])
+            self.assertEqual(items[0]["inline_image_index"], 1)
+            self.assertEqual(reply["contentItems"][1]["type"], "inputImage")
+            self.assertEqual(record["inline_images"]["1"]["artifact"], relative)
+            self.assertEqual(items[2]["result"]["evidence_event"], 32)
+            self.assertNotIn("fixture private detail", json.dumps(record))
+            self.assertEqual(
+                [c.args[1] for c in request.call_args_list],
+                [dict(call, command="tool") for call in queries],
+            )
+            self.assertFalse(broker.finished)
+            self.assertEqual(r.actions, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
