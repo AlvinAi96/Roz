@@ -117,13 +117,16 @@ class Manipulation:
         if prompt_fallback and len(words) > 1:
             # 遮挡和视角变化可能使长描述漏检，仍用原观测核对返回候选的位置和外观。
             shortened = " ".join((words[0], words[-1])) if len(words) > 2 else words[-1]
-            retry = self.note(
-                "release_prompt_retry", self.runtime.measurements.measure_with_prompt(
-                    measured["obs_id"], target, shortened
-                ),
-            )
-            if retry["status"] == "PASS":
-                return self.match_candidates(target_id, reference_id, phase, retry)
+            for prompt in dict.fromkeys((shortened, words[-1])):
+                retry = self.note(
+                    "target_prompt_retry", self.runtime.measurements.measure_with_prompt(
+                        measured["obs_id"], target, prompt
+                    ),
+                )
+                if retry["status"] == "PASS":
+                    match = self.match_candidates(target_id, reference_id, phase, retry)
+                    if match["status"] == "PASS":
+                        return match
         return match
 
     def match_candidates(self, target_id, reference_id, phase, measured):
@@ -211,14 +214,17 @@ def static_destination(runtime, anchor_id, candidate_ids):
     import numpy as np
     from scipy.spatial import cKDTree
 
+    from roz.tools.destination_identity import compare_stationary_views
     from roz.tools.measurement import read_points
 
     anchor = sample(runtime, anchor_id, require_unique=False)
+    original = runtime.measurements.candidates[anchor_id]
     appearance = runtime.measurements.appearances.get(anchor_id)
     if appearance is None:
         raise ValueError("缺少目的地外观")
     anchor_tree = None
     matches = []
+    multiview = {}
     for cid in candidate_ids:
         item = runtime.measurements.for_planning(cid)
         color = runtime.measurements.appearances.get(cid)
@@ -233,15 +239,26 @@ def static_destination(runtime, anchor_id, candidate_ids):
             matches.append(cid)
             continue
         if anchor_tree is None:
-            anchor_points = read_points(runtime, runtime.measurements.candidates[anchor_id])
+            anchor_points = read_points(runtime, original)
             anchor_tree = cKDTree(anchor_points)
         points = read_points(runtime, item)
         if len(points) >= 64 and (anchor_tree.query(points)[0] <= 0.003).mean() >= 0.95:
             covered = (cKDTree(points).query(anchor_points)[0] <= 0.003).mean()
             if covered >= 0.30:
                 matches.append(cid)
+                continue
+        if np.abs(color - appearance).sum() / 6 <= 0.30:
+            matched = compare_stationary_views(runtime, original, item, anchor_points, points)
+            if matched is not None:
+                matches.append(cid)
+                multiview[cid] = matched
     if len(matches) != 1:
         raise ValueError("当前观测未确认唯一的原目的地")
+    if matches[0] in multiview:
+        runtime.event(
+            "destination_cross_view_match", anchor_id=anchor_id, candidate_id=matches[0],
+            **multiview[matches[0]],
+        )
     return matches[0]
 
 

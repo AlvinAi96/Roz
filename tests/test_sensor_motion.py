@@ -93,6 +93,69 @@ class SensorSceneTests(unittest.TestCase):
         self.assertLess(len(after), len(before))
         self.assertLessEqual(accepted, after)
 
+    def test_stationary_views_allow_partial_overlap_but_reject_seen_empty_space(self):
+        import numpy as np
+
+        from roz.tools.destination_identity import compare_stationary_views
+
+        def calibration(x):
+            transform = np.eye(4)
+            transform[0, 3] = x
+            return {"T_base_from_camera": transform, "intrinsics": [[160, 0, 64], [0, 160, 64], [0, 0, 1]]}
+
+        observations = {
+            key: {"capture_id": key, "branch": "main", "scene_revision": i,
+                  "calibration_sha256": key, "calibration": calibration(i * 0.04)}
+            for i, key in enumerate(("initial", "current"))
+        }
+        depth = np.full((128, 128), 0.5)
+        captures = {key: {"depth": depth.copy()} for key in observations}
+        runtime = SimpleNamespace(
+            branch="main", scene_revision=1, measurements=SimpleNamespace(observations=observations),
+            sensing=SimpleNamespace(captures=captures),
+        )
+        x, y = np.meshgrid(np.arange(-0.075, 0.076, 0.003), np.arange(-0.06, 0.061, 0.003))
+        grid = np.column_stack((x.ravel(), y.ravel(), np.full(x.size, 0.5)))
+        first = grid[grid[:, 0] < 0.025]
+        second = grid[grid[:, 0] > -0.025]
+        left, right = {"obs_id": "initial"}, {"obs_id": "current"}
+        evidence = compare_stationary_views(runtime, left, right, first, second)
+        self.assertIsNotNone(evidence)
+        self.assertGreater(min(evidence["shared_cells"]), 40)
+
+        # 一小块表面可继续重叠，但新面在历史的可见净空中，不应关联。
+        moved = second.copy()
+        moved[moved[:, 0] >= 0.025, 2] = 0.468
+        self.assertIsNone(compare_stationary_views(runtime, left, right, first, moved))
+        runtime.branch = "restored"
+        self.assertIsNone(compare_stationary_views(runtime, left, right, first, second))
+
+    def test_held_observation_rechecks_shorter_labels_with_same_identity_gate(self):
+        from roz.tools.manipulation_evidence import Manipulation
+
+        prompts = []
+
+        def measure_with_prompt(obs_id, target, prompt):
+            self.assertEqual((obs_id, target), ("fresh", "blue soup can"))
+            prompts.append(prompt)
+            return {"status": "PASS", "candidates": [prompt]}
+
+        def compare(target_id, reference_id, phase, evidence):
+            self.assertEqual((target_id, reference_id, phase), (8, "grasped", "while_held"))
+            if evidence["candidates"] == ["can"]:
+                return {"status": "PASS", "candidate_id": "current"}
+            return {"status": "UNKNOWN"}
+
+        probe = object.__new__(Manipulation)
+        probe.runtime = SimpleNamespace(measurements=SimpleNamespace(measure_with_prompt=measure_with_prompt))
+        probe.evidence = []
+        probe.measure = lambda *_args, **_kwargs: {"status": "PASS", "obs_id": "fresh", "candidates": []}
+        probe.match_candidates = compare
+        outcome = probe.match(8, "grasped", "while_held", "robot0_eye_in_hand", "blue soup can",
+                              prompt_fallback=True)
+        self.assertEqual(outcome["candidate_id"], "current")
+        self.assertEqual(prompts, ["blue can", "can"])
+
     def test_tracking_keeps_junctions_and_contact_waypoints(self):
         from roz.tools.tracking import tracking_waypoints
 

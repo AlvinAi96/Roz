@@ -69,7 +69,8 @@ def place(
                 if escape["status"] != "PASS":
                     return state.stop("carry_start_clearance", escape, held_candidate_id=held_candidate_id)
                 at_escape = state.match(
-                    target_id, held_candidate_id, "while_held", held_obs["camera"], held["target"]
+                    target_id, held_candidate_id, "while_held", held_obs["camera"], held["target"],
+                    alternate_view=True, prompt_fallback=True,
                 )
                 if at_escape["status"] != "PASS":
                     return state.stop("while_held", at_escape)
@@ -85,7 +86,8 @@ def place(
         if moved["status"] != "PASS" and not moved.get("actual_steps") and not refresh_payload:
             return state.stop("carry", moved, held_candidate_id=held_candidate_id)
         at_goal = state.match(
-            target_id, held_candidate_id, "while_held", held_obs["camera"], held["target"]
+            target_id, held_candidate_id, "while_held", held_obs["camera"], held["target"],
+            alternate_view=True, prompt_fallback=True,
         )
         if at_goal["status"] != "PASS":
             return state.stop("while_held", at_goal)
@@ -118,7 +120,8 @@ def place(
                                 "carry_clearance", retreat, held_candidate_id=current_id
                             )
                         at_goal = state.match(
-                            target_id, current_id, "while_held", held_obs["camera"], held["target"]
+                            target_id, current_id, "while_held", held_obs["camera"], held["target"],
+                            alternate_view=True, prompt_fallback=True,
                         )
                         if at_goal["status"] != "PASS":
                             return state.stop("while_held", at_goal)
@@ -127,7 +130,8 @@ def place(
             if not moved.get("actual_steps"):
                 break
             at_goal = state.match(
-                target_id, current_id, "while_held", held_obs["camera"], held["target"]
+                target_id, current_id, "while_held", held_obs["camera"], held["target"],
+                alternate_view=True, prompt_fallback=True,
             )
             if at_goal["status"] != "PASS":
                 return state.stop("while_held", at_goal)
