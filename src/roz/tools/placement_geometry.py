@@ -132,6 +132,33 @@ def public_region(region):
     return {key: value for key, value in region.items() if key not in {"support_points", "edges"}}
 
 
+def recheck_support_surface(points, frame):
+    """把曾见的承托面投影到当前深度，区分遮挡和支持面消失。"""
+    import numpy as np
+
+    if frame is None or frame["depth"] is None:
+        return None
+    depth = frame["depth"]
+    calibration = frame["metadata"]["calibration"]
+    transform = np.asarray(calibration["T_base_from_camera"])
+    optical = (points - transform[:3, 3]) @ transform[:3, :3]
+    z = optical[:, 2]
+    if len(z) < 64 or not np.isfinite(optical).all() or (z <= 0).any():
+        return None
+    projected = optical @ np.asarray(calibration["intrinsics"]).T
+    pixel = np.floor(projected[:, :2] / z[:, None]).astype(int)
+    in_view = ((pixel >= 0) & (pixel < depth.shape[::-1])).all(axis=1)
+    column, row = pixel[in_view].T
+    observed = depth[row, column]
+    good = np.isfinite(observed) & (observed > 0)
+    offset = observed - z[in_view]
+    same = np.count_nonzero(good & (np.abs(offset) <= 0.003)) / len(z)
+    occluded = np.count_nonzero(good & (offset < -0.003)) / len(z)
+    if same < 0.30 or same + occluded < 0.99:
+        return None
+    return dict(confirmed_fraction=same, occluded_fraction=occluded)
+
+
 def placement_candidates(runtime, reference_id, candidate_id, relation):
     """在实际可见区域内找净空，按候选的可见足迹留余量。"""
     return placement_from_observation(runtime, reference_id, candidate_id, relation)

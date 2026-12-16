@@ -28,7 +28,12 @@ def check_place(session, first_id, after_id, basket_id=None, *, reference_id=Non
     """用两次松爪后观测核对稳定性及目的地关系。旧篮口接口继续可用。"""
     import numpy as np
 
-    from roz.tools.placement_geometry import placement_region, placement_relation, public_region
+    from roz.tools.placement_geometry import (
+        placement_region,
+        placement_relation,
+        public_region,
+        recheck_support_surface,
+    )
     from roz.tools.target_identity import verified_samples
 
     observations = []
@@ -77,8 +82,24 @@ def check_place(session, first_id, after_id, basket_id=None, *, reference_id=Non
             locations = [relation(points(cid), opening) for cid in (first_id, after_id)]
         else:
             region = placement_region(points(reference_id), relation_kind)
+            clouds = [points(first_id), points(after_id)]
+            locations = [placement_relation(cloud, region) for cloud in clouds]
+            if destination_anchor_id is not None and relation_kind == "on" and "uncertain" in locations:
+                earlier_points = points(destination_anchor_id)
+                checks = [
+                    recheck_support_surface(
+                        earlier_points, session.sensing.captures.get(obs["obs_id"])
+                    )
+                    for obs in (a, b)
+                ]
+                if all(checks):
+                    region = placement_region(earlier_points, relation_kind)
+                    result["support_continuity"] = [
+                        dict(capture_id=obs["obs_id"], **check)
+                        for obs, check in zip((a, b), checks, strict=True)
+                    ]
+                    locations = [placement_relation(cloud, region) for cloud in clouds]
             result["region"] = public_region(region)
-            locations = [placement_relation(points(cid), region) for cid in (first_id, after_id)]
         result["relations"] = locations
         if locations == [relation_kind, relation_kind]:
             result.update(

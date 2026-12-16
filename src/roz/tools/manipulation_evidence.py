@@ -190,21 +190,21 @@ def static_destination(runtime, anchor_id, candidate_ids):
     for cid in candidate_ids:
         item = runtime.measurements.for_planning(cid)
         color = runtime.measurements.appearances.get(cid)
-        if (
-            item["target"] != anchor["target"]
-            or color is None
-            or np.abs(color - appearance).sum() / 6 > 0.30
-        ):
+        if item["target"] != anchor["target"] or color is None:
             continue
         shift = np.asarray(item["visible_reference"]) - anchor["point"]
-        if np.linalg.norm(shift[:2]) <= 0.035 and abs(shift[2]) <= 0.022:
+        if (
+            np.linalg.norm(shift[:2]) <= 0.035
+            and abs(shift[2]) <= 0.022
+            and np.abs(color - appearance).sum() / 6 <= 0.30
+        ):
             matches.append(cid)
             continue
         if anchor_tree is None:
             anchor_points = read_points(runtime, runtime.measurements.candidates[anchor_id])
             anchor_tree = cKDTree(anchor_points)
         points = read_points(runtime, item)
-        if len(points) >= 64 and (anchor_tree.query(points)[0] <= 0.003).mean() >= 0.90:
+        if len(points) >= 64 and (anchor_tree.query(points)[0] <= 0.003).mean() >= 0.95:
             covered = (cKDTree(points).query(anchor_points)[0] <= 0.003).mean()
             if covered >= 0.30:
                 matches.append(cid)

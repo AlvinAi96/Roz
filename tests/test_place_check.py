@@ -9,6 +9,7 @@ import numpy as np
 from roz.tools.basket import fit_opening
 from roz.tools.checks import evaluate
 from roz.tools.place_check import check_place
+from roz.tools.placement_geometry import recheck_support_surface
 
 
 def container():
@@ -95,3 +96,19 @@ class PlaceTests(unittest.TestCase):
             -0.028,
         ]
         self.assertEqual(self.run_check(), "UNKNOWN")
+
+    def test_previous_support_requires_visible_points_and_no_contradictory_depth(self):
+        calibration = dict(T_base_from_camera=np.eye(4), intrinsics=np.eye(3))
+        rows, cols = np.indices((10, 10))
+        points = np.column_stack((cols.ravel() + .5, rows.ravel() + .5, np.ones(100)))
+        depth = np.ones((10, 10))
+        frame = dict(metadata=dict(calibration=calibration), depth=depth)
+        depth[:6] = .8
+        self.assertEqual(
+            recheck_support_surface(points, frame),
+            {"confirmed_fraction": .4, "occluded_fraction": .6},
+        )
+        depth[0, :3] = 1.02
+        self.assertIsNone(recheck_support_surface(points, frame))
+        depth[:, :] = .8
+        self.assertIsNone(recheck_support_surface(points, frame))
