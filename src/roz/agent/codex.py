@@ -11,8 +11,10 @@ from pathlib import Path
 from roz.agent.provider import ProductClient
 from roz.agent.queries import PLAN_TOOLS, query_batch, result_for_model
 from roz.agent.skill import robot_skill
+from roz.records.accounting import redact
+from roz.records.store import atomic_json, dumps
 from roz.runtime.access import public_artifact
-from roz.runtime.client import command
+from roz.runtime.client import MAX_REQUEST, command
 
 BASE = """你是仿真任务中的在线编程策略。只可调用 robot 工具。其他内置工具一律不可使用，
 包括命令行、文件、网页、图像工具、资源查询、时钟、补丁、目标管理和子代理。
@@ -317,29 +319,39 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
     # An interrupted stream may never send its final usage notification. Preserve
     # its last snapshot for audit, but do not sum that snapshot as complete usage.
     accounted_usage = usage if result["status"] == "completed" else {}
-    command(
-        root,
-        {
-            "command": "model-call",
-            "call": {
-                "call_id": "codex-policy-" + result["thread_id"],
-                "provider": "codex-cli",
-                "model": model,
-                "request": request,
-                "response": response,
-                "error": result.get("error"),
-                "usage": {
-                    "input_tokens": accounted_usage.get("inputTokens"),
-                    "cached_input_tokens": accounted_usage.get("cachedInputTokens"),
-                    "output_tokens": accounted_usage.get("outputTokens"),
-                },
-                "elapsed_s": time.monotonic() - started,
-            },
+    call = {
+        "call_id": "codex-policy-" + result["thread_id"],
+        "provider": "codex-cli",
+        "model": model,
+        "request": request,
+        "response": response,
+        "error": result.get("error"),
+        "usage": {
+            "input_tokens": accounted_usage.get("inputTokens"),
+            "cached_input_tokens": accounted_usage.get("cachedInputTokens"),
+            "output_tokens": accounted_usage.get("outputTokens"),
         },
-    )
-    (root / "private/codex-policy-result.json").write_text(
-        json.dumps(result, ensure_ascii=False, indent=2) + "\n"
-    )
+        "elapsed_s": time.monotonic() - started,
+    }
+    archive_path = "private/codex-policy-result.json"
+    archive = root / archive_path
+    # 先原子落盘完整记录；较长的模型往返通过宿主发送用量、状态和归档索引。
+    atomic_json(archive, redact({**result, "audit_request": request}))
+    envelope = {"call_id": "0" * 32, "tool": "model-call", "args": {"call": call}}
+    if len(dumps(envelope).encode()) + 1 > MAX_REQUEST:
+        receipt = {"path": archive_path, "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}
+        call["request"] = {"archive": receipt, "section": "audit_request"}
+        if call["error"] and len(call["error"]) > 1024:
+            call["error"] = call["error"][:1024] + "（完整错误见私有归档）"
+        call["response"] = {
+            "status": response["status"],
+            "agent_finished": response["agent_finished"],
+            "usage_receipt": response["usage_receipt"],
+            "visible_messages_count": len(response["visible_messages"]),
+            "tool_transcript_count": len(response["tool_transcript"]),
+            "archive": receipt,
+        }
+    command(root, {"command": "model-call", "call": call})
     if not broker.finished:
         command(root, {"command": "finish"})
     return result

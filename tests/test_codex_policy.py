@@ -237,6 +237,50 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                     status == "completed",
                 )
 
+    def test_long_transcript_is_archived_before_sending_a_small_usage_receipt(self):
+        import hashlib
+        import json
+
+        from roz.agent.codex import run
+        from roz.records.store import dumps
+        from roz.runtime.client import MAX_REQUEST
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Runtime(Path(tmp) / "run", Tabletop(1, 30))
+            result = {
+                "thread_id": "long-fixture",
+                "model": "fixture-model",
+                "status": "completed",
+                "visible_messages": [],
+                "tool_transcript": [{"result": "夹" * (MAX_REQUEST // 2)}],
+                "isolation": {},
+                "provider_usage": {"inputTokens": 27, "outputTokens": 5},
+            }
+            calls = []
+
+            def host(root, data):
+                if data["command"] == "context":
+                    return runtime.context()
+                if data["command"] == "model-call":
+                    call = data["call"]
+                    envelope = {"call_id": "0" * 32, "tool": "model-call", "args": {"call": call}}
+                    self.assertLess(len(dumps(envelope).encode()) + 1, MAX_REQUEST)
+                    receipt = call["response"]["archive"]
+                    archived = (Path(root) / receipt["path"]).read_bytes()
+                    self.assertEqual(hashlib.sha256(archived).hexdigest(), receipt["sha256"])
+                    self.assertEqual(json.loads(archived)["tool_transcript"], result["tool_transcript"])
+                    self.assertEqual(call["usage"]["input_tokens"], 27)
+                calls.append(data["command"])
+                return {"sealed": True}
+
+            with (
+                patch("roz.agent.codex.ProductClient") as factory,
+                patch("roz.agent.codex.command", side_effect=host),
+            ):
+                factory.return_value.run.return_value = result
+                run(runtime.records.root)
+            self.assertEqual(calls, ["model-call", "finish"])
+
     def test_unknown_future_tool_item_is_rejected(self):
         client = self.client(
             [
