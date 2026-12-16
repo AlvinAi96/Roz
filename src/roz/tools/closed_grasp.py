@@ -1,5 +1,6 @@
 """从当前视觉目标出发，闭环完成接近、夹取、试抬和身份核对。"""
 
+from roz.tools.approach import descent_near_goal
 from roz.tools.evidence import sample
 from roz.tools.manipulation_evidence import Manipulation, pose_from_sample
 
@@ -216,6 +217,21 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
     pre_contact_id = candidate_id
     state.supporting_view(pre_contact_id)
     down = state.move("descend", plan, -1, 155)
+    if descent_near_goal(plan, down) and state.remaining() > 12:
+        refreshed = state.match(target_id, candidate_id, "before_grasp", camera, target,
+                                alternate_view=True, prompt_fallback=True)
+        if refreshed["status"] == "PASS":
+            settled = state.note(
+                "descend_settle",
+                runtime.sensor_motion.plan_descent_settle(
+                    plan["plan_id"], target_id, refreshed["candidate_id"],
+                ),
+            )
+            if settled["status"] == "PASS":
+                down = state.move("descend_settle", settled, -1, 8)
+                if down["status"] == "PASS":
+                    plan = settled
+                    candidate_id = pre_contact_id = refreshed["candidate_id"]
     if down["status"] != "PASS":
         contact = plan.get("target_pose")
         retry = down["status"] == "FAIL" and down.get("contacts") and contact

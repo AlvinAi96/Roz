@@ -132,6 +132,31 @@ def cross_view_overlap(runtime, before, candidate):
     return float(min(forward, reverse))
 
 
+def shared_stationary_surface(runtime, reference, candidate):
+    """比较绝对坐标下分布足够广的共同表面，容许两视角可见部分不同。"""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    from roz.tools.measurement import read_points
+
+    try:
+        first, second = read_points(runtime, reference), read_points(runtime, candidate)
+    except (KeyError, OSError, ValueError):
+        return 0.0
+    if min(len(first), len(second)) < 64:
+        return 0.0
+    first_overlap = cKDTree(second).query(first)[0] <= .004
+    second_overlap = cKDTree(first).query(second)[0] <= .004
+    support = float(min(first_overlap.mean(), second_overlap.mean()))
+    if support < .40:
+        return 0.0
+    for cloud, overlap in ((first, first_overlap), (second, second_overlap)):
+        common = cloud[overlap]
+        if len(common) < 32 or np.count_nonzero(np.ptp(common, axis=0) >= .015) < 2:
+            return 0.0
+    return support
+
+
 def verify_target(runtime, target_id, reference_id, candidate_id, phase):
     """比对所选实体的公有证据，比较同次查询中的其他候选。"""
     import numpy as np
@@ -184,6 +209,14 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             if (phase == "before_grasp" and before["camera"] != current["camera"]
                 and distance <= tolerance and 0.38 < difference <= 0.45):
                 report["cross_view_overlap"] = cross_view_overlap(runtime, before, other)
+            if (
+                phase == "before_grasp" and before["camera"] == current["camera"]
+                and difference <= .25 and np.linalg.norm(displacement[:2]) <= tolerance
+                and distance > tolerance
+            ):
+                report["shared_stationary_surface"] = shared_stationary_surface(
+                    runtime, measurements.candidates[reference_id], other
+                )
             return report
 
         observed = compare(item)
@@ -219,17 +252,19 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
         elif (
             phase == "before_grasp"
             and observed["appearance_distance"] <= 0.38 and observed["distance_m"] > tolerance
+            and observed.get("shared_stationary_surface", 0) == 0
             and np.linalg.norm(predicted[:2] - np.asarray(current["point"][:2])) <= tolerance
         ):
             result["reason"] = "平面位置相符但可见高度变化，需检查物体是否已停稳或补取共享表面"
-        elif observed["distance_m"] > tolerance or (
+        elif (observed["distance_m"] > tolerance and not observed.get("shared_stationary_surface")) or (
             observed["appearance_distance"] > 0.38 and observed.get("cross_view_overlap", 0) < 0.80
         ):
             result.update(status="FAIL", reason="候选外观或位置与本轮选定实体不符")
         elif preexisting:
             result["reason"] = "释放前的同类候选已在落点附近，无法仅凭当前观测排除混淆"
         elif any(other is None or (
-            other["distance_m"] <= tolerance and (other["appearance_distance"] <= 0.38
+            (other["distance_m"] <= tolerance or other.get("shared_stationary_surface", 0) >= .40)
+            and (other["appearance_distance"] <= 0.38
             or other.get("cross_view_overlap", 0) >= 0.80)
             and (phase != "after_release" or other["height_change_m"] <= .025)
         )

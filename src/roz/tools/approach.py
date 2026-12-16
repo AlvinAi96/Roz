@@ -120,6 +120,25 @@ def grip_patch(runtime, hardware, measurement_event):
                 contact_measurement_event=measurement_event)
 
 
+def descent_near_goal(plan, execution):
+    """只承接无接触报警且已进入终点容差邻域的真实下降。"""
+    region = plan.get("contact_region") or {}
+    return (
+        bool(plan.get("target_pose") and region.get("candidate_id") and plan.get("waypoints"))
+        and not region.get("grip_patch_local")
+        and plan.get("held_profile") is None
+        and plan.get("status") == "PASS"
+        and plan.get("plan_id") == execution.get("plan_id")
+        and execution.get("status") == "FAIL"
+        and execution.get("stop_code") == "step_limit"
+        and execution.get("actual_steps", 0) > 0
+        and not execution.get("contacts")
+        and 0 <= execution.get("final_joint_error_rad", float("inf")) <= 0.012
+        and 0 <= execution.get("position_error_m", float("inf")) <= 0.003
+        and 0 <= execution.get("orientation_error_rad", float("inf")) <= 0.02
+    )
+
+
 def recheck_contact(runtime, original, current_id, target_pose):
     """保留预检过的夹取位置，新帧须重新测到同一局部接触面。"""
     import numpy as np

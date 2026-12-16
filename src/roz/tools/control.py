@@ -365,6 +365,46 @@ class SensorMotion:
         target = {**grasp, "candidate_id": current_id}
         return self._plan(None, target_pose=target, checked_region=region)
 
+    def plan_descent_settle(self, plan_id, target_id, current_id):
+        """只从实际限额停止的位置，复核接触后接到原下降终点。"""
+        import numpy as np
+
+        from roz.tools.approach import descent_near_goal, recheck_contact
+        from roz.tools.gripper import width
+        from roz.tools.target_identity import maximum_gripper_opening, verified_samples
+
+        r = self.runtime
+        original = r.motion.plans.get(plan_id, {})
+        last = r.motion.last_execution or {}
+        if not descent_near_goal(original, last) or (
+            last.get("scene_revision") != r.scene_revision or last.get("branch") != r.branch
+        ):
+            return dict(status="UNKNOWN", reason="缺少当前分支接近下降终点的执行证据")
+        hardware = r.motion._model()
+        if hardware is None:
+            return dict(status="UNKNOWN", reason="缺少独立机械臂模型")
+        goal = original["waypoints"][-1]
+        if (
+            np.max(np.abs(hardware.current_q - goal)) > 0.012
+            or np.max(np.abs(hardware.current_q - last["actual"]["joints"])) > 0.0025
+        ):
+            return dict(status="UNKNOWN", reason="当前关节读数已离开下降停止点")
+        observed = r.access.observation(r.backend.observe(), r.meta["instruction"])
+        opening, maximum = width(observed), maximum_gripper_opening(r)
+        if opening is None or maximum is None or opening < maximum - 0.005:
+            return dict(status="UNKNOWN", reason="下降续接前需要复核夹爪仍全开")
+        reference = original["contact_region"]
+        pose = original["target_pose"]
+        try:
+            verified_samples(r, target_id, {reference["candidate_id"]: "before_grasp",
+                                            current_id: "before_grasp"})
+            region = recheck_contact(r, reference, current_id, pose)
+        except (KeyError, ValueError, OSError) as exc:
+            return dict(status="UNKNOWN", reason=str(exc))
+        self.capture_current()
+        target = {**pose, "candidate_id": current_id}
+        return self._plan(goal, target_pose=target, checked_region=region, settle=True)
+
     def _plan(
         self,
         joints,
@@ -377,6 +417,7 @@ class SensorMotion:
         clearance=None,
         elevated=False,
         straight=False,
+        settle=False,
     ):
         from roz.tools.planning import plan_joint_path
 
@@ -441,7 +482,10 @@ class SensorMotion:
             except ValueError as exc:
                 return dict(status="UNKNOWN", reason=str(exc))
             bind_contact(model.world, r, region)
-            result = descend(self.pyroki_socket, model, target_pose, r.guard)
+            if settle:
+                result = plan_joint_path(model, joints, guard=r.guard, resolution=0.004, iterations=0)
+            else:
+                result = descend(self.pyroki_socket, model, target_pose, r.guard)
         else:
             result = plan_joint_path(
                 model, finite_vector(joints, len(model.current_q)), guard=r.guard,

@@ -2,8 +2,30 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from roz.tools.approach import descent_near_goal
 from roz.tools.approach_recovery import eligible, initial_cap, recover
 from roz.tools.tracking import approach_over_budget
+
+
+class DescentSettleTests(unittest.TestCase):
+    def test_requires_actual_near_terminal_stop_without_collision(self):
+        plan = dict(status="PASS", plan_id="plan", target_pose={"frame": "base"},
+                    contact_region={"candidate_id": "target"}, waypoints=[[0], [1]])
+        stopped = dict(
+            plan_id="plan", status="FAIL", stop_code="step_limit", actual_steps=155, contacts=[],
+            final_joint_error_rad=0.002506, position_error_m=0.00056,
+            orientation_error_rad=0.00213,
+        )
+        self.assertTrue(descent_near_goal(plan, stopped))
+        rejected = (
+            dict(plan_id="other"), dict(stop_code="stalled"), dict(actual_steps=0),
+            dict(contacts=[{"source": "可见障碍"}]), dict(position_error_m=0.005),
+            dict(orientation_error_rad=0.03), dict(final_joint_error_rad=0.02),
+        )
+        for change in rejected:
+            with self.subTest(change=change):
+                self.assertFalse(descent_near_goal(plan, {**stopped, **change}))
+        self.assertFalse(descent_near_goal({**plan, "held_profile": {"opening_m": .06}}, stopped))
 
 
 class ApproachRecoveryTests(unittest.TestCase):

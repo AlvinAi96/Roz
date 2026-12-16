@@ -58,6 +58,22 @@ class TargetIdentityTests(unittest.TestCase):
         self.runtime.branch = "alternate"
         self.assertEqual(compare("final_view", "released", "after_release"), "UNKNOWN")
 
+    def test_stationary_shared_surface_handles_distorted_visible_height(self):
+        color = (30, 90, 190)
+        self.candidate("pre", 0, [0, 0, .07], [0, 0, .1], color, opening=.08)
+        target = select_target(self.runtime, "pre", "blue packet", "blue packet")["target_id"]
+        self.candidate("near", 1, [.006, 0, .047], [0, 0, .07], color, opening=.08)
+        x, y = np.meshgrid(np.linspace(-.02, .02, 14), np.linspace(-.017, .017, 14))
+        shared = np.column_stack((x.ravel(), y.ravel(), np.full(x.size, .05)))
+        clouds = {"pre": shared, "near": shared + [.002, 0, 0]}
+        with patch("roz.tools.measurement.read_points", side_effect=lambda _, item: clouds[item["candidate_id"]]):
+            result = verify_target(self.runtime, target, "pre", "near", "before_grasp")
+            self.assertEqual(result["status"], "PASS")
+            self.assertGreaterEqual(result["candidate"]["shared_stationary_surface"], .40)
+            clouds["near"] = shared + [0, 0, -.022]
+            result = verify_target(self.runtime, target, "pre", "near", "before_grasp")
+            self.assertEqual(result["status"], "UNKNOWN")
+
     def test_release_does_not_confirm_preexisting_lookalike_at_landing(self):
         blue = (30, 90, 190)
         self.candidate("initial", 0, [0, 0, .04], [0, 0, .05], blue)
