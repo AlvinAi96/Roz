@@ -146,24 +146,46 @@ class RobotKinematics:
         directions = vectors / np.maximum(distances[:, None], 1e-12)
         geometry = np.full(len(points), -1, dtype=np.int32)
         hits = np.full(len(points), -1.0, dtype=float)
-        if len(points):
-            # Robosuite renders visual group 1. Invisible collision proxies can
-            # lie in front of the visual mesh and must not mask scene evidence.
-            visual_groups = np.array([0, 1, 0, 0, 0, 0], dtype=np.uint8)
+        tol = np.broadcast_to(np.asarray(tolerance), distances.shape)
+        visual = np.flatnonzero(self.model.geom_group == 1)
+        padded_visual = np.ones(len(points), dtype=bool)
+        candidates = np.arange(len(points))
+        if len(visual) and not np.isin(
+            self.model.geom_type[visual], (mj.mjtGeom.mjGEOM_PLANE, mj.mjtGeom.mjGEOM_HFIELD)
+        ).any():
+            rotation = self.data.geom_xmat[visual].reshape(-1, 3, 3)
+            local_center, local_extent = np.split(self.model.geom_aabb[visual], 2, axis=1)
+            centers = self.data.geom_xpos[visual] + (rotation @ local_center[..., None])[..., 0]
+            extents = (np.abs(rotation) @ local_extent[..., None])[..., 0]
+            lower, upper = (centers - extents).min(axis=0), (centers + extents).max(axis=0)
+            # 只有可能在观测距离误差内命中外形的点才需发射光线。
+            gap = np.maximum(lower - points, points - upper).max(axis=1)
+            candidates = np.flatnonzero(gap <= tol + 1e-7)
+            if pixel_grid is not None:
+                _, k, _ = pixel_grid
+                pixel_slack = distances * np.hypot(0.5 / k[0, 0], 0.5 / k[1, 1])
+                padded_visual = gap <= tol + pixel_slack + 1e-7
+        own = np.zeros(len(points), dtype=bool)
+        # Robosuite 相机渲染第 1 组。碰撞代理须留给下面的独立检查。
+        visual_groups = np.array([0, 1, 0, 0, 0, 0], dtype=np.uint8)
+        if len(candidates):
+            count = len(candidates)
             mj.mj_multiRay(
                 self.model,
                 self.data,
                 position,
-                directions.ravel(),
+                directions[candidates].ravel(),
                 visual_groups,
                 1,
                 -1,
-                geometry,
-                hits,
-                len(points),
+                geometry[:count],
+                hits[:count],
+                count,
                 10.0,
             )
-        own = (hits > 0) & (np.abs(hits - distances) < tolerance)
+            own[candidates] = (hits[:count] > 0) & (
+                np.abs(hits[:count] - distances[candidates]) < tol[candidates]
+            )
         # 多重采样渲染的轮廓深度可能来自像素边缘。只复核已命中机械臂的相邻像素，
         # 每次仍须在该像素内部命中机械臂可见网格，并与传感器深度一致。
         if pixel_grid is not None and own.any():
@@ -178,7 +200,7 @@ class RobotKinematics:
                     for j in range(3)
                 ]
             )
-            indices = np.flatnonzero(neighbors[valid] & ~own)
+            indices = np.flatnonzero(neighbors[valid] & ~own & padded_visual)
             # 像素中心和边界都可能避开细长斜面，补查距中心 1/8、3/8 像素的位置。
             offsets = [(x / 8, y / 8) for x in (-3, -1, 1, 3) for y in (-3, -1, 1, 3)]
             offsets.extend((x / 2, y / 2) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y)
@@ -205,7 +227,7 @@ class RobotKinematics:
                 )
                 measured = hits[: len(indices)]
                 own[indices] = (measured > 0) & (
-                    np.abs(measured - length) < np.broadcast_to(tolerance, distances.shape)[indices]
+                    np.abs(measured - length) < tol[indices]
                 )
                 indices = indices[~own[indices]]
         # 额外剔除落在机械臂已占用碰撞体内部的点。遮挡区域仍保持未知。
@@ -214,7 +236,6 @@ class RobotKinematics:
         data.qpos[:] = self.data.qpos
         mj.mj_forward(query, data)
         probe = mj.mj_name2id(query, mj.mjtObj.mjOBJ_GEOM, "roz_sensor_distance_probe")
-        tol = np.broadcast_to(np.asarray(tolerance), distances.shape)
         remaining = np.nonzero(~own)[0]
         for gid in range(query.ngeom):
             if (

@@ -5,6 +5,34 @@ import numpy as np
 from roz.tools.perception import unproject
 
 
+def prior_surface_evidence(points, frame, margin, mask=None):
+    """核对投影邻域，全为净空或均与已选目标表面深度一致才通过。"""
+    from roz.tools.perception import validate_calibration
+
+    depth = frame["depth"]
+    k, axes, camera = validate_calibration(frame["metadata"]["calibration"], depth.shape)
+    x, y, minus_z = ((points - camera) @ axes).T
+    z = -minus_z
+    divisor = np.where(z > 0, z, 1.0)
+    u = np.floor(x * k[0, 0] / divisor + k[0, 2]).astype(int)
+    v = np.floor(-y * k[1, 1] / divisor + k[1, 2]).astype(int)
+    height, width = depth.shape
+    ids = np.flatnonzero((z > 0) & (u > 0) & (u < width - 1) & (v > 0) & (v < height - 1))
+    free = np.ones(len(ids), dtype=bool)
+    selected = np.full(len(ids), mask is not None and mask.shape == depth.shape)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            row, col = v[ids] + dy, u[ids] + dx
+            observed = depth[row, col]
+            valid = np.isfinite(observed) & (observed > 0) & (observed < 10)
+            free &= valid & (observed > z[ids] + margin[ids])
+            if selected.any():
+                selected &= valid & mask[row, col] & (np.abs(observed - z[ids]) <= margin[ids])
+    verified = np.zeros(len(points), dtype=bool)
+    verified[ids] = free | selected
+    return verified
+
+
 def rim_evidence(runtime, item, profile):
     """仅对本分支、本版次中刚核对过抬升的同一候选保留抬升前局部点。"""
     check = runtime.measurements.outcomes.get("grasp_check", {})
@@ -67,10 +95,9 @@ def lift_surface_matches(runtime, lift, world, local, pending, current_support=N
     from scipy.spatial import cKDTree
 
     out = np.zeros(len(local), dtype=bool)
-    frame = runtime.sensing.captures.get(lift["before_obs_id"])
-    if frame is None or frame["depth"] is None or frame["metadata"]["branch"] != runtime.branch:
-        return out
     ids = np.flatnonzero(pending)
+    if not len(ids):
+        return out
     reference = cKDTree(lift["surface_gripper_m"])
     distances = reference.query(local[ids], k=2)[0]
     # 需要两个抬升前的选定表面点共同支持，按两次深度观测的误差合成余量。
@@ -81,11 +108,20 @@ def lift_surface_matches(runtime, lift, world, local, pending, current_support=N
     ids = ids[supported]
     if not len(ids):
         return out
-    depth = frame["depth"]
-    valid = np.isfinite(depth) & (depth > 0) & (depth < 10)
-    prior, _ = unproject(depth, valid, frame["metadata"]["calibration"])
-    # 抬升前已经在同一世界坐标测到的静态表面始终保留为障碍。
-    if len(prior):
-        away = cKDTree(prior).query(world.points[ids])[0]
-        out[ids[away > np.maximum(0.012, world.uncertainty[ids])]] = True
+    snapshot = getattr(getattr(runtime, "measurements", None), "lift_static_reference", None)
+    if snapshot is not None and snapshot[:2] == (runtime.branch, lift["before_obs_id"]):
+        prior = snapshot[2]
+    else:
+        frame = runtime.sensing.captures.get(lift["before_obs_id"])
+        if frame is None or frame["depth"] is None or frame["metadata"]["branch"] != runtime.branch:
+            return out
+        depth = frame["depth"]
+        valid = np.isfinite(depth) & (depth > 0) & (depth < 10)
+        points, _ = unproject(depth, valid, frame["metadata"]["calibration"])
+        if not len(points):
+            return out
+        prior = cKDTree(points)
+    # 固定障碍继续参与检查。已由编码器和机器人外形确认的历史自身点不作静态证据。
+    away = prior.query(world.points[ids])[0]
+    out[ids[away > np.maximum(0.012, world.uncertainty[ids])]] = True
     return out

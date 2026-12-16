@@ -272,6 +272,24 @@ class SensorSceneTests(unittest.TestCase):
             self.assertEqual(r.tool("check_collision", {"joints": [0, 0, 0.005]})["status"], "FAIL")
             self.assertEqual(r.tool("plan_joint_path", {"joints": [3, 0, 0.3]})["status"], "FAIL")
 
+    def test_carry_candidates_share_rejected_start_only_for_same_payload(self):
+        from roz.tools.control import SensorMotion
+
+        runtime = SimpleNamespace(guard=lambda: None, event=lambda *a, **kw: {"id": 4})
+        motion = SensorMotion(runtime)
+        candidates = [
+            {"target_pose": {"position": [i, 0, 0]}, "held_candidate_id": payload}
+            for i, payload in enumerate(("same", "same", "other"))
+        ]
+        blocked = {"status": "FAIL", "collision_endpoint": "start", "evidence_event": 1}
+        success = {"status": "PASS", "plan_id": "available"}
+        with patch.object(motion, "plan_motion", side_effect=[blocked, success]) as plan:
+            result = motion.plan_candidates(candidates)
+        self.assertEqual(plan.call_count, 2)
+        self.assertEqual(result["selected_index"], 2)
+        self.assertEqual(result["attempts"][1]["status"], "NOT_CHECKED")
+        self.assertEqual(result["attempts"][1]["evidence_event"], 1)
+
     def test_alternative_plans_reuse_only_current_obstacle_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = self.runtime(Path(tmp) / "run")

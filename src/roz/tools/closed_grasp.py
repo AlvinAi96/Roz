@@ -25,6 +25,21 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
     maximum = maximum_gripper_opening(runtime)
     if maximum is None or observation["opening"] < maximum - 0.005:
         return state.result("UNKNOWN", "before_grasp", "接近前需要观察到夹爪全开")
+    result = grasp_attempt(state, target_id, observation)
+    if result["step"] != "trial_lift_plan" or result["status"] != "FAIL" or not state.remaining():
+        return result
+    # 此处只处理还没执行任何试抬动作的拒绝。松爪后按新帧复核撤离，再试不同接触位置。
+    contact = sample(runtime, result["candidate_id"], require_unique=False)
+    cleared = clear_rejected_grasp(state, target_id, contact)
+    if cleared["status"] != "PASS":
+        return state.stop("retry_clearance", cleared, target_id=target_id)
+    ready = sample(runtime, cleared["candidate_id"], require_unique=False)
+    return grasp_attempt(state, target_id, ready, rejected_pose=pose_from_sample(contact))
+
+
+def grasp_attempt(state, target_id, observation, rejected_pose=None):
+    runtime = state.runtime
+    candidate_id = observation["candidate_id"]
     camera, target = observation["camera"], observation["target"]
     resolutions = getattr(runtime.backend, "capture_resolutions", ())
     finer_used = False
@@ -48,7 +63,9 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
                 )
         if proposals["status"] != "PASS":
             return state.stop("grasp_geometry", proposals, candidate_id=candidate_id)
-        aligned, ranked = rank_grasps(proposals["candidates"], observation)
+        aligned, ranked = rank_grasps(proposals["candidates"], observation, rejected_pose)
+        if not ranked:
+            return state.result("UNKNOWN", "grasp_geometry", "当前观测没有其他接触位置")
         if aligned:
             descent = state.call(
                 "descend",
@@ -92,7 +109,25 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
     )
 
 
-def rank_grasps(candidates, observation):
+def clear_rejected_grasp(state, target_id, contact):
+    """在原支撑处松爪，再用当前障碍图验证竖直撤离。"""
+    opened = state.hand("open")
+    if opened["status"] != "PASS":
+        return opened
+    pose = pose_from_sample(contact)
+    pose["position"][2] += 0.10
+    cleared = state.call("retry_retreat", "plan_motion", target_pose=pose)
+    if cleared["status"] != "PASS":
+        return cleared
+    moved = state.move("retry_retreat", cleared, -1, 110)
+    if moved["status"] != "PASS":
+        return moved
+    return state.match(
+        target_id, contact["candidate_id"], "before_grasp", contact["camera"], contact["target"]
+    )
+
+
+def rank_grasps(candidates, observation, rejected_pose=None):
     """先比较腕部转动和接近距离，下降只采用实测位姿已经对齐的候选。"""
     import numpy as np
 
@@ -102,6 +137,12 @@ def rank_grasps(candidates, observation):
     ranked = []
     for choice in candidates:
         pose = choice["grasp_pose"]
+        if (
+            rejected_pose is not None
+            and np.linalg.norm(np.subtract(rejected_pose["position"][:2], pose["position"][:2]))
+            < 0.015
+        ):
+            continue
         offset = xyz - np.asarray(pose["position"])
         rotation = 2 * np.arccos(np.clip(abs(q @ pose["quaternion_wxyz"]), 0, 1))
         planar = float(np.linalg.norm(offset[:2]))
@@ -145,6 +186,8 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target):
     )
     if lift["status"] != "PASS":
         return state.stop("trial_lift_plan", lift, candidate_id=candidate_id)
+    before_obs_id = profile["observed_capture_ids"][0]
+    prior_obstacles = runtime.sensor_motion.current_obstacle_points(before_obs_id)
     moved = state.move("trial_lift", lift, 1, 130)
     if moved["status"] != "PASS" and not moved.get("actual_steps"):
         return state.stop("trial_lift", moved, candidate_id=candidate_id)
@@ -163,6 +206,18 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target):
         "grasp_event": check["evidence_event"],
         "surface_gripper_m": profile["points_gripper_m"],
     }
+    if (
+        prior_obstacles is not None
+        and len(prior_obstacles)
+        and before_obs_id == check["observations"][0]["obs_id"]
+    ):
+        from scipy.spatial import cKDTree
+
+        runtime.measurements.lift_static_reference = (
+            runtime.branch,
+            before_obs_id,
+            cKDTree(prior_obstacles),
+        )
     return state.result(
         "PASS", "check_grasp", check["reason"], target_id=target_id, held_candidate_id=held_id
     )

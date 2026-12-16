@@ -1,9 +1,11 @@
 """比较闭爪后、抬升后和可选的第三次观测。只根据可见表面与夹爪运动估计结果。"""
 
+from functools import partial
+
 from roz.tools.evidence import record, sample
 
 
-def classify(before, after, lifted=None, *, tracked_opening=None):
+def classify(before, after, lifted=None, *, tracked_opening=None, contact_points=None):
     """要求明显抬升和目标随动。仅当已验证过抬升时，才允许报告掉落。"""
     import numpy as np
 
@@ -14,7 +16,11 @@ def classify(before, after, lifted=None, *, tracked_opening=None):
     ):
         raise ValueError("需要同相机、同目标且按时间先后排列的测量")
     if lifted is not None:
-        if classify(before, lifted, tracked_opening=tracked_opening)["status"] != "PASS" or lifted["step"] >= after["step"]:
+        if (
+            classify(before, lifted, tracked_opening=tracked_opening, contact_points=contact_points)["status"]
+            != "PASS"
+            or lifted["step"] >= after["step"]
+        ):
             raise ValueError("缺少先前抓取成功的观测证据")
     movement = np.subtract(after["point"], before["point"])
     arm = np.subtract(after["eef"], before["eef"])
@@ -46,8 +52,19 @@ def classify(before, after, lifted=None, *, tracked_opening=None):
         all(0.012 < x["opening"] < 0.075 for x in (before, after))
         and abs(before["opening"] - after["opening"]) <= 0.006
     ) if tracked_opening is None else after["opening"] < tracked_opening - 0.005
+    following = arm[2] >= 0.04 and movement[2] >= 0.03 and error <= 0.025 and held
     nearby = all(np.linalg.norm(np.subtract(x["point"], x["eef"])) <= 0.07 for x in (before, after))
-    if arm[2] >= 0.04 and movement[2] >= 0.03 and error <= 0.025 and held and nearby:
+    if (
+        following
+        and not nearby
+        and contact_points is not None
+        and abs(before["opening"] - after["opening"]) <= 0.006
+    ):
+        # 抓宽物体边缘时，物体中位点可离夹爪较远。直接核对两帧指间的同一候选表面。
+        counts = [contact_points(observation) for observation in (before, after)]
+        nearby = min(counts) >= 18
+        result["near_finger_points"] = counts
+    if following and nearby:
         result.update(status="PASS", outcome="lifted", reason="目标可见表面随夹爪抬升且开度稳定")
     elif (
         lifted is None
@@ -57,6 +74,21 @@ def classify(before, after, lifted=None, *, tracked_opening=None):
     ):
         result.update(status="FAIL", outcome="empty", reason="夹爪闭空且已抬升，目标留在原处")
     return result
+
+
+def contact_samples(runtime, observation):
+    """从已验证身份的原始测量计算夹爪局部坐标中的近指实测点。"""
+    import numpy as np
+
+    from roz.tools.measurement import read_points
+    from roz.tools.surface_payload import near_fingers
+
+    if "rotation" not in observation:
+        return 0
+    candidate = runtime.measurements.candidates[observation["candidate_id"]]
+    points = read_points(runtime, candidate)
+    local = (points - observation["eef"]) @ np.asarray(observation["rotation"])
+    return int(near_fingers(local, observation["opening"]).sum())
 
 
 def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
@@ -75,10 +107,11 @@ def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
             samples.append(sample(runtime, cid, require_unique=target_id is None))
         if samples[1]["revision"] != runtime.scene_revision:
             raise ValueError("末次观测已过期")
-        result = classify(*samples, tracked_opening=maximum)
+        measure_contact = None if target_id is None else partial(contact_samples, runtime)
+        result = classify(*samples, tracked_opening=maximum, contact_points=measure_contact)
         if target_id is not None and lifted_id is None:
             result.update(task_target_identity="PASS", target_id=target_id)
-    except (ValueError, TypeError, KeyError, IndexError):
+    except (ValueError, TypeError, KeyError, IndexError, OSError):
         result = dict(
             status="UNKNOWN", outcome="uncertain", reason="目标不可见、观测过期或证据不完整"
         )

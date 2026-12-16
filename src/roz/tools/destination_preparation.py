@@ -1,12 +1,10 @@
 """在检查与抓取期间准备目的地几何，放置前按新帧复核。"""
 
-import hashlib
-import io
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from roz.tools.measurement import read_points
+from roz.tools.measurement import read_mask, read_points
 from roz.tools.placement_geometry import placement_region
 
 
@@ -22,18 +20,11 @@ def prepare_region(points, relation):
 
 class DestinationPreparation:
     def __init__(self, runtime, destination_id, relation):
-        from PIL import Image
-        import numpy as np
-
         self.runtime = runtime
         self.relation = relation
         self.item = runtime.measurements.for_planning(destination_id)
         self.frame = runtime.measurements.current(self.item["obs_id"])
-        data = (runtime.records.root / self.item["artifacts"]["mask"]).read_bytes()
-        if hashlib.sha256(data).hexdigest() != self.item["sha256"]["mask.png"]:
-            raise ValueError("目的地掩码与记录不一致")
-        with Image.open(io.BytesIO(data)) as image:
-            self.mask = np.array(image, dtype=bool)
+        self.mask = read_mask(runtime, self.item)
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="roz-destination")
         self.started = time.monotonic()
         try:

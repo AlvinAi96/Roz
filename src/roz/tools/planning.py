@@ -109,6 +109,7 @@ def plan_joint_path(model, goal, guard=lambda: None, resolution=0.04, iterations
             return {
                 "status": "FAIL",
                 "reason": label + " configuration is in collision",
+                "collision_endpoint": label,
                 "contacts": contacts,
             }
 

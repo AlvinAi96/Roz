@@ -165,6 +165,58 @@ class PayloadTests(unittest.TestCase):
             moved = lift_surface_matches(runtime, lift, world, local, np.ones(2, dtype=bool))
         np.testing.assert_array_equal(moved, [False, True])
 
+    def test_lift_reference_preserves_fixed_points_after_source_frame_evicts(self):
+        from scipy.spatial import cKDTree
+
+        from roz.tools.payload_evidence import lift_surface_matches
+
+        tree = cKDTree([[0.1, 0, 0]])
+        runtime = SimpleNamespace(
+            branch="main",
+            sensing=SimpleNamespace(captures={}),
+            measurements=SimpleNamespace(lift_static_reference=("main", "start", tree)),
+        )
+        world = SimpleNamespace(
+            points=np.array([[0.1, 0, 0], [0.2, 0, 0]]), uncertainty=np.array([0.008, 0.008])
+        )
+        lift = {"before_obs_id": "start", "surface_gripper_m": [[0, 0, 0], [0.001, 0, 0]]}
+        local = np.array([[0.006, 0, 0], [0.006, 0, 0]])
+        pending = np.ones(2, dtype=bool)
+        np.testing.assert_array_equal(
+            lift_surface_matches(runtime, lift, world, local, pending), [False, True]
+        )
+        runtime.branch = "fork"
+        np.testing.assert_array_equal(
+            lift_surface_matches(runtime, lift, world, local, pending), [False, False]
+        )
+
+    def test_trial_edge_requires_unoccluded_earlier_depth_neighborhood(self):
+        from roz.tools.payload_evidence import prior_surface_evidence
+
+        calibration = dict(
+            width=8,
+            height=8,
+            intrinsics=[[8, 0, 4], [0, 8, 4], [0, 0, 1]],
+            world_rotation=np.eye(3),
+            world_position=np.zeros(3),
+            camera_convention="mujoco_opengl",
+            image_origin="top_left",
+        )
+        depth = np.full((8, 8), 1.1)
+        frame = {"metadata": {"calibration": calibration}, "depth": depth}
+        points = np.array([[0, 0, -1], [0, 0, -1.2], [1, 0, -1]])
+        margin = np.full(3, 0.012)
+        np.testing.assert_array_equal(prior_surface_evidence(points, frame, margin), [True, False, False])
+        depth[3, 4] = 0.8
+        self.assertFalse(prior_surface_evidence(points, frame, margin)[0])
+        depth[3, 4] = np.nan
+        self.assertFalse(prior_surface_evidence(points, frame, margin)[0])
+        depth[:, :] = 1.003
+        mask = np.ones(depth.shape, dtype=bool)
+        self.assertTrue(prior_surface_evidence(points, frame, margin, mask)[0])
+        mask[3, 4] = False
+        self.assertFalse(prior_surface_evidence(points, frame, margin, mask)[0])
+
     def test_exact_mask_sample_only_counts_in_its_own_capture(self):
         from roz.tools.surface_payload import HeldSurface
 

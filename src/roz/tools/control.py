@@ -159,8 +159,27 @@ class SensorMotion:
         ):
             raise ValueError("须提供 1 到 6 项位姿候选")
         attempts = []
+        start_rejections = {}
         for index, candidate in enumerate(candidates):
             self.runtime.guard()
+            held_id = candidate.get("held_candidate_id")
+            if (
+                isinstance(held_id, str)
+                and held_id in start_rejections
+                and candidate.get("preview_grasp") is None
+                and (
+                    isinstance(candidate["target_pose"], dict)
+                    and "candidate_id" not in candidate["target_pose"]
+                )
+            ):
+                attempts.append(
+                    {
+                        "status": "NOT_CHECKED",
+                        "reason": "同一持物的当前起点已被碰撞检查拒绝",
+                        "evidence_event": start_rejections[held_id],
+                    }
+                )
+                continue
             plan = self.plan_motion(**candidate)
             attempts.append(
                 {
@@ -189,6 +208,8 @@ class SensorMotion:
                     attempts=attempts,
                     evidence_event=selection["id"],
                 )
+            if isinstance(held_id, str) and plan.get("collision_endpoint") == "start":
+                start_rejections[held_id] = plan["evidence_event"]
         selection = self.runtime.event("candidate_planning", attempts=attempts, selected_index=None)
         return dict(
             status="UNKNOWN",
@@ -201,6 +222,19 @@ class SensorMotion:
         """用闭爪可见表面的随动假设做短竖直试抬。该路径只由抓取闭环构造。"""
         self.capture_current()
         return self._plan(None, target_pose=target_pose, held=profile, trial_lift=True)
+
+    def current_obstacle_points(self, capture_id):
+        """取出当前规划已用机械臂标定过滤过的源帧，供抬升后区分固定障碍。"""
+        r = self.runtime
+        if self.planning_scene is None:
+            return None
+        key, model = self.planning_scene
+        if key[:2] != (r.branch, r.scene_revision) or model.world is None:
+            return None
+        for view, (_, indices) in zip(model.scene.views, model.scene.camera_slices, strict=True):
+            if view[4] == capture_id:
+                return model.scene.points[indices]
+        return None
 
     def plan_confirmed_descent(self, approach_id, target_id, current_id):
         """在实际到达后复核先前预检的局部接触面，照常生成新轨迹。"""

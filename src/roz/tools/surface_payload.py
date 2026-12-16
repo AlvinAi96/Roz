@@ -3,6 +3,15 @@
 import itertools
 
 
+def near_fingers(points, opening):
+    """筛出夹爪坐标系中接近指间的可见表面。"""
+    import numpy as np
+
+    return (np.abs(points[:, 0]) <= opening / 2 + 0.01) & (
+        np.linalg.norm(points[:, 1:], axis=1) < 0.055
+    )
+
+
 def surface_payload_profile(
     runtime, hardware, candidate_id, *, trial_evidence=None, pre_contact_id=None
 ):
@@ -34,10 +43,12 @@ def surface_payload_profile(
         observed_captures.append(additional["obs_id"])
         supporting_event = supporting[1]
     observed_count = len(surface)
+    pre_contact_reference = pre_contact_id if trial_evidence is not None else None
     if trial_evidence is not None and pre_contact_id is not None:
         from scipy.spatial import cKDTree
 
-        earlier = read_points(runtime, runtime.measurements.candidates[pre_contact_id])
+        pre_contact = runtime.measurements.candidates[pre_contact_id]
+        earlier = read_points(runtime, pre_contact)
         # 夹爪闭合后可能遮住一部分表面。仅当未遮住的重叠面仍支持原位置，
         # 才把同一个已验证实体的接触前表面用于试抬包络。
         forward = (cKDTree(surface).query(earlier)[0] <= 0.004).mean()
@@ -47,9 +58,7 @@ def surface_payload_profile(
         else:
             pre_contact_id = None
     points = (surface @ base.T + hardware.data.xpos[1] - p) @ rotation
-    near = (np.abs(points[:, 0]) <= opening / 2 + 0.01) & (
-        np.linalg.norm(points[:, 1:], axis=1) < 0.055
-    )
+    near = near_fingers(points, opening)
     if near.sum() < 18 or len(points) < 64:
         raise ValueError("实测持物表面未充分覆盖夹爪指间")
     if np.ptp(points, axis=0).max() > 0.35:
@@ -101,6 +110,7 @@ def surface_payload_profile(
             }
     if trial_evidence is not None:
         profile["trial_origin"] = {"position": p.tolist(), "rotation": rotation.tolist()}
+        profile["pre_contact_reference"] = pre_contact_reference
     elif candidate_id in runtime.measurements.verified_lifts:
         profile["lift_evidence"] = runtime.measurements.verified_lifts[candidate_id]
     return profile
@@ -157,17 +167,59 @@ class HeldSurface:
             self.minimum_height = min(self.minimum_height, max(bottom - 0.001, self.floor - 0.008))
         local = (self.world.points - p) @ rotation
         above = self.world.points[:, 2] > self.floor + 0.003
-        distances, neighbors = cKDTree(profile["points_gripper_m"]).query(local, k=2)
-        carried = above & (distances[:, 0] <= 0.0025) & (distances[:, 1] <= 0.0045)
+        samples = np.asarray(profile["points_gripper_m"])
+        # 第一近邻须在本次检查的最大允许距离内。远处点仍参与碰撞。
+        proximity = 0.006 if profile.get("pre_contact_reference") else 0.0035
+        box = (
+            (local >= samples.min(axis=0) - proximity) & (local <= samples.max(axis=0) + proximity)
+        ).all(axis=1)
+        indices = np.flatnonzero(above & box)
+        distances, neighbors = cKDTree(samples).query(local[indices], k=2)
+        carried = np.zeros(len(local), dtype=bool)
+        carried[indices] = (distances[:, 0] <= 0.0025) & (distances[:, 1] <= 0.0045)
         scene = getattr(model, "scene", None)
         view_ids = {view[4] for view in getattr(scene, "views", ())}
         if view_ids.intersection(profile.get("observed_capture_ids", ())):
             # 当前点云中直接来自选定掩码的实测点可能只占一个采样格。
             # 同帧的精确重合足以确认该点归属。后续帧仍需要局部双点支持。
-            exact = above & (distances[:, 0] <= 0.000001)
+            exact = distances[:, 0] <= 0.000001
             if "observed_sample_indices" in profile:
                 exact &= np.isin(neighbors[:, 0], profile["observed_sample_indices"])
-            carried |= exact
+            carried[indices] |= exact
+        observed = set(profile.get("observed_capture_ids", ()))
+        dual_view = (
+            len(observed) >= 2 and observed <= view_ids and profile.get("supporting_view_event")
+        )
+        prior_id = profile.get("pre_contact_reference")
+        if (
+            runtime is not None
+            and prior_id
+            and self.trial_origin
+            and dual_view
+            and self.planes is not None
+        ):
+            reference = runtime.measurements.candidates[prior_id]
+            frame = runtime.sensing.captures.get(reference["obs_id"])
+            if (
+                frame is not None
+                and frame["depth"] is not None
+                and frame["metadata"]["branch"] == runtime.branch
+            ):
+                from roz.tools.measurement import read_mask
+                from roz.tools.payload_evidence import prior_surface_evidence
+
+                edge = indices[~carried[indices] & (distances[:, 1] <= 0.006)]
+                signed = np.einsum("ij,kj->ik", local[edge], self.planes[:, :3])
+                edge = edge[(signed + self.planes[:, 3] <= self.padding).all(axis=1)]
+                if len(edge):
+                    # 边缘须处在包络内，且接触前此处是净空或已选目标的连续表面。
+                    confirmed = prior_surface_evidence(
+                        self.world.points[edge],
+                        frame,
+                        np.maximum(0.012, self.world.uncertainty[edge]),
+                        read_mask(runtime, reference),
+                    )
+                    carried[edge[confirmed]] = True
         lift = profile.get("lift_evidence")
         if runtime is not None and lift is not None:
             from roz.tools.payload_evidence import lift_surface_matches
@@ -175,11 +227,22 @@ class HeldSurface:
             nearby = ((local >= self.lower - 0.012) & (local <= self.upper + 0.012)).all(axis=1)
             # 双视角均为当前帧时，把反投影像素与体素抽样误差纳入近邻检查。
             # 最终仍由抬升前的静态观测排除原先存在的固定障碍。
-            observed = set(profile.get("observed_capture_ids", ()))
             current_support = None
-            if len(observed) >= 2 and observed <= view_ids and profile.get("supporting_view_event"):
-                tolerance = np.clip(self.world.uncertainty / 2, .0025, .0035)
-                current_support = (distances[:, 0] <= tolerance) & (distances[:, 1] <= tolerance)
+            if dual_view:
+                depth_error = self.world.uncertainty[indices]
+                tolerance = np.clip(depth_error / 2, 0.0025, 0.0035)
+                current_support = np.zeros(len(local), dtype=bool)
+                current_support[indices] = (distances[:, 0] <= tolerance) & (
+                    distances[:, 1] <= tolerance
+                )
+                if self.planes is not None:
+                    # 第二近邻可受整份测距误差影响，仍须核对第一近邻与实测包络。
+                    edge = (distances[:, 0] <= tolerance) & (distances[:, 1] <= depth_error)
+                    fringe = indices[edge & ~current_support[indices] & ~carried[indices]]
+                    signed = np.einsum("ij,kj->ik", local[fringe], self.planes[:, :3])
+                    current_support[fringe] = (signed + self.planes[:, 3] <= self.padding).all(
+                        axis=1
+                    )
             carried |= lift_surface_matches(
                 runtime, lift, self.world, local, above & ~carried & nearby, current_support
             )

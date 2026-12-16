@@ -75,6 +75,20 @@ def read_points(session, item):
     return np.load(io.BytesIO(data), allow_pickle=False)
 
 
+def read_mask(session, item):
+    """读取已保存的候选掩码并核对摘要。"""
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    data = (session.records.root / item["artifacts"]["mask"]).read_bytes()
+    if hashlib.sha256(data).hexdigest() != item["sha256"]["mask.png"]:
+        raise ValueError("掩码摘要与拍摄记录不一致")
+    with Image.open(io.BytesIO(data)) as image:
+        return np.array(image, dtype=bool)
+
+
 class Measurements:
     """只接收当前会话保留的帧，分割服务不能访问场景或深度。"""
 
@@ -89,6 +103,7 @@ class Measurements:
         self.appearances = {}
         self.supporting_views = {}
         self.verified_lifts = {}
+        self.lift_static_reference = None
 
     def current(self, obs_id):
         """分支或场景版本变化后，图像仍可回放，不能再用于规划。"""
