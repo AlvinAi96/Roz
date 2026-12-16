@@ -82,7 +82,8 @@ def solve_ik(model, position, rotation, guard=lambda: None, iterations=180, rest
 
 
 def plan_joint_path(
-    model, goal, guard=lambda: None, resolution=0.04, iterations=500, seed=0, *, start=None
+    model, goal, guard=lambda: None, resolution=0.04, iterations=500, seed=0, *, start=None,
+    sample_cache=None,
 ):
     """Direct interpolation followed by bidirectional RRT-Connect.
 
@@ -120,10 +121,26 @@ def plan_joint_path(
                 "contacts": contacts,
             }
 
+    def blocked(q):
+        nonlocal checks
+        if sample_cache is None:
+            return bool(collision(q))
+        # 只复用完全相同的采样位姿。起点和终点仍生成完整碰撞回执。
+        key = q.tobytes()
+        cached = sample_cache.get(key)
+        if cached is not None:
+            guard()
+            checks += 1
+            return cached
+        blocked_now = bool(collision(q))
+        if len(sample_cache) < 8192:
+            sample_cache[key] = blocked_now
+        return blocked_now
+
     def edge(a, b):
         count = max(1, int(np.ceil(np.max(np.abs(b - a)) / resolution)))
         for weight in np.linspace(0, 1, count + 1)[1:]:
-            if collision(a + (b - a) * weight):
+            if blocked(a + (b - a) * weight):
                 return False
         return True
 

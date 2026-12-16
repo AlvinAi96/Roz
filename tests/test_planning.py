@@ -93,8 +93,10 @@ class PlanningTests(unittest.TestCase):
         class Model:
             current_q = np.array([-0.8, 0.0])
             limits = np.array([[-1, 1], [-1, 1]])
+            collision_queries = 0
 
             def collisions(self, q):
+                self.collision_queries += 1
                 return [{"obstacle": "conservative disk"}] if np.linalg.norm(q) < 0.3 else []
 
         model = Model()
@@ -109,6 +111,11 @@ class PlanningTests(unittest.TestCase):
         for a, b in zip(path, path[1:]):
             for w in np.linspace(0, 1, 25):
                 self.assertGreater(float(np.linalg.norm(a + (b - a) * w)), 0.25)
+        samples = {}
+        self.assertEqual(plan_joint_path(model, [0.8, 0.0], sample_cache=samples), result)
+        queries = model.collision_queries
+        self.assertEqual(plan_joint_path(model, [0.8, 0.0], sample_cache=samples), result)
+        self.assertEqual(model.collision_queries - queries, 2)
         rejected = plan_joint_path(model, [0.0, 0.0])
         self.assertEqual(rejected["status"], "FAIL")
         self.assertEqual(plan_joint_path(model, [2.0, 0.0])["status"], "FAIL")

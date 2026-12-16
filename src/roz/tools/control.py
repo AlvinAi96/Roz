@@ -12,6 +12,7 @@ class SensorMotion:
         self.pyroki_socket = pyroki_socket
         self.runtime = runtime
         self.planning_scene = None
+        self.empty_motion_samples = {}
 
     def model(self, *, use_support=False):
         hardware = self.runtime.motion._model()
@@ -66,6 +67,7 @@ class SensorMotion:
                 hardware, current_scene(r, hardware=hardware), use_support=use_support
             )
             self.planning_scene = key, template
+            self.empty_motion_samples.clear()
         return self.planning_scene[1].planning_copy(hardware), reusable
 
     def collision(self, joints=None):
@@ -442,7 +444,8 @@ class SensorMotion:
             result = descend(self.pyroki_socket, model, target_pose, r.guard)
         else:
             result = plan_joint_path(
-                model, finite_vector(joints, len(model.current_q)), guard=r.guard
+                model, finite_vector(joints, len(model.current_q)), guard=r.guard,
+                sample_cache=self.empty_motion_samples if held is None else None,
             )
         if preview_grasp is not None and result["status"] == "PASS":
             from roz.tools.approach import bind_contact, contact_region, descend

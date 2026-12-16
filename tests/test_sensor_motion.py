@@ -426,13 +426,18 @@ class SensorSceneTests(unittest.TestCase):
             self.assertFalse(a["reused_obstacle_geometry"])
             self.assertTrue(b["reused_obstacle_geometry"])
             self.assertEqual(a["capture_ids"], b["capture_ids"])
+            sentinel = b"test-only"
+            r.sensor_motion.empty_motion_samples[sentinel] = True
             r.tool("capture", {})
             c = r.tool("plan_joint_path", {"joints": [0.08, 0, 0.3]})
             self.assertFalse(c["reused_obstacle_geometry"])
             self.assertEqual(len(c["capture_ids"]), 2)
+            self.assertNotIn(sentinel, r.sensor_motion.empty_motion_samples)
+            r.sensor_motion.empty_motion_samples[sentinel] = True
             r.backend.q[0] += 0.01
             d = r.tool("plan_joint_path", {"joints": [0.08, 0, 0.3]})
             self.assertFalse(d["reused_obstacle_geometry"])
+            self.assertNotIn(sentinel, r.sensor_motion.empty_motion_samples)
 
     def test_collision_queries_reuse_same_scene_and_invalidate_after_observation(self):
         with tempfile.TemporaryDirectory() as tmp:
