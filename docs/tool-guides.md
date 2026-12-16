@@ -14,6 +14,8 @@
 
 夹住可沿约束方向平移的部件后，可将当前指间选区的 `evidence_event` 作为 `contact_measurement_event` 传给直线规划。单段最多 60 毫米，保持闭夹爪。每段后重新取图测量部件相对固定参照的位置，再选择继续或结束。
 
+接近一个可见的细长突出部前，可从同一张 RGB-D 图分别选中部件和相邻平面，再调用 `propose_contact_alignment(part_event, support_event)`。结果包含几组候选接近位姿、接触参考位姿和面的外法向。使用 `plan_candidates` 校验接近路径。证据不足或与平面几何不符时返回 `UNKNOWN`。
+
 `check_grasp(before_id, after_id, lifted_id=None)` 衡量选中物体的随动以及是否空抓或掉落。输入应为闭爪后、试抬后的候选。`lifted_id` 用于夹持后疑似掉落时指向先前的成功抬升。具体阈值和结果字段见[工具模块](../src/roz/tools/README.md)。
 
 `select_target(candidate_id, instruction_fragment, basis, reference_ids)` 记录任务原句片段和 Agent 的可见依据，返回目标编号。`verify_target(target_id, reference_id, candidate_id, phase)` 依次核对 `before_grasp`、`after_lift`、可重复的 `while_held` 和 `after_release`。外观、位移、开度和同帧其他候选须支持同一实体。抬起薄物体时重点检查可见表面是否随夹爪上升。松爪时允许物体下落，并核对平面位置、外观和落点旁是否有已存在的同类对象。目标语义由 Agent 从图像解释，宿主验证引用和本轮观测连续性。

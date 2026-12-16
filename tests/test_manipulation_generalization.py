@@ -91,6 +91,22 @@ class TargetIdentityTests(unittest.TestCase):
 
 
 class GeometricGeneralizationTests(unittest.TestCase):
+    def test_visible_contact_geometry_fits_an_observed_protrusion(self):
+        import numpy as np
+
+        from roz.tools.contact_alignment import contact_geometry
+
+        face = np.array([(x, 0, z) for x in np.linspace(-0.06, .06, 10)
+                         for z in np.linspace(-.05, .05, 8)])
+        part = np.array([(x, .024, z) for x in np.linspace(-.035, .035, 12)
+                         for z in np.linspace(-.008, .008, 6)])
+        center, normal, axis = contact_geometry(part, face)
+        np.testing.assert_allclose(center, [0, .024, 0], atol=1e-12)
+        np.testing.assert_allclose(normal, [0, 1, 0], atol=1e-12)
+        np.testing.assert_allclose(np.abs(axis), [1, 0, 0], atol=1e-12)
+        with self.assertRaises(ValueError):
+            contact_geometry(part - [0, .024, 0], face)
+
     def test_rim_ranking_prefers_opposing_observed_support(self):
         from roz.tools.closed_grasp import rank_grasps
         from roz.tools.surface_grasp import _rim_bilateral_span

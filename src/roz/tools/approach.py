@@ -72,34 +72,44 @@ def bind_contact(world, runtime, region):
     world.contact_points[ids] = cKDTree(observed).query(world.points[ids])[0] <= 0.003
 
 
-def grip_patch(runtime, hardware, measurement_event):
-    """从当前 ROI 提取指间实测局部，姿态与开度由机械臂编码器确认。"""
+def read_current_region(runtime, measurement_event):
+    """校验本次选区来源、场景版本和原始点云摘要。"""
     import hashlib
     import io
 
     import numpy as np
 
-    from roz.tools.gripper import width
-    from roz.tools.target_identity import maximum_gripper_opening
-
+    if type(measurement_event) is not int:
+        raise ValueError("需提供本轮 RGB-D 选区的证据编号")
     measured = runtime.sensing.measurements.get(measurement_event)
     if (
-        type(measurement_event) is not int or not measured or measured["status"] != "PASS"
+        not measured or measured["status"] != "PASS"
         or measured["scene_revision"] != runtime.scene_revision
         or measured["branch"] != runtime.branch
         or "bbox_xyxy" not in measured.get("quality", {})
     ):
-        raise ValueError("需在当前画面标出夹指之间的可见接触局部")
-    observation = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
-    opening, maximum = width(observation), maximum_gripper_opening(runtime)
-    if opening is None or maximum is None or not 0.004 <= opening < maximum - 0.005:
-        raise ValueError("缺少当前双指非闭空夹持的开度证据")
+        raise ValueError("需在当前画面标出可见局部")
     file = runtime.records.root / measured["artifacts"]["points_world"]
     data = file.read_bytes()
     if hashlib.sha256(data).hexdigest() != measured["sha256"]["points_world.npy"]:
         raise ValueError("接触点云与当前测量摘要不一致")
+    return measured, np.load(io.BytesIO(data), allow_pickle=False)
+
+
+def grip_patch(runtime, hardware, measurement_event):
+    """从当前 ROI 提取指间实测局部，姿态与开度由机械臂编码器确认。"""
+    import numpy as np
+
+    from roz.tools.gripper import width
+    from roz.tools.target_identity import maximum_gripper_opening
+
+    _, points = read_current_region(runtime, measurement_event)
+    observation = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
+    opening, maximum = width(observation), maximum_gripper_opening(runtime)
+    if opening is None or maximum is None or not 0.004 <= opening < maximum - 0.005:
+        raise ValueError("缺少当前双指非闭空夹持的开度证据")
     position, rotation, _ = hardware.evaluate(hardware.current_q)
-    local = (np.load(io.BytesIO(data), allow_pickle=False) - position) @ rotation
+    local = (points - position) @ rotation
     contact = local[
         (np.abs(local[:, 0]) <= opening / 2 + 0.002)
         & (np.linalg.norm(local, axis=1) <= 0.025)

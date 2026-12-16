@@ -56,6 +56,10 @@ observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左�
 "position":[x,y,z],"quaternion_wxyz":[w,x,y,z]}，位置单位为米。observe 的 eef 是世界坐标；
 measure 得到的点云和 grasp_candidates 的位姿用基座坐标。已生成的抓取位姿原样传入。
 部件只能沿可见方向平移时，夹稳后从当前末端按实测方向生成短位移，使用 straight=True 保持朝向。
+接近细长突出部时，可在同一帧分别测量部件与相邻平面，用
+propose_contact_alignment(part_event,support_event) 取得可见几何支持的接近位姿与面外法向。
+可用 plan_candidates 检查这些接近位姿。连续被拒时，先用接触回执调整视角或接近点，再比较新候选。
+闭爪后同时核对开度和图像。开度若明显大于候选的 visible_jaw_span_m，先确认夹指接触了哪处表面。
 用当前 RGB-D 选区测量夹指间的可见接触表面，传入 contact_measurement_event，单次最多 0.06 米。
 在同一受限程序里串起计划、执行和取图检查。遇到碰撞、滑脱或证据不足时停止，引用本次回执。
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
@@ -144,6 +148,7 @@ ALLOWED = {
     "select_target",
     "verify_target",
     "measure_region",
+    "propose_contact_alignment",
     "measure_color",
     "triangulate",
     "solve_ik",

@@ -174,6 +174,8 @@ result = place_visible(target_id, held_candidate_id, destination_id, "on", max_s
 
 对已夹住的可见部件，可先在当前图像用 `measure_region` 圈选指间表面，再把它的 `evidence_event` 传给 `plan_motion(target_pose, straight=True, contact_measurement_event=事件号)`。每段最多 60 毫米，保持当前朝向，全程用 `execute(plan_id, max_steps=步数, gripper=1)`。接触许可只覆盖与已选局部重合的实测点及夹指内侧，掌心、指背和其他障碍仍走原碰撞检查。开度变化、场景版本失效或缺少可见接触证据时返回异常。执行后从新图像核对部件相对固定参照的位移。
 
+[contact_alignment.py](contact_alignment.py) 从同一帧的两个独立选区估计细长部件长轴与相邻面外法向，用这两个方向生成接近和接触参考位姿。`propose_contact_alignment(part_event, support_event)` 返回的候选需要用原规划器逐条验证。末端位姿的首个逆解如果在终点触发实测碰撞，规划器也可从机械臂运动链的局部零空间换臂形。每个备选沿用同一末端目标、关节限位和避障检查。
+
 同一场景下比较多组关节位置时，`check_collision` 复用标定点云和占用索引，每组关节仍在独立的碰撞状态下核对。只要图像、编码器、分支或场景版本有变化，就重新建图。回执记录是否复用了障碍几何。
 
 脚本内组合视觉、运动和检查的做法参考 Fast-RUA 第 3.1 节。Roz 的任务语义仍由本轮 Agent 根据可见观测选择，控制与判定沿用本仓库接口。[Fast-RUA](https://arxiv.org/html/2612.06021v2#S3.SS1)

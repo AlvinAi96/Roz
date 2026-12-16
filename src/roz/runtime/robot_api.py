@@ -16,6 +16,7 @@ def dispatch(session, name, arguments):
     from roz.tools.closed_grasp import grasp_visible
     from roz.tools.closed_place import place_visible
     from roz.tools.closed_transfer import transfer_visible
+    from roz.tools.contact_alignment import propose_contact_alignment
     from roz.tools.cylinder import grasp_candidates
     from roz.tools.grasp_check import check_grasp
     from roz.tools.gripper import gripper
@@ -40,6 +41,7 @@ def dispatch(session, name, arguments):
         "verify_target": partial(verify_target, session),
         "measure_color": session.sensing.measure,
         "measure_region": session.sensing.measure_region,
+        "propose_contact_alignment": partial(propose_contact_alignment, session),
         "triangulate": session.sensing.triangulate,
         "solve_ik": session.motion.ik,
         "propose_grasps": session.motion.grasps,

@@ -1,6 +1,8 @@
 """按授权条件公开可用工具及其证据边界。"""
 
 CATALOG = [
+    dict(name="propose_contact_alignment", category="perception_measurement",
+         description="用同帧可见细长部件与相邻平面的选区生成候选夹爪朝向和外法向"),
     dict(name="select_target", category="perception_measurement",
          description="以当前候选、指令原句片段和可见依据记录待核对的目标实体"),
     dict(name="verify_target", category="state_result_check",

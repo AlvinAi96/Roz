@@ -89,6 +89,9 @@ def main():
         "measure_region": lambda capture_id, bbox_xyxy, seed_xy=None: call(
             "measure_region", capture_id=capture_id, bbox_xyxy=bbox_xyxy, seed_xy=seed_xy
         ),
+        "propose_contact_alignment": lambda part_event, support_event: call(
+            "propose_contact_alignment", part_event=part_event, support_event=support_event
+        ),
         "triangulate": lambda capture_id_a, pixel_xy_a, capture_id_b, pixel_xy_b: call(
             "triangulate",
             capture_id_a=capture_id_a,

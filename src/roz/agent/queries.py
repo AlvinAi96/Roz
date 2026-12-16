@@ -11,6 +11,7 @@ QUERIES = frozenset(
         "capture",
         "measure",
         "measure_region",
+        "propose_contact_alignment",
         "measure_color",
         "inspect_candidate",
         "triangulate",
