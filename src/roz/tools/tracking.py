@@ -190,6 +190,7 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
     profile = plan.get("held_profile") or {}
     rim_view = profile.get("rim_evidence")
     trial_retreat = (plan.get("payload_clearance") or {}).get("trial_retreat")
+    clearance_waypoints = plan.get("clearance_waypoints", 0)
     history = None
     if profile.get("lift_evidence"):
         from roz.tools.payload_evidence import CarrySurfaceHistory
@@ -234,7 +235,9 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
                                 r.access.observation(r.backend.observe(), r.meta["instruction"])
                             )
                             attach_payload(model, profile, opening, r, history=history)
-                            if plan.get("payload_clearance"):
+                            if plan.get("payload_clearance") and (
+                                not clearance_waypoints or index < clearance_waypoints
+                            ):
                                 model.world.held.clearance = plan["payload_clearance"]
                         except ValueError as exc:
                             status, reason = "UNKNOWN", str(exc)
@@ -256,11 +259,18 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
             error = float(np.max(np.abs(model.current_q - waypoint)))
             max_error = max(max_error, error)
             final = index == count - 1
+            clearance_boundary = clearance_waypoints and index + 1 == clearance_waypoints
             drift = (
                 None if previous_q is None else float(np.max(np.abs(model.current_q - previous_q)))
             )
-            if final and pose_tracking:
+            if (final and pose_tracking) or clearance_boundary:
                 if error <= 0.0025 and (drift is None or drift <= 0.0005):
+                    if clearance_boundary:
+                        model.world.held.clearance = None
+                        rejected = model.collisions(model.current_q)
+                        if rejected:
+                            status, reason = "FAIL", "短移终点尚未恢复完整净空，停止跟踪"
+                        collision.results.clear()
                     break
             elif error <= (0.012 if final else 0.008 if plan.get("contact_region") else 0.025):
                 break

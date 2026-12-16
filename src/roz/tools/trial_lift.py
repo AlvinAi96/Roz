@@ -54,7 +54,102 @@ def retry_from_clearance(address, model, target, profile, runtime):
         return None
     plan = {
         **lift, "method": "持物短上撤后竖直试抬", "payload_clearance": clearance,
+        "clearance_waypoints": len(retreat["waypoints"]) - 1,
         "waypoints": retreat["waypoints"] + lift["waypoints"][1:],
         "collision_checks": retreat["collision_checks"] + lift["collision_checks"],
     }
     return plan, lift_pose, profile
+
+
+def resume_trial(state, target_id, candidate_id, camera, target, plan, moved):
+    """短撤已经移动但尚未抬够时，以新帧重建包络并再规划一次。"""
+    from roz.tools.evidence import sample
+    from roz.tools.manipulation_evidence import pose_from_sample
+    from roz.tools.surface_payload import surface_payload_profile
+
+    clearance = plan.get("payload_clearance") or {}
+    contacts = moved.get("contacts") or ()
+    actual = (moved.get("actual") or {}).get("eef")
+    remaining = min(state.remaining(), 130 - moved.get("actual_steps", 0))
+    if (
+        not clearance.get("trial_retreat") or not contacts or not actual
+        or any(c.get("source") != "随动包络与实测障碍相交" for c in contacts)
+        or not 0 < actual[2] - clearance["position"][2] < 0.025 or remaining < 25
+    ):
+        return moved
+    runtime = state.runtime
+    current = state.match(target_id, candidate_id, "before_grasp", camera, target,
+                          alternate_view=True)
+    if current["status"] != "PASS":
+        return moved
+    selected = current["candidate_id"]
+    state.supporting_view(selected)
+    try:
+        profile = surface_payload_profile(runtime, runtime.motion._model(), selected,
+                                          trial_evidence=current["evidence_event"])
+        pose = pose_from_sample(sample(runtime, selected, require_unique=False))
+        correspondence = retreat_correspondence(runtime, candidate_id, selected, plan["held_profile"])
+    except (OSError, ValueError):
+        return moved
+    if correspondence is not None:
+        profile = registered_trial_envelope(profile, correspondence)
+    pose["position"][2] = plan["target_pose"]["position"][2]
+    second = state.note("trial_lift_recheck", runtime.sensor_motion.plan_trial_lift(pose, profile))
+    if second["status"] != "PASS":
+        return moved
+    return state.move("trial_lift_recheck", second, 1, remaining)
+
+
+def registered_trial_envelope(profile, correspondence):
+    """对已复核随动的前后表面取并集，恢复当下被遮挡的已测边界。"""
+    import numpy as np
+    from scipy.spatial import ConvexHull, QhullError
+
+    fresh = profile["points_gripper_m"]
+    points = np.asarray(fresh + correspondence["surface_gripper_m"])
+    profile = {**profile, "trial_motion_evidence": correspondence}
+    try:
+        hull = ConvexHull(points)
+    except QhullError:
+        return profile
+    return {
+        **profile, "points_gripper_m": points.tolist(),
+        "observed_sample_indices": list(range(len(fresh))),
+        "convex_hull": {"vertices": points[hull.vertices].tolist(),
+                        "planes": hull.equations.tolist(), "margin_m": 0.006},
+    }
+
+
+def retreat_correspondence(runtime, before_id, after_id, initial_profile):
+    """核对实测物面和夹爪同步平移，只用于续接试抬的障碍归属。"""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    from roz.tools.evidence import sample
+    from roz.tools.measurement import read_points
+
+    ids = before_id, after_id
+    before, after = (sample(runtime, cid, require_unique=False) for cid in ids)
+    displacement = float(np.linalg.norm(np.subtract(after["eef"], before["eef"])))
+    if (
+        displacement < 0.015 or abs(after["opening"] - before["opening"]) > 0.003
+        or "rotation" not in before or "rotation" not in after
+        or np.linalg.norm(np.subtract(after["point"], before["point"]) -
+                          np.subtract(after["eef"], before["eef"])) > 0.008
+    ):
+        return None
+    clouds = [
+        (read_points(runtime, runtime.measurements.candidates[cid]) - obs["eef"]) @ np.asarray(obs["rotation"])
+        for cid, obs in zip(ids, (before, after), strict=True)
+    ]
+    a, b = clouds
+    if min(len(a), len(b)) < 64:
+        return None
+    overlap = float(min((cKDTree(a).query(b)[0] <= 0.004).mean(),
+                        (cKDTree(b).query(a)[0] <= 0.004).mean()))
+    if overlap < 0.80:
+        return None
+    return {
+        "before_obs_id": before["obs_id"], "surface_gripper_m": initial_profile["points_gripper_m"],
+        "displacement_m": displacement, "surface_overlap": overlap,
+    }

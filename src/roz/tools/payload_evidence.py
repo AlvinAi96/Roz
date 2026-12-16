@@ -195,6 +195,51 @@ def trial_mask_matches(runtime, profile, model, points):
     return supported
 
 
+def moved_trial_surface(runtime, motion, world, local, pending, scene=None):
+    """移动后新增的点须同时吻合原持物表面并落在旧相机看过的净空。"""
+    from scipy.spatial import cKDTree
+
+    from roz.tools.perception import validate_calibration
+
+    result = np.zeros(len(local), dtype=bool)
+    ids = np.flatnonzero(pending)
+    frame = runtime.sensing.captures.get(motion["before_obs_id"])
+    if not len(ids) or frame is None or frame["depth"] is None:
+        return result
+    if frame["metadata"]["branch"] != runtime.branch:
+        return result
+    distance = cKDTree(motion["surface_gripper_m"]).query(local[ids], k=2)[0]
+    ids = ids[(distance[:, 0] <= 0.003) & (distance[:, 1] <= 0.004)]
+    depth = frame["depth"]
+    intrinsics, rotation, camera = validate_calibration(frame["metadata"]["calibration"], depth.shape)
+    x, y, neg_z = ((world.points[ids] - camera) @ rotation).T
+    front = neg_z < -1e-6
+    z = -neg_z[front]
+    ids = ids[front]
+    cols = np.floor(x[front] * intrinsics[0, 0] / z + intrinsics[0, 2]).astype(int)
+    rows = np.floor(-y[front] * intrinsics[1, 1] / z + intrinsics[1, 2]).astype(int)
+    inside = (rows > 0) & (rows < depth.shape[0] - 1) & (cols > 0) & (cols < depth.shape[1] - 1)
+    ids, rows, cols, z = ids[inside], rows[inside], cols[inside], z[inside]
+    margin = np.maximum(0.015, 2 * world.uncertainty[ids])
+    if scene is not None:
+        noise = frame["metadata"].get("depth_noise", {})
+        old_noise = 3 * float(noise.get("sigma_m", 0)) + float(noise.get("quantization_m", 0)) / 2
+        for (name, rows_in_world), view in zip(scene.camera_slices, scene.views, strict=True):
+            new_depth, new_intrinsics, new_rotation, new_camera, _, new_error = view
+            if (name == frame["metadata"]["camera"] and new_depth.shape == depth.shape
+                and np.allclose(new_intrinsics, intrinsics, atol=1e-8, rtol=0)
+                and np.allclose(new_rotation, rotation, atol=1e-7, rtol=0)
+                and np.allclose(new_camera, camera, atol=1e-6, rtol=0)):
+                # 同一标定和像素的轴向深度可直接比较，不重复叠加空间投影误差。
+                same_ray = (ids >= rows_in_world.start) & (ids < rows_in_world.stop)
+                margin[same_ray] = max(0.009, old_noise + float(new_error))
+    patches = depth[rows[:, None, None] + np.arange(-1, 2)[:, None],
+                    cols[:, None, None] + np.arange(-1, 2)]
+    free = np.isfinite(patches) & (patches < 10) & (patches > (z + margin)[:, None, None])
+    result[ids[free[:, 1, 1] & (free.sum(axis=(1, 2)) >= 6)]] = True
+    return result
+
+
 def original_mask_matches(runtime, profile, model, world_points):
     """仅归属本次测量中与选定掩码实测点精确重合的占用点。"""
     from scipy.spatial import cKDTree

@@ -224,6 +224,14 @@ class HeldSurface:
                 carried[fringe] |= trial_mask_matches(
                     runtime, profile, model, self.world.points[fringe]
                 )
+        if runtime is not None and profile.get("trial_motion_evidence"):
+            from roz.tools.payload_evidence import moved_trial_surface
+
+            pending = np.zeros(len(local), dtype=bool)
+            pending[indices] = distances[:, 1] <= 0.006
+            carried |= moved_trial_surface(
+                runtime, profile["trial_motion_evidence"], self.world, local, pending & ~carried, scene,
+            )
         observed = set(profile.get("observed_capture_ids", ()))
         dual_view = (
             len(observed) >= 2 and observed <= view_ids and profile.get("supporting_view_event")

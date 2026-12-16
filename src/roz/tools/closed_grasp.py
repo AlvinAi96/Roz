@@ -267,6 +267,10 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
     moved = state.move("trial_lift", lift, 1, 130)
     if moved["status"] != "PASS" and not moved.get("actual_steps"):
         return state.stop("trial_lift", moved, candidate_id=candidate_id)
+    if moved["status"] != "PASS":
+        from roz.tools.trial_lift import resume_trial
+
+        moved = resume_trial(state, target_id, candidate_id, camera, target, lift, moved)
     # 跟踪可能在物体已抬起后因新视角而停止。此时只取证，仍由随动检查决定阶段结果。
     after = state.match(target_id, candidate_id, "after_lift", camera, target)
     if after["status"] != "PASS":

@@ -10,6 +10,33 @@ from roz.tools.payload import HeldCylinder
 
 
 class PayloadTests(unittest.TestCase):
+    def test_moved_trial_surface_needs_prior_free_central_ray(self):
+        from roz.tools.payload_evidence import moved_trial_surface
+
+        depth = np.full((5, 5), 1.10)
+        depth[1] = 0.50
+        frame = {"depth": depth, "metadata": {"branch": "main", "camera": "front", "calibration": {
+            "height": 5, "width": 5, "intrinsics": [[100, 0, 2.5], [0, 100, 2.5], [0, 0, 1]],
+            "world_rotation": np.eye(3).tolist(), "world_position": [0, 0, 0],
+            "camera_convention": "mujoco_opengl", "image_origin": "top_left",
+        }}}
+        runtime = SimpleNamespace(branch="main", sensing=SimpleNamespace(captures={"old": frame}))
+        motion = {"before_obs_id": "old", "surface_gripper_m": [[0, 0, 0], [0.001, 0, 0]]}
+        world = SimpleNamespace(points=np.array([[0, 0, -1]]), uncertainty=np.array([0.006]))
+        local, pending = np.zeros((1, 3)), np.array([True])
+        self.assertTrue(moved_trial_surface(runtime, motion, world, local, pending)[0])
+        depth[2, 2] = 0.50
+        self.assertFalse(moved_trial_surface(runtime, motion, world, local, pending)[0])
+        depth[2:] = 1.011
+        intrinsics = np.array(frame["metadata"]["calibration"]["intrinsics"])
+        scene = SimpleNamespace(
+            camera_slices=[("front", slice(0, 1))],
+            views=[(depth.copy(), intrinsics, np.eye(3), np.zeros(3), "new", 0.006)],
+        )
+        self.assertTrue(moved_trial_surface(runtime, motion, world, local, pending, scene)[0])
+        scene.views[0][3][0] = 0.01
+        self.assertFalse(moved_trial_surface(runtime, motion, world, local, pending, scene)[0])
+
     def test_trial_retreat_requires_exterior_points_and_monotone_separation(self):
         from scipy.spatial import cKDTree
 
