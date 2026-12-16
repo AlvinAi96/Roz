@@ -51,8 +51,13 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
         if planned["status"] != "PASS":
             return state.stop("plan", planned, verified_motion_m=matched)
         moved = state.move("translate", planned, 1, state.remaining())
-        if moved["status"] != "PASS":
+        stalled = (
+            moved["status"] == "UNKNOWN" and moved.get("stop_code") == "contact_stalled"
+            and moved.get("actual_steps", 0) > 0 and not moved.get("contacts")
+        )
+        if moved["status"] != "PASS" and not stalled:
             return state.stop("translate", moved, verified_motion_m=matched)
+        # 发生过实际位移的接触停滞可以取证，停止状态仍由跟踪回执决定。
         current = runtime.tool("capture", {"camera": camera, "resolution": resolution})
         captured = runtime.sensing.captures.get(current.get("capture_id"))
         if not captured or captured["depth"] is None:
@@ -87,6 +92,9 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
                 translation_m=matched, matched_pixels=count_matches, static_pixels=static_matches,
             )["id"],
         })
+        if stalled:
+            return state.stop("translate", moved, verified_motion_m=matched,
+                              requested_motion_m=distance, measurement_event=measured)
     status = "PASS" if matched >= distance - .010 else "UNKNOWN"
     return state.result(status, "confirm", "已核对可见接触面位移",
                         verified_motion_m=matched, requested_motion_m=distance, measurement_event=measured)
