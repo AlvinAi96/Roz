@@ -97,7 +97,7 @@ python -m unittest discover -s tests -p test_cylinder.py -v
 
 在任务配置中选择关节控制器，并按[安装说明](../../../docs/installation.md)启动 PyRoki 和 SAM 3。调用关系如下。
 
-1. 运行层把 `plan_motion(target_pose)` 交给 [SensorMotion](control.py)。目标采用基座系，只有当前 RGB-D 和独立硬件模型同时可用才规划。
+1. 运行层把 `plan_motion(target_pose)` 交给 [SensorMotion](control.py)。目标须显式声明基座系或世界系，只有当前 RGB-D 和独立硬件模型同时可用才规划。
 2. [pose_ik.py](pose_ik.py) 用机器人根坐标把目标转到硬件坐标系。[PyRoki 服务](pyroki_service.py)接收串联运动链、起始关节和目标位姿。[求解器](pyroki_solver.py)优化位置、旋转、限位和相对起点的关节变化。宿主复算起点和终点，目标位置误差超过 2 毫米或姿态误差超过 0.02 弧度时拒绝生成轨迹。
 3. [obstacles.py](obstacles.py) 用体素筛选附近点，再逐点检查包含测量误差的距离。[support.py](support.py) 从大面积水平点估计支撑面，检查机器人活动部件是否触及桌面。普通位姿先试关节直线插值，必要时使用双向路径搜索。指间可以容纳目标，位姿规划按手掌和手指的实际碰撞外形检查。独立的 `plan_joint_path` 另检查末端球形范围的可见性。
 4. [approach.py](approach.py) 对已选的抓取位姿单独处理。接近后重新测量，再选同一朝向的抓取位姿。每隔不超过 10 毫米求逆解。只有本次测得的目标点附近允许与手指内侧轻触，手掌、指背和其他障碍仍须避让。
@@ -171,6 +171,8 @@ result = place_visible(target_id, held_candidate_id, destination_id, "on", max_s
 [carry_route.py](carry_route.py) 用本次测得的持物尺寸为横移生成抬升、横移、下降的候选路线。各段在同一障碍图上通过关节和碰撞采样后才组成一条可执行轨迹。执行仍用实时编码器和定期 RGB-D 更新核对。抬升已通过的目标可用搬运过程中两次观测的随动证据复核局部点归属，历史静态点保留在障碍图中。已核对持物后遇到路线受阻，可从实际停点重新检查相同落点的抬高路线。
 
 手工调用 `plan_motion` 时须显式声明 `frame`。末端观测的世界坐标用 `frame="world"`，测量点云的基座坐标用 `frame="base"`。两者都通过同一逆解和碰撞检查。夹取工具生成的候选应原样传入。
+
+对已夹住的可见部件，可先在当前图像用 `measure_region` 圈选指间表面，再把它的 `evidence_event` 传给 `plan_motion(target_pose, straight=True, contact_measurement_event=事件号)`。每段最多 60 毫米，保持当前朝向，全程用 `execute(plan_id, max_steps=步数, gripper=1)`。接触许可只覆盖与已选局部重合的实测点及夹指内侧，掌心、指背和其他障碍仍走原碰撞检查。开度变化、场景版本失效或缺少可见接触证据时返回异常。执行后从新图像核对部件相对固定参照的位移。
 
 同一场景下比较多组关节位置时，`check_collision` 复用标定点云和占用索引，每组关节仍在独立的碰撞状态下核对。只要图像、编码器、分支或场景版本有变化，就重新建图。回执记录是否复用了障碍几何。
 

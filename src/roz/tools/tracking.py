@@ -95,6 +95,8 @@ def track(motion, plan_id, gripper, max_steps, *, home, pace_check=False):
     grip = finite_vector([gripper], 1)[0]
     if abs(grip) > 1:
         raise ValueError("gripper must be in [-1,1]")
+    if "grip_patch_local" in (plan.get("contact_region") or {}) and grip <= 0:
+        return dict(status="UNKNOWN", reason="接触平移需要持续闭夹爪指令", actual_steps=0)
     # 同分支同版本也要复读编码器，避免在起点漂移后沿旧路径启动。
     observation = r.access.observation(r.backend.observe(), r.meta["instruction"])
     deviation = np.asarray(observation["joints"]) - plan["waypoints"][0]
@@ -148,7 +150,7 @@ def tracking_waypoints(plan, grip):
         or plan.get("contact_region")
         or plan.get("payload_clearance")
         or (grip != -1 and plan.get("method") != "checked elevated carry")
-        or plan.get("method") == "PyRoki 竖直试抬"
+        or plan.get("method") in ("PyRoki 竖直试抬", "PyRoki 定向直线平移")
     ):
         return path
     kept = [path[0]]
@@ -188,6 +190,9 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
     drift = None
     collision = CollisionChecks()
     profile = plan.get("held_profile") or {}
+    region = plan.get("contact_region") or {}
+    expected_opening = profile.get("opening_m", region.get("grip_opening_m"))
+    contact_axis = np.asarray(plan["linear_axis_world"]) if "grip_patch_local" in region else None
     rim_view = profile.get("rim_evidence")
     trial_retreat = (plan.get("payload_clearance") or {}).get("trial_retreat")
     clearance_waypoints = plan.get("clearance_waypoints", 0)
@@ -212,6 +217,7 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
             break
         best_error = float("inf")
         last_progress = r.actions
+        contact_progress = -float("inf")
         stall_refreshed = False
         while True:
             r.guard(reserve=not home)
@@ -226,7 +232,7 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
                 if pose_tracking and model is not None:
                     from roz.tools.approach import bind_contact
 
-                    bind_contact(model.world, r, plan.get("contact_region"))
+                    bind_contact(model.world, r, region)
                     if plan.get("held_profile"):
                         from roz.tools.payload import attach_payload
 
@@ -251,9 +257,10 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
                 status = "UNKNOWN"
                 reason = "无法获取机械臂模型"
                 break
-            if plan.get("held_profile"):
-                opening = width(r.access.observation(r.backend.observe(), r.meta["instruction"]))
-                if opening is None or abs(opening - plan["held_profile"]["opening_m"]) > 0.006:
+            if expected_opening is not None:
+                observed = r.access.observation(r.backend.observe(), r.meta["instruction"])
+                opening = width(observed)
+                if opening is None or abs(opening - expected_opening) > 0.006:
                     status, reason = "UNKNOWN", "抓持开度已变化，请重新检查"
                     break
             error = float(np.max(np.abs(model.current_q - waypoint)))
@@ -279,6 +286,17 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
                 reason = "已用完轨迹跟踪步数"
                 stop_code = "step_limit"
                 break
+            if contact_axis is not None:
+                progress = float(np.dot(observed["eef"], contact_axis))
+                if progress - contact_progress >= 0.001:
+                    contact_progress = progress
+                    last_progress = r.actions
+                elif r.actions - last_progress >= 18:
+                    status, reason = "UNKNOWN", "沿选定方向的位移停滞，请取图核对部件实际进度"
+                    stop_code = "contact_stalled"
+                    r.event("tracking_stalled", plan_id=plan_id, waypoint=index, error_rad=error,
+                            axis_position_m=progress)
+                    break
             # 接近位姿上的停滞只在自由空间控制中处理。接触及持物沿用原检查。
             if pose_tracking and grip == -1 and not plan.get("contact_region") and not plan.get("held_profile"):
                 if best_error - error >= 0.0003:

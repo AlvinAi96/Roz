@@ -44,6 +44,41 @@ class SensorSceneTests(unittest.TestCase):
         self.assertEqual(tracking_waypoints(plan, -1), path[::2])
         self.assertEqual(tracking_waypoints({**plan, "contact_region": {"id": "box"}}, -1), path)
         self.assertEqual(tracking_waypoints(plan, 1), path)
+        self.assertEqual(
+            tracking_waypoints({**plan, "method": "PyRoki 定向直线平移"}, -1), path
+        )
+
+    def test_linear_motion_validates_intermediate_states_without_detour(self):
+        import numpy as np
+
+        from roz.tools.approach import linear_path
+
+        orientation = np.eye(3)
+        hardware = SimpleNamespace(
+            evaluate=lambda q: (np.asarray(q), orientation, None)
+        )
+        planned_goal = np.array([0.025, 0.0, 0.0])
+        model = SimpleNamespace(hardware=hardware, world=None, current_q=np.zeros(3),
+                                collisions=lambda q: [])
+
+        def solve(_, __, target, *, start):
+            self.assertEqual(target["quaternion_wxyz"], [1, 0, 0, 0])
+            return {"status": "PASS", "joints": target["position"]}
+
+        with (
+            patch("roz.tools.pose_ik.world_target",
+                  return_value=(planned_goal, orientation, [1, 0, 0, 0, *planned_goal])),
+            patch("roz.tools.pose_ik.inverse_kinematics", side_effect=solve),
+        ):
+            plan = linear_path("unused", model, {}, lambda: None)
+            self.assertEqual(plan["status"], "PASS")
+            self.assertEqual(plan["collision_checks"], 13)
+            np.testing.assert_allclose(np.asarray(plan["waypoints"])[:, 0],
+                                       np.linspace(0, 0.025, 4))
+            model.collisions = lambda q: [{"source": "measured"}] if q[0] > 0.016 else []
+            blocked = linear_path("unused", model, {}, lambda: None)
+            self.assertEqual(blocked["status"], "FAIL")
+            self.assertNotIn("waypoints", blocked)
 
     def capture(self):
         import numpy as np

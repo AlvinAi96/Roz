@@ -101,9 +101,10 @@ class SensorMotion:
             "reused_obstacle_geometry": reused,
         }
 
-    def plan_motion(self, target_pose, held_candidate_id=None, preview_grasp=None, *, elevated=False):
+    def plan_motion(self, target_pose, held_candidate_id=None, preview_grasp=None, *, elevated=False,
+                    straight=False, contact_measurement_event=None):
         """先以同一硬件模型核对逆解，再检查从当前关节位置出发的整段路径。"""
-        from roz.tools.pose_ik import inverse_kinematics
+        from roz.tools.pose_ik import inverse_kinematics, world_target
 
         r = self.runtime
         if elevated and held_candidate_id is None:
@@ -116,6 +117,12 @@ class SensorMotion:
             return dict(status="UNKNOWN", reason="当前规划只支持非特权 RGB-D 模式")
         if not isinstance(target_pose, dict) or target_pose.get("frame") not in ("base", "world"):
             return dict(status="UNKNOWN", reason="请为目标位姿声明 frame=base 或 frame=world")
+        if type(straight) is not bool or (
+            straight and (elevated or preview_grasp is not None or "candidate_id" in target_pose)
+        ):
+            raise ValueError("直线平移只支持自由位姿和可选的已核对持物")
+        if contact_measurement_event is not None and (not straight or held_candidate_id is not None):
+            raise ValueError("指间接触测量只用于已夹住部件的直线平移")
         hardware = r.motion._model()
         if hardware is None:
             return dict(status="UNKNOWN", reason="缺少独立机械臂模型")
@@ -141,13 +148,28 @@ class SensorMotion:
                     held_geometry_unavailable=True,
                 )
         try:
-            ik = inverse_kinematics(self.pyroki_socket, hardware, target_pose)
+            if straight:
+                world_target(hardware, target_pose)
+            else:
+                ik = inverse_kinematics(self.pyroki_socket, hardware, target_pose)
         except ValueError:
             return dict(
                 status="UNKNOWN",
                 reason="位姿需要 position=[x,y,z]（米）和 quaternion_wxyz=[w,x,y,z]（单位四元数）。"
                        "抓取候选须保留工具返回的 frame=base。",
             )
+        if straight:
+            region = None
+            if contact_measurement_event is not None:
+                from roz.tools.approach import grip_patch
+
+                try:
+                    region = grip_patch(r, hardware, contact_measurement_event)
+                except (ValueError, OSError) as exc:
+                    return dict(status="UNKNOWN", reason=str(exc))
+            self.capture_current()
+            return self._plan(None, target_pose=target_pose, held=held, straight=True,
+                              checked_region=region)
         event = r.event("pose_ik", target_pose=target_pose, result=ik)
         if ik["status"] != "PASS":
             return {**ik, "evidence_event": event["id"]}
@@ -352,6 +374,7 @@ class SensorMotion:
         checked_region=None,
         clearance=None,
         elevated=False,
+        straight=False,
     ):
         from roz.tools.planning import plan_joint_path
 
@@ -379,6 +402,15 @@ class SensorMotion:
                 result = plan_joint_path(
                     model, joints, guard=r.guard, resolution=0.004, iterations=0
                 )
+        elif straight:
+            from roz.tools.approach import bind_contact, linear_path
+
+            region = checked_region
+            if region is not None:
+                if model.world is None:
+                    return dict(status="UNKNOWN", reason="接触平移需要独立的夹爪几何模型")
+                bind_contact(model.world, r, region)
+            result = linear_path(self.pyroki_socket, model, target_pose, r.guard)
         elif elevated:
             from roz.tools.carry_route import elevated_path
 

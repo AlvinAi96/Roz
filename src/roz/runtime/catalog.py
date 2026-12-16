@@ -30,7 +30,7 @@ CATALOG = [
     dict(
         name="plan_motion",
         category="planning",
-        description="位姿声明 frame=base 或 frame=world，随后经 PyRoki、限位和碰撞检查生成轨迹",
+        description="位姿声明 frame=base 或 frame=world。straight=true 时保持朝向，采样检查定向直线平移",
     ),
     {
         "name": "grasp_candidates",

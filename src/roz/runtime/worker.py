@@ -109,14 +109,17 @@ def main():
         "gripper": lambda command, max_steps=16: call(
             "gripper", command=command, max_steps=max_steps
         ),
-        "execute": lambda plan_id, max_steps=300: call(
-            "execute_joint_path", plan_id=plan_id, gripper=0, max_steps=max_steps
+        "execute": lambda plan_id, max_steps=300, gripper=0: call(
+            "execute_joint_path", plan_id=plan_id, gripper=gripper, max_steps=max_steps
         ),
-        "plan_motion": lambda target_pose, held_candidate_id=None, preview_grasp=None: call(
+        "plan_motion": lambda target_pose, held_candidate_id=None, preview_grasp=None,
+        straight=False, contact_measurement_event=None: call(
             "plan_motion",
             target_pose=target_pose,
             held_candidate_id=held_candidate_id,
             preview_grasp=preview_grasp,
+            straight=straight,
+            contact_measurement_event=contact_measurement_event,
         ),
         "plan_joint_path": lambda joints: call("plan_joint_path", joints=joints),
         "plan_candidates": lambda candidates: call("plan_candidates", candidates=candidates),

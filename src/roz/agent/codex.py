@@ -43,7 +43,8 @@ basket_opening(candidate_id), task_context(), capture(camera="agentview"
 or "robot0_eye_in_hand",resolution=null or 256 or 512), measure_region(capture_id,bbox_xyxy=[x0,y0,x1,y1],seed_xy=[x,y]
 or null), triangulate(capture_id_a,pixel_xy_a,capture_id_b,pixel_xy_b), measure_color(capture_id,color="red"/"green"/"blue"), solve_ik(position,
 quaternion_wxyz=null), propose_grasps(capture_id=null,color="red",measurement_event=null), check_collision(joints=null),
-plan_motion(target_pose,held_candidate_id=null,preview_grasp=null), plan_joint_path(joints), execute_joint_path(plan_id,gripper=-1,max_steps=300),
+plan_motion(target_pose,held_candidate_id=null,preview_grasp=null,straight=false,contact_measurement_event=null), plan_joint_path(joints),
+受限程序内 execute(plan_id,max_steps=300,gripper=0) 跟踪计划，gripper=1 维持闭夹爪指令。
 plan_candidates(candidates=[{"target_pose":pose,"held_candidate_id":编号或null,"preview_grasp":位姿或null},...]),
 go_home(max_steps=null), execute_learned_policy(policy_id,instruction,goal,gripper,
 max_steps,tolerance), check(predicate), remember(key,value,evidence_event),
@@ -52,6 +53,9 @@ observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左�
 阅读 task_context 中的工具适用条件。plan_motion 位姿写成 {"frame":"base" 或 "world",
 "position":[x,y,z],"quaternion_wxyz":[w,x,y,z]}，位置单位为米。observe 的 eef 是世界坐标；
 measure 得到的点云和 grasp_candidates 的位姿用基座坐标。已生成的抓取位姿原样传入。
+部件只能沿可见方向平移时，夹稳后从当前末端按实测方向生成短位移，使用 straight=True 保持朝向。
+用当前 RGB-D 选区测量夹指间的可见接触表面，传入 contact_measurement_event，单次最多 0.06 米。
+在同一受限程序里串起计划、执行和取图检查。遇到碰撞、滑脱或证据不足时停止，引用本次回执。
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
 逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
 规划回执提供 plan_id、采样点数、关节端点和诊断。执行时使用 plan_id，宿主记录保存完整关节路径。

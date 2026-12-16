@@ -43,6 +43,12 @@ def result_for_model(name, result, *, include_waypoints=False):
     path = compact.get("waypoints") if include_waypoints else compact.pop("waypoints", None)
     if path:
         compact.update(waypoint_count=len(path), start_joints=path[0], goal_joints=path[-1])
+    region = compact.get("contact_region")
+    if isinstance(region, dict) and "grip_patch_local" in region:
+        compact["contact_region"] = {
+            key: value for key, value in region.items() if key != "grip_patch_local"
+        }
+        compact["contact_region"]["grip_patch_point_count"] = len(region["grip_patch_local"])
     if isinstance(compact.get("held_profile"), dict):
         profile = dict(compact["held_profile"])
         for field in ("points_gripper_m", "convex_hull", "observed_sample_indices"):

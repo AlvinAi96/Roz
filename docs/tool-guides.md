@@ -10,7 +10,9 @@
 
 `grasp_candidates(candidate_id, geometry="auto")` 先尝试可靠的直立圆柱拟合，再按一般表面提出候选。输出保留双侧截面、可见顶部轮廓或局部口沿等依据。目标仅见薄顶面时，可用同帧周围的实测支撑面估计接触高度。候选仍要复核可达性、避障与夹持结果。`propose_grasps` 接收 `measurement_event` 来读取通用 RGB-D 选区。
 
-配有 PyRoki 的 `JOINT_POSITION` 会话可调用 `plan_motion`。传入 `frame="base"`、`position` 和 `quaternion_wxyz`，可加 `preview_grasp` 预检下降段。每段控制后重新取证。受限程序内 `execute(plan_id, max_steps=...)` 保持夹爪指令跟踪关节轨迹，`gripper("open")` 或 `gripper("close")` 单独开合。移动持物时传入新近观测的 `held_candidate_id`，可见表面之外的碰撞空间需保留不确定性。
+配有 PyRoki 的 `JOINT_POSITION` 会话可调用 `plan_motion`。位姿包含 `frame="base"` 或 `frame="world"`、`position` 和 `quaternion_wxyz`。可加 `preview_grasp` 预检下降段。对需要保持朝向的定向位移，使用 `straight=True`，每隔最多 10 毫米复核逆解和段内碰撞。每段控制后重新取证。受限程序内 `execute(plan_id, max_steps=..., gripper=0)` 跟踪关节轨迹。需要持续闭夹爪时传 `gripper=1`。`gripper("open")` 或 `gripper("close")` 单独开合。移动持物时传入新近观测的 `held_candidate_id`，可见表面之外的碰撞空间需保留不确定性。
+
+夹住可沿约束方向平移的部件后，可将当前指间选区的 `evidence_event` 作为 `contact_measurement_event` 传给直线规划。单段最多 60 毫米，保持闭夹爪。每段后重新取图测量部件相对固定参照的位置，再选择继续或结束。
 
 `check_grasp(before_id, after_id, lifted_id=None)` 衡量选中物体的随动以及是否空抓或掉落。输入应为闭爪后、试抬后的候选。`lifted_id` 用于夹持后疑似掉落时指向先前的成功抬升。具体阈值和结果字段见[工具模块](../src/roz/tools/README.md)。
 
