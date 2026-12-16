@@ -33,7 +33,9 @@ def place(
         return state.result("UNKNOWN", "reference", str(exc))
 
     for attempt in range(3):
-        destination_now = reacquire_destination(state, destination_id, destination, preparation)
+        destination_now = reacquire_destination(
+            state, destination_id, destination, held_obs["obs_id"], preparation
+        )
         if destination_now["status"] != "PASS":
             return state.stop("destination", destination_now, held_candidate_id=held_candidate_id)
         args = dict(
@@ -136,21 +138,21 @@ def release_candidates(runtime, item, observed, proposal):
     return options
 
 
-def reacquire_destination(state, reference_id, observation, preparation=None):
-    if preparation is not None:
+def reacquire_destination(state, reference_id, observation, current_obs_id, preparation=None):
+    measurements = state.runtime.measurements
+    current = measurements.current(current_obs_id)
+    if current is None or current["metadata"]["camera"] != observation["camera"]:
         frame = state.capture("destination", observation["camera"], reference_id)
         if frame["status"] != "PASS":
             return frame
-        verified = state.note("verify_prepared_destination", preparation.confirm(frame["obs_id"]))
+        current_obs_id = frame["obs_id"]
+    if preparation is not None:
+        verified = state.note("verify_prepared_destination", preparation.confirm(current_obs_id))
         if verified["status"] == "PASS":
             return verified
-        measured = state.call(
-            "destination", "measure", obs_id=frame["obs_id"], target=observation["target"]
-        )
-    else:
-        measured = state.measure(
-            "destination", observation["camera"], observation["target"], reference_id
-        )
+    measured = state.call(
+        "destination", "measure", obs_id=current_obs_id, target=observation["target"]
+    )
     if measured["status"] != "PASS":
         return measured
     try:
@@ -205,7 +207,8 @@ def release_and_check(
     second = state.match(target_id, first["candidate_id"], "after_release", camera, target)
     if second["status"] != "PASS":
         return state.stop("release_stability", second)
-    current = reacquire_destination(state, anchor_id, destination)
+    release_observation = sample(runtime, second["candidate_id"], require_unique=False)
+    current = reacquire_destination(state, anchor_id, destination, release_observation["obs_id"])
     if current["status"] != "PASS":
         return state.stop("destination", current)
     check = state.call(

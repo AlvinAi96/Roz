@@ -78,26 +78,25 @@ class Manipulation:
         event = self.runtime.event("manipulation_result", result=result)
         return {**result, "evidence_event": event["id"]}
 
-    def capture(self, step, camera, reference_id):
+    def capture(self, step, camera, reference_id, *, resolution=None):
         measurements = self.runtime.measurements
         item = measurements.candidates[reference_id]
         reference = measurements.observations[item["obs_id"]]
         options = {"camera": camera}
-        resolution = reference["calibration"]["height"]
-        if reference["camera"] == camera and resolution in getattr(
-            self.runtime.backend, "capture_resolutions", ()
-        ):
+        if resolution is None and reference["camera"] == camera:
+            resolution = reference["calibration"]["height"]
+        if resolution in getattr(self.runtime.backend, "capture_resolutions", ()):
             options["resolution"] = resolution
         return self.call(step, "capture", **options)
 
-    def measure(self, step, camera, target, reference_id):
-        frame = self.capture(step, camera, reference_id)
+    def measure(self, step, camera, target, reference_id, *, resolution=None):
+        frame = self.capture(step, camera, reference_id, resolution=resolution)
         if frame["status"] != "PASS":
             return frame
         return self.call(step, "measure", obs_id=frame["obs_id"], target=target)
 
-    def match(self, target_id, reference_id, phase, camera, target):
-        measured = self.measure(phase, camera, target, reference_id)
+    def match(self, target_id, reference_id, phase, camera, target, *, resolution=None):
+        measured = self.measure(phase, camera, target, reference_id, resolution=resolution)
         if measured["status"] != "PASS":
             return measured
         for item in measured["candidates"]:

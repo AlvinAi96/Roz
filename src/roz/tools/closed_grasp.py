@@ -26,8 +26,26 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
     if maximum is None or observation["opening"] < maximum - 0.005:
         return state.result("UNKNOWN", "before_grasp", "接近前需要观察到夹爪全开")
     camera, target = observation["camera"], observation["target"]
+    resolutions = getattr(runtime.backend, "capture_resolutions", ())
+    finer_used = False
     for approach in range(3):
         proposals = state.call("grasp_geometry", "grasp_candidates", candidate_id=candidate_id)
+        calibration = runtime.measurements.observations[observation["obs_id"]]["calibration"]
+        current_size = calibration["height"]
+        finest = max(resolutions, default=current_size)
+        if proposals["status"] == "UNKNOWN" and not finer_used and finest > current_size:
+            finer_used = True
+            # 原地补采。只有新掩码通过同一目标复核才重算接触几何。
+            sharper = state.match(
+                target_id, candidate_id, "before_grasp", camera, target, resolution=finest
+            )
+            state.note("grasp_resolution_retry", sharper)
+            if sharper["status"] == "PASS":
+                candidate_id = sharper["candidate_id"]
+                observation = sample(runtime, candidate_id, require_unique=False)
+                proposals = state.call(
+                    "grasp_geometry", "grasp_candidates", candidate_id=candidate_id
+                )
         if proposals["status"] != "PASS":
             return state.stop("grasp_geometry", proposals, candidate_id=candidate_id)
         aligned, ranked = rank_grasps(proposals["candidates"], observation)
