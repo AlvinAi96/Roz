@@ -181,6 +181,7 @@ class Sensing:
         )
         result.update(
             capture_id=capture_id,
+            camera=metadata["camera"],
             scene_revision=runtime.scene_revision,
             branch=runtime.branch,
             proprioception=metadata["proprioception"],
@@ -241,6 +242,7 @@ class Sensing:
         )
         result.update(
             capture_id=capture_id,
+            camera=metadata["camera"],
             scene_revision=r.scene_revision,
             branch=r.branch,
             proprioception=metadata["proprioception"],

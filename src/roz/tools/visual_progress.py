@@ -26,10 +26,13 @@ def relative_motion(session, predicate):
         == d["scene_revision"] == session.scene_revision
     ):
         return Check(Verdict.UNKNOWN, "每组需使用同帧，且末帧须是当前现场")
-    frames = [session.sensing.captures.get(row["capture_id"]) for row in (a, c)]
-    if any(frame is None for frame in frames) or (
-        frames[0]["metadata"]["camera"] != frames[1]["metadata"]["camera"]
-    ):
+    cameras = [
+        row.get("camera") or session.sensing.captures.get(row["capture_id"], {}).get(
+            "metadata", {}
+        ).get("camera")
+        for row in (a, c)
+    ]
+    if not cameras[0] or cameras[0] != cameras[1]:
         return Check(Verdict.UNKNOWN, "需要同一视角的前后画面")
     pa, pb, pc, pd = (row["surface"]["median_world"] for row in rows)
     delta = [z - w - (x - y) for x, y, z, w in zip(pa, pb, pc, pd)]

@@ -95,6 +95,33 @@ class VisualFeedbackTests(unittest.TestCase):
                 self.assertEqual(r.actions, 2)
                 self.assertIn("not native", result["evidence"]["scope"])
 
+    def test_relative_motion_keeps_camera_identity_after_capture_eviction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run", True)
+
+            def fixed_reference(capture_id):
+                return r.tool("measure_region", {
+                    "capture_id": capture_id, "bbox_xyxy": [90, 90, 110, 110], "seed_xy": [100, 100],
+                })
+
+            before = self.measure(r)
+            fixed_before = fixed_reference(before["capture_id"])
+            r.step([0, 0, 0.03, 1], repeat=2)
+            after = self.measure(r)
+            fixed_after = fixed_reference(after["capture_id"])
+            self.assertEqual(before["camera"], after["camera"])
+            del r.sensing.captures[before["capture_id"]]
+            predicate = {
+                "kind": "visual_relative_motion", "min_translation": .04,
+                "object_before": before["evidence_event"], "reference_before": fixed_before["evidence_event"],
+                "object_after": after["evidence_event"], "reference_after": fixed_after["evidence_event"],
+            }
+            result = r.check(predicate)
+            self.assertEqual(result["status"], "PASS", result)
+            self.assertAlmostEqual(result["evidence"]["displacement_m"], .06)
+            r.sensing.measurements[after["evidence_event"]]["camera"] = "different_camera"
+            self.assertEqual(r.check(predicate)["status"], "UNKNOWN")
+
     def test_stale_other_branch_and_closed_fingers_are_unknown(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = self.runtime(Path(tmp) / "run", True)
