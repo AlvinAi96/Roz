@@ -88,7 +88,7 @@ def grasp_attempt(state, target_id, observation, rejected_pose=None):
         )
         if planned["status"] != "PASS":
             return state.stop("approach", planned, candidate_id=candidate_id)
-        approached = state.move("approach", planned["plan"], -1, 230)
+        approached = state.move("approach", planned["plan"], -1, 400)
         if approached["status"] != "PASS":
             return state.stop("approach", approached, candidate_id=candidate_id)
         same = state.match(target_id, candidate_id, "before_grasp", camera, target)
