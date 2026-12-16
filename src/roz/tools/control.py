@@ -145,6 +145,55 @@ class SensorMotion:
     def plan(self, joints):
         return self._plan(joints)
 
+    def plan_payload_clearance(self, candidate_id):
+        """用当前双视角为实测表面以外的起点净空点规划一次短移。"""
+        import numpy as np
+
+        from roz.tools.payload import attach_payload, held_profile
+        from roz.tools.payload_clearance import clearance_motion
+        from roz.tools.pose_ik import inverse_kinematics
+        from roz.tools.surface_payload import HeldSurface
+
+        r = self.runtime
+        hardware = r.motion._model()
+        if hardware is None or not self.pyroki_socket:
+            return dict(status="UNKNOWN", reason="缺少持物净空规划所需的硬件模型或逆解")
+        self.capture_current()
+        try:
+            profile = held_profile(r, hardware, candidate_id)
+            model, _ = self.planning_model(hardware, True)
+            attach_payload(model, profile, profile["opening_m"], r)
+        except (ValueError, OSError) as exc:
+            return dict(status="UNKNOWN", reason=str(exc))
+        held = model.world.held
+        captures = {view[4] for view in model.scene.views}
+        if (
+            not isinstance(held, HeldSurface)
+            or not profile.get("supporting_view_event")
+            or not set(profile["observed_capture_ids"]) <= captures
+        ):
+            return dict(status="UNKNOWN", reason="净空短移需要当前双视角的持物包络")
+        clearance = clearance_motion(held)
+        if clearance is None:
+            return dict(status="UNKNOWN", reason="起点附近实测点不支持同向净空短移")
+        goal = (
+            np.asarray(clearance["position"])
+            + np.asarray(clearance["direction"]) * clearance["distance_m"]
+        )
+        base = hardware.data.xmat[1].reshape(3, 3)
+        quat = np.empty(4)
+        hardware.mj.mju_mat2Quat(quat, (base.T @ clearance["rotation"]).ravel())
+        pose = {
+            "frame": "base",
+            "position": (base.T @ (goal - hardware.data.xpos[1])).tolist(),
+            "quaternion_wxyz": quat.tolist(),
+        }
+        ik = inverse_kinematics(self.pyroki_socket, hardware, pose)
+        event = r.event("pose_ik", target_pose=pose, result=ik)
+        if ik["status"] != "PASS":
+            return {**ik, "evidence_event": event["id"]}
+        return self._plan(ik["joints"], target_pose=pose, held=profile, clearance=clearance)
+
     def plan_candidates(self, candidates):
         """按首选顺序尝试，当找到一条当前可用的轨迹时停止。"""
         if (
@@ -276,6 +325,7 @@ class SensorMotion:
         preview_grasp=None,
         trial_lift=False,
         checked_region=None,
+        clearance=None,
     ):
         from roz.tools.planning import plan_joint_path
 
@@ -294,7 +344,16 @@ class SensorMotion:
             except ValueError as exc:
                 return dict(status="UNKNOWN", reason=str(exc))
         region = None
-        if trial_lift:
+        if clearance is not None:
+            contacts = model.collisions(joints)
+            if contacts:
+                result = dict(status="FAIL", reason="净空短移终点仍受阻", contacts=contacts)
+            else:
+                model.world.held.clearance = clearance
+                result = plan_joint_path(
+                    model, joints, guard=r.guard, resolution=0.004, iterations=0
+                )
+        elif trial_lift:
             from roz.tools.approach import vertical_path
 
             result = vertical_path(self.pyroki_socket, model, target_pose, r.guard, lift=True)
@@ -364,6 +423,11 @@ class SensorMotion:
                     reason="采样轨迹通过关节、机械臂自碰撞、实测障碍与桌面检查，遮挡区未知",
                     target_pose=target_pose,
                     tracking_scene="每 25 步更新 RGB-D 观测，逐步核对编码器",
+                )
+            if clearance is not None:
+                result.update(
+                    payload_clearance=clearance,
+                    reason="短移采样保持实测表面间距，终点恢复完整净空",
                 )
             pid = uuid.uuid4().hex[:12]
             result.update(plan_id=pid, artifact="artifacts/planning/" + pid + ".json")

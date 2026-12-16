@@ -10,6 +10,51 @@ from roz.tools.payload import HeldCylinder
 
 
 class PayloadTests(unittest.TestCase):
+    def test_clearance_motion_only_releases_initial_buffer_points_while_separating(self):
+        from scipy.spatial import cKDTree
+        from scipy.spatial.transform import Rotation
+
+        from roz.tools.payload_clearance import clearance_motion
+        from roz.tools.surface_payload import HeldSurface
+
+        # 只构造已核对凸包及其外侧点，直接复用运行中的包络检查。
+        held = HeldSurface.__new__(HeldSurface)
+        position = np.array([0.0, 0.0, 0.1])
+        rotation = np.eye(3)
+        held._pose = lambda: (position, rotation)
+        held.planes = np.column_stack((np.vstack((np.eye(3), -np.eye(3))), np.full(6, -0.05)))
+        held.lower, held.upper = np.full(3, -0.056), np.full(3, 0.056)
+        held.corners = np.array([[-0.05, -0.05, -0.05], [0.05, 0.05, 0.05]])
+        held.padding, held.radius, held.minimum_height = 0.006, 0.11, 0.001
+        held.trial_origin = held.clearance = None
+
+        def set_points(*xs):
+            held.points = np.array([[x, 0, 0.1] for x in xs])
+            held.margin = np.full(len(xs), 0.008)
+            held.tree = cKDTree(held.points)
+
+        set_points(0.057)
+        self.assertIsNone(clearance_motion(held))
+        set_points(0.063, -0.063)
+        self.assertIsNone(clearance_motion(held))
+        set_points(0.063)
+        self.assertTrue(held.collisions())
+        held.clearance = clearance_motion(held)
+        self.assertIsNotNone(held.clearance)
+        self.assertEqual(held.collisions(), [])
+        position[0] = 0.001
+        self.assertTrue(held.collisions())
+        position[0] = -0.001
+        rotation[:] = Rotation.from_rotvec([0, 0, 0.03]).as_matrix()
+        self.assertTrue(held.collisions())
+        rotation[:] = np.eye(3)
+        self.assertEqual(held.collisions(), [])
+        set_points(0.063, 0.062)
+        self.assertEqual(held.collisions()[0]["point_world"], [0.062, 0.0, 0.1])
+        held.clearance = None
+        position[0] = -0.012
+        self.assertEqual(held.collisions(), [])
+
     def model(self):
         angles = np.linspace(0, 2 * np.pi, 36, endpoint=False)
         ring = np.column_stack(
@@ -206,7 +251,9 @@ class PayloadTests(unittest.TestCase):
         frame = {"metadata": {"calibration": calibration}, "depth": depth}
         points = np.array([[0, 0, -1], [0, 0, -1.2], [1, 0, -1]])
         margin = np.full(3, 0.012)
-        np.testing.assert_array_equal(prior_surface_evidence(points, frame, margin), [True, False, False])
+        np.testing.assert_array_equal(
+            prior_surface_evidence(points, frame, margin), [True, False, False]
+        )
         depth[3, 4] = 0.8
         self.assertFalse(prior_surface_evidence(points, frame, margin)[0])
         depth[3, 4] = np.nan

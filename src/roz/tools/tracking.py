@@ -167,6 +167,8 @@ def follow(motion, plan, grip, max_steps, home):
                                 r.access.observation(r.backend.observe(), r.meta["instruction"])
                             )
                             attach_payload(model, plan["held_profile"], opening, r)
+                            if plan.get("payload_clearance"):
+                                model.world.held.clearance = plan["payload_clearance"]
                         except ValueError as exc:
                             status, reason = "UNKNOWN", str(exc)
                             break
@@ -221,6 +223,11 @@ def follow(motion, plan, grip, max_steps, home):
             r._step(action, use_reserve=home)
         if status != "PASS":
             break
+    if status == "PASS" and plan.get("payload_clearance"):
+        fixed.world.held.clearance = None
+        rejected = fixed.collisions(fixed.current_q)
+        if rejected:
+            status, reason = "FAIL", "短移终点尚未恢复完整净空，停止跟踪"
     return status, reason, max_error, rejected, drift, collision.stats
 
 

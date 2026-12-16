@@ -61,13 +61,13 @@ class DestinationPreparation:
     def confirm(self, capture_id):
         """复核原掩码覆盖范围。变化或不可见时交给正常分割。"""
         self.checks += 1
-        new = self.runtime.measurements.current(capture_id)
         reason = "后台几何尚未就绪"
         compute_s = None
         if self.future.done():
             prepared, start, stop = self.future.result()
             compute_s = stop - start
             reason = "新图未确认原目的地表面"
+            new = self.matching_frame(capture_id)
             if prepared is not None and new is not None and self.compatible(new):
                 # 使用新帧保存候选，准备产物只用于已核对的静止目的地。
                 fresh = self.runtime.measurements.save(
@@ -83,7 +83,7 @@ class DestinationPreparation:
                     event = self.runtime.event(
                         "destination_preparation_used",
                         preparation_event=self.start_event,
-                        capture_id=capture_id,
+                        capture_id=new["metadata"]["capture_id"],
                         candidate_id=fresh["candidate_id"],
                         compute_s=compute_s,
                         elapsed_s=time.monotonic() - self.started,
@@ -102,6 +102,21 @@ class DestinationPreparation:
             compute_s=compute_s,
         )
         return dict(status="UNKNOWN", reason=reason, evidence_event=event["id"])
+
+    def matching_frame(self, capture_id):
+        """补拍高分图时，查找同版次下已有的原标定帧。"""
+        new = self.runtime.measurements.current(capture_id)
+        calibration = self.frame["metadata"]["calibration_sha256"]
+        if new is None or new["metadata"]["calibration_sha256"] == calibration:
+            return new
+        reference = new["metadata"]
+        for frame in reversed(self.runtime.sensing.captures.values()):
+            meta = frame["metadata"]
+            if meta["calibration_sha256"] == calibration and all(
+                meta[field] == reference[field] for field in ("branch", "scene_revision", "camera")
+            ):
+                return frame
+        return new
 
     def compatible(self, new):
         """固定标定下比较全掩码深度和颜色，遮挡时回退。"""

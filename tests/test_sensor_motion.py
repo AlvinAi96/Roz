@@ -52,7 +52,7 @@ class SensorSceneTests(unittest.TestCase):
         different = {
             **same,
             "metadata": {**first["metadata"], "capture_id": "different"},
-            "depth": np.full((64, 64), .9),
+            "depth": np.full((64, 64), 0.9),
         }
         hardware = SimpleNamespace()
 
@@ -276,8 +276,18 @@ class SensorSceneTests(unittest.TestCase):
                     self.assertEqual(
                         r.measurements.for_planning(adopted["candidate_id"])["obs_id"], new
                     )
+                    sharper = r.tool("capture", {})["obs_id"]
+                    r.sensing.captures[sharper]["metadata"]["calibration_sha256"] = (
+                        "other-resolution"
+                    )
+                    adopted = job.confirm(sharper)
+                    self.assertEqual(adopted["status"], "PASS")
+                    self.assertEqual(
+                        r.measurements.for_planning(adopted["candidate_id"])["obs_id"], new
+                    )
                     r.sensing.captures[new]["depth"] = np.full((64, 64), 0.85)
                     self.assertEqual(job.confirm(new)["status"], "UNKNOWN")
+                    self.assertEqual(job.confirm(sharper)["status"], "UNKNOWN")
                     r.scene_revision += 1
                     self.assertEqual(job.confirm(new)["status"], "UNKNOWN")
                 finally:

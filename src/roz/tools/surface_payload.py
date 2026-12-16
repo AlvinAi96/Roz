@@ -150,6 +150,7 @@ class HeldSurface:
         self.corners = np.array(list(itertools.product(*zip(self.lower, self.upper))))
         hull = profile.get("convex_hull")
         self.planes = None if hull is None else np.asarray(hull["planes"])
+        self.clearance = None
         self.trial_origin = profile.get("trial_origin")
         self.padding = 0.0 if hull is None else hull["margin_m"]
         if hull is not None:
@@ -270,6 +271,16 @@ class HeldSurface:
         p, rotation = self._pose()
         return self.local @ rotation.T + p
 
+    def contact_candidates(self, position, rotation):
+        """在测量误差范围内先筛选与随动包围盒相交的静态点。"""
+        import numpy as np
+
+        ids = np.asarray(self.tree.query_ball_point(position, self.radius), dtype=int)
+        relative = (self.points[ids] - position) @ rotation
+        gaps = np.maximum(self.lower - relative, relative - self.upper)
+        near = (gaps <= self.margin[ids, None]).all(axis=1)
+        return ids[near], relative[near]
+
     def collisions(self):
         import numpy as np
 
@@ -277,27 +288,21 @@ class HeldSurface:
         minimum = float((self.corners @ rotation.T + p)[:, 2].min()) - self.padding
         if minimum < self.minimum_height:
             return [{"source": "随动包络与实测支撑面相交", "minimum_z_m": minimum}]
-        ids = self.tree.query_ball_point(p, self.radius)
-        if ids:
-            relative = (self.points[ids] - p) @ rotation
-            gaps = np.maximum(self.lower - relative, relative - self.upper)
-            hits = np.flatnonzero((gaps <= self.margin[ids, None]).all(axis=1))
-            if self.planes is not None and len(hits):
-                signed = np.einsum("ij,kj->ik", relative[hits], self.planes[:, :3])
-                signed += self.planes[:, 3] - self.padding
-                near = (signed <= self.margin[np.asarray(ids)[hits], None]).all(axis=1)
-                if self.trial_origin:
-                    near &= ~self.separating(
-                        p, rotation, np.asarray(ids)[hits], signed + self.padding
-                    )
-                hits = hits[near]
-            if len(hits):
-                return [
-                    {
-                        "source": "随动包络与实测障碍相交",
-                        "point_world": self.points[ids[hits[0]]].tolist(),
-                    }
-                ]
+        ids, relative = self.contact_candidates(p, rotation)
+        if self.planes is not None and len(ids):
+            signed = np.einsum("ij,kj->ik", relative, self.planes[:, :3]) + self.planes[:, 3]
+            near = (signed - self.padding <= self.margin[ids, None]).all(axis=1)
+            if self.trial_origin:
+                near &= ~self.separating(p, rotation, ids, signed)
+            if self.clearance is not None:
+                from roz.tools.payload_clearance import separating_points
+
+                near &= ~separating_points(self, self.clearance, p, rotation, ids, signed)
+            ids = ids[near]
+        if len(ids):
+            return [
+                {"source": "随动包络与实测障碍相交", "point_world": self.points[ids[0]].tolist()}
+            ]
         return []
 
     def separating(self, p, rotation, ids, signed):

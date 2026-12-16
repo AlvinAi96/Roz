@@ -32,6 +32,7 @@ def place(
     except ValueError as exc:
         return state.result("UNKNOWN", "reference", str(exc))
 
+    tried_clearance = False
     for attempt in range(3):
         destination_now = reacquire_destination(
             state, destination_id, destination, held_obs["obs_id"], preparation
@@ -77,9 +78,33 @@ def place(
             state.supporting_view(current_id)
             # 轮廓可能随闭爪后的小幅位移变化。用此刻的双视角从实际姿态重验相同落点。
             retry = state.call(
-                "carry_recheck", "plan_motion", target_pose=target_pose, held_candidate_id=current_id
+                "carry_recheck",
+                "plan_motion",
+                target_pose=target_pose,
+                held_candidate_id=current_id,
             )
             if retry["status"] != "PASS":
+                if (
+                    not tried_clearance
+                    and attempt < 2
+                    and retry.get("collision_endpoint") == "start"
+                    and payload_obstructed(retry)
+                ):
+                    tried_clearance = True
+                    clearance = state.note(
+                        "carry_clearance", runtime.sensor_motion.plan_payload_clearance(current_id)
+                    )
+                    if clearance["status"] == "PASS":
+                        retreat = state.move("carry_clearance", clearance, 1, 40)
+                        if retreat["status"] != "PASS":
+                            return state.stop(
+                                "carry_clearance", retreat, held_candidate_id=current_id
+                            )
+                        at_goal = state.match(
+                            target_id, current_id, "while_held", held_obs["camera"], held["target"]
+                        )
+                        if at_goal["status"] != "PASS":
+                            return state.stop("while_held", at_goal)
                 break
             moved = state.move("carry_recheck", retry, 1, 280)
             if not moved.get("actual_steps"):
