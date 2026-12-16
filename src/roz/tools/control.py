@@ -448,9 +448,11 @@ class SensorMotion:
         result["evidence_event"] = r.event("motion_plan", result=result)["id"]
         return {**result, "backend": r.access.backend_label(result["backend"])}
 
-    def execute(self, plan_id, gripper=-1.0, max_steps=300):
+    def execute(self, plan_id, gripper=-1.0, max_steps=300, *, pace_check=False):
         """普通轨迹只能消耗任务预算，回位授权仅由 home 发出。"""
-        return track(self, plan_id, gripper, max_steps, home=False)
+        if type(pace_check) is not bool:
+            raise ValueError("pace_check 须为布尔值")
+        return track(self, plan_id, gripper, max_steps, home=False, pace_check=pace_check)
 
     def home(self, max_steps=None):
         r = self.runtime

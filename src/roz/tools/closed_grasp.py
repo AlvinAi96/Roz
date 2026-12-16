@@ -34,10 +34,14 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
     if cleared["status"] != "PASS":
         return state.stop("retry_clearance", cleared, target_id=target_id)
     ready = sample(runtime, cleared["candidate_id"], require_unique=False)
-    return grasp_attempt(state, target_id, ready, rejected_pose=pose_from_sample(contact))
+    return grasp_attempt(
+        state, target_id, ready, rejected_pose=pose_from_sample(contact), allow_approach_recovery=False
+    )
 
 
-def grasp_attempt(state, target_id, observation, rejected_pose=None):
+def grasp_attempt(state, target_id, observation, rejected_pose=None, *, allow_approach_recovery=True):
+    from roz.tools import approach_recovery
+
     runtime = state.runtime
     candidate_id = observation["candidate_id"]
     camera, target = observation["camera"], observation["target"]
@@ -88,7 +92,21 @@ def grasp_attempt(state, target_id, observation, rejected_pose=None):
         )
         if planned["status"] != "PASS":
             return state.stop("approach", planned, candidate_id=candidate_id)
-        approached = state.move("approach", planned["plan"], -1, 400)
+        plan = planned["plan"]
+        cap = approach_recovery.initial_cap(state) if allow_approach_recovery else 400
+        approached = state.move(
+            "approach", plan, -1, cap,
+            pace_check=allow_approach_recovery and approach_recovery.can_reserve(state, cap),
+        )
+        if approached["status"] != "PASS" and allow_approach_recovery and approach_recovery.eligible(
+            state, approached
+        ):
+            allow_approach_recovery = False
+            approached, candidate_id, plan = approach_recovery.recover(
+                state, target_id, observation, plan, rank_grasps=rank_grasps
+            )
+            if approached["status"] != "PASS":
+                return state.stop("approach_retry", approached, candidate_id=candidate_id)
         if approached["status"] != "PASS":
             return state.stop("approach", approached, candidate_id=candidate_id)
         same = state.match(target_id, candidate_id, "before_grasp", camera, target)
@@ -99,7 +117,7 @@ def grasp_attempt(state, target_id, observation, rejected_pose=None):
         descent = state.note(
             "rechecked_descent",
             runtime.sensor_motion.plan_confirmed_descent(
-                planned["plan"]["plan_id"], target_id, candidate_id
+                plan["plan_id"], target_id, candidate_id
             ),
         )
         if descent["status"] == "PASS":

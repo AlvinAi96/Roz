@@ -45,12 +45,13 @@ class Manipulation:
             ),
         )
 
-    def move(self, step, plan, grip, cap):
+    def move(self, step, plan, grip, cap, *, pace_check=False):
         available = min(cap, self.remaining())
         if not available:
             return self.note(step, {"status": "UNKNOWN", "reason": "闭环动作预算已用完"})
         return self.call(
-            step, "execute_joint_path", plan_id=plan["plan_id"], gripper=grip, max_steps=available
+            step, "execute_joint_path", plan_id=plan["plan_id"], gripper=grip, max_steps=available,
+            **({"pace_check": True} if pace_check else {}),
         )
 
     def hand(self, command):

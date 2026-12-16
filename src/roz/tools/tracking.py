@@ -77,7 +77,7 @@ def view_interval(runtime, plan, pose_tracking, grip):
     return 5 if opening is not None and opening >= 0.075 else 1
 
 
-def track(motion, plan_id, gripper, max_steps, *, home):
+def track(motion, plan_id, gripper, max_steps, *, home, pace_check=False):
     """提交前核对分支、场景版本和实际关节起点，异常退出保留已扣动作。"""
     import numpy as np
 
@@ -109,7 +109,8 @@ def track(motion, plan_id, gripper, max_steps, *, home):
     started = time.monotonic()
     before = r.actions
     try:
-        state = follow(motion, plan, grip, max_steps, home)
+        check_approach_pace = pace_check and "preview_grasp" in plan and grip == -1
+        state = follow(motion, plan, grip, max_steps, home, pace_check=check_approach_pace)
         return summarize(r, plan, state, before, started)
     except Exception:
         r.motion.last_execution = {
@@ -127,7 +128,17 @@ def track(motion, plan_id, gripper, max_steps, *, home):
         raise
 
 
-def follow(motion, plan, grip, max_steps, home):
+def approach_over_budget(used, completed, count, limit):
+    """去掉起步样本不足和短轨迹，要求预计用量明显超过剩余允许步数。"""
+    return (
+        used >= limit / 4
+        and completed >= 12
+        and count - completed >= 12
+        and used * count / completed > 1.3 * limit
+    )
+
+
+def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
     """每步根据实际关节读数检查到下一航点的运动，遇到遮挡只原地补测一次。"""
     import numpy as np
 
@@ -136,6 +147,7 @@ def follow(motion, plan, grip, max_steps, home):
     before = r.actions
     status = "PASS"
     reason = "到达关节目标，已复核采样路径"
+    stop_code = None
     max_error = 0.0
     # 新鲜的障碍图可以短暂复用，仍按实时编码器逐步检查采样路径。
     # 只允许在原地复核一次。新观测仍不充分或已发现接触时，交还调用方。
@@ -148,6 +160,17 @@ def follow(motion, plan, grip, max_steps, home):
     collision = CollisionChecks()
     rim_view = (plan.get("held_profile") or {}).get("rim_evidence")
     for index, waypoint in enumerate(plan["waypoints"][1:]):
+        count = len(plan["waypoints"]) - 1
+        used = r.actions - before
+        if pace_check and approach_over_budget(used, index, count, max_steps):
+            status, reason = "UNKNOWN", "按已跟踪航点估算，接近轨迹很可能超出步数上限"
+            stop_code = "pace_limit"
+            r.event(
+                "tracking_pace_limit", plan_id=plan_id,
+                completed_waypoints=index, total_waypoints=count, actual_steps=used,
+                projected_steps=round(used * count / index), limit=max_steps,
+            )
+            break
         best_error = float("inf")
         last_progress = r.actions
         stall_refreshed = False
@@ -203,6 +226,7 @@ def follow(motion, plan, grip, max_steps, home):
             if r.actions - before >= max_steps:
                 status = "FAIL"
                 reason = "已用完轨迹跟踪步数"
+                stop_code = "step_limit"
                 break
             # 接近位姿上的停滞只在自由空间控制中处理。接触及持物沿用原检查。
             if pose_tracking and grip == -1 and not plan.get("contact_region") and not plan.get("held_profile"):
@@ -212,6 +236,7 @@ def follow(motion, plan, grip, max_steps, home):
                 elif r.actions - last_progress >= (24 if stall_refreshed else 48):
                     if stall_refreshed:
                         status, reason = "UNKNOWN", "跟踪误差持续未收敛，请调整当前轨迹"
+                        stop_code = "stalled"
                         r.event("tracking_stalled", plan_id=plan_id, waypoint=index, error_rad=error)
                         break
                     stall_refreshed = True
@@ -246,14 +271,14 @@ def follow(motion, plan, grip, max_steps, home):
         rejected = fixed.collisions(fixed.current_q)
         if rejected:
             status, reason = "FAIL", "短移终点尚未恢复完整净空，停止跟踪"
-    return status, reason, max_error, rejected, drift, collision.stats
+    return status, reason, max_error, rejected, drift, collision.stats, stop_code
 
 
 def summarize(r, plan, state, before, started):
     """以实际到达状态复算误差，给后续程序和宿主检查留下可复核的证据。"""
     import numpy as np
 
-    status, reason, max_error, rejected, drift, checks = state
+    status, reason, max_error, rejected, drift, checks, stop_code = state
     plan_id = plan["plan_id"]
     pose_tracking = "target_pose" in plan
     actual = r.access.observation(r.backend.observe(), r.meta["instruction"])
@@ -281,6 +306,7 @@ def summarize(r, plan, state, before, started):
         "contacts": rejected,
         "status": status,
         "reason": reason,
+        **({"stop_code": stop_code} if stop_code else {}),
         "plan_id": plan_id,
         "actual": actual,
         "actual_steps": r.actions - before,
