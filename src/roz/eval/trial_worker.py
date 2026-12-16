@@ -1,6 +1,7 @@
 """单例进程拥有仿真与会话，外层监督器计入初始化与收尾耗时。"""
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -100,8 +101,11 @@ def main():
         start_thread(server)
         policy_env = dict(os.environ)
         policy_env["ROZ_SESSION"] = runtime.session_path
+        policy_env.pop("ROZ_CODEX_MODEL_CONFIG", None)
         if plan["policy"].get("codex_launcher"):
             policy_env["ROZ_CODEX_EXECUTABLE"] = plan["policy"]["codex_launcher"]
+        if plan["policy"].get("codex_model_config"):
+            policy_env["ROZ_CODEX_MODEL_CONFIG"] = json.dumps(plan["policy"]["codex_model_config"])
         entry = str(plan_path.parent / plan["policy"]["entry"])
         # 固定受限程序走与人工相同的会话接口，不直接交给 Python 解释器。
         args = (

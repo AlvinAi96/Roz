@@ -30,6 +30,43 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             self.assertIn("project_doc_max_bytes = 0", content)
             self.assertIn('sandbox_mode = "read-only"', content)
 
+    def test_frozen_model_profile_overrides_personal_model_preferences(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            original = Path(tmp) / "original"
+            original.mkdir()
+            (original / "auth.json").write_text("fixture")
+            (original / "config.toml").write_text(
+                'model="personal"\nmodel_reasoning_effort="low"\n'
+            )
+            pinned = {"model": "fixture-pinned", "model_reasoning_effort": "high"}
+            profile = Path(tmp) / "profile"
+            self.assertEqual(clean_profile(profile, original, pinned), pinned)
+            self.assertNotIn("personal", (profile / "config.toml").read_text())
+
+    def test_provider_model_mismatch_stops_before_starting_billable_turn(self):
+        client = self.client([])
+        client.model_config = {"model": "fixture-pinned"}
+        with patch.object(client, "request", wraps=client.request) as request:
+            with self.assertRaisesRegex(RuntimeError, "在线推理未开始"):
+                client.run("instruction", "generic base", [TOOL], lambda *a: None)
+        request.assert_called_once()
+        method, params = request.call_args.args
+        self.assertEqual(method, "thread/start")
+        self.assertEqual(params["model"], "fixture-pinned")
+
+    def test_provider_effort_mismatch_also_stops_before_inference(self):
+        client = self.client([])
+        client.model_config = {"model": "fixture-model", "model_reasoning_effort": "high"}
+        reply = {
+            "thread": {"id": "fixture-thread"},
+            "model": "fixture-model",
+            "reasoningEffort": "low",
+        }
+        with patch.object(client, "request", return_value=reply) as request:
+            with self.assertRaisesRegex(RuntimeError, "声明推理强度 high"):
+                client.run("instruction", "generic base", [TOOL], lambda *a: None)
+        request.assert_called_once()
+
     def test_only_empty_resource_discovery_is_admitted(self):
         def item(text):
             return {"status": "completed", "result": {"content": [{"type": "text", "text": text}]}}

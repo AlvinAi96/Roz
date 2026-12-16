@@ -21,6 +21,8 @@
 
 `session.context()` 调用 `build_context(session)`，其中 last_observation.current 表示最后一次观测在当前分支是否仍有效。在线策略通过 `run(root, codex="codex")` 连接已就绪的运行目录。
 
+冻结评测会给 `run()` 传入运行所用的 `model_config`。`ProductClient` 在创建临时配置时使用该模型，通过 `thread/start` 确认服务返回的模型及已声明推理强度，再提交首条推理请求。模型调用回执中会保留服务返回的推理强度。
+
 开发会话恢复后，`recent_failures` 的恢复条目包含 Agent 的 `reflection` 和宿主的历史视觉 `checks`。核对其中的 `evidence_event`，用新分支的观测决定下一段动作。
 
 选择相似候选时，Agent 可用 `inspect_candidate(candidate_id)` 按需接收该候选的原始 RGB 局部图。回执记录图片摘要、原图坐标、相机和观测编号。工具只返回当前会话的图像证据。

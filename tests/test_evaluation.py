@@ -302,6 +302,38 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(report["cases"][0]["execution_status"], "protocol_error")
         self.assertIsNone(report["success_rate"])
 
+    def test_codex_model_must_match_frozen_declaration_before_creating_plan(self):
+        self.spec["policy"].update(
+            kind="external_coding_agent",
+            model_usage="reported",
+            model_versions={"codex-cli": "fixture-expected"},
+        )
+        inventory = {"public_model_config": {"model": "fixture-other"}, "launcher": "/fixture"}
+        with patch("roz.agent.provider.launcher_fingerprint", return_value=inventory):
+            with self.assertRaisesRegex(ValueError, "模型与 model_versions 声明不一致"):
+                self.seal()
+        self.assertFalse((self.root / "eval").exists())
+
+    def test_codex_model_fingerprint_uses_frozen_profile_after_freeze(self):
+        pinned = {"model": "fixture-expected", "model_reasoning_effort": "high"}
+        self.spec["policy"].update(
+            kind="external_coding_agent",
+            model_usage="reported",
+            model_versions={"codex-cli": pinned["model"]},
+            codex_model_config=pinned,
+        )
+
+        def launcher(executable, *, model_config=None):
+            return {"public_model_config": model_config, "launcher": executable}
+
+        with patch("roz.agent.provider.launcher_fingerprint", side_effect=launcher) as read:
+            plan = self.seal()
+            self.assertEqual(plan["policy"]["codex_model_config"], pinned)
+            self.assertEqual(verify_plan(self.root / "eval/plan.json"), plan)
+        self.assertEqual(
+            [call.kwargs["model_config"] for call in read.call_args_list], [pinned, pinned]
+        )
+
     def test_experience_snapshot_tampering_is_rejected(self):
         from roz.contracts import Limits
         from roz.envs.tabletop import Tabletop

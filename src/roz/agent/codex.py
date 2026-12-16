@@ -240,7 +240,7 @@ class RobotBroker:
             }, result
 
 
-def run(root, codex="codex", timeout=None):
+def run(root, codex="codex", timeout=None, *, model_config=None):
     root = Path(root).resolve()
     broker = RobotBroker(root)
     initial = command(root, {"command": "context"})
@@ -260,7 +260,7 @@ def run(root, codex="codex", timeout=None):
         prompt += "\n复杂接触可在受限程序内调用 run_vla(instruction, max_steps=15)。用当前任务或局部动作指令，查看实际步数与新观测后继续。"
     if broker.access.get("task_prior"):
         prompt += '\n操作者显式启用了 task_prior. search_experience(query,context=null,limit=5) 和 save_experience(summary,conditions,evidence_events,approach="",possible_cause="",caveats="",scope="backend") 可用。通用条目需要匹配硬件，历史结果不能代替当前验证。'
-    client = ProductClient(codex=codex)
+    client = ProductClient(codex=codex, model_config=model_config)
     result = None
     started = time.monotonic()
     try:
@@ -286,6 +286,7 @@ def run(root, codex="codex", timeout=None):
     response["usage_receipt"] = {
         "snapshot": usage,
         "scope": result.get("provider_usage_scope"),
+        "reasoning_effort": result.get("reasoning_effort"),
         "terminal_turn_observed": result["status"] == "completed",
     }
     # An interrupted stream may never send its final usage notification. Preserve
@@ -326,7 +327,13 @@ def main():
     parser.add_argument("--codex", default=os.environ.get("ROZ_CODEX_EXECUTABLE", "codex"))
     parser.add_argument("--timeout", type=float)
     args = parser.parse_args()
-    result = run(args.run, args.codex, args.timeout)
+    model_config = os.environ.get("ROZ_CODEX_MODEL_CONFIG")
+    result = run(
+        args.run,
+        args.codex,
+        args.timeout,
+        model_config=json.loads(model_config) if model_config is not None else None,
+    )
     print(
         json.dumps(
             {

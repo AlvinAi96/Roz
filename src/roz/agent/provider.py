@@ -101,8 +101,11 @@ def empty_resource_discovery(item):
     return True
 
 
-def clean_profile(path, original):
-    """Reuse existing CLI auth without reading/copying it; inherit model choice only."""
+MODEL_CONFIG_FIELDS = ("model", "model_reasoning_effort", "model_reasoning_summary")
+
+
+def clean_profile(path, original, model_config=None):
+    """沿用本机认证，评测配置优先使用冻结的模型和推理设置。"""
     try:
         import tomllib
     except ImportError:
@@ -120,11 +123,17 @@ def clean_profile(path, original):
         if (original / "config.toml").exists()
         else {}
     )
-    inherited = {
-        k: config[k]
-        for k in ("model", "model_reasoning_effort", "model_reasoning_summary")
-        if k in config
-    }
+    if model_config is None:
+        inherited = {key: config[key] for key in MODEL_CONFIG_FIELDS if key in config}
+    else:
+        if (
+            not isinstance(model_config, dict)
+            or not model_config.get("model")
+            or set(model_config) - set(MODEL_CONFIG_FIELDS)
+            or any(not isinstance(value, str) or not value for value in model_config.values())
+        ):
+            raise ValueError("冻结的 Codex 模型配置须包含有效的模型名称和推理设置")
+        inherited = dict(model_config)
     if config.get("model_provider", "openai") != "openai":
         raise ValueError("this policy adapter requires the existing built-in OpenAI CLI provider")
     lines = [key + " = " + json.dumps(value) for key, value in inherited.items()]
@@ -150,8 +159,9 @@ def clean_profile(path, original):
 
 
 class ProductClient:
-    def __init__(self, codex="codex", original_home=None):
+    def __init__(self, codex="codex", original_home=None, *, model_config=None):
         self.codex = codex
+        self.model_config = model_config
         self.original_home = Path(
             original_home or os.environ.get("CODEX_HOME", Path.home() / ".codex")
         )
@@ -169,7 +179,7 @@ class ProductClient:
         cwd = root / "workspace"
         cwd.mkdir()
         self.cwd = cwd
-        self.inherited = clean_profile(profile, self.original_home)
+        self.inherited = clean_profile(profile, self.original_home, self.model_config)
         allowed = (
             "PATH",
             "HOME",
@@ -248,6 +258,7 @@ class ProductClient:
     def run(self, prompt, base_instructions, tools, handler, timeout=600, max_tools=250):
         start = time.monotonic()
         deadline = start + timeout
+        pinned = {"model": self.model_config["model"]} if self.model_config is not None else {}
         session = self.request(
             "thread/start",
             {
@@ -260,10 +271,17 @@ class ProductClient:
                 "environments": [],
                 "approvalPolicy": "never",
                 "sandbox": "read-only",
+                **pinned,
             },
         )
         thread = session["thread"]["id"]
         model = session.get("model")
+        effort = session.get("reasoningEffort")
+        if pinned and model != pinned["model"]:
+            raise RuntimeError(f"在线推理未开始。声明模型 {pinned['model']}，服务返回 {model}")
+        expected_effort = (self.model_config or {}).get("model_reasoning_effort")
+        if expected_effort is not None and effort != expected_effort:
+            raise RuntimeError(f"在线推理未开始。声明推理强度 {expected_effort}，服务返回 {effort}")
         started = self.request(
             "turn/start", {"threadId": thread, "input": [{"type": "text", "text": prompt}]}
         )
@@ -372,6 +390,7 @@ class ProductClient:
         return {
             "thread_id": thread,
             "model": model,
+            "reasoning_effort": effort,
             "inherited_model_config": self.inherited,
             "status": status,
             "error": error,
@@ -412,7 +431,7 @@ class ProductClient:
             self.temporary.cleanup()
 
 
-def launcher_fingerprint(codex="codex"):
+def launcher_fingerprint(codex="codex", *, model_config=None):
     """Fingerprint the actual owned CLI executable chain and public model config.
 
     Reads neither authentication content nor provider account identifiers. No
@@ -424,7 +443,7 @@ def launcher_fingerprint(codex="codex"):
     if executable is None:
         raise ValueError("declared Codex launcher is unavailable")
     executable = str(Path(executable).absolute())
-    client = ProductClient(codex=executable)
+    client = ProductClient(codex=executable, model_config=model_config)
     try:
         client.open()
         paths = {Path(executable).resolve()}

@@ -82,7 +82,7 @@ def tree_hash(root):
     return digest(rows)
 
 
-def fingerprint(backends, environment, learned=False, codex=None):
+def fingerprint(backends, environment, learned=False, codex=None, *, codex_model_config=None):
     from roz.records.provenance import provenance
 
     project = Path(__file__).resolve().parents[3]
@@ -119,7 +119,9 @@ def fingerprint(backends, environment, learned=False, codex=None):
         "runtime": provenance(),
         "project_files": files,
         "critical_packages": critical,
-        "codex_provider": launcher_fingerprint(codex) if codex is not None else None,
+        "codex_provider": launcher_fingerprint(codex, model_config=codex_model_config)
+        if codex is not None
+        else None,
         "distributions": versions,
         "python": sys.version,
         "python_executable": str(Path(sys.executable).resolve()),
@@ -391,7 +393,21 @@ def freeze(spec_path, output):
         model_ids.add(model["id"])
         learned.append((path, model))
     codex = policy.get("codex", "codex") if "codex-cli" in models else None
-    inventory = fingerprint(backends, enforced, learned=bool(learned), codex=codex)
+    requested_model_config = policy.get("codex_model_config")
+    if requested_model_config is not None and codex is None:
+        raise ValueError("codex_model_config 需要在 model_versions 中声明 codex-cli")
+    inventory = fingerprint(
+        backends,
+        enforced,
+        learned=bool(learned),
+        codex=codex,
+        codex_model_config=requested_model_config,
+    )
+    effective_model_config = None
+    if codex is not None:
+        effective_model_config = inventory["codex_provider"]["public_model_config"]
+        if effective_model_config.get("model") != models["codex-cli"]:
+            raise ValueError("冻结的 Codex 模型与 model_versions 声明不一致")
     experience_source = spec.get("experience_store")
     if experience_source is not None and not access.task_prior:
         raise ValueError("experience_store requires task_prior=true")
@@ -493,6 +509,7 @@ def freeze(spec_path, output):
             "codex_launcher": inventory["codex_provider"]["launcher"]
             if inventory.get("codex_provider")
             else None,
+            "codex_model_config": effective_model_config,
             "files": {
                 "policy/" + relative: file_hash(output / "policy" / relative)
                 for relative in policy_files
@@ -532,6 +549,7 @@ def verify_plan(path):
         plan["fingerprint"]["environment"],
         learned=bool(plan.get("learned_policies")),
         codex=plan["policy"].get("codex_launcher"),
+        codex_model_config=plan["policy"].get("codex_model_config"),
     )
     if actual != plan["fingerprint"]:
         raise ValueError("runtime, skills, dependencies or interpreter drifted after freeze")

@@ -51,4 +51,6 @@ roz evaluate report --plan runs/batches/can/plan.json --summary
 
 对照单任务耗时，配置只列一个设备且 `concurrency: 1`，复用相同的任务、初态、模型、传感器和预算。用不同目录封存复测，与原结果逐例比较墙钟耗时及原生判定。
 
+在线 Codex 策略在 `policy.model_versions.codex-cli` 声明模型，可在 `policy.codex_model_config` 显式指定 `model`、`model_reasoning_effort` 和 `model_reasoning_summary`。未指定时使用冻结时的本机公开模型设置。冻结前核对声明与实际配置，之后策略用冻结配置创建会话，模型或推理强度反馈不一致时在开始推理前停止。运行中的个人 CLI 配置修改只影响下一次重新冻结。
+
 运行 `python -m unittest tests.test_parallel tests.test_evaluation`，预期两个轻量会话执行区间重叠，续跑不改写前两例，批次文件变化后拒绝复用。
