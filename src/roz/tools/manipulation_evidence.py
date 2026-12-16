@@ -109,7 +109,11 @@ class Manipulation:
                 phase=phase,
             )
             if identity["status"] == "PASS":
-                return {**identity, "candidate_id": item["candidate_id"]}
+                candidate_id = item["candidate_id"]
+                prior = self.runtime.measurements.verified_lifts.get(reference_id)
+                if phase == "while_held" and prior:
+                    self.runtime.measurements.verified_lifts[candidate_id] = prior
+                return {**identity, "candidate_id": candidate_id}
         return {
             "status": "UNKNOWN",
             "reason": "本轮观测未确认唯一的同一目标",

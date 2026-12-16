@@ -222,7 +222,4 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
     if result["status"] == "PASS":
         identity["samples"][candidate_id] = phase
         identity["events"][candidate_id] = result["evidence_event"]
-        prior_lift = runtime.measurements.verified_lifts.get(reference_id)
-        if phase == "while_held" and prior_lift:
-            runtime.measurements.verified_lifts[candidate_id] = prior_lift
     return result
