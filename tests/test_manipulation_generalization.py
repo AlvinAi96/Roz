@@ -107,6 +107,34 @@ class GeometricGeneralizationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             contact_geometry(part - [0, .024, 0], face)
 
+    def test_contact_engagement_uses_current_wrist_and_preserves_approach_candidates(self):
+        from roz.tools.contact_alignment import propose_contact_alignment
+
+        face = np.array([(x, 0, z) for x in np.linspace(-.06, .06, 9)
+                         for z in np.linspace(-.06, .06, 9)])
+        part = np.array([(x, .028, z) for x in np.linspace(-.037, .037, 11)
+                         for z in np.linspace(-.006, .006, 5)])
+        runtime = SimpleNamespace(
+            access=SimpleNamespace(privileged=False, sensors="rgbd"),
+            backend=SimpleNamespace(grasp_prior={"maximum_opening_m": .080}),
+            event=lambda *args, **kwargs: {"id": 3},
+        )
+        measurement = {"capture_id": "camera", "proprioception": {}}
+        samples = {1: (measurement, part), 2: (measurement, face)}
+        with patch("roz.tools.approach.read_current_region", side_effect=lambda _, key: samples[key]):
+            approach = propose_contact_alignment(runtime, 1, 2)
+            self.assertEqual(len(approach["candidates"]), 6)
+            self.assertNotIn("suggested_opening_m", approach)
+            self.assertEqual(propose_contact_alignment(runtime, 1, 2, "engage")["status"], "UNKNOWN")
+            measurement["proprioception"]["eef_quaternion_wxyz"] = (
+                approach["candidates"][2]["approach_pose"]["quaternion_wxyz"]
+            )
+            result = propose_contact_alignment(runtime, 1, 2, "engage")
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual({item["tilt_degrees"] for item in result["candidates"]}, {17.5, 25})
+        self.assertEqual(len(result["candidates"]), 6)
+        self.assertGreater(result["suggested_opening_m"], result["candidates"][0]["visible_jaw_span_m"])
+
     def test_rim_ranking_prefers_opposing_observed_support(self):
         from roz.tools.closed_grasp import rank_grasps
         from roz.tools.surface_grasp import _rim_bilateral_span

@@ -219,6 +219,31 @@ class SensorSceneTests(unittest.TestCase):
         robot.check = lambda p: (_ for _ in ()).throw(AssertionError("native predicate forbidden"))
         return r
 
+    def test_gripper_preset_uses_encoder_feedback_and_accounts_for_hold_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            r.backend.grasp_prior = {"maximum_opening_m": .08}
+            controls = []
+            original_observe, original_step = r.backend.observe, r.backend.step
+            opening = .080
+
+            def observe():
+                return {**original_observe(), "gripper_qpos": [opening / 2, -opening / 2]}
+
+            def step(action):
+                nonlocal opening
+                controls.append(action[-1])
+                opening -= action[-1] * .010
+                return original_step(action)
+
+            r.backend.observe = observe
+            r.backend.step = step
+            result = r.tool("gripper", {"command": "preset", "opening_m": .040, "max_steps": 35})
+            self.assertEqual(result["status"], "PASS")
+            self.assertAlmostEqual(result["opening_m"], .040)
+            self.assertEqual(controls, [1, 0, 0, 0, 0, 0, 0] * 4)
+            self.assertEqual(result["actual_steps"], r.actions_confirmed)
+
     def test_plan_track_and_home_use_sensor_evidence_and_charge_actions(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = self.runtime(Path(tmp) / "run")

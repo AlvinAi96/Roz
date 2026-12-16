@@ -89,8 +89,9 @@ def main():
         "measure_region": lambda capture_id, bbox_xyxy, seed_xy=None: call(
             "measure_region", capture_id=capture_id, bbox_xyxy=bbox_xyxy, seed_xy=seed_xy
         ),
-        "propose_contact_alignment": lambda part_event, support_event: call(
-            "propose_contact_alignment", part_event=part_event, support_event=support_event
+        "propose_contact_alignment": lambda part_event, support_event, phase="approach": call(
+            "propose_contact_alignment", part_event=part_event, support_event=support_event,
+            **({"phase": phase} if phase != "approach" else {})
         ),
         "triangulate": lambda capture_id_a, pixel_xy_a, capture_id_b, pixel_xy_b: call(
             "triangulate",
@@ -109,8 +110,9 @@ def main():
             measurement_event=measurement_event,
         ),
         "check_collision": lambda joints=None: call("check_collision", joints=joints),
-        "gripper": lambda command, max_steps=16: call(
-            "gripper", command=command, max_steps=max_steps
+        "gripper": lambda command, max_steps=16, opening_m=None: call(
+            "gripper", command=command, max_steps=max_steps,
+            **({"opening_m": opening_m} if opening_m is not None else {})
         ),
         "execute": lambda plan_id, max_steps=300, gripper=0: call(
             "execute_joint_path", plan_id=plan_id, gripper=gripper, max_steps=max_steps

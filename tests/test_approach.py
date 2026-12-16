@@ -28,5 +28,13 @@ class ContactTests(unittest.TestCase):
         self.assertFalse(finger_contact(world, 0, 1, 0.0))
         self.assertFalse(finger_contact(world, 0, 2, 0.0))
         self.assertFalse(finger_contact(world, 1, 0, 0.0))
+        world.points = np.array([[-.0001, 0, 0], [-.0001, 0, 0], [-.002, 0, 0]])
+        self.assertFalse(finger_contact(world, 0, 0, .007))
+        world.contact_region = {"grip_patch_local": [[0, 0, 0]]}
+        self.assertTrue(finger_contact(world, 0, 0, .007))
+        self.assertFalse(finger_contact(world, 0, 0, -.0001))
+        self.assertFalse(finger_contact(world, 0, 1, .007))
+        self.assertFalse(finger_contact(world, 0, 2, .007))
+        self.assertFalse(finger_contact(world, 1, 0, .007))
         world.contact_region = None
         self.assertFalse(finger_contact(world, 0, 0, 0.0))

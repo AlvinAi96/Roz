@@ -163,7 +163,17 @@ def finger_contact(world, gid, index, distance):
     axis = h.data.site_xmat[h.site].reshape(3, 3)[:, 0]
     side = (world.data.geom_xpos[gid] - origin) @ axis
     local = (point - origin) @ axis
-    return bool(0 < local / side < 1) if abs(side) > 1e-6 else False
+    if abs(side) <= 1e-6:
+        return False
+    if 0 < local / side < 1:
+        return True
+    # 夹稳后的实测局部可在采样预测时掠过双指中面，仅处理指腹的余量冲突。
+    return bool(
+        "grip_patch_local" in region
+        and name.endswith("_pad_collision")
+        and distance >= 0
+        and abs(local) < min(0.001, abs(side))
+    )
 
 
 def descend(address, model, target, guard, *, start_joints=None):

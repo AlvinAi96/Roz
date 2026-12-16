@@ -115,6 +115,8 @@ result = execute(plan["plan_id"], max_steps=200)
 
 可检查 `result["actual_steps"]`、`opening_m`、`position_error_m` 和 `reason`。开合接口为 `gripper("open")` 和 `gripper("close")`。终端的 `roz exec` 提交整段程序，脚本内的 `execute` 只跟踪一条已规划轨迹。
 
+在空爪的自由空间接近位，用 `gripper("preset", max_steps=42, opening_m=目标开度)` 缩小指间宽度。工具保持关节目标，每次发出短指令后用编码器复核，差值在 6 毫米以内时返回实际开度。预设后用新观测规划，跟踪时传入 `gripper=0` 保持开度。闭爪与抓持核对另行执行。
+
 ### 闭环抓放与多候选规划
 
 [closed_transfer.py](closed_transfer.py) 使用本轮 Agent 选定的两个可见候选和放置关系。先用 `select_target` 登记目标并准备空爪。简单抓放可以在同一受限程序内完成。
@@ -173,6 +175,8 @@ result = place_visible(target_id, held_candidate_id, destination_id, "on", max_s
 手工调用 `plan_motion` 时须显式声明 `frame`。末端观测的世界坐标用 `frame="world"`，测量点云的基座坐标用 `frame="base"`。两者都通过同一逆解和碰撞检查。夹取工具生成的候选应原样传入。
 
 对已夹住的可见部件，可先在当前图像用 `measure_region` 圈选指间表面，再把它的 `evidence_event` 传给 `plan_motion(target_pose, straight=True, contact_measurement_event=事件号)`。每段最多 60 毫米，保持当前朝向，全程用 `execute(plan_id, max_steps=步数, gripper=1)`。接触许可只覆盖与已选局部重合的实测点及夹指内侧，掌心、指背和其他障碍仍走原碰撞检查。开度变化、场景版本失效或缺少可见接触证据时返回异常。执行后从新图像核对部件相对固定参照的位移。
+
+到达接近位后，从看得清部件与相邻面的同一张当前图重新测量两个选区，调用 `propose_contact_alignment(part_event, support_event, phase="engage")`。工具沿可见长轴比较入位点，并用实测腕部朝向筛出相邻倾角。返回 `suggested_opening_m` 和至多六个 `contact_pose`。预设开度后刷新图像并重新生成候选，再用 `plan_candidates` 和 `execute` 做常规避障；闭爪后检查开度和部件随动。
 
 [contact_alignment.py](contact_alignment.py) 从同一帧的两个独立选区估计细长部件长轴与相邻面外法向，用这两个方向生成接近和接触参考位姿。`propose_contact_alignment(part_event, support_event)` 返回的候选需要用原规划器逐条验证。末端位姿的首个逆解如果在终点触发实测碰撞，规划器也可从机械臂运动链的局部零空间换臂形。每个备选沿用同一末端目标、关节限位和避障检查。
 

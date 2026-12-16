@@ -28,13 +28,16 @@ def contact_geometry(part, support):
     return tip, normal, long_axis
 
 
-def propose_contact_alignment(runtime, part_event, support_event):
+def propose_contact_alignment(runtime, part_event, support_event, phase="approach"):
     """两块同帧可见选区生成世界系接近候选与测得的面法向。"""
     import numpy as np
     from scipy.spatial.transform import Rotation
 
     from roz.tools.approach import read_current_region
+    from roz.tools.target_identity import maximum_gripper_opening
 
+    if phase not in ("approach", "engage"):
+        raise ValueError("接触朝向阶段需要 approach 或 engage")
     if runtime.access.privileged or runtime.access.sensors != "rgbd":
         return dict(status="UNKNOWN", reason="接触朝向估计需要非特权 RGB-D 模式")
     try:
@@ -50,8 +53,8 @@ def propose_contact_alignment(runtime, part_event, support_event):
         cross_axis = -cross_axis
     depth_extent = np.ptp(part_points @ normal)
     center = tip - np.clip(depth_extent / 2, 0.002, 0.010) * normal
-    candidates = []
-    for degrees in (0, 25, -25):
+
+    def orientation_pair(degrees):
         angle = np.deg2rad(degrees)
         forward = -normal * np.cos(angle) - cross_axis * np.sin(angle)
         for sign in (1, -1):
@@ -60,17 +63,60 @@ def propose_contact_alignment(runtime, part_event, support_event):
             quat = Rotation.from_matrix(np.column_stack((closing, tangent, forward))).as_quat()
             orientation = dict(frame="world", quaternion_wxyz=quat[[3, 0, 1, 2]].tolist())
             width = float(np.ptp(np.quantile(part_points @ closing, [0.05, 0.95])))
-            candidates.append(dict(
+            yield dict(
                 approach_pose=dict(**orientation, position=(center - 0.075 * forward).tolist()),
                 contact_pose=dict(**orientation, position=center.tolist()),
                 tilt_degrees=degrees,
                 visible_jaw_span_m=width,
-            ))
+            )
+
+    candidates = [pose for degrees in (0, 25, -25) for pose in orientation_pair(degrees)]
+    aperture = None
+    if phase == "engage":
+        quaternion = part.get("proprioception", {}).get("eef_quaternion_wxyz")
+        maximum = maximum_gripper_opening(runtime)
+        if not quaternion or maximum is None:
+            return dict(status="UNKNOWN", reason="夹持入位需要当前末端朝向和夹爪开度标定")
+        candidates, aperture = select_engagement(
+            candidates, orientation_pair, center, normal, long_axis, cross_axis,
+            part_points, quaternion, maximum,
+        )
+        if not candidates:
+            return dict(status="UNKNOWN", reason="夹爪开度不足，未得到有余量的夹持入位候选")
     result = dict(
         status="PASS", candidates=candidates, outward_normal_world=normal.tolist(),
         long_axis_world=long_axis.tolist(), visible_contact_center_world_m=center.tolist(),
         source_events=[part_event, support_event],
         reason="可见几何支持接近朝向；可达性、接触与后续位移仍需核对",
     )
+    if phase == "engage":
+        result.update(phase=phase, suggested_opening_m=aperture)
     result["evidence_event"] = runtime.event("contact_alignment", result=result)["id"]
     return result
+
+
+def select_engagement(candidates, orientation_pair, center, normal, long_axis, cross_axis,
+                      points, quaternion, maximum):
+    """围绕实际腕部朝向，比较中间倾角及可见长轴上的不同入位点。"""
+    import numpy as np
+
+    def closeness(candidate):
+        return abs(np.dot(candidate["contact_pose"]["quaternion_wxyz"], quaternion))
+
+    nominal = max(candidates, key=closeness)["tilt_degrees"]
+    tilts = (nominal * .7, nominal) if nominal else (0, 7.5, -7.5)
+    directions = [max(orientation_pair(tilt), key=closeness) for tilt in tilts]
+    opening = max(option["visible_jaw_span_m"] for option in directions) + .032
+    if opening >= maximum - .006:
+        return [], None
+    spacing = .15 * np.ptp(np.quantile(points @ long_axis, [.05, .95]))
+    cross_offset = .25 * np.ptp(np.quantile(points @ cross_axis, [.05, .95]))
+    front = center + .006 * normal - cross_offset * cross_axis
+    choices = []
+    for offset in (0, -spacing, spacing):
+        for orientation in directions:
+            # 沿实测长轴轻微换抓点，外侧净空与可行性由正常运动规划决定。
+            pose = {**orientation["contact_pose"],
+                    "position": (front + offset * long_axis).tolist()}
+            choices.append({**orientation, "contact_pose": pose})
+    return choices[:6], float(opening)

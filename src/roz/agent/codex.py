@@ -59,6 +59,8 @@ measure 得到的点云和 grasp_candidates 的位姿用基座坐标。已生成
 接近细长突出部时，可在同一帧分别测量部件与相邻平面，用
 propose_contact_alignment(part_event,support_event) 取得可见几何支持的接近位姿与面外法向。
 可用 plan_candidates 检查这些接近位姿。连续被拒时，先用接触回执调整视角或接近点，再比较新候选。
+先到接近位，再用看得清局部的当前图像重选部件与相邻面。phase="engage" 会返回当前腕部附近的夹持入位候选和半开开度建议。
+在空爪接近位调用 gripper("preset", max_steps=42, opening_m=建议开度)。开度到位后重新取证，用同一程序比较 contact_pose 并以 gripper=0 保持开度入位。入位通过才闭爪。
 闭爪后同时核对开度和图像。开度若明显大于候选的 visible_jaw_span_m，先确认夹指接触了哪处表面。
 用当前 RGB-D 选区测量夹指间的可见接触表面，传入 contact_measurement_event，单次最多 0.06 米。
 在同一受限程序里串起计划、执行和取图检查。遇到碰撞、滑脱或证据不足时停止，引用本次回执。

@@ -27,7 +27,7 @@ CATALOG = [
     dict(
         name="gripper",
         category="control",
-        description="保持关节目标并开合夹爪，返回实际开度和动作计数",
+        description="关节保持时开合夹爪，或用 preset 和 opening_m 预设中间开度，返回实测值和动作计数",
     ),
     dict(
         name="plan_motion",
