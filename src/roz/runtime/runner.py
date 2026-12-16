@@ -197,8 +197,14 @@ def execute(runtime, segment):
             )
         runtime.records.artifact(f"artifacts/segments/{number:03d}/result.json", entry)
         finished = runtime.event("segment_finished", **entry)
+        last_motion = runtime.motion.last_execution or {}
+        motion_failed = (
+            last_motion.get("scene_revision") == runtime.scene_revision
+            and last_motion.get("status") in (Verdict.FAIL, Verdict.UNKNOWN)
+        )
         runtime.failure_checkpoints.complete(
-            pending, failed=program.status != Verdict.PASS or verdict != Verdict.PASS
+            pending, failed=program.status != Verdict.PASS
+            or (bool(statuses) and verdict != Verdict.PASS) or motion_failed
         )
         pending = None
         # The source result artifact remains the canonical event payload. This

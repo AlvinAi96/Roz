@@ -34,6 +34,11 @@ class FailureReplayTests(unittest.TestCase):
                     "postconditions": [{"kind": "eef_at", "position": start}],
                 })
                 self.assertEqual(passed["subtask"]["status"], "PASS")
+                diagnostic = client.call("execute", segment={
+                    **base, "preconditions": [],
+                    "postconditions": [{**check, "role": "diagnostic"}],
+                })
+                self.assertEqual(diagnostic["subtask"]["status"], "NOT_CHECKED")
                 failed = client.call("execute", segment={
                     **base, "preconditions": [], "postconditions": [check],
                 })
@@ -43,15 +48,15 @@ class FailureReplayTests(unittest.TestCase):
                 runtime.finish()
                 runtime.backend.close()
             self.assertEqual([f.name for f in (root / "private").glob("failure-*.json")],
-                             ["failure-002.json"])
+                             ["failure-003.json"])
             events = read_events(root / "events.jsonl")[0]
-            self.assertEqual(sum(e["kind"] == "failure_checkpoint_capture" for e in events), 2)
+            self.assertEqual(sum(e["kind"] == "failure_checkpoint_capture" for e in events), 3)
             result = replay(SimpleNamespace(
-                run=str(Path(tmp) / "debug"), source=str(root), segment=2, request=None,
+                run=str(Path(tmp) / "debug"), source=str(root), segment=3, request=None,
                 from_actions=False, sam3_socket=None, pyroki_socket=None,
             ))
             self.assertEqual(result["prefix_actions"], 0)
-            self.assertEqual(result["source_env_step"], 1)
+            self.assertEqual(result["source_env_step"], 2)
             self.assertEqual(result["result"]["subtask"]["status"], "FAIL")
 
     def test_visible_movement_uses_reference_and_marks_missing_evidence_unknown(self):
