@@ -115,13 +115,99 @@ def lift_surface_matches(runtime, lift, world, local, pending, current_support=N
         frame = runtime.sensing.captures.get(lift["before_obs_id"])
         if frame is None or frame["depth"] is None or frame["metadata"]["branch"] != runtime.branch:
             return out
-        depth = frame["depth"]
-        valid = np.isfinite(depth) & (depth > 0) & (depth < 10)
-        points, _ = unproject(depth, valid, frame["metadata"]["calibration"])
+        encoders = frame["metadata"].get("proprioception", {}).get("robot_encoders")
+        if encoders:
+            # 以历史帧同步的公开编码器过滤历史自身点。当前机械臂姿态保持独立。
+            from roz.tools.scene import SensorScene
+
+            hardware = runtime.motion._model()
+            if hardware is None:
+                return out
+            try:
+                hardware.read_encoders(encoders)
+                points = SensorScene((frame,), hardware=hardware).points
+            except ValueError:
+                return out
+        else:
+            depth = frame["depth"]
+            valid = np.isfinite(depth) & (depth > 0) & (depth < 10)
+            points, _ = unproject(depth, valid, frame["metadata"]["calibration"])
         if not len(points):
             return out
         prior = cKDTree(points)
+        runtime.measurements.lift_static_reference = (runtime.branch, lift["before_obs_id"], prior)
     # 固定障碍继续参与检查。已由编码器和机器人外形确认的历史自身点不作静态证据。
     away = prior.query(world.points[ids])[0]
     out[ids[away > np.maximum(0.012, world.uncertainty[ids])]] = True
     return out
+
+
+class CarrySurfaceHistory:
+    """本段移动的两帧局部点云，两次测量须同时支持随动与静态净空。"""
+
+    def __init__(self):
+        self.previous = None
+
+    def corroborate(self, lift, world, local, nearby, position):
+        from scipy.spatial import cKDTree
+
+        ids = np.flatnonzero(nearby)
+        reference = cKDTree(lift["surface_gripper_m"])
+        error = world.uncertainty[ids]
+        margin = np.minimum(error + 0.003, 0.012)
+        distances = reference.query(local[ids], k=2)[0]
+        ids = ids[(distances <= margin[:, None]).all(axis=1)]
+        confirmed = np.zeros(len(local), dtype=bool)
+        previous = self.previous
+        if previous is not None and np.linalg.norm(position - previous[0]) >= 0.025:
+            _, local_tree, static_tree = previous
+            local_gap = local_tree.query(local[ids], k=2)[0]
+            static_gap = static_tree.query(world.points[ids])[0]
+            found = (local_gap[:, 0] <= 0.005) & (local_gap[:, 1] <= 0.007)
+            confirmed[ids[found & (static_gap > np.maximum(0.012, world.uncertainty[ids]))]] = True
+        if len(ids) >= 16 and (previous is None or np.linalg.norm(position - previous[0]) >= 0.025):
+            self.previous = position.copy(), cKDTree(local[ids]), cKDTree(world.points)
+        return confirmed
+
+
+def trial_mask_matches(runtime, profile, model, points):
+    """试抬起点的边缘点须与闭爪后以及下降前两个已匹配视角的掩码共同吻合。"""
+    from scipy.spatial import cKDTree
+
+    from roz.tools.measurement import read_points
+
+    selected = runtime.measurements.candidates[profile["candidate_id"]]
+    if not any(view[4] == selected["obs_id"] for view in model.scene.views):
+        return np.zeros(len(points), dtype=bool)
+    hardware = model.hardware
+    rotation = hardware.data.xmat[1].reshape(3, 3)
+    base_points = (points - hardware.data.xpos[1]) @ rotation
+    limits = (
+        (profile["candidate_id"], 0.002),
+        (profile["pre_contact_candidate_id"], 0.003),
+        (profile["pre_contact_supporting_id"], 0.003),
+    )
+    supported = np.ones(len(points), dtype=bool)
+    for candidate_id, limit in limits:
+        item = runtime.measurements.candidates[candidate_id]
+        measured = read_points(runtime, item)
+        supported &= cKDTree(measured).query(base_points)[0] <= limit
+    return supported
+
+
+def original_mask_matches(runtime, profile, model, world_points):
+    """仅归属本次测量中与选定掩码实测点精确重合的占用点。"""
+    from scipy.spatial import cKDTree
+
+    from roz.tools.measurement import read_points
+
+    item = runtime.measurements.candidates[profile["candidate_id"]]
+    result = np.zeros(len(world_points), dtype=bool)
+    if not any(view[4] == item["obs_id"] for view in model.scene.views):
+        return result
+    hardware = model.hardware
+    measured = read_points(runtime, item)
+    points = measured @ hardware.data.xmat[1].reshape(3, 3).T + hardware.data.xpos[1]
+    if len(points):
+        result = cKDTree(points).query(world_points)[0] <= 0.000001
+    return result

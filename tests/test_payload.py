@@ -10,6 +10,47 @@ from roz.tools.payload import HeldCylinder
 
 
 class PayloadTests(unittest.TestCase):
+    def test_trial_retreat_requires_exterior_points_and_monotone_separation(self):
+        from scipy.spatial import cKDTree
+
+        from roz.tools.payload_clearance import trial_retreat
+        from roz.tools.surface_payload import HeldSurface
+
+        held = HeldSurface.__new__(HeldSurface)
+        position = np.array([0.0, 0.0, 0.1])
+        rotation = np.eye(3)
+        held._pose = lambda: (position, rotation)
+        held.planes = np.column_stack((np.vstack((np.eye(3), -np.eye(3))), np.full(6, -0.05)))
+        held.lower, held.upper = np.full(3, -0.056), np.full(3, 0.056)
+        held.corners = np.array([[-0.05, -0.05, -0.05], [0.05, 0.05, 0.05]])
+        held.padding, held.radius, held.minimum_height = 0.006, 0.11, 0.001
+        held.trial_origin = {"position": position.tolist(), "rotation": rotation.tolist()}
+        held.trial_retreat, held.clearance = True, None
+
+        def set_points(*xs):
+            held.points = np.array([[x, 0, 0.1] for x in xs])
+            held.margin = np.full(len(xs), 0.008)
+            held.tree = cKDTree(held.points)
+
+        for obstacles in [(0.049,), (0.051, -0.051)]:
+            set_points(*obstacles)
+            self.assertIsNone(trial_retreat(held))
+
+        set_points(0.051)
+        held.clearance = trial_retreat(held)
+        self.assertIsNotNone(held.clearance)
+        self.assertGreater(held.clearance["direction"][2], 0)
+        self.assertEqual(held.collisions(), [])
+        position[0] += 0.001
+        self.assertTrue(held.collisions())
+        position[:] = held.clearance["position"]
+        set_points(0.051, 0.052)
+        self.assertEqual(held.collisions()[0]["point_world"], [0.052, 0.0, 0.1])
+        set_points(0.051)
+        position[:] += np.asarray(held.clearance["direction"]) * held.clearance["distance_m"]
+        held.clearance = None
+        self.assertEqual(held.collisions(), [])
+
     def test_clearance_motion_only_releases_initial_buffer_points_while_separating(self):
         from scipy.spatial import cKDTree
         from scipy.spatial.transform import Rotation
@@ -200,7 +241,11 @@ class PayloadTests(unittest.TestCase):
         from roz.tools.payload_evidence import lift_surface_matches
 
         frame = {"depth": np.ones((2, 2)), "metadata": {"branch": "main", "calibration": {}}}
-        runtime = SimpleNamespace(branch="main", sensing=SimpleNamespace(captures={"start": frame}))
+        runtime = SimpleNamespace(
+            branch="main",
+            sensing=SimpleNamespace(captures={"start": frame}),
+            measurements=SimpleNamespace(lift_static_reference=None),
+        )
         lift = {"before_obs_id": "start", "surface_gripper_m": [[0, 0, 0], [0.001, 0, 0]]}
         world = SimpleNamespace(
             points=np.array([[0.1, 0, 0], [0.2, 0, 0]]), uncertainty=np.array([0.008, 0.008])
@@ -209,6 +254,25 @@ class PayloadTests(unittest.TestCase):
         with patch("roz.tools.payload_evidence.unproject", return_value=(world.points[:1], None)):
             moved = lift_surface_matches(runtime, lift, world, local, np.ones(2, dtype=bool))
         np.testing.assert_array_equal(moved, [False, True])
+
+    def test_carry_surface_motion_requires_clearance_from_previous_world_points(self):
+        from roz.tools.payload_evidence import CarrySurfaceHistory
+
+        reference = np.column_stack((np.linspace(-0.03, 0.03, 21), np.zeros((21, 2))))
+        lift = {"surface_gripper_m": reference}
+        shift = np.array([0, 0.04, 0])
+        earlier = SimpleNamespace(
+            points=np.vstack((reference, shift)), uncertainty=np.full(22, 0.006)
+        )
+        current = SimpleNamespace(points=reference + shift, uncertainty=np.full(21, 0.006))
+        history = CarrySurfaceHistory()
+        self.assertFalse(
+            history.corroborate(lift, earlier, earlier.points, np.ones(22, bool), np.zeros(3)).any()
+        )
+        found = history.corroborate(lift, current, reference, np.ones(21, bool), shift)
+        self.assertTrue(found[0])
+        self.assertFalse(found[10])
+        self.assertTrue(found[-1])
 
     def test_lift_reference_preserves_fixed_points_after_source_frame_evicts(self):
         from scipy.spatial import cKDTree

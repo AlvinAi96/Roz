@@ -58,7 +58,25 @@ def place(
             return state.stop("placement_region", proposal, held_candidate_id=held_candidate_id)
         state.supporting_view(held_candidate_id)
         options = release_candidates(runtime, held, held_obs, proposal)
-        plan = state.call("carry_plan", "plan_candidates", candidates=options)
+        plan = plan_carry(state, options, held_obs)
+        if plan["status"] != "PASS" and plan.get("start_blocked") and not tried_clearance:
+            tried_clearance = True
+            clearance = state.note(
+                "carry_start_clearance", runtime.sensor_motion.plan_payload_clearance(held_candidate_id)
+            )
+            if clearance["status"] == "PASS":
+                escape = state.move("carry_start_clearance", clearance, 1, 40)
+                if escape["status"] != "PASS":
+                    return state.stop("carry_start_clearance", escape, held_candidate_id=held_candidate_id)
+                at_escape = state.match(
+                    target_id, held_candidate_id, "while_held", held_obs["camera"], held["target"]
+                )
+                if at_escape["status"] != "PASS":
+                    return state.stop("while_held", at_escape)
+                held_candidate_id = at_escape["candidate_id"]
+                held = runtime.measurements.for_planning(held_candidate_id)
+                held_obs = sample(runtime, held_candidate_id, require_unique=False)
+                continue
         if plan["status"] != "PASS":
             return state.stop("carry_plan", plan, held_candidate_id=held_candidate_id)
         target_pose = options[plan["selected_index"]]["target_pose"]
@@ -76,12 +94,11 @@ def place(
                 break
             current_id = at_goal["candidate_id"]
             state.supporting_view(current_id)
-            # 轮廓可能随闭爪后的小幅位移变化。用此刻的双视角从实际姿态重验相同落点。
-            retry = state.call(
-                "carry_recheck",
-                "plan_motion",
-                target_pose=target_pose,
-                held_candidate_id=current_id,
+            # 从实际停止处换路线。重复同一条路线会在下一次更新障碍图时撞到同一个约束。
+            retry = state.note(
+                "carry_recheck", runtime.sensor_motion.plan_motion(
+                    target_pose=target_pose, held_candidate_id=current_id, elevated=True,
+                ),
             )
             if retry["status"] != "PASS":
                 if (
@@ -131,6 +148,37 @@ def place(
             return state.stop("carry", moved, held_candidate_id=held_candidate_id)
         held = runtime.measurements.for_planning(held_candidate_id)
         held_obs = sample(runtime, held_candidate_id, require_unique=False)
+
+
+def plan_carry(state, options, observed):
+    """只对有明显横移的搬运优先抬升，近处放回保持直接规划。"""
+    from math import dist
+
+    start = pose_from_sample(observed)["position"]
+    first = options[0]["target_pose"]["position"]
+    tried_first = dist(start[:2], first[:2]) >= 0.08
+    if tried_first:
+        elevated = state.note(
+            "carry_elevated_plan",
+            state.runtime.sensor_motion.plan_motion(**options[0], elevated=True),
+        )
+        if elevated["status"] == "PASS":
+            return {"status": "PASS", "plan": elevated, "selected_index": 0}
+    plan = state.call("carry_plan", "plan_candidates", candidates=options)
+    if (
+        plan["status"] != "PASS"
+        and not plan.get("start_blocked")
+        and not plan.get("held_geometry_unavailable")
+    ):
+        offset = int(tried_first)
+        for index, option in enumerate(options[offset:offset + 2], start=offset):
+            elevated = state.note(
+                "carry_elevated_plan",
+                state.runtime.sensor_motion.plan_motion(**option, elevated=True),
+            )
+            if elevated["status"] == "PASS":
+                return {"status": "PASS", "plan": elevated, "selected_index": index}
+    return plan
 
 
 def payload_obstructed(result):
@@ -219,17 +267,20 @@ def release_and_check(
         if moved["status"] != "PASS":
             return state.stop("retreat", moved)
     camera, target = held_obs["camera"], held_obs["target"]
-    first = state.match(target_id, held_id, "after_release", camera, target)
+    first = state.match(target_id, held_id, "after_release", camera, target, alternate_view=True,
+                        prompt_fallback=True)
     if first["status"] != "PASS":
         return state.stop("after_release", first)
+    runtime = state.runtime
+    camera = sample(runtime, first["candidate_id"], require_unique=False)["camera"]
     if state.remaining() < 6:
         return state.result("UNKNOWN", "settle", "动作预算不足以复核松爪后稳定")
-    runtime = state.runtime
     actual = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
     state.call(
         "settle", "step", action=runtime.backend.joint_action(actual["joints"], -1), repeat=6
     )
-    second = state.match(target_id, first["candidate_id"], "after_release", camera, target)
+    second = state.match(target_id, first["candidate_id"], "after_release", camera, target,
+                         prompt_fallback=True)
     if second["status"] != "PASS":
         return state.stop("release_stability", second)
     release_observation = sample(runtime, second["candidate_id"], require_unique=False)

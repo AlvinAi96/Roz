@@ -81,7 +81,9 @@ def solve_ik(model, position, rotation, guard=lambda: None, iterations=180, rest
     }
 
 
-def plan_joint_path(model, goal, guard=lambda: None, resolution=0.04, iterations=500, seed=0):
+def plan_joint_path(
+    model, goal, guard=lambda: None, resolution=0.04, iterations=500, seed=0, *, start=None
+):
     """Direct interpolation followed by bidirectional RRT-Connect.
 
     Collision checking covers sampled configurations and native enabled contact
@@ -89,10 +91,15 @@ def plan_joint_path(model, goal, guard=lambda: None, resolution=0.04, iterations
     """
     import numpy as np
 
-    start, goal = np.array(model.current_q), np.asarray(goal, dtype=float)
+    start = np.array(model.current_q if start is None else start, dtype=float)
+    goal = np.asarray(goal, dtype=float)
     limits = np.asarray(model.limits)
-    if goal.shape != start.shape or not np.isfinite(goal).all():
+    if start.shape != model.current_q.shape or goal.shape != start.shape or not (
+        np.isfinite(start).all() and np.isfinite(goal).all()
+    ):
         raise ValueError("goal joint vector must have matching finite values")
+    if (start < limits[:, 0]).any() or (start > limits[:, 1]).any():
+        return {"status": "FAIL", "reason": "start violates joint limits"}
     if (goal < limits[:, 0]).any() or (goal > limits[:, 1]).any():
         return {"status": "FAIL", "reason": "goal violates joint limits"}
     checks = 0

@@ -89,7 +89,49 @@ def top_grasps(fit, gripper):
     return poses
 
 
-def grasp_candidates(session, candidate_id, geometry="auto"):
+def reverse_fingers(pose):
+    """以抓取轴法向旋转半圈，交换对称夹指所在的两侧。"""
+    reversed_pose = {**pose}
+    if "yaw_deg" in pose:
+        reversed_pose["yaw_deg"] = (pose["yaw_deg"] + 180) % 360
+    for key in ("grasp_pose", "approach_pose"):
+        w, x, y, z = pose[key]["quaternion_wxyz"]
+        reversed_pose[key] = {**pose[key], "quaternion_wxyz": [-z, y, -x, w]}
+    return reversed_pose
+
+
+def expand_approaches(poses, gripper, fit):
+    """同一接触位置可比较较短的接近段及对称夹爪的反向腕姿。"""
+    offset = gripper["maximum_opening_m"]
+    original = []
+    if fit.get("support_clearance_m") is not None:
+        raised = {
+            tuple(pose["grasp_pose"]["quaternion_wxyz"]): pose["grasp_pose"]["position"][2]
+            for pose in poses if pose.get("contact_evidence") == "supported_edge_clearance"
+        }
+        for pose in poses:
+            target = pose["grasp_pose"]
+            high = raised.get(tuple(target["quaternion_wxyz"]))
+            if pose.get("contact_evidence") == "visible_top_outline" and high is not None:
+                x, y, low = target["position"]
+                original.append({
+                    **pose, "contact_evidence": "supported_mid_clearance",
+                    "grasp_pose": {**target, "position": [x, y, (low + high) / 2]},
+                })
+    original.extend(poses)
+    shorter = []
+    if fit.get("support_clearance_m") is not None and offset < gripper["approach_offset_m"]:
+        for pose in original:
+            approach = pose["approach_pose"]
+            position = [*approach["position"][:2], fit["top_base_m"] + offset]
+            shorter.append({**pose, "approach_pose": {**approach, "position": position}})
+    candidates = shorter + original
+    if gripper.get("symmetric_fingers"):
+        candidates += [reverse_fingers(pose) for pose in candidates]
+    return candidates
+
+
+def grasp_candidates(session, candidate_id, geometry="auto", *, expanded=False):
     """验证点云来源和时效。生成候选不会检查可达性或推进环境。"""
 
     if not isinstance(candidate_id, str) or geometry not in {"auto", "cylinder", "surface"}:
@@ -123,6 +165,8 @@ def grasp_candidates(session, candidate_id, geometry="auto"):
                     raise
                 fit, poses = surface_grasps(points, gripper, support_height=support)
         result["fit"] = fit
+        if expanded:
+            poses = expand_approaches(poses, gripper, fit)
         for pose in poses:
             pose["grasp_pose"]["candidate_id"] = candidate_id
             if fit["geometry"] == "surface":

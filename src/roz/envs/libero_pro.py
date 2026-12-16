@@ -206,6 +206,7 @@ class LiberoManipulation(RobosuiteManipulation):
                 "gripper": "PandaGripper",
                 "robot": self.robot_name,
                 "closing_axis": "grip site local X",
+                "symmetric_fingers": True,
                 "maximum_opening_m": 0.08,
                 "assumed_top_insertion_m": 0.015,
                 "approach_offset_m": 0.12,

@@ -117,6 +117,21 @@ def current_held_evidence(runtime, candidate_id):
     raise ValueError("通用持物包络需要当前分支的同一实体随动证据")
 
 
+def cross_view_overlap(runtime, before, candidate):
+    """对不同机位的阴影差异，要求同一静止表面在两个方向均密集重合。"""
+    from scipy.spatial import cKDTree
+
+    from roz.tools.measurement import read_points
+
+    original = runtime.measurements.candidates[before["candidate_id"]]
+    first, second = (read_points(runtime, item) for item in (original, candidate))
+    if min(len(first), len(second)) < 64:
+        return 0.0
+    forward = (cKDTree(first).query(second)[0] <= 0.006).mean()
+    reverse = (cKDTree(second).query(first)[0] <= 0.006).mean()
+    return float(min(forward, reverse))
+
+
 def verify_target(runtime, target_id, reference_id, candidate_id, phase):
     """比对所选实体的公有证据，比较同次查询中的其他候选。"""
     import numpy as np
@@ -164,8 +179,12 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             displacement = np.subtract(other["visible_reference"], predicted)
             distance = np.linalg.norm(displacement[:2] if phase == "after_release" else displacement)
             difference = np.abs(reference - color).sum() / 6
-            return {"candidate_id": other["candidate_id"], "distance_m": float(distance),
-                    "appearance_distance": float(difference), "height_change_m": float(displacement[2])}
+            report = {"candidate_id": other["candidate_id"], "distance_m": float(distance),
+                      "appearance_distance": float(difference), "height_change_m": float(displacement[2])}
+            if (phase == "before_grasp" and before["camera"] != current["camera"]
+                and distance <= tolerance and 0.38 < difference <= 0.45):
+                report["cross_view_overlap"] = cross_view_overlap(runtime, before, other)
+            return report
 
         observed = compare(item)
         if observed is None:
@@ -203,19 +222,22 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             and np.linalg.norm(predicted[:2] - np.asarray(current["point"][:2])) <= tolerance
         ):
             result["reason"] = "平面位置相符但可见高度变化，需检查物体是否已停稳或补取共享表面"
-        elif observed["distance_m"] > tolerance or observed["appearance_distance"] > 0.38:
+        elif observed["distance_m"] > tolerance or (
+            observed["appearance_distance"] > 0.38 and observed.get("cross_view_overlap", 0) < 0.80
+        ):
             result.update(status="FAIL", reason="候选外观或位置与本轮选定实体不符")
         elif preexisting:
             result["reason"] = "释放前的同类候选已在落点附近，无法仅凭当前观测排除混淆"
         elif any(other is None or (
-            other["distance_m"] <= tolerance and other["appearance_distance"] <= 0.38
+            other["distance_m"] <= tolerance and (other["appearance_distance"] <= 0.38
+            or other.get("cross_view_overlap", 0) >= 0.80)
             and (phase != "after_release" or other["height_change_m"] <= .025)
         )
                  for other in alternatives):
             result["reason"] = "同一观测中存在无法排除的其他候选"
         else:
             result.update(status="PASS", reason="当前可见证据与本轮选定实体连续一致")
-    except (KeyError, TypeError, ValueError, IndexError) as exc:
+    except (KeyError, TypeError, ValueError, IndexError, OSError) as exc:
         result["reason"] = str(exc) if isinstance(exc, ValueError) else "缺少完整观测证据"
     result.update(task_target_identity=result["status"], scope="Agent 语义选择与宿主观测连续性复核")
     result = record(runtime, "target_identity", result)

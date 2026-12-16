@@ -23,7 +23,7 @@ class SensorMotion:
             else None
         )
 
-    def capture_current(self, rim_view=None):
+    def capture_current(self, rim_view=None, *, finest=False):
         """为毫米级罐沿核对保留取证相机的原生分辨率。"""
         r = self.runtime
         if r.access.sensors != "rgbd":
@@ -31,11 +31,12 @@ class SensorMotion:
         cameras = r.access.observation(r.backend.observe(), r.meta["instruction"]).get(
             "cameras", []
         )
+        supported = getattr(r.backend, "capture_resolutions", ())
         for camera in cameras:
             resolution = (rim_view or {}).get("resolution")
-            if camera != (rim_view or {}).get("camera") or resolution not in getattr(
-                r.backend, "capture_resolutions", ()
-            ):
+            if finest:
+                resolution = max(supported, default=None)
+            elif camera != (rim_view or {}).get("camera") or resolution not in supported:
                 resolution = None
             if not any(
                 c["metadata"]["camera"] == camera
@@ -98,11 +99,13 @@ class SensorMotion:
             "scene_revision": self.runtime.scene_revision,
         }
 
-    def plan_motion(self, target_pose, held_candidate_id=None, preview_grasp=None):
+    def plan_motion(self, target_pose, held_candidate_id=None, preview_grasp=None, *, elevated=False):
         """先以同一硬件模型核对逆解，再检查从当前关节位置出发的整段路径。"""
         from roz.tools.pose_ik import inverse_kinematics
 
         r = self.runtime
+        if elevated and held_candidate_id is None:
+            raise ValueError("抬高搬运路线需要持物证据")
         if not self.pyroki_socket:
             return dict(status="UNKNOWN", reason="请先配置 pyroki_socket")
         if getattr(r.backend, "controller_name", None) != "JOINT_POSITION":
@@ -131,6 +134,7 @@ class SensorMotion:
                 return dict(
                     status="UNKNOWN",
                     reason=str(exc) if isinstance(exc, ValueError) else "无法核对当前目标点云",
+                    held_geometry_unavailable=True,
                 )
         ik = inverse_kinematics(self.pyroki_socket, hardware, target_pose)
         event = r.event("pose_ik", target_pose=target_pose, result=ik)
@@ -138,7 +142,8 @@ class SensorMotion:
             return {**ik, "evidence_event": event["id"]}
         self.capture_current()
         result = self._plan(
-            ik["joints"], target_pose=target_pose, held=held, preview_grasp=preview_grasp
+            ik["joints"], target_pose=target_pose, held=held, preview_grasp=preview_grasp,
+            elevated=elevated,
         )
         return {**result, "ik": ik, "ik_event": event["id"]}
 
@@ -209,26 +214,22 @@ class SensorMotion:
             raise ValueError("须提供 1 到 6 项位姿候选")
         attempts = []
         start_rejections = {}
+        unsupported_payloads = {}
         fallback = None
         for index, candidate in enumerate(candidates):
             self.runtime.guard()
             held_id = candidate.get("held_candidate_id")
             if (
                 isinstance(held_id, str)
-                and held_id in start_rejections
+                and (held_id in start_rejections or held_id in unsupported_payloads)
                 and candidate.get("preview_grasp") is None
                 and (
                     isinstance(candidate["target_pose"], dict)
                     and "candidate_id" not in candidate["target_pose"]
                 )
             ):
-                attempts.append(
-                    {
-                        "status": "NOT_CHECKED",
-                        "reason": "同一持物的当前起点已被碰撞检查拒绝",
-                        "evidence_event": start_rejections[held_id],
-                    }
-                )
+                prior = start_rejections.get(held_id, unsupported_payloads.get(held_id))
+                attempts.append({**prior, "status": "NOT_CHECKED"})
                 continue
             plan = self.plan_motion(**candidate)
             attempts.append(
@@ -253,8 +254,14 @@ class SensorMotion:
                     break
                 fallback = index, plan
                 continue
-            if isinstance(held_id, str) and plan.get("collision_endpoint") == "start":
-                start_rejections[held_id] = plan["evidence_event"]
+            if isinstance(held_id, str):
+                if plan.get("collision_endpoint") == "start":
+                    start_rejections[held_id] = {
+                        "reason": "同一持物的当前起点已被碰撞检查拒绝",
+                        "evidence_event": plan["evidence_event"],
+                    }
+                elif plan.get("held_geometry_unavailable"):
+                    unsupported_payloads[held_id] = {"reason": plan["reason"]}
             if fallback is not None:
                 break  # 已有可执行轨迹时，粗筛的额外成本限制为一个候选。
         selected, plan = fallback if fallback is not None else (None, None)
@@ -270,6 +277,8 @@ class SensorMotion:
             reason="当前证据未支持任一候选轨迹",
             attempts=attempts,
             evidence_event=selection["id"],
+            start_blocked=bool(start_rejections),
+            held_geometry_unavailable=bool(unsupported_payloads),
         )
 
     def plan_trial_lift(self, target_pose, profile):
@@ -331,6 +340,7 @@ class SensorMotion:
         trial_lift=False,
         checked_region=None,
         clearance=None,
+        elevated=False,
     ):
         from roz.tools.planning import plan_joint_path
 
@@ -358,10 +368,26 @@ class SensorMotion:
                 result = plan_joint_path(
                     model, joints, guard=r.guard, resolution=0.004, iterations=0
                 )
+        elif elevated:
+            from roz.tools.carry_route import elevated_path
+
+            start_contacts = model.collisions(model.current_q)
+            if start_contacts:
+                result = dict(status="FAIL", reason="持物起点需要先核对净空",
+                              collision_endpoint="start", contacts=start_contacts)
+            else:
+                result = elevated_path(self.pyroki_socket, model, joints, target_pose, r.guard)
         elif trial_lift:
             from roz.tools.approach import vertical_path
 
             result = vertical_path(self.pyroki_socket, model, target_pose, r.guard, lift=True)
+            contacts = result.get("contacts", ())
+            if contacts and all(c.get("source") == "随动包络与实测障碍相交" for c in contacts):
+                from roz.tools.trial_lift import retry_from_clearance
+
+                detour = retry_from_clearance(self.pyroki_socket, model, target_pose, held, r)
+                if detour is not None:
+                    result, target_pose, held = detour
         elif target_pose is not None and "candidate_id" in target_pose:
             from roz.tools.approach import bind_contact, contact_region, descend
 

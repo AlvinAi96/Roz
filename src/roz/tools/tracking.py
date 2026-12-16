@@ -138,6 +138,35 @@ def approach_over_budget(used, completed, count, limit):
     )
 
 
+def tracking_waypoints(plan, grip):
+    """自由空间沿同一直线合并相邻航点。转折、临近接触和净空短移保留原航点。"""
+    import numpy as np
+
+    path = plan["waypoints"]
+    if (
+        "target_pose" not in plan
+        or plan.get("contact_region")
+        or plan.get("payload_clearance")
+        or (grip != -1 and plan.get("method") != "checked elevated carry")
+        or plan.get("method") == "PyRoki 竖直试抬"
+    ):
+        return path
+    kept = [path[0]]
+    i = 1
+    while i < len(path):
+        if i + 1 < len(path):
+            first, middle, last = map(np.asarray, (kept[-1], path[i], path[i + 1]))
+            delta = last - first
+            norm = delta @ delta
+            if 0 < norm and np.max(np.abs(delta)) <= 0.08:
+                fraction = (middle - first) @ delta / norm
+                if 0 < fraction < 1 and np.max(np.abs(first + fraction * delta - middle)) < 1e-8:
+                    i += 1
+        kept.append(path[i])
+        i += 1
+    return kept
+
+
 def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
     """每步根据实际关节读数检查到下一航点的运动，遇到遮挡只原地补测一次。"""
     import numpy as np
@@ -158,9 +187,18 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
     previous_q = None
     drift = None
     collision = CollisionChecks()
-    rim_view = (plan.get("held_profile") or {}).get("rim_evidence")
-    for index, waypoint in enumerate(plan["waypoints"][1:]):
-        count = len(plan["waypoints"]) - 1
+    profile = plan.get("held_profile") or {}
+    rim_view = profile.get("rim_evidence")
+    trial_retreat = (plan.get("payload_clearance") or {}).get("trial_retreat")
+    history = None
+    if profile.get("lift_evidence"):
+        from roz.tools.payload_evidence import CarrySurfaceHistory
+
+        history = CarrySurfaceHistory()
+    waypoints = tracking_waypoints(plan, grip)
+    count = len(waypoints) - 1
+    collision.stats["tracking_waypoints"] = count
+    for index, waypoint in enumerate(waypoints[1:]):
         used = r.actions - before
         if pace_check and approach_over_budget(used, index, count, max_steps):
             status, reason = "UNKNOWN", "按已跟踪航点估算，接近轨迹很可能超出步数上限"
@@ -179,7 +217,10 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
             interval = view_interval(r, plan, pose_tracking, grip)
             if fixed is None or r.actions - last_view >= interval:
                 collision.refreshed()
-                motion.capture_current(rim_view)
+                if trial_retreat and r.actions > before:
+                    motion.capture_current(rim_view, finest=True)
+                else:
+                    motion.capture_current(rim_view)
                 model = motion.model(use_support=pose_tracking)
                 if pose_tracking and model is not None:
                     from roz.tools.approach import bind_contact
@@ -192,7 +233,7 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
                             opening = width(
                                 r.access.observation(r.backend.observe(), r.meta["instruction"])
                             )
-                            attach_payload(model, plan["held_profile"], opening, r)
+                            attach_payload(model, profile, opening, r, history=history)
                             if plan.get("payload_clearance"):
                                 model.world.held.clearance = plan["payload_clearance"]
                         except ValueError as exc:
@@ -214,7 +255,7 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
                     break
             error = float(np.max(np.abs(model.current_q - waypoint)))
             max_error = max(max_error, error)
-            final = index == len(plan["waypoints"]) - 2
+            final = index == count - 1
             drift = (
                 None if previous_q is None else float(np.max(np.abs(model.current_q - previous_q)))
             )

@@ -13,7 +13,7 @@ def near_fingers(points, opening):
 
 
 def surface_payload_profile(
-    runtime, hardware, candidate_id, *, trial_evidence=None, pre_contact_id=None
+    runtime, hardware, candidate_id, *, trial_evidence=None, pre_contact_id=None, earlier_view_id=None
 ):
     """用当前持物证据生成包络，或由内部闭环为竖直试抬建立临时假设。"""
     import numpy as np
@@ -44,6 +44,7 @@ def surface_payload_profile(
         supporting_event = supporting[1]
     observed_count = len(surface)
     pre_contact_reference = pre_contact_id if trial_evidence is not None else None
+    pre_contact_supporting_id = None
     if trial_evidence is not None and pre_contact_id is not None:
         from scipy.spatial import cKDTree
 
@@ -54,6 +55,20 @@ def surface_payload_profile(
         forward = (cKDTree(surface).query(earlier)[0] <= 0.004).mean()
         reverse = (cKDTree(earlier).query(surface)[0] <= 0.004).mean()
         if min(forward, reverse) >= 0.45:
+            old_support = runtime.measurements.supporting_views.get(pre_contact_id)
+            if old_support is None and earlier_view_id is not None:
+                old_support = runtime.measurements.supporting_views.get(earlier_view_id)
+            if old_support is not None:
+                old_side = runtime.measurements.candidates[old_support[0]]
+                # 下降前的腕部相机还看得到夹指之后会遮住的侧面。
+                # 仅在原选实体和闭爪后的共同表面都支持重叠时保留它。
+                secondary = read_points(runtime, old_side)
+                near_current = cKDTree(surface).query(secondary)[0]
+                near_earlier = cKDTree(earlier).query(secondary)[0]
+                consistent = (near_current <= 0.006) & (near_earlier <= 0.006)
+                if consistent.mean() >= 0.45:
+                    earlier = np.vstack((earlier, secondary[consistent]))
+                    pre_contact_supporting_id = old_side["candidate_id"]
             surface = np.vstack((surface, earlier))
         else:
             pre_contact_id = None
@@ -61,10 +76,10 @@ def surface_payload_profile(
     near = near_fingers(points, opening)
     if near.sum() < 18 or len(points) < 64:
         raise ValueError("实测持物表面未充分覆盖夹爪指间")
-    if np.ptp(points, axis=0).max() > 0.35:
-        raise ValueError("无法约束物体的三维包络，请补取其他角度")
     if trial_evidence is None:
         points = connected_surface(points, near)
+    if np.ptp(points, axis=0).max() > 0.35:
+        raise ValueError("无法约束物体的三维包络，请补取其他角度")
     lo, hi = np.quantile(points, [0.004, 0.996], axis=0)
     if (hi - lo < 0.006).any():
         raise ValueError("无法约束物体的三维包络，请补取其他角度")
@@ -87,6 +102,7 @@ def surface_payload_profile(
         "supporting_view_event": supporting_event,
         "observed_capture_ids": observed_captures,
         "pre_contact_candidate_id": pre_contact_id,
+        "pre_contact_supporting_id": pre_contact_supporting_id,
         "surface_sampling_m": spacing,
         "trial_lift": trial_evidence is not None,
         "scope": "根据当前可见形状给出的随动包络，遮挡下真实几何未知",
@@ -122,7 +138,10 @@ def connected_surface(points, near):
     from scipy.ndimage import label
 
     cells = np.floor((points - points.min(axis=0)) / 0.005).astype(int)
-    grid = np.zeros(tuple(cells.max(axis=0) + 1), dtype=bool)
+    dimensions = cells.max(axis=0) + 1
+    if np.prod(dimensions, dtype=float) > 2_000_000:
+        raise ValueError("分割覆盖范围过大，无法核对夹爪附近的连通表面")
+    grid = np.zeros(tuple(dimensions), dtype=bool)
     grid[tuple(cells.T)] = True
     labels, _ = label(grid, structure=np.ones((3, 3, 3), dtype=bool))
     membership = labels[tuple(cells.T)]
@@ -135,7 +154,7 @@ def connected_surface(points, near):
 
 
 class HeldSurface:
-    def __init__(self, model, profile, opening, runtime=None):
+    def __init__(self, model, profile, opening, runtime=None, *, history=None):
         import numpy as np
         from scipy.spatial import cKDTree
 
@@ -152,6 +171,7 @@ class HeldSurface:
         self.planes = None if hull is None else np.asarray(hull["planes"])
         self.clearance = None
         self.trial_origin = profile.get("trial_origin")
+        self.trial_retreat = profile.get("trial_retreat", False)
         self.padding = 0.0 if hull is None else hull["margin_m"]
         if hull is not None:
             self.corners = np.asarray(hull["vertices"])
@@ -187,6 +207,23 @@ class HeldSurface:
             if "observed_sample_indices" in profile:
                 exact &= np.isin(neighbors[:, 0], profile["observed_sample_indices"])
             carried[indices] |= exact
+        if runtime is not None and profile.get("lift_evidence"):
+            from roz.tools.payload_evidence import original_mask_matches
+
+            fringe = indices[~carried[indices] & (distances[:, 0] <= 0.0035)
+                             & (distances[:, 1] <= 0.0045)]
+            if len(fringe):
+                carried[fringe] |= original_mask_matches(
+                    runtime, profile, model, self.world.points[fringe]
+                )
+        if runtime is not None and profile.get("pre_contact_supporting_id"):
+            from roz.tools.payload_evidence import trial_mask_matches
+
+            fringe = indices[~carried[indices] & (distances[:, 1] <= 0.0045)]
+            if len(fringe):
+                carried[fringe] |= trial_mask_matches(
+                    runtime, profile, model, self.world.points[fringe]
+                )
         observed = set(profile.get("observed_capture_ids", ()))
         dual_view = (
             len(observed) >= 2 and observed <= view_ids and profile.get("supporting_view_event")
@@ -244,8 +281,13 @@ class HeldSurface:
                     current_support[fringe] = (signed + self.planes[:, 3] <= self.padding).all(
                         axis=1
                     )
+            if history is not None:
+                motion_support = history.corroborate(lift, self.world, local, above & nearby, p)
+                current_support = (
+                    motion_support if current_support is None else current_support | motion_support
+                )
             carried |= lift_surface_matches(
-                runtime, lift, self.world, local, above & ~carried & nearby, current_support
+                runtime, lift, self.world, local, above & ~carried & nearby, current_support,
             )
         if carried.sum() < 16:
             raise ValueError("新视角无法复核可见表面仍随夹爪运动")
@@ -292,7 +334,7 @@ class HeldSurface:
         if self.planes is not None and len(ids):
             signed = np.einsum("ij,kj->ik", relative, self.planes[:, :3]) + self.planes[:, 3]
             near = (signed - self.padding <= self.margin[ids, None]).all(axis=1)
-            if self.trial_origin:
+            if self.trial_origin and not self.trial_retreat:
                 near &= ~self.separating(p, rotation, ids, signed)
             if self.clearance is not None:
                 from roz.tools.payload_clearance import separating_points

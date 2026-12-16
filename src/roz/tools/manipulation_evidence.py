@@ -96,10 +96,38 @@ class Manipulation:
             return frame
         return self.call(step, "measure", obs_id=frame["obs_id"], target=target)
 
-    def match(self, target_id, reference_id, phase, camera, target, *, resolution=None):
+    def match(self, target_id, reference_id, phase, camera, target, *, resolution=None,
+              alternate_view=False, prompt_fallback=False):
         measured = self.measure(phase, camera, target, reference_id, resolution=resolution)
         if measured["status"] != "PASS":
             return measured
+        match = self.match_candidates(target_id, reference_id, phase, measured)
+        if match["status"] == "PASS":
+            return match
+        if alternate_view:
+            runtime = self.runtime
+            observed = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
+            other = next((name for name in observed.get("cameras", ()) if name != camera), None)
+            if other is not None:
+                other_match = self.match(target_id, reference_id, phase, other, target,
+                                         resolution=resolution, prompt_fallback=prompt_fallback)
+                if other_match["status"] == "PASS" or not prompt_fallback:
+                    return other_match
+        words = target.split()
+        if prompt_fallback and len(words) > 1:
+            # 遮挡和视角变化可能使长描述漏检，仍用原观测核对返回候选的位置和外观。
+            shortened = " ".join((words[0], words[-1])) if len(words) > 2 else words[-1]
+            retry = self.note(
+                "release_prompt_retry", self.runtime.measurements.measure_with_prompt(
+                    measured["obs_id"], target, shortened
+                ),
+            )
+            if retry["status"] == "PASS":
+                return self.match_candidates(target_id, reference_id, phase, retry)
+        return match
+
+    def match_candidates(self, target_id, reference_id, phase, measured):
+        """语义分割只提出候选，当前分支的身份和几何检查独立作出判定。"""
         for item in measured["candidates"]:
             if not item["quality"]["usable_3d"]:
                 continue
@@ -153,13 +181,17 @@ class Manipulation:
             if (
                 not candidate["quality"]["usable_3d"]
                 or appearance is None
-                or (np.abs(color - appearance).sum() / 6 > 0.30)
             ):
+                continue
+            color_error = np.abs(color - appearance).sum() / 6
+            if color_error > 0.38:
                 continue
             points = read_points(runtime, candidate)
             close = (tree.query(points)[0] <= 0.006).mean()
             reverse = (cKDTree(points).query(original)[0] <= 0.006).mean()
-            if min(close, reverse) >= 0.30:
+            # 两帧密集重合时，腕部阴影允许使用身份核对已有的外观范围。
+            required_overlap = 0.80 if color_error > 0.30 else 0.30
+            if min(close, reverse) >= required_overlap:
                 matches.append((cid, float(close), float(reverse)))
         if len(matches) == 1:
             cid, forward, reverse = matches[0]

@@ -9,11 +9,14 @@ def contact_region(runtime, hardware, target, *, approach=None):
     from roz.tools.pose_ik import world_target
 
     cid = target["candidate_id"]
-    result = grasp_candidates(runtime, cid, geometry=target.get("geometry", "auto"))
-    if result["status"] != "PASS" or not any(
-        p["grasp_pose"] == target and (approach is None or p["approach_pose"] == approach)
-        for p in result["candidates"]
-    ):
+    result = grasp_candidates(runtime, cid, geometry=target.get("geometry", "auto"), expanded=True)
+    if result["status"] != "PASS":
+        raise ValueError("抓取位姿已失效或被修改")
+    choice = next((
+        p for p in result["candidates"]
+        if p["grasp_pose"] == target and (approach is None or p["approach_pose"] == approach)
+    ), None)
+    if choice is None:
         raise ValueError("抓取位姿已失效或被修改")
     fit = result["fit"]
     if fit["geometry"] == "surface":
@@ -21,7 +24,11 @@ def contact_region(runtime, hardware, target, *, approach=None):
             hardware, {**target, "position": [*target["position"][:2], fit["top_base_m"]]}
         )
         height = max(fit["visible_height_m"], fit.get("support_clearance_m") or 0)
-        return dict(candidate_id=cid, top_world=top.tolist(), height=height)
+        return dict(
+            candidate_id=cid, top_world=top.tolist(), height=height,
+            contact_evidence=choice.get("contact_evidence"),
+            required_opening_m=choice["required_opening_m"],
+        )
     top, _, _ = world_target(hardware, {**target, "position": fit["center_base_m"]})
     return dict(
         candidate_id=cid,

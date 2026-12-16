@@ -91,6 +91,38 @@ def contact_samples(runtime, observation):
     return int(near_fingers(local, observation["opening"]).sum())
 
 
+def short_lift_surface(runtime, before, after, result):
+    """短试抬用两帧实测表面证明随动，并核对低处表面确实抬高。"""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    from roz.tools.measurement import read_points
+    from roz.tools.surface_payload import near_fingers
+
+    if (
+        not 0.024 <= result["eef_rise_m"] < 0.04 or result["object_rise_m"] < 0.020
+        or result["relative_error_m"] > 0.008
+        or min(before["opening"], after["opening"]) < 0.008
+        or abs(before["opening"] - after["opening"]) > 0.003
+        or "rotation" not in before or "rotation" not in after
+    ):
+        return None
+    old_item, new_item = (runtime.measurements.candidates[s["candidate_id"]] for s in (before, after))
+    old, new = (read_points(runtime, item) for item in (old_item, new_item))
+    if min(len(old), len(new)) < 64:
+        return None
+    height = float(np.quantile(new[:, 2], 0.10) - np.quantile(old[:, 2], 0.10))
+    a = (old - before["eef"]) @ np.asarray(before["rotation"])
+    b = (new - after["eef"]) @ np.asarray(after["rotation"])
+    if min(near_fingers(a, before["opening"]).sum(), near_fingers(b, after["opening"]).sum()) < 18:
+        return None
+    overlap = float(min((cKDTree(a).query(b)[0] <= 0.004).mean(),
+                        (cKDTree(b).query(a)[0] <= 0.004).mean()))
+    if height < 0.018 or overlap < 0.80:
+        return None
+    return {"surface_overlap": overlap, "lower_surface_rise_m": height}
+
+
 def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
     """可选 lifted_id 指向已抬起的中间帧。遮挡、过期和证据不全一律不能通过。"""
     samples = []
@@ -111,10 +143,46 @@ def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
         result = classify(*samples, tracked_opening=maximum, contact_points=measure_contact)
         if target_id is not None and lifted_id is None:
             result.update(task_target_identity="PASS", target_id=target_id)
+            if result["status"] == "UNKNOWN" and samples[1]["opening"] < maximum - 0.005:
+                evidence = short_lift_surface(runtime, *samples, result)
+                if evidence is not None:
+                    result.update(status="PASS", outcome="lifted", short_lift_evidence=evidence,
+                                  reason="短试抬前后实测表面一致并随夹爪抬高")
     except (ValueError, TypeError, KeyError, IndexError, OSError):
         result = dict(
             status="UNKNOWN", outcome="uncertain", reason="目标不可见、观测过期或证据不完整"
         )
     result["observations"] = samples
     result["requested"] = dict(before_id=before_id, after_id=after_id, lifted_id=lifted_id, target_id=target_id)
-    return record(runtime, "grasp_check", result)
+    settled = record(runtime, "grasp_check", result)
+    if (
+        target_id is not None and lifted_id is None and settled["status"] == "PASS"
+        and settled["outcome"] == "lifted"
+    ):
+        remember_observed_lift(runtime, samples[0], after_id, settled["evidence_event"])
+    return settled
+
+
+def remember_observed_lift(runtime, before, after_id, event_id):
+    """单独调用抓取检查时也保留已核对的抬升表面。"""
+    import numpy as np
+
+    from roz.tools.measurement import read_points
+    from roz.tools.surface_payload import connected_surface, near_fingers
+
+    if "rotation" not in before:
+        return
+    item = runtime.measurements.candidates[before["candidate_id"]]
+    try:
+        points = read_points(runtime, item)
+        local = (points - before["eef"]) @ np.asarray(before["rotation"])
+        near = near_fingers(local, before["opening"])
+        if near.sum() < 18 or len(points) < 64 or np.ptp(local, axis=0).max() > 0.35:
+            return
+        local = connected_surface(local, near)
+    except (ValueError, OSError):
+        return
+    runtime.measurements.verified_lifts[after_id] = {
+        "before_obs_id": before["obs_id"], "grasp_event": event_id,
+        "surface_gripper_m": local.tolist(),
+    }

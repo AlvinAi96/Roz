@@ -14,6 +14,15 @@ NUMERIC = all(importlib.util.find_spec(x) is not None for x in ("numpy", "PIL"))
 
 @unittest.skipUnless(NUMERIC, "requires NumPy/Pillow")
 class SensorSceneTests(unittest.TestCase):
+    def test_tracking_keeps_junctions_and_contact_waypoints(self):
+        from roz.tools.tracking import tracking_waypoints
+
+        path = [[0, 0], [0.03, 0], [0.06, 0], [0.06, 0.03], [0.06, 0.06]]
+        plan = dict(target_pose={}, waypoints=path)
+        self.assertEqual(tracking_waypoints(plan, -1), path[::2])
+        self.assertEqual(tracking_waypoints({**plan, "contact_region": {"id": "box"}}, -1), path)
+        self.assertEqual(tracking_waypoints(plan, 1), path)
+
     def capture(self):
         import numpy as np
 

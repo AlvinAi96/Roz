@@ -107,6 +107,9 @@ class Sensing:
             for key in ("eef", "eef_quaternion_wxyz", "gripper_qpos")
             if key in proprio
         }
+        encoders = getattr(runtime.backend, "robot_joint_positions", None)
+        if callable(encoders):
+            metadata["proprioception"]["robot_encoders"] = encoders()
         if rgbd and not self.randomness.profile.public()["ideal_depth"]:
             metadata["source"] = "renderer RGB + declared synthetic depth error; no object pose"
         metadata["artifacts"]["calibration"] = relative + "/calibration.json"

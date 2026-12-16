@@ -68,6 +68,7 @@ class RobosuiteManipulation:
             "gripper": type(self.env.robots[0].gripper).__name__,
             "robot": robot,
             "closing_axis": "grip site local X",
+            "symmetric_fingers": type(self.env.robots[0].gripper).__name__ == "PandaGripper",
             "maximum_opening_m": 0.08,
             "assumed_top_insertion_m": 0.015,
             "approach_offset_m": 0.12,

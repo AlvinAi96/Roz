@@ -14,12 +14,12 @@ def held_profile(runtime, hardware, candidate_id):
             raise ValueError(f"{surface_error}；圆柱模型也不适用（{cylinder_error}）") from surface_error
 
 
-def attach_payload(model, profile, opening, runtime=None):
+def attach_payload(model, profile, opening, runtime=None, *, history=None):
     """规划和执行刷新共用同一模型选择。旧版封存的圆柱描述继续有效。"""
     if profile.get("geometry") == "surface_envelope":
         from roz.tools.surface_payload import HeldSurface
 
-        return HeldSurface(model, profile, opening, runtime)
+        return HeldSurface(model, profile, opening, runtime, history=history)
     return HeldCylinder(model, profile, opening)
 
 

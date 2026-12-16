@@ -127,14 +127,22 @@ class Measurements:
 
     def measure(self, obs_id, target):
         """同一帧可查询不同目标。无匹配返回空列表，服务故障保留未知状态。"""
+        return self.measure_with_prompt(obs_id, target, target)
+
+    def measure_with_prompt(self, obs_id, target, prompt):
+        """闭环可更换分割短语，候选仍使用原目标描述并单独记录推理输入。"""
         if (
             not isinstance(obs_id, str)
             or not isinstance(target, str)
             or not 1 <= len(target.strip()) <= 200
+            or not isinstance(prompt, str)
+            or not 1 <= len(prompt.strip()) <= 200
         ):
             raise ValueError("需要观测编号和 1 到 200 个字符的目标描述")
         frame = self.current(obs_id)
         result = {"obs_id": obs_id, "target": target, "candidates": [], "status": "UNKNOWN"}
+        if prompt != target:
+            result["segmentation_prompt"] = prompt
         if frame is None:
             result["reason"] = "观测不存在、已过期或属于其他分支"
         elif self.segmenter is None:
@@ -142,7 +150,7 @@ class Measurements:
         else:
             started = time.monotonic()
             try:
-                masks, source = self.segmenter.segment(frame["rgb"].copy(), target.strip())
+                masks, source = self.segmenter.segment(frame["rgb"].copy(), prompt.strip())
             except (OSError, ValueError, RuntimeError, TimeoutError) as error:
                 result["reason"] = "分割调用失败，未确认目标是否存在"
                 result["error"] = type(error).__name__

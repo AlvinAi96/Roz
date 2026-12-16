@@ -57,8 +57,54 @@ def separating_points(held, clearance, position, rotation, ids, gaps):
         or 3 - np.trace(np.asarray(clearance["rotation"]).T @ rotation) > 0.0001
     ):
         return allowed
+    minimum_gap = 0.0001 if clearance.get("trial_retreat") else held.margin[ids] + 0.002
     for point in clearance["points"]:
         same = (held.points[ids] == point["xyz"]).all(axis=1)
         gap = gaps[:, point["face"]]
-        allowed |= same & (gap >= point["gap_m"] - 0.00025) & (gap >= held.margin[ids] + 0.002)
+        allowed |= same & (gap >= point["gap_m"] - 0.00025) & (gap >= minimum_gap)
     return allowed
+
+
+def trial_retreat(held):
+    """为试抬起点的少量余量冲突找单调远离的短上撤方向。"""
+    import numpy as np
+
+    if held.planes is None or held.trial_origin is None:
+        return None
+    position, rotation = held._pose()
+    ids, relative = held.contact_candidates(position, rotation)
+    gaps = relative @ held.planes[:, :3].T + held.planes[:, 3]
+    margin = held.margin[ids] + held.padding
+    active = (gaps <= margin[:, None]).all(axis=1)
+    ids, gaps, margin = ids[active], gaps[active], margin[active]
+    if not 1 <= len(ids) <= 12:
+        return None
+    faces = gaps.argmax(axis=1)
+    initial = gaps[np.arange(len(ids)), faces]
+    if (initial < 0.0002).any():
+        return None
+    normals = held.planes[faces, :3] @ rotation.T
+    angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+    horizontal = np.column_stack((np.cos(angles), np.sin(angles)))
+    directions = np.concatenate([
+        np.column_stack((horizontal * np.sqrt(1 - rise**2), np.full(len(angles), rise)))
+        for rise in (0.25, 0.40, 0.60, 0.80)
+    ])
+    gain = -directions @ normals.T
+    lengths = np.where(
+        (gain >= 0.25).all(axis=1),
+        ((margin + 0.002 - initial) / np.maximum(gain, 0.25)).max(axis=1),
+        np.inf,
+    )
+    best = lengths.argmin()
+    if lengths[best] > 0.029:
+        return None
+    return {
+        "trial_retreat": True,
+        "position": position.tolist(), "rotation": rotation.tolist(),
+        "direction": directions[best].tolist(), "distance_m": float(lengths[best]),
+        "points": [
+            {"xyz": held.points[i].tolist(), "face": int(face), "gap_m": float(gap)}
+            for i, face, gap in zip(ids, faces, initial, strict=True)
+        ],
+    }

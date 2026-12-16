@@ -11,7 +11,7 @@ from roz.tools.grasp_check import check_grasp
 
 class GraspChecks(unittest.TestCase):
     def setUp(self):
-        self.data = SimpleNamespace(candidates={}, observations={}, outcomes={})
+        self.data = SimpleNamespace(candidates={}, observations={}, outcomes={}, verified_lifts={})
         self.runtime = SimpleNamespace(
             measurements=self.data,
             branch="main",
@@ -71,12 +71,13 @@ class GraspChecks(unittest.TestCase):
         for cid, z in (("start", 0.0), ("lift", 0.055)):
             self.data.candidates[cid]["visible_reference"] = [0.08, 0, z]
             self.data.observations[cid]["proprioception"]["eef_quaternion_wxyz"] = [1, 0, 0, 0]
-        mesh = np.array([[.001 * i, .002 * j, .01] for i in range(5) for j in range(5)])
-        with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh + [0, 0, .055]]):
+        mesh = np.array([[.001 * i, .002 * j, .01] for i in range(8) for j in range(8)])
+        with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh + [0, 0, .055], mesh]):
             self.assertEqual(check_grasp(self.runtime, "start", "lift")["status"], "UNKNOWN")
             result = check_grasp(self.runtime, "start", "lift", target_id=1)
         self.assertEqual(result["status"], "PASS")
-        self.assertEqual(result["near_finger_points"], [25, 25])
+        self.assertEqual(result["near_finger_points"], [64, 64])
+        self.assertEqual(self.data.verified_lifts["lift"]["before_obs_id"], "start")
         with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh + [.15, 0, .055]]):
             self.assertEqual(check_grasp(self.runtime, "start", "lift", target_id=1)["status"], "UNKNOWN")
 
@@ -90,3 +91,20 @@ class GraspChecks(unittest.TestCase):
         self.data.candidates["new"]["matches"] = 1
         self.data.observations["start"]["branch"] = "old"
         self.assertEqual(check_grasp(self.runtime, "start", "new")["status"], "UNKNOWN")
+
+    def test_short_lift_requires_measured_surface_to_follow(self):
+        self.add("lift", 0.027, 0.027, 0.06)
+        self.data.identities = {
+            1: {"branch": "main", "samples": {"start": "before_grasp", "lift": "after_lift"}}
+        }
+        self.runtime.backend = SimpleNamespace(grasp_prior={"maximum_opening_m": 0.08})
+        for cid in ("start", "lift"):
+            self.data.observations[cid]["proprioception"]["eef_quaternion_wxyz"] = [1, 0, 0, 0]
+        mesh = np.array([[i * .001, j * .001, .015] for i in range(8) for j in range(8)])
+        with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh + [0, 0, .027], mesh]):
+            result = check_grasp(self.runtime, "start", "lift", target_id=1)
+        self.assertEqual(result["status"], "PASS")
+        self.assertAlmostEqual(result["short_lift_evidence"]["surface_overlap"], 1.0)
+        with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh]):
+            result = check_grasp(self.runtime, "start", "lift", target_id=1)
+        self.assertEqual(result["status"], "UNKNOWN")

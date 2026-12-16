@@ -25,6 +25,38 @@ def can_reserve(state, primary_cap):
     return state.remaining() - primary_cap >= GRASP_RESERVE + MIN_RETRY_STEPS
 
 
+def weak_rim(choice):
+    """薄边两侧共同可见的接触长度不足时，保留候选但降低优先级。"""
+    return choice.get("contact_evidence") == "visible_local_rim" and choice.get(
+        "bilateral_support_m", 0
+    ) < 0.008
+
+
+def shortest_approaches(runtime, candidates):
+    """以候选接近位的最大关节转角排序，再由原有规划和接触预检决定可执行性。"""
+    import numpy as np
+
+    from roz.tools.pose_ik import inverse_kinematics
+
+    if len(candidates) < 2:
+        return candidates
+    hardware = runtime.motion._model()
+    if hardware is None:
+        return candidates
+    choices = []
+    for choice in candidates:
+        runtime.guard()
+        result = inverse_kinematics(
+            runtime.sensor_motion.pyroki_socket, hardware, choice["approach_pose"]
+        )
+        travel = float("inf")
+        if result["status"] == "PASS":
+            travel = float(np.max(np.abs(np.asarray(result["joints"]) - hardware.current_q)))
+        choices.append(((weak_rim(choice), travel), choice))
+    choices.sort(key=lambda value: value[0])
+    return [choice for _, choice in choices]
+
+
 def recover(state, target_id, observation, plan, *, rank_grasps):
     import math
 

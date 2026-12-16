@@ -113,6 +113,25 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(rejected["status"], "FAIL")
         self.assertEqual(plan_joint_path(model, [2.0, 0.0])["status"], "FAIL")
 
+    def test_followup_route_checks_from_planned_endpoint(self):
+        import numpy as np
+
+        from roz.tools.planning import plan_joint_path
+
+        class Model:
+            current_q = np.array([-0.8, 0.0])
+            limits = np.array([[-1, 1], [-1, 1]])
+
+            def collisions(self, q):
+                return [{"obstacle": "disk"}] if np.linalg.norm(q) < 0.3 else []
+
+        model = Model()
+        self.assertEqual(plan_joint_path(model, [0.8, 0.0], iterations=0)["status"], "UNKNOWN")
+        result = plan_joint_path(model, [0.8, 0.0], iterations=0, start=[0.8, 0.6])
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["waypoints"][0], [0.8, 0.6])
+        np.testing.assert_array_equal(model.current_q, [-0.8, 0.0])
+
     def make_runtime(self, root):
         import numpy as np
 
