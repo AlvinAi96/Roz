@@ -154,7 +154,9 @@ def placement_candidates(runtime, reference_id, candidate_id, relation):
             if len(base) >= 24 and np.ptp(base, axis=0).min() >= 0.006:
                 xy = base
                 result["footprint"] = "visible_support_band"
-        footprint = xy - np.mean(np.quantile(xy, [0.02, 0.98], axis=0), axis=0)
+        center = np.mean(np.quantile(xy, [0.02, 0.98], axis=0), axis=0)
+        footprint = xy - center
+        result["footprint_center_base_m"] = center.tolist()
         radius = float(np.quantile(np.linalg.norm(footprint, axis=1), 0.98))
         result["footprint_radius_m"] = radius
         hull = np.array(region["polygon_xy_m"])

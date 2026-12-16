@@ -110,7 +110,7 @@ def follow(motion, plan, grip, max_steps, home):
                             opening = width(
                                 r.access.observation(r.backend.observe(), r.meta["instruction"])
                             )
-                            attach_payload(model, plan["held_profile"], opening)
+                            attach_payload(model, plan["held_profile"], opening, r)
                         except ValueError as exc:
                             status, reason = "UNKNOWN", str(exc)
                             break

@@ -24,7 +24,7 @@ def relation(cloud, opening):
 
 
 def check_place(session, first_id, after_id, basket_id=None, *, reference_id=None,
-                relation_kind="inside", target_id=None):
+                relation_kind="inside", target_id=None, destination_anchor_id=None):
     """用两次松爪后观测核对稳定性及目的地关系。旧篮口接口继续可用。"""
     import numpy as np
 
@@ -37,10 +37,21 @@ def check_place(session, first_id, after_id, basket_id=None, *, reference_id=Non
         if (reference_id is None) == (basket_id is None):
             raise ValueError("须提供一个目的地候选，请使用 reference_id 或旧版 basket_id")
         destination = basket_id if reference_id is None else reference_id
+        if destination_anchor_id is not None:
+            from roz.tools.manipulation_evidence import static_destination
+
+            item = session.measurements.for_planning(destination)
+            group = item.get("measurement_group")
+            if not group or static_destination(session, destination_anchor_id, [
+                cid for cid, candidate in session.measurements.candidates.items()
+                if candidate.get("measurement_group") == group and candidate["quality"]["usable_3d"]
+            ]) != destination:
+                raise ValueError("目的地与原观测不一致")
         if target_id is not None:
             verified_samples(session, target_id, {first_id: "after_release", after_id: "after_release"})
         for cid in (first_id, after_id, destination):
-            observations.append(sample(session, cid, require_unique=target_id is None or cid == destination))
+            needs_unique = target_id is None or cid == destination and destination_anchor_id is None
+            observations.append(sample(session, cid, require_unique=needs_unique))
         a, b, container = observations
         if b["revision"] != session.scene_revision or b["revision"] != container["revision"]:
             raise ValueError("目标或容器观测已过期")

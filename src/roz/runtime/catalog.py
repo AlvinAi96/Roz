@@ -118,6 +118,21 @@ CATALOG = [
         "description": "Joint-controller feedback tracking with local collision rechecks and actual step accounting",
     },
     {
+        "name": "plan_candidates",
+        "category": "manipulation_motion_planning",
+        "description": "按首选顺序试算至多六个位姿，同一帧复用障碍几何，选首条通过的轨迹",
+    },
+    {
+        "name": "grasp_visible",
+        "category": "execution_control",
+        "description": "仅在受限程序中，对已选目标接近、夹取、试抬和核对身份",
+    },
+    {
+        "name": "place_visible",
+        "category": "execution_control",
+        "description": "仅在受限程序中，将已核对持物放在观测支撑面或容器中并检查稳定关系",
+    },
+    {
         "name": "go_home",
         "category": "execution_control",
         "description": "Plan and verify empty-gripper return to initial joints; may use protected reserve",

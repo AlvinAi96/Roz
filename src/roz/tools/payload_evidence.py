@@ -60,3 +60,29 @@ def rim_evidence(runtime, item, profile):
         "resolution": height if height == width else None,
         "points_gripper_m": rim.tolist(),
     }
+
+
+def lift_surface_matches(runtime, lift, world, local, pending):
+    """补核抬升前被选中、当前随夹爪出现的局部表面，与已测静态点分开。"""
+    from scipy.spatial import cKDTree
+
+    out = np.zeros(len(local), dtype=bool)
+    frame = runtime.sensing.captures.get(lift["before_obs_id"])
+    if frame is None or frame["depth"] is None or frame["metadata"]["branch"] != runtime.branch:
+        return out
+    ids = np.flatnonzero(pending)
+    reference = cKDTree(lift["surface_gripper_m"])
+    distances = reference.query(local[ids], k=2)[0]
+    # 需要两个抬升前的选定表面点共同支持，按两次深度观测的误差合成余量。
+    margin = np.minimum(np.hypot(world.uncertainty[ids], 0.006), 0.012)
+    ids = ids[(distances[:, 0] <= margin) & (distances[:, 1] <= margin + 0.001)]
+    if not len(ids):
+        return out
+    depth = frame["depth"]
+    valid = np.isfinite(depth) & (depth > 0) & (depth < 10)
+    prior, _ = unproject(depth, valid, frame["metadata"]["calibration"])
+    # 抬升前已经在同一世界坐标测到的静态表面始终保留为障碍。
+    if len(prior):
+        away = cKDTree(prior).query(world.points[ids])[0]
+        out[ids[away > np.maximum(0.012, world.uncertainty[ids])]] = True
+    return out

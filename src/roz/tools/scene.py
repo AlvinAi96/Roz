@@ -114,14 +114,18 @@ class SensorScene:
         }
 
 
-def current_scene(runtime, radius=0.015, hardware=None):
-    captures = [
+def current_captures(runtime):
+    """按本次场景版本收集最多八帧标定观测。"""
+    return [
         c
         for c in runtime.sensing.captures.values()
         if c["metadata"]["scene_revision"] == runtime.scene_revision
         and c["metadata"]["branch"] == runtime.branch
-    ]
-    return SensorScene(captures[-8:], radius, hardware)
+    ][-8:]
+
+
+def current_scene(runtime, radius=0.015, hardware=None):
+    return SensorScene(current_captures(runtime), radius, hardware)
 
 
 class SensorJointModel:
@@ -154,6 +158,24 @@ class SensorJointModel:
 
     def evaluate(self, joints):
         return self.hardware.evaluate(joints)
+
+    def planning_copy(self, hardware):
+        """只共享只读点云、体素索引和支撑面。候选的接触状态与仿真数据单独分配。"""
+        from copy import copy
+
+        model = copy(self)
+        model.hardware = hardware
+        model.current_q = hardware.current_q
+        model.limits = hardware.limits
+        model.unknown_encountered = False
+        if self.world is not None:
+            model.world = copy(self.world)
+            model.world.hardware = hardware
+            model.world.data = self.world.mj.MjData(self.world.model)
+            model.world.held = None
+            model.world.contact_region = None
+            model.world.contact_points = None
+        return model
 
     def collisions(self, joints):
         contacts = self.hardware.collisions(joints)

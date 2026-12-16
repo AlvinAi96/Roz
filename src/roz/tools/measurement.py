@@ -87,6 +87,8 @@ class Measurements:
         self.outcomes = {}
         self.identities = {}
         self.appearances = {}
+        self.supporting_views = {}
+        self.verified_lifts = {}
 
     def current(self, obs_id):
         """分支或场景版本变化后，图像仍可回放，不能再用于规划。"""

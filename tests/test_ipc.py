@@ -90,3 +90,35 @@ class SessionProtocolTests(unittest.TestCase):
             thread.join(2)
             self.assertEqual(caught.exception.code, "RESULT_UNKNOWN")
             self.assertEqual([row["call_id"] for row in seen], ["lost"])
+
+    def test_manipulation_requires_an_admitted_program(self):
+        session, client = self.start("manipulation")
+        operations = (
+            ("grasp_visible", {"target_id": 1, "candidate_id": "a"}),
+            (
+                "place_visible",
+                {"target_id": 1, "held_candidate_id": "a", "destination_id": "b", "relation": "on"},
+            ),
+        )
+        for name, args in operations:
+            with self.subTest(name=name):
+                with self.assertRaises(SessionError) as caught:
+                    client.call(name, **args)
+                self.assertEqual(caught.exception.code, "INVALID_ARGUMENT")
+        client.call("plan", stages=[{"id": "grasp", "goal": "核对受限调用入口"}])
+        result = client.call(
+            "execute",
+            segment={
+                "id": "grasp",
+                "code": 'result = grasp_visible(1, "a")',
+                "estimated_actions": 0,
+                "timeout_s": 5,
+                "preconditions": [],
+                "postconditions": [{"kind": "grasp_check"}],
+            },
+        )
+        self.assertEqual(result["program"]["status"], "PASS")
+        output = json.loads(result["program_output"]["stdout"])
+        self.assertEqual(output["result"]["step"], "admission")
+        self.assertEqual(output["result"]["status"], "UNKNOWN")
+        self.assertEqual(session.actions, 0)

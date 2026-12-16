@@ -200,6 +200,48 @@ class SensorSceneTests(unittest.TestCase):
             self.assertEqual(r.tool("check_collision", {"joints": [0, 0, 0.005]})["status"], "FAIL")
             self.assertEqual(r.tool("plan_joint_path", {"joints": [3, 0, 0.3]})["status"], "FAIL")
 
+    def test_alternative_plans_reuse_only_current_obstacle_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            r.tool("capture", {})
+            a = r.tool("plan_joint_path", {"joints": [0.05, 0, 0.3]})
+            b = r.tool("plan_joint_path", {"joints": [0.08, 0, 0.3]})
+            self.assertEqual((a["status"], b["status"]), ("PASS", "PASS"))
+            self.assertFalse(a["reused_obstacle_geometry"])
+            self.assertTrue(b["reused_obstacle_geometry"])
+            self.assertEqual(a["capture_ids"], b["capture_ids"])
+            r.tool("capture", {})
+            c = r.tool("plan_joint_path", {"joints": [0.08, 0, 0.3]})
+            self.assertFalse(c["reused_obstacle_geometry"])
+            self.assertEqual(len(c["capture_ids"]), 2)
+            r.backend.q[0] += 0.01
+            d = r.tool("plan_joint_path", {"joints": [0.08, 0, 0.3]})
+            self.assertFalse(d["reused_obstacle_geometry"])
+
+    def test_prechecked_contact_requires_shared_local_surface_from_current_frame(self):
+        import numpy as np
+        from roz.tools.approach import recheck_contact
+
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            x, y = np.meshgrid(np.linspace(-0.012, 0.012, 8), np.linspace(-0.009, 0.009, 8))
+            patch_points = np.column_stack((x.ravel(), y.ravel(), np.full(x.size, 0.3)))
+            r.measurements.candidates["original"] = {"points": patch_points}
+            current = {"points": patch_points + [0, 0, 0.001]}
+            target = {"position": [0, 0, 0.3]}
+            with (
+                patch.object(r.measurements, "for_planning", return_value=current),
+                patch(
+                    "roz.tools.measurement.read_points", side_effect=lambda _, item: item["points"]
+                ),
+            ):
+                region = recheck_contact(r, {"candidate_id": "original"}, "new", target)
+                self.assertEqual(region["candidate_id"], "new")
+                self.assertEqual(region["verified_contact_points"], len(patch_points))
+                current["points"] = patch_points + [0, 0, 0.012]
+                with self.assertRaises(ValueError):
+                    recheck_contact(r, {"candidate_id": "original"}, "moved", target)
+
 
 if __name__ == "__main__":
     unittest.main()

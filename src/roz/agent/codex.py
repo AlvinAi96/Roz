@@ -40,6 +40,7 @@ or "robot0_eye_in_hand",resolution=null or 256 or 512), measure_region(capture_i
 or null), triangulate(capture_id_a,pixel_xy_a,capture_id_b,pixel_xy_b), measure_color(capture_id,color="red"/"green"/"blue"), solve_ik(position,
 quaternion_wxyz=null), propose_grasps(capture_id=null,color="red",measurement_event=null), check_collision(joints=null),
 plan_motion(target_pose,held_candidate_id=null,preview_grasp=null), plan_joint_path(joints), execute_joint_path(plan_id,gripper=-1,max_steps=300),
+plan_candidates(candidates=[{"target_pose":pose,"held_candidate_id":编号或null,"preview_grasp":位姿或null},...]),
 go_home(max_steps=null), execute_learned_policy(policy_id,instruction,goal,gripper,
 max_steps,tolerance), check(predicate), remember(key,value,evidence_event),
 stop_action(reason).
@@ -48,6 +49,15 @@ observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左�
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
 逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
 程序内可以使用上列函数和 step(action,repeat=1)，移动和策略执行只能在程序内调用。
+常规抓放优先让两个受限程序分别调用 grasp_visible(target_id,candidate_id,max_steps=600)
+和 place_visible(target_id,held_candidate_id,destination_id,relation,max_steps=500)。
+用 measure 从同一场景定位物体与目的地，核对可见语义，并用 select_target 登记目标。
+如果初始为空爪而开度不足，用准备段 gripper("open")，保持关节停稳后再取图选择候选。
+可声明 {"kind":"eef_at","position":准备段实际末端坐标,"tolerance":0.03} 检查期间未偏离。
+抓取用当前候选、全开夹爪，并声明后置 {"kind":"grasp_check"}；成功返回 held_candidate_id。
+放置用抓取回执的当前持物候选和已看过的目的地候选，relation="on" 或 "inside"，
+后置 {"kind":"place_check"}。给足两段各自的实际步数上限和超时（首次配置每段可用 240 秒）。
+闭环停止时返回 step、reason、actual_steps 和 evidence，先核对实际夹爪状态再决定继续。
 输入遵循 observation 中的 action_dim、action_bounds 和 control_spec。最后一维控制夹爪。
 普通函数和列表推导可用，不能使用 .get 等属性。数学和集合函数包括
 abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/asin/tan/exp/log/isfinite 和 pi。
@@ -119,6 +129,7 @@ ALLOWED = {
     "propose_grasps",
     "check_collision",
     "plan_motion",
+    "plan_candidates",
     "plan_joint_path",
     "check",
     "remember",

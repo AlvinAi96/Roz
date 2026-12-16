@@ -3,7 +3,7 @@
 import uuid
 
 from roz.contracts import finite_vector
-from roz.tools.scene import SensorJointModel, current_scene
+from roz.tools.scene import SensorJointModel, current_captures, current_scene
 from roz.tools.tracking import track
 
 
@@ -11,6 +11,7 @@ class SensorMotion:
     def __init__(self, runtime, pyroki_socket=None):
         self.pyroki_socket = pyroki_socket
         self.runtime = runtime
+        self.planning_scene = None
 
     def model(self, *, use_support=False):
         hardware = self.runtime.motion._model()
@@ -44,6 +45,27 @@ class SensorMotion:
                 for c in r.sensing.captures.values()
             ):
                 r.sensing.capture(camera, resolution=resolution)
+
+    def planning_model(self, hardware, use_support):
+        """同一分支、帧集与全部编码器状态一致时，候选共用障碍几何。"""
+        r = self.runtime
+        frames = tuple(c["metadata"]["capture_id"] for c in current_captures(r))
+        encoders = getattr(getattr(hardware, "data", None), "qpos", hardware.current_q)
+        key = (
+            r.branch,
+            r.scene_revision,
+            frames,
+            use_support,
+            hardware.hardware_sha256,
+            encoders.tobytes(),
+        )
+        reusable = self.planning_scene is not None and self.planning_scene[0] == key
+        if not reusable:
+            template = SensorJointModel(
+                hardware, current_scene(r, hardware=hardware), use_support=use_support
+            )
+            self.planning_scene = key, template
+        return self.planning_scene[1].planning_copy(hardware), reusable
 
     def collision(self, joints=None):
         model = self.model()
@@ -123,28 +145,130 @@ class SensorMotion:
     def plan(self, joints):
         return self._plan(joints)
 
-    def _plan(self, joints, *, target_pose=None, held=None, preview_grasp=None):
+    def plan_candidates(self, candidates):
+        """按首选顺序尝试，当找到一条当前可用的轨迹时停止。"""
+        if (
+            not isinstance(candidates, list)
+            or not 1 <= len(candidates) <= 6
+            or any(
+                not isinstance(item, dict)
+                or "target_pose" not in item
+                or set(item) - {"target_pose", "held_candidate_id", "preview_grasp"}
+                for item in candidates
+            )
+        ):
+            raise ValueError("须提供 1 到 6 项位姿候选")
+        attempts = []
+        for index, candidate in enumerate(candidates):
+            self.runtime.guard()
+            plan = self.plan_motion(**candidate)
+            attempts.append(
+                {
+                    key: plan[key]
+                    for key in (
+                        "status",
+                        "reason",
+                        "evidence_event",
+                        "ik_event",
+                        "reused_obstacle_geometry",
+                    )
+                    if key in plan
+                }
+            )
+            if plan["status"] == "PASS":
+                selection = self.runtime.event(
+                    "candidate_planning",
+                    attempts=attempts,
+                    selected_index=index,
+                    plan_id=plan["plan_id"],
+                )
+                return dict(
+                    status="PASS",
+                    selected_index=index,
+                    plan=plan,
+                    attempts=attempts,
+                    evidence_event=selection["id"],
+                )
+        selection = self.runtime.event("candidate_planning", attempts=attempts, selected_index=None)
+        return dict(
+            status="UNKNOWN",
+            reason="当前证据未支持任一候选轨迹",
+            attempts=attempts,
+            evidence_event=selection["id"],
+        )
+
+    def plan_trial_lift(self, target_pose, profile):
+        """用闭爪可见表面的随动假设做短竖直试抬。该路径只由抓取闭环构造。"""
+        self.capture_current()
+        return self._plan(None, target_pose=target_pose, held=profile, trial_lift=True)
+
+    def plan_confirmed_descent(self, approach_id, target_id, current_id):
+        """在实际到达后复核先前预检的局部接触面，照常生成新轨迹。"""
+        from roz.tools.approach import recheck_contact
+        from roz.tools.target_identity import verified_samples
+
+        r = self.runtime
+        previous = r.motion.last_execution or {}
+        approach = r.motion.plans.get(approach_id) or {}
+        reference = approach.get("preview_contact")
+        if (
+            not reference
+            or previous.get("plan_id") != approach_id
+            or previous.get("status") != "PASS"
+            or previous.get("scene_revision") != r.scene_revision
+            or previous.get("branch") != r.branch
+        ):
+            return dict(status="UNKNOWN", reason="缺少实际到达预检接近位姿的本轮证据")
+        grasp = approach["preview_grasp"]
+        try:
+            verified_samples(
+                r,
+                target_id,
+                {reference["candidate_id"]: "before_grasp", current_id: "before_grasp"},
+            )
+            region = recheck_contact(r, reference, current_id, grasp)
+        except (KeyError, ValueError, OSError) as exc:
+            return dict(status="UNKNOWN", reason=str(exc))
+        self.capture_current()
+        target = {**grasp, "candidate_id": current_id}
+        return self._plan(None, target_pose=target, checked_region=region)
+
+    def _plan(
+        self,
+        joints,
+        *,
+        target_pose=None,
+        held=None,
+        preview_grasp=None,
+        trial_lift=False,
+        checked_region=None,
+    ):
         from roz.tools.planning import plan_joint_path
 
         r = self.runtime
-        model = self.model(use_support=target_pose is not None)
-        if model is None:
+        hardware = r.motion._model()
+        if hardware is None:
             return {"status": "UNKNOWN", "reason": "robot-only hardware model unavailable"}
+        model, reused = self.planning_model(hardware, target_pose is not None)
         if not model.scene.views:
             return {"status": "UNKNOWN", "reason": "capture current RGB-D before planning"}
         if held:
             from roz.tools.payload import attach_payload
 
             try:
-                attach_payload(model, held, held["opening_m"])
+                attach_payload(model, held, held["opening_m"], r)
             except ValueError as exc:
                 return dict(status="UNKNOWN", reason=str(exc))
         region = None
-        if target_pose is not None and "candidate_id" in target_pose:
+        if trial_lift:
+            from roz.tools.approach import vertical_path
+
+            result = vertical_path(self.pyroki_socket, model, target_pose, r.guard, lift=True)
+        elif target_pose is not None and "candidate_id" in target_pose:
             from roz.tools.approach import bind_contact, contact_region, descend
 
             try:
-                region = contact_region(r, model.hardware, target_pose)
+                region = checked_region or contact_region(r, model.hardware, target_pose)
             except ValueError as exc:
                 return dict(status="UNKNOWN", reason=str(exc))
             bind_contact(model.world, r, region)
@@ -170,6 +294,8 @@ class SensorMotion:
             if preview["status"] != "PASS":
                 result = dict(preview)
                 result["reason"] = "下降预检未通过：" + preview["reason"]
+            else:
+                result.update(preview_contact=preview_region, preview_grasp=preview_grasp)
             result["descent_preview"] = {k: v for k, v in preview.items() if k != "waypoints"}
         if result["status"] == "FAIL" and any(
             c.get("status") == "UNKNOWN" for c in result.get("contacts", [])
@@ -188,6 +314,7 @@ class SensorMotion:
             observed_cells=len(model.world.centers) if model.world is not None else None,
             occupied_cell_size_m=model.world.voxel_size if model.world is not None else None,
             capture_ids=[v[4] for v in model.scene.views],
+            reused_obstacle_geometry=reused,
             tcp_proxy_radius_m=model.scene.radius if target_pose is None else None,
             contact_region=region,
             support=model.support,

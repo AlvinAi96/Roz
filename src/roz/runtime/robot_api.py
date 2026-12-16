@@ -13,6 +13,8 @@ def dispatch(session, name, arguments):
 
     from roz.tools.basket import basket_opening
     from roz.tools.candidate_image import inspect_candidate
+    from roz.tools.closed_grasp import grasp_visible
+    from roz.tools.closed_place import place_visible
     from roz.tools.cylinder import grasp_candidates
     from roz.tools.grasp_check import check_grasp
     from roz.tools.gripper import gripper
@@ -47,6 +49,9 @@ def dispatch(session, name, arguments):
         "check_grasp": partial(check_grasp, session),
         "gripper": partial(gripper, session),
         "plan_motion": session.sensor_motion.plan_motion,
+        "plan_candidates": session.sensor_motion.plan_candidates,
+        "grasp_visible": partial(grasp_visible, session),
+        "place_visible": partial(place_visible, session),
         "plan_joint_path": planner.plan,
         "execute_joint_path": planner.execute,
         "go_home": planner.home,

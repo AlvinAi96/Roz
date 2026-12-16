@@ -113,6 +113,21 @@ result = execute(plan["plan_id"], max_steps=200)
 
 可检查 `result["actual_steps"]`、`opening_m`、`position_error_m` 和 `reason`。开合接口为 `gripper("open")` 和 `gripper("close")`。终端的 `roz exec` 提交整段程序，脚本内的 `execute` 只跟踪一条已规划轨迹。
 
+### 闭环抓放与多候选规划
+
+[closed_grasp.py](closed_grasp.py) 与 [closed_place.py](closed_place.py) 使用本轮 Agent 选定的候选和标定观测。先用 `select_target` 登记目标。准备空爪后，在两个已通过前置检查的受限程序中分别运行以下两种调用。
+
+```python
+result = grasp_visible(target_id, candidate_id, max_steps=600)
+result = place_visible(target_id, held_candidate_id, destination_id, "on", max_steps=500)
+```
+
+抓取提出候选、接近并按新观测对齐，闭爪后用实测表面的随动包络限制短距离试抬，抬升后检查身份和随动。通过后返回 `held_candidate_id`。放置接收当前持物证据及已选目的地，使用 `on` 或 `inside`，携带、松爪后重取两帧并核对稳定性。后置条件分别使用 `grasp_check` 与 `place_check`。回执给出停止环节、实际控制步、逐项证据与判定。目标模糊、可达性不足或夹持异常时停止，由 Agent 查看该次反馈。
+
+脚本内组合视觉、运动和检查的做法参考 Fast-RUA 第 3.1 节。Roz 的任务语义仍由本轮 Agent 根据可见观测选择，控制与判定沿用本仓库接口。[Fast-RUA](https://arxiv.org/html/2612.06021v2#S3.SS1)
+
+`plan_candidates` 接收至多六个按优先级排列的 `plan_motion` 参数对象，返回第一条通过的轨迹和候选尝试记录。规划器对分支、场景版本、帧集、硬件及当前全部编码器相同的候选复用 RGB-D 点云、占用索引与支撑面。接触许可、持物包络和用于碰撞计算的机械臂状态按候选分别建立。场景运动或重取图像后重新建图。旧轨迹仍受执行时的场景、关节起点及动作预算检查。
+
 ### 持物移动（开发中）
 
 闭爪后重新观测并选定目标。调用 `plan_motion(target_pose, held_candidate_id=当前候选编号)`，其中 target_pose 是抬升或转移的基座系位姿。[payload.py](payload.py) 比较指间开度与实测表面，建立随夹爪移动的圆柱估计。若可见点不足、开度明显变化、倾斜过大或遇到障碍则停止。此方法只适用于直立圆柱，不能证明目标已经被抓起。指间与固定障碍的分离仍有误报。

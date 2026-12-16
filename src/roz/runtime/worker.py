@@ -119,6 +119,14 @@ def main():
             preview_grasp=preview_grasp,
         ),
         "plan_joint_path": lambda joints: call("plan_joint_path", joints=joints),
+        "plan_candidates": lambda candidates: call("plan_candidates", candidates=candidates),
+        "grasp_visible": lambda target_id, candidate_id, max_steps=600: call(
+            "grasp_visible", target_id=target_id, candidate_id=candidate_id, max_steps=max_steps
+        ),
+        "place_visible": lambda target_id, held_candidate_id, destination_id, relation, max_steps=500: call(
+            "place_visible", target_id=target_id, held_candidate_id=held_candidate_id,
+            destination_id=destination_id, relation=relation, max_steps=max_steps
+        ),
         "execute_joint_path": lambda plan_id, gripper=-1.0, max_steps=300: call(
             "execute_joint_path", plan_id=plan_id, gripper=gripper, max_steps=max_steps
         ),

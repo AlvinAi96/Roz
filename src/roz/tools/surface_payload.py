@@ -3,8 +3,10 @@
 import itertools
 
 
-def surface_payload_profile(runtime, hardware, candidate_id):
-    """只有当前分支的持物证据通过，才从当前分割及夹爪开度生成包络。"""
+def surface_payload_profile(
+    runtime, hardware, candidate_id, *, trial_evidence=None, pre_contact_id=None
+):
+    """用当前持物证据生成包络，或由内部闭环为竖直试抬建立临时假设。"""
     import numpy as np
 
     from roz.tools.gripper import width
@@ -12,7 +14,9 @@ def surface_payload_profile(runtime, hardware, candidate_id):
     from roz.tools.target_identity import current_held_evidence, maximum_gripper_opening
 
     item = runtime.measurements.for_planning(candidate_id)
-    evidence = current_held_evidence(runtime, candidate_id)
+    evidence = (
+        current_held_evidence(runtime, candidate_id) if trial_evidence is None else trial_evidence
+    )
     observation = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
     opening = width(observation)
     maximum = maximum_gripper_opening(runtime)
@@ -20,24 +24,102 @@ def surface_payload_profile(runtime, hardware, candidate_id):
         raise ValueError("没有观察到夹爪闭合")
     p, rotation, _ = hardware.evaluate(hardware.current_q)
     base = hardware.data.xmat[1].reshape(3, 3)
-    points = (read_points(runtime, item) @ base.T + hardware.data.xpos[1] - p) @ rotation
-    near = (np.abs(points[:, 0]) <= opening / 2 + 0.01) & (np.linalg.norm(points[:, 1:], axis=1) < 0.055)
+    surface = read_points(runtime, item)
+    supporting_event = None
+    supporting = runtime.measurements.supporting_views.get(candidate_id)
+    if supporting is not None:
+        additional = runtime.measurements.for_planning(supporting[0])
+        surface = np.vstack((surface, read_points(runtime, additional)))
+        supporting_event = supporting[1]
+    if pre_contact_id is not None:
+        from scipy.spatial import cKDTree
+
+        earlier = read_points(runtime, runtime.measurements.candidates[pre_contact_id])
+        # 夹爪闭合后可能遮住一部分表面。仅当未遮住的重叠面仍支持原位置，
+        # 才把同一个已验证实体的接触前表面用于试抬包络。
+        forward = (cKDTree(surface).query(earlier)[0] <= 0.004).mean()
+        reverse = (cKDTree(earlier).query(surface)[0] <= 0.004).mean()
+        if min(forward, reverse) >= 0.45:
+            surface = np.vstack((surface, earlier))
+        else:
+            pre_contact_id = None
+    points = (surface @ base.T + hardware.data.xpos[1] - p) @ rotation
+    near = (np.abs(points[:, 0]) <= opening / 2 + 0.01) & (
+        np.linalg.norm(points[:, 1:], axis=1) < 0.055
+    )
     if near.sum() < 18 or len(points) < 64:
         raise ValueError("实测持物表面未充分覆盖夹爪指间")
+    if np.ptp(points, axis=0).max() > 0.35:
+        raise ValueError("无法约束物体的三维包络，请补取其他角度")
+    if trial_evidence is None:
+        points = connected_surface(points, near)
     lo, hi = np.quantile(points, [0.004, 0.996], axis=0)
-    if np.ptp(points, axis=0).max() > 0.35 or (hi - lo < 0.006).any():
+    if (hi - lo < 0.006).any():
         raise ValueError("无法约束物体的三维包络，请补取其他角度")
     # 稠密表面按空间格采样。包络单独保留完整边界，不受采样点数量影响。
-    _, retained = np.unique(np.floor(points / 0.0025), axis=0, return_index=True)
-    return {"geometry": "surface_envelope", "candidate_id": candidate_id, "opening_m": opening,
-            "surface_points": int(len(points)), "points_gripper_m": points[retained].tolist(),
-            "min_gripper_m": (lo - 0.004).tolist(), "max_gripper_m": (hi + 0.004).tolist(),
-            "target_evidence_event": evidence,
-            "scope": "根据当前可见形状给出的随动包络，遮挡下真实几何未知"}
+    spacing = 0.001 if supporting_event is not None else 0.0025
+    while True:
+        _, retained = np.unique(np.floor(points / spacing), axis=0, return_index=True)
+        if len(retained) <= 16000:
+            break
+        spacing *= 1.25
+    profile = {
+        "geometry": "surface_envelope",
+        "candidate_id": candidate_id,
+        "opening_m": opening,
+        "surface_points": int(len(points)),
+        "points_gripper_m": points[retained].tolist(),
+        "min_gripper_m": (lo - 0.004).tolist(),
+        "max_gripper_m": (hi + 0.004).tolist(),
+        "target_evidence_event": evidence,
+        "supporting_view_event": supporting_event,
+        "pre_contact_candidate_id": pre_contact_id,
+        "surface_sampling_m": spacing,
+        "trial_lift": trial_evidence is not None,
+        "scope": "根据当前可见形状给出的随动包络，遮挡下真实几何未知",
+    }
+    if supporting_event is not None:
+        from scipy.spatial import ConvexHull, QhullError
+
+        try:
+            hull = ConvexHull(points)
+        except QhullError:
+            pass
+        else:
+            # 双视角证据足够时，用膨胀凸包覆盖实测形状及其内部空间。
+            # 单视角或退化数据保留原包围盒。
+            profile["convex_hull"] = {
+                "vertices": points[hull.vertices].tolist(),
+                "planes": hull.equations.tolist(),
+                "margin_m": 0.006,
+            }
+    if trial_evidence is not None:
+        profile["trial_origin"] = {"position": p.tolist(), "rotation": rotation.tolist()}
+    elif candidate_id in runtime.measurements.verified_lifts:
+        profile["lift_evidence"] = runtime.measurements.verified_lifts[candidate_id]
+    return profile
+
+
+def connected_surface(points, near):
+    """抬起后保留与指间相连的实测表面，把分割中的脱离深度留给静态障碍物。"""
+    import numpy as np
+    from scipy.ndimage import label
+
+    cells = np.floor((points - points.min(axis=0)) / 0.005).astype(int)
+    grid = np.zeros(tuple(cells.max(axis=0) + 1), dtype=bool)
+    grid[tuple(cells.T)] = True
+    labels, _ = label(grid, structure=np.ones((3, 3, 3), dtype=bool))
+    membership = labels[tuple(cells.T)]
+    counts = np.bincount(membership[near])
+    component = counts.argmax()
+    kept = membership == component
+    if counts[component] < 0.65 * near.sum() or kept.sum() < max(64, 0.55 * len(points)):
+        raise ValueError("无法从闭爪后的分割分离与指间连通的主要物体表面")
+    return points[kept]
 
 
 class HeldSurface:
-    def __init__(self, model, profile, opening):
+    def __init__(self, model, profile, opening, runtime=None):
         import numpy as np
         from scipy.spatial import cKDTree
 
@@ -46,14 +128,39 @@ class HeldSurface:
         if not model.support:
             raise ValueError("缺少支撑面证据")
         self.world = model.world
-        self.lower, self.upper = map(np.asarray, (profile["min_gripper_m"], profile["max_gripper_m"]))
+        self.lower, self.upper = map(
+            np.asarray, (profile["min_gripper_m"], profile["max_gripper_m"])
+        )
         self.corners = np.array(list(itertools.product(*zip(self.lower, self.upper))))
+        hull = profile.get("convex_hull")
+        self.planes = None if hull is None else np.asarray(hull["planes"])
+        self.trial_origin = profile.get("trial_origin")
+        self.padding = 0.0 if hull is None else hull["margin_m"]
+        if hull is not None:
+            self.corners = np.asarray(hull["vertices"])
+            self.lower = self.corners.min(axis=0) - self.padding
+            self.upper = self.corners.max(axis=0) + self.padding
         self.floor = model.support["height_m"]
         p, rotation, _ = model.hardware.evaluate(model.current_q)
+        self.minimum_height = self.floor - 0.001
+        if profile.get("trial_lift"):
+            # 试抬起点可以接触原支撑面。只补偿可见包络的膨胀量。
+            start_p = np.asarray(self.trial_origin["position"]) if self.trial_origin else p
+            start_r = np.asarray(self.trial_origin["rotation"]) if self.trial_origin else rotation
+            bottom = float((self.corners @ start_r.T + start_p)[:, 2].min()) - self.padding
+            self.minimum_height = min(self.minimum_height, max(bottom - 0.001, self.floor - 0.008))
         local = (self.world.points - p) @ rotation
         above = self.world.points[:, 2] > self.floor + 0.003
         distances, _ = cKDTree(profile["points_gripper_m"]).query(local, k=2)
         carried = above & (distances[:, 0] <= 0.0025) & (distances[:, 1] <= 0.0045)
+        lift = profile.get("lift_evidence")
+        if runtime is not None and lift is not None:
+            from roz.tools.payload_evidence import lift_surface_matches
+
+            nearby = ((local >= self.lower - 0.012) & (local <= self.upper + 0.012)).all(axis=1)
+            carried |= lift_surface_matches(
+                runtime, lift, self.world, local, above & ~carried & nearby
+            )
         if carried.sum() < 16:
             raise ValueError("新视角无法复核可见表面仍随夹爪运动")
         self.carried = carried
@@ -63,12 +170,16 @@ class HeldSurface:
         self.points = self.world.points[static]
         self.margin = self.world.uncertainty[static]
         self.tree = cKDTree(self.points)
-        self.radius = float(np.linalg.norm(self.corners, axis=1).max() + self.margin.max(initial=0))
+        self.radius = float(
+            np.linalg.norm(self.corners, axis=1).max() + self.margin.max(initial=0) + self.padding
+        )
         self.world.held = self
 
     def _pose(self):
         hardware = self.world.hardware
-        return hardware.data.site_xpos[hardware.site], hardware.data.site_xmat[hardware.site].reshape(3, 3)
+        return hardware.data.site_xpos[hardware.site], hardware.data.site_xmat[
+            hardware.site
+        ].reshape(3, 3)
 
     def transformed(self):
         p, rotation = self._pose()
@@ -78,15 +189,47 @@ class HeldSurface:
         import numpy as np
 
         p, rotation = self._pose()
-        minimum = float((self.corners @ rotation.T + p)[:, 2].min())
-        if minimum < self.floor - 0.001:
+        minimum = float((self.corners @ rotation.T + p)[:, 2].min()) - self.padding
+        if minimum < self.minimum_height:
             return [{"source": "随动包络与实测支撑面相交", "minimum_z_m": minimum}]
         ids = self.tree.query_ball_point(p, self.radius)
         if ids:
             relative = (self.points[ids] - p) @ rotation
             gaps = np.maximum(self.lower - relative, relative - self.upper)
             hits = np.flatnonzero((gaps <= self.margin[ids, None]).all(axis=1))
+            if self.planes is not None and len(hits):
+                signed = np.einsum("ij,kj->ik", relative[hits], self.planes[:, :3])
+                signed += self.planes[:, 3] - self.padding
+                near = (signed <= self.margin[np.asarray(ids)[hits], None]).all(axis=1)
+                if self.trial_origin:
+                    near &= ~self.separating(
+                        p, rotation, np.asarray(ids)[hits], signed + self.padding
+                    )
+                hits = hits[near]
             if len(hits):
-                return [{"source": "随动包络与实测障碍相交",
-                         "point_world": self.points[ids[hits[0]]].tolist()}]
+                return [
+                    {
+                        "source": "随动包络与实测障碍相交",
+                        "point_world": self.points[ids[hits[0]]].tolist(),
+                    }
+                ]
         return []
+
+    def separating(self, p, rotation, ids, signed):
+        """试抬时只允许向上离开原本在实测凸包外的近邻，始终以原始起点为参照。"""
+        import numpy as np
+
+        origin = np.asarray(self.trial_origin["position"])
+        axes = np.asarray(self.trial_origin["rotation"])
+        delta = p - origin
+        if (
+            delta[2] < -0.001
+            or np.linalg.norm(delta[:2]) > 0.005
+            or (3 - np.trace(axes.T @ rotation)) > 0.0025
+        ):
+            return np.zeros(len(ids), dtype=bool)
+        normals = self.planes[:, :3]
+        before = (self.points[ids] - origin) @ axes
+        before = before @ normals.T + self.planes[:, 3]
+        downward = normals @ axes[2] <= -0.25
+        return ((before >= 0.001) & downward & (signed >= before - 0.0005)).any(axis=1)

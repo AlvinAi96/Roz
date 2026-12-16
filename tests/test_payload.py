@@ -2,6 +2,7 @@
 
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -98,3 +99,68 @@ class PayloadTests(unittest.TestCase):
         self.assertFalse(held.carried[-1])
         self.assertGreaterEqual(held.radius, 0.0369)
         self.assertEqual(held.collisions()[0]["point_world"], points[-1].tolist())
+
+    def test_multiview_envelope_still_blocks_near_convex_surface(self):
+        from scipy.spatial import ConvexHull
+
+        from roz.tools.surface_payload import HeldSurface
+
+        model, _ = self.model()
+        angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+        ring = np.column_stack((0.03 * np.cos(angles), 0.03 * np.sin(angles)))
+        points = np.vstack(
+            [np.column_stack((ring, np.full(len(ring), height))) for height in (-0.02, 0.02)]
+        )
+        hull = ConvexHull(points)
+        position, rotation, _ = model.hardware.evaluate(model.current_q)
+        outside = np.array([0.031, 0.031, 0.005]) @ rotation.T + position
+        contact = np.array([0.034, 0, 0.005]) @ rotation.T + position
+        carried = points @ rotation.T + position
+        profile = {
+            "opening_m": 0.06,
+            "points_gripper_m": points.tolist(),
+            "min_gripper_m": [-0.036, -0.036, -0.026],
+            "max_gripper_m": [0.036, 0.036, 0.026],
+            "convex_hull": {
+                "vertices": points[hull.vertices].tolist(),
+                "planes": hull.equations.tolist(),
+                "margin_m": 0.006,
+            },
+        }
+        model.world.points = np.vstack((carried, outside))
+        model.world.uncertainty = np.full(len(model.world.points), 0.002)
+        self.assertEqual(HeldSurface(model, profile, 0.06).collisions(), [])
+        model.world.points[-1] = contact
+        self.assertEqual(
+            HeldSurface(model, profile, 0.06).collisions()[0]["point_world"], contact.tolist()
+        )
+        profile["trial_origin"] = {"position": position.tolist(), "rotation": rotation.tolist()}
+        model.world.points[-1] = np.array([0, 0, 0.024]) @ rotation.T + position
+        trial = HeldSurface(model, profile, 0.06)
+        self.assertEqual(trial.collisions(), [])
+        model.hardware.data.site_xpos[0, 2] -= 0.003
+        self.assertTrue(trial.collisions())
+
+    def test_lifted_surface_discards_disconnected_background_depth(self):
+        from roz.tools.surface_payload import connected_surface
+
+        xyz = np.meshgrid(*[np.arange(5) * 0.003] * 3)
+        held = np.column_stack([axis.ravel() for axis in xyz])
+        floor = np.array([[0, 0, -0.05], [0.01, 0, -0.05]])
+        points = np.vstack((held, floor))
+        near = np.r_[np.ones(len(held), dtype=bool), False, False]
+        np.testing.assert_allclose(connected_surface(points, near), held)
+
+    def test_confirmed_lift_never_relabels_a_previously_measured_static_point(self):
+        from roz.tools.payload_evidence import lift_surface_matches
+
+        frame = {"depth": np.ones((2, 2)), "metadata": {"branch": "main", "calibration": {}}}
+        runtime = SimpleNamespace(branch="main", sensing=SimpleNamespace(captures={"start": frame}))
+        lift = {"before_obs_id": "start", "surface_gripper_m": [[0, 0, 0], [0.001, 0, 0]]}
+        world = SimpleNamespace(
+            points=np.array([[0.1, 0, 0], [0.2, 0, 0]]), uncertainty=np.array([0.008, 0.008])
+        )
+        local = np.array([[0.006, 0, 0], [0.006, 0, 0]])
+        with patch("roz.tools.payload_evidence.unproject", return_value=(world.points[:1], None)):
+            moved = lift_surface_matches(runtime, lift, world, local, np.ones(2, dtype=bool))
+        np.testing.assert_array_equal(moved, [False, True])

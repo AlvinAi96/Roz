@@ -17,7 +17,9 @@ def contact_region(runtime, hardware, target, *, approach=None):
         raise ValueError("抓取位姿已失效或被修改")
     fit = result["fit"]
     if fit["geometry"] == "surface":
-        top, _, _ = world_target(hardware, {**target, "position": [*target["position"][:2], fit["top_base_m"]]})
+        top, _, _ = world_target(
+            hardware, {**target, "position": [*target["position"][:2], fit["top_base_m"]]}
+        )
         height = max(fit["visible_height_m"], fit.get("support_clearance_m") or 0)
         return dict(candidate_id=cid, top_world=top.tolist(), height=height)
     top, _, _ = world_target(hardware, {**target, "position": fit["center_base_m"]})
@@ -54,6 +56,33 @@ def bind_contact(world, runtime, region):
     world.contact_points[ids] = cKDTree(observed).query(world.points[ids])[0] <= 0.003
 
 
+def recheck_contact(runtime, original, current_id, target_pose):
+    """保留预检过的夹取位置，新帧须重新测到同一局部接触面。"""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    from roz.tools.measurement import read_points
+
+    stored = runtime.measurements.candidates[original["candidate_id"]]
+    current = runtime.measurements.for_planning(current_id)
+    before, after = (read_points(runtime, item) for item in (stored, current))
+    point = np.asarray(target_pose["position"])
+    # 只在原抓点的 25 毫米邻域比较表面，远处相似物体的点不能充作接触证据。
+    prior_patch = before[np.linalg.norm(before - point, axis=1) <= 0.025]
+    now_patch = after[np.linalg.norm(after - point, axis=1) <= 0.025]
+    if min(len(prior_patch), len(now_patch)) < 20:
+        raise ValueError("新观测的原夹取位置有遮挡或局部表面不足")
+    distances = cKDTree(prior_patch).query(now_patch)[0]
+    common = now_patch[distances <= 0.003]
+    if (
+        len(common) < 20
+        or len(common) < 0.5 * len(now_patch)
+        or np.ptp(common, axis=0).max() < 0.009
+    ):
+        raise ValueError("预检夹取位置的新旧表面不一致")
+    return {**original, "candidate_id": current_id, "verified_contact_points": int(len(common))}
+
+
 def finger_contact(world, gid, index, distance):
     """只允许指腹内侧接近本段选定的罐身，掌心和其他连杆始终按完整余量检查。"""
     region = world.contact_region
@@ -75,6 +104,11 @@ def finger_contact(world, gid, index, distance):
 
 def descend(address, model, target, guard, *, start_joints=None):
     """在当前姿态与目标间每隔不超过 10 毫米求一次逆解，不接受绕行。"""
+    return vertical_path(address, model, target, guard, start_joints=start_joints)
+
+
+def vertical_path(address, model, target, guard, *, start_joints=None, lift=False):
+    """保留原下降限制；试抬仅允许短距离直线上升。"""
     import numpy as np
 
     from roz.tools.planning import rotation_error
@@ -84,19 +118,25 @@ def descend(address, model, target, guard, *, start_joints=None):
     initial = hardware.current_q.copy() if start_joints is None else np.asarray(start_joints)
     start, R, _ = hardware.evaluate(initial)
     goal, orientation, _ = world_target(hardware, target)
+    dz = goal[2] - start[2]
     if (
         np.linalg.norm(start[:2] - goal[:2]) > 0.005
         or np.linalg.norm(rotation_error(R, orientation)) > 0.05
-        or not 0 < start[2] - goal[2] <= 0.25
+        or not (0 < dz <= 0.08 if lift else -0.25 <= dz < 0)
     ):
-        return dict(status="UNKNOWN", reason="请先对准同一朝向的接近位姿，再重新测量")
-    count = math.ceil((start[2] - goal[2]) / 0.01)
+        return dict(
+            status="UNKNOWN",
+            reason="试抬须从当前夹爪姿态竖直上升"
+            if lift
+            else "请先对准同一朝向的接近位姿，再重新测量",
+        )
+    count = math.ceil(abs(dz) / 0.01)
     path = [initial.tolist()]
     checks = 0
     for i in range(1, count + 1):
         guard()
         xyz = target["position"].copy()
-        xyz[2] += (start[2] - goal[2]) * (1 - i / count)
+        xyz[2] -= dz * (1 - i / count)
         ik = inverse_kinematics(address, hardware, {**target, "position": xyz}, start=path[-1])
         if ik["status"] != "PASS":
             return ik
@@ -107,8 +147,11 @@ def descend(address, model, target, guard, *, start_joints=None):
             checks += 1
             contacts = model.collisions(q)
             if contacts:
-                return dict(status="FAIL", reason="下降路径与实测障碍或自身碰撞", contacts=contacts)
+                return dict(status="FAIL", reason="竖直路径与实测障碍或自身碰撞", contacts=contacts)
         path.append(b.tolist())
     return dict(
-        status="PASS", method="PyRoki 竖直分段下降", waypoints=path, collision_checks=checks
+        status="PASS",
+        method="PyRoki 竖直试抬" if lift else "PyRoki 竖直分段下降",
+        waypoints=path,
+        collision_checks=checks,
     )
