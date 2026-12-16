@@ -13,6 +13,12 @@
 
 Roz 自身采用 [MIT](../LICENSE) 许可。版本号、指纹和公开示例仅说明对应的运行条件。历史记录见[产物说明](../artifacts/README.md)。
 
+## 机器人执行提速参考
+
+- ORA 与 PyRUA-Lean 都把相关的工具调用放进一个程序，减少模型需要接手的次数。ORA 用相机深度规划路径，并在宿主侧核对动作。Roz 采用公开 RGB-D、受限程序和宿主核验实现段内闭环。[ORA](https://github.com/fast-rua/ORA#how-it-works) · [PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean)
+- Open-RUA 保留部分执行后的完整回执。Roz 依靠当前观测和动作回执判断能否局部续接。开发侧也参考 ASPIRE 按共性失败方式归因，先用局部证据验证修正。[Open-RUA](https://github.com/Open-RUA/uni-robot-agent/blob/main/docs/code-as-policy.md) · [ASPIRE](https://github.com/NVlabs/ASPIRE/blob/main/.claude/skills/iterative-debugging/subagent-prompt.md)
+- Fast-RUA 的端到端部署包含后训练模型、本地推理和预测解码。Roz 本轮仍沿用同一在线模型和设备，提速以自身同初态配对结果为准。[Fast-RUA](https://github.com/roboterax/Fast-RUA)
+
 ## 分割与规划依赖
 
 本轮检查了本机已有的第三方依赖版本，并在 Roz 独立目录准备环境，未修改 ASPIRE。
