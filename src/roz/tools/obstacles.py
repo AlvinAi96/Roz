@@ -1,5 +1,7 @@
 """先按占用体素筛选，再用带观测误差的点与独立机器人碰撞体检查距离。"""
 
+from itertools import product
+
 from roz.envs.robot_kinematics import compile_distance_probe
 
 
@@ -57,6 +59,22 @@ class ObservedCollisionWorld:
             for i in range(self.model.ngeom)
             if i != self.probe and (self.model.geom_contype[i] or self.model.geom_conaffinity[i])
         ]
+        # 用机械臂碰撞网格的支撑平面排除包围盒角部的远点。
+        # 每个平面都包住完整碰撞网格，近点仍由原生 MuJoCo 计算实际距离。
+        axes = np.array([
+            direction for direction in product((-1, 0, 1), repeat=3)
+            if sum(value != 0 for value in direction) >= 2
+        ], dtype=float)
+        self.support_axes = axes / np.linalg.norm(axes, axis=1, keepdims=True)
+        self.mesh_support = {}
+        for gid in self.geoms:
+            if self.model.geom_type[gid] == mujoco.mjtGeom.mjGEOM_MESH:
+                mesh = int(self.model.geom_dataid[gid])
+                start = self.model.mesh_vertadr[mesh]
+                end = start + self.model.mesh_vertnum[mesh]
+                vertices = self.model.mesh_vert[start:end]
+                local_center = self.model.geom_aabb[gid, :3]
+                self.mesh_support[gid] = ((vertices - local_center) @ self.support_axes.T).max(axis=0)
         self.scope = "whole moving robot CAD vs uncertainty-inflated RGB-D samples in observed occupied cells; unseen space and hidden payload UNKNOWN"
 
     def nearby(self, gid, carried_points):
@@ -73,13 +91,13 @@ class ObservedCollisionWorld:
             ids = np.concatenate([self.order[self.offsets[i] : self.offsets[i + 1]] for i in near])
             if self.held is not None:
                 ids = ids[~self.held.carried[ids]]
-            yield from self.in_box(ids, self.points[ids], world_center, rotation, half)
+            yield from self.in_box(ids, self.points[ids], world_center, rotation, half, gid)
 
         if carried_points is not None and not self.model.geom(gid).name.startswith(
             "gripper0_finger"
         ):
             # 只允许指腹夹持。即使该连杆附近没有静态体素，也要检查随动点与掌心及臂的距离。
-            yield from self.in_box(self.held.indices, carried_points, world_center, rotation, half)
+            yield from self.in_box(self.held.indices, carried_points, world_center, rotation, half, gid)
 
     def intersecting_cells(self, center, extent):
         """先取能完整包住查询盒的球，再逐轴复核体素，保留原检查顺序。"""
@@ -93,12 +111,18 @@ class ObservedCollisionWorld:
         ).all(axis=1)
         return indices[valid]
 
-    def in_box(self, ids, points, center, rotation, half):
+    def in_box(self, ids, points, center, rotation, half, gid):
         """保留原始点的索引和不确定度，用候选位姿下的新坐标精查。"""
         np = self.np
         relative = (points - center) @ rotation
-        inside = np.all(np.abs(relative) <= half + self.uncertainty[ids, None] + 1e-5, axis=1)
-        for i in np.flatnonzero(inside):
+        margin = self.uncertainty[ids] + 1e-5
+        candidates = np.flatnonzero((np.abs(relative) <= half + margin[:, None]).all(axis=1))
+        if gid in self.mesh_support and len(candidates):
+            distances = relative[candidates] @ self.support_axes.T - self.mesh_support[gid]
+            # 原生距离包含探针半径。额外 10 微米覆盖矩阵计算误差。
+            tolerance = margin[candidates] + self.model.geom_size[self.probe, 0]
+            candidates = candidates[np.all(distances <= tolerance[:, None], axis=1)]
+        for i in candidates:
             yield ids[i], points[i]
 
     def collisions(self, joints):

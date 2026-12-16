@@ -36,6 +36,63 @@ class SensorSceneTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             world_target(hardware, {**b, "candidate_id": "not-a-base-candidate"})
 
+    @unittest.skipUnless(
+        all(importlib.util.find_spec(name) for name in ("mujoco", "scipy")),
+        "requires native robot mesh distance",
+    )
+    def test_mesh_support_filter_preserves_native_contact_candidates(self):
+        import numpy as np
+
+        from roz.envs.robot_kinematics import RobotKinematics
+        from roz.tools.obstacles import ObservedCollisionWorld
+
+        hardware = RobotKinematics({
+            "xml": """
+                <mujoco>
+                  <compiler angle="radian"/>
+                  <asset>
+                    <mesh name="hull" vertex=".06 0 0 -.06 0 0 0 .05 0 0 -.05 0 0 0 .04 0 0 -.04"/>
+                  </asset>
+                  <worldbody>
+                    <body name="robot_test" pos=".12 -.09 .25">
+                      <joint name="turn" type="hinge" axis="0 0 1" range="-1 1"/>
+                      <geom name="body_mesh" type="mesh" mesh="hull" euler=".2 .3 0"/>
+                      <site name="tip"/>
+                    </body>
+                  </worldbody>
+                </mujoco>
+            """,
+            "arm_joints": ["turn"],
+            "joint_positions": {"turn": 0.42},
+            "eef_site": "tip",
+        })
+        rng = np.random.default_rng(7)
+        offset = rng.uniform([-0.055, -0.062, -0.069], [0.055, 0.062, 0.069], (1400, 3))
+        points = hardware.data.site_xpos[hardware.site] + offset
+        margin = rng.uniform(0.001, 0.012, len(points))
+        world = ObservedCollisionWorld(hardware, SimpleNamespace(points=points, uncertainty=margin))
+        world.data.qpos[:] = hardware.data.qpos
+        world.mj.mj_forward(world.model, world.data)
+        gid = world.model.geom("body_mesh").id
+        rotation = world.data.geom_xmat[gid].reshape(3, 3)
+        box = world.model.geom_aabb[gid]
+        center = world.data.geom_xpos[gid] + rotation @ box[:3]
+        ids = np.arange(len(points))
+        after = {i for i, _ in world.in_box(ids, points, center, rotation, box[3:], gid)}
+        world.mesh_support.clear()
+        before = {i for i, _ in world.in_box(ids, points, center, rotation, box[3:], gid)}
+        accepted = set()
+        for i in before:
+            world.data.geom_xpos[world.probe] = points[i]
+            distance = world.mj.mj_geomDistance(
+                world.model, world.data, world.probe, gid, margin[i] + 0.00002, None
+            )
+            if distance <= margin[i]:
+                accepted.add(i)
+        self.assertTrue(accepted)
+        self.assertLess(len(after), len(before))
+        self.assertLessEqual(accepted, after)
+
     def test_tracking_keeps_junctions_and_contact_waypoints(self):
         from roz.tools.tracking import tracking_waypoints
 
