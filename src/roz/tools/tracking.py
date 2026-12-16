@@ -148,6 +148,9 @@ def follow(motion, plan, grip, max_steps, home):
     collision = CollisionChecks()
     rim_view = (plan.get("held_profile") or {}).get("rim_evidence")
     for index, waypoint in enumerate(plan["waypoints"][1:]):
+        best_error = float("inf")
+        last_progress = r.actions
+        stall_refreshed = False
         while True:
             r.guard(reserve=not home)
             interval = view_interval(r, plan, pose_tracking, grip)
@@ -201,6 +204,21 @@ def follow(motion, plan, grip, max_steps, home):
                 status = "FAIL"
                 reason = "已用完轨迹跟踪步数"
                 break
+            # 接近位姿上的停滞只在自由空间控制中处理。接触及持物沿用原检查。
+            if pose_tracking and grip == -1 and not plan.get("contact_region") and not plan.get("held_profile"):
+                if best_error - error >= 0.0003:
+                    best_error = error
+                    last_progress = r.actions
+                elif r.actions - last_progress >= (24 if stall_refreshed else 48):
+                    if stall_refreshed:
+                        status, reason = "UNKNOWN", "跟踪误差持续未收敛，请调整当前轨迹"
+                        r.event("tracking_stalled", plan_id=plan_id, waypoint=index, error_rad=error)
+                        break
+                    stall_refreshed = True
+                    last_progress = r.actions
+                    fixed = None
+                    r.event("tracking_view_refresh", plan_id=plan_id, reason="跟踪停滞，原地复核")
+                    continue
             checks = collision.sample(model, waypoint)
             if any(checks):
                 rejected = [item for check in checks for item in check]

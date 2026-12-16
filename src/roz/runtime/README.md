@@ -28,6 +28,18 @@ remaining = session.budget()["actions_remaining"]
 ```
 需要恢复时调用 `session.restore(saved["checkpoint"], "记录失败原因")`，核对返回的 branch 和 observation_event。校验失败会禁止继续运动。
 
+### 从失败程序重跑
+
+启动宿主时加 `--failure-checkpoints`，或在评测清单写入 `"failure_checkpoints": true`。通过前置检查后，宿主在子进程启动前暂存仿真和传感器状态。关卡未通过的请求没有改变现场，只有实际执行但失败或未能确认结果的程序会后台写盘。计时见 `failure_checkpoint_capture.wait_s` 和 `failure_checkpoint_saved.queue_s/write_s`，快照在原运行的 `private/` 下。
+
+```bash
+roz replay-segment --source runs/original --segment 4 --run runs/debug-004
+```
+
+指定 `--request revised.json` 可替换段请求，指定 `--sam3-socket` 或 `--pyroki-socket` 可连接同一套分割与逆解服务。旧记录没有快照时可加 `--from-actions`，从官方初态重放已确认的主分支动作，遇到不明确的动作或分支则拒绝。恢复会取新观测。引用旧轨迹编号、语义候选等会话资源的程序，需要在修订版中重建这些输入。调试在独立目录运行，无需调用 Coding Agent，结果不进入原评测。
+
+检查可声明 `role`。省略或使用 `required` 时沿用前置拦截。用 `confirm` 时，前置不通过返回补证据的决策提示。用 `diagnostic` 时仍记录检查结果，程序准入和阶段结果独立于该项。只有诊断项的后置检查继续显示未确认。
+
 ## 依赖方向
 
 只允许环境适配器写仿真状态。运行层调用工具、记忆与记录，生成的脚本只获得受限客户端。

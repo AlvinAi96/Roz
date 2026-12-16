@@ -26,6 +26,9 @@ def execute(runtime, segment):
             isinstance(p, dict) for p in segment[field]
         ):
             raise ValueError(f"{field} must be an explicit list of predicates")
+        if any(p.get("role", "required") not in ("diagnostic", "confirm", "required")
+               for p in segment[field]):
+            raise ValueError("检查 role 须为 diagnostic、confirm 或 required")
     if not segment["postconditions"]:
         raise ValueError("at least one host-checked postcondition required")
     timeout = float(segment.get("timeout_s", 120))
@@ -37,6 +40,7 @@ def execute(runtime, segment):
     runtime.guard(estimate)
     runtime.usage.require_program()
     runtime.active = segment["id"]
+    pending = None
     try:
         submitted = runtime.event(
             "segment_submitted",
@@ -48,10 +52,16 @@ def execute(runtime, segment):
         )
         submission_id = submitted["id"]
         pre = [runtime.check(p, submission_id=submission_id, timing="pre") for p in segment["preconditions"]]
-        if any(p["status"] != Verdict.PASS for p in pre):
+        blockers = [
+            predicate.get("role", "required")
+            for predicate, check in zip(segment["preconditions"], pre)
+            if predicate.get("role") != "diagnostic" and check["status"] != Verdict.PASS
+        ]
+        if blockers:
+            decision = "confirm" if all(role == "confirm" for role in blockers) else "block"
             rejected = runtime.event(
                 "segment_rejected", submission_id=submission_id,
-                reason="preconditions not PASS", checks=pre,
+                reason="preconditions not PASS", checks=pre, decision=decision,
             )
             return {
                 "program": Check(
@@ -59,6 +69,7 @@ def execute(runtime, segment):
                 ).json(),
                 "subtask": Check(Verdict.NOT_CHECKED, "not executed").json(),
                 "preconditions": pre,
+                "decision": decision,
                 "submission_id": submission_id,
                 "evidence_event": rejected["id"],
             }
@@ -97,6 +108,7 @@ def execute(runtime, segment):
         )
         runtime.segment_no = number
         runtime.persist()
+        pending = runtime.failure_checkpoints.capture(submission_id, number)
         started = time.monotonic()
         program = Check(Verdict.FAIL, "worker not started")
         try:
@@ -141,14 +153,17 @@ def execute(runtime, segment):
                 # A cancelled loop stops between native simulator steps.
                 runtime.cancelled.clear()
         post = [runtime.check(p, submission_id=submission_id, timing="post") for p in segment["postconditions"]]
-        statuses = [p["status"] for p in post]
+        statuses = [
+            check["status"] for predicate, check in zip(segment["postconditions"], post)
+            if predicate.get("role") != "diagnostic"
+        ]
         verdict = (
             Verdict.FAIL
             if Verdict.FAIL in statuses
             else Verdict.UNKNOWN
             if Verdict.UNKNOWN in statuses
             else Verdict.NOT_CHECKED
-            if Verdict.NOT_CHECKED in statuses
+            if not statuses or Verdict.NOT_CHECKED in statuses
             else Verdict.PASS
         )
         subtask = Check(verdict, "host evaluated segment postconditions", {"checks": post})
@@ -182,12 +197,18 @@ def execute(runtime, segment):
             )
         runtime.records.artifact(f"artifacts/segments/{number:03d}/result.json", entry)
         finished = runtime.event("segment_finished", **entry)
+        runtime.failure_checkpoints.complete(
+            pending, failed=program.status != Verdict.PASS or verdict != Verdict.PASS
+        )
+        pending = None
         # The source result artifact remains the canonical event payload. This
         # response/context pointer references its event without a circular hash.
         entry["evidence_event"] = finished["id"]
         runtime.observe()
         return entry
     finally:
+        if pending is not None:
+            runtime.failure_checkpoints.complete(pending, failed=True)
         runtime.active = None
         runtime.segment_no = None
         runtime.cancelled.clear()

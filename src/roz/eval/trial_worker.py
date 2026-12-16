@@ -55,6 +55,7 @@ def main():
             vla_socket=slot.get("vla_socket"),
             vla_seed=slot.get("vla_seed", 0),
             started=started,
+            failure_checkpoints=plan.get("failure_checkpoints", False),
             experience_path=plan_path.parent / plan["experience"]["path"],
             skill_library=plan_path.parent / skills["path"] if skills else None,
             frozen_skills=version_hashes(skills) if skills else None,

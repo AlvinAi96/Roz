@@ -209,6 +209,7 @@ class SensorMotion:
             raise ValueError("须提供 1 到 6 项位姿候选")
         attempts = []
         start_rejections = {}
+        fallback = None
         for index, candidate in enumerate(candidates):
             self.runtime.guard()
             held_id = candidate.get("held_candidate_id")
@@ -239,27 +240,31 @@ class SensorMotion:
                         "evidence_event",
                         "ik_event",
                         "reused_obstacle_geometry",
+                        "lift_preview",
                     )
                     if key in plan
                 }
             )
             if plan["status"] == "PASS":
-                selection = self.runtime.event(
-                    "candidate_planning",
-                    attempts=attempts,
-                    selected_index=index,
-                    plan_id=plan["plan_id"],
-                )
-                return dict(
-                    status="PASS",
-                    selected_index=index,
-                    plan=plan,
-                    attempts=attempts,
-                    evidence_event=selection["id"],
-                )
+                if plan.get("lift_preview", {}).get("status") != "UNKNOWN":
+                    fallback = index, plan
+                    break
+                if fallback is not None:
+                    break
+                fallback = index, plan
+                continue
             if isinstance(held_id, str) and plan.get("collision_endpoint") == "start":
                 start_rejections[held_id] = plan["evidence_event"]
-        selection = self.runtime.event("candidate_planning", attempts=attempts, selected_index=None)
+            if fallback is not None:
+                break  # 已有可执行轨迹时，粗筛的额外成本限制为一个候选。
+        selected, plan = fallback if fallback is not None else (None, None)
+        selection = self.runtime.event(
+            "candidate_planning", attempts=attempts, selected_index=selected,
+            **({"plan_id": plan["plan_id"]} if plan is not None else {}),
+        )
+        if plan is not None:
+            return dict(status="PASS", selected_index=selected, plan=plan, attempts=attempts,
+                        evidence_event=selection["id"])
         return dict(
             status="UNKNOWN",
             reason="当前证据未支持任一候选轨迹",
@@ -389,6 +394,12 @@ class SensorMotion:
                 result["reason"] = "下降预检未通过：" + preview["reason"]
             else:
                 result.update(preview_contact=preview_region, preview_grasp=preview_grasp)
+                from roz.tools.lift_preview import preview as preview_lift
+
+                try:
+                    result["lift_preview"] = preview_lift(r, model, preview_region, preview_grasp)
+                except (OSError, ValueError):
+                    result["lift_preview"] = {"status": "UNKNOWN", "reason": "试抬证据不足"}
             result["descent_preview"] = {k: v for k, v in preview.items() if k != "waypoints"}
         if result["status"] == "FAIL" and any(
             c.get("status") == "UNKNOWN" for c in result.get("contacts", [])

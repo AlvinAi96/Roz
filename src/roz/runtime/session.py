@@ -37,6 +37,7 @@ class Runtime:
         vla_seed=0,
         skill_library=None,
         frozen_skills=None,
+        failure_checkpoints=False,
     ):
         from roz.runtime.access import AccessPolicy
 
@@ -59,6 +60,9 @@ class Runtime:
         self.limits = limits or Limits()
         self.usage = Budget(self.limits, time.monotonic() if started is None else started)
         self.checkpoints = Checkpoints(self)
+        from roz.runtime.failure_checkpoint import FailureCheckpoints
+
+        self.failure_checkpoints = FailureCheckpoints(self, failure_checkpoints)
         self.shutdown_requested = threading.Event()
         self.active_process = None
         self.finished = False
@@ -100,6 +104,7 @@ class Runtime:
             "phase": phase,
             "limits": asdict(self.limits),
             "created": time.time(),
+            "failure_checkpoints": failure_checkpoints,
         }
         self.meta["information_access"] = self.access.json()
         declared = self.access.observation(backend.observe(), self.meta["instruction"])
@@ -235,6 +240,7 @@ class Runtime:
                 return
             self.finished = True
             self.shutdown_requested.set()
+            self.failure_checkpoints.close()
             self.event(
                 "run_finished",
                 execution_status=execution_status,

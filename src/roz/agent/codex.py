@@ -73,6 +73,14 @@ grasp_visible(target_id,candidate_id,max_steps=600)
 abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/asin/tan/exp/log/isfinite 和 pi。
 程序之间只通过当前会话的证据保留信息。step 返回值中也有 observation。
 条件格式如下，距离单位为米。
+普通移动的 eef_at 省略 tolerance 时用 0.02，建议加 role="diagnostic" 记录偏差。
+后续依赖结果并可安全补看时用 role="confirm"，收到 confirm 回执先补证据，不重复整段。
+执行前确需满足的安全或几何条件用 role="required"。角色不会改变控制层碰撞检查。
+接触后的子任务优先核对物体状态，勿以末端坐标当作结果。需要验证部件相对于固定参照的
+位移时，从动作前后已有画面各测量两个局部区域。在程序内用 check 调用
+{"kind":"visual_relative_motion","object_before":事件号,"reference_before":事件号,
+"object_after":事件号,"reference_after":事件号,"min_translation":可见位移目标（米）}，
+后置声明 {"kind":"visual_progress"}。使用相同相机，遮挡时按需补拍。不要对每一步重复取图和测量。
 {"kind":"eef_at","position":[x,y,z],"tolerance":metres};
 {"kind":"region_valid" or "stereo_valid","measurement_event":measurement_event};
 {"kind":"measurement_valid","camera":camera,"color":color};

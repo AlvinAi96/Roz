@@ -177,6 +177,7 @@ def parser():
         cmd.add_argument("--seconds", type=float, default=5400)
         cmd.add_argument("--phase", choices=["development", "evaluation"], default="development")
         cmd.add_argument("--instruction")
+        cmd.add_argument("--failure-checkpoints", action="store_true", help="后台保留失败段前的私有快照")
         cmd.add_argument(
             "--privileged",
             action="store_true",
@@ -246,6 +247,14 @@ def parser():
             cmd.add_argument("--reflection", required=True)
         if name == "stop":
             cmd.add_argument("--reason", default="operator requested action stop")
+    cmd = sub.add_parser("replay-segment", help="在新调试目录恢复现场并重跑一段")
+    cmd.add_argument("--source", required=True, help="原运行目录")
+    cmd.add_argument("--segment", type=int, required=True, help="原程序序号")
+    cmd.add_argument("--run", required=True, help="新调试目录")
+    cmd.add_argument("--request", help="用修订版请求 JSON，省略时使用原程序")
+    cmd.add_argument("--from-actions", action="store_true", help="旧记录无快照时重放已确认的前置动作")
+    cmd.add_argument("--sam3-socket")
+    cmd.add_argument("--pyroki-socket")
     cmd = sub.add_parser("view")
     source = cmd.add_mutually_exclusive_group(required=True)
     source.add_argument("--run", help="查看单次运行")
@@ -347,6 +356,10 @@ def main():
             from roz.runtime.host import supervise
 
             raise SystemExit(supervise(args))
+        elif args.operation == "replay-segment":
+            from roz.runtime.segment_replay import replay
+
+            print(dumps(replay(args)))
         elif args.operation == "view":
             from roz.web.server import serve
 

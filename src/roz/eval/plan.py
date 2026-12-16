@@ -281,6 +281,9 @@ def freeze(spec_path, output):
     if not isinstance(spec, dict):
         raise ValueError("评测配置需要键值映射")
     access = AccessPolicy(**spec.get("information_access", {}))
+    failure_checkpoints = spec.get("failure_checkpoints", False)
+    if type(failure_checkpoints) is not bool:
+        raise ValueError("failure_checkpoints 需要布尔值")
     from roz.eval.quota import validate_policy
 
     quota_policy = validate_policy(spec.get("quota_policy"))
@@ -533,6 +536,8 @@ def freeze(spec_path, output):
     }
     if skill_selection is not None:
         plan["frozen_skills"] = write_snapshot(output, skill_selection)
+    if failure_checkpoints:
+        plan["failure_checkpoints"] = True
     plan["plan_id"] = digest(plan)
     atomic_json(output / "plan.json", plan)
     return plan

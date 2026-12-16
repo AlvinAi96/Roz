@@ -36,6 +36,7 @@ def create(args):
             args.phase,
             args.instruction,
             started=started,
+            failure_checkpoints=getattr(args, "failure_checkpoints", False),
             pyroki_socket=getattr(args, "pyroki_socket", None),
             vla_socket=getattr(args, "vla_socket", None),
             vla_seed=getattr(args, "vla_seed", 0),
