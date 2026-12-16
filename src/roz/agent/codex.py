@@ -186,17 +186,19 @@ class RobotBroker:
     def handle(self, name, arguments):
         if name != "robot" or not isinstance(arguments, dict):
             raise ValueError("unexpected product request")
-        operation = arguments["command"]
+        operation = arguments.get("command")
         payload = arguments.get("payload", {})
-        if operation not in TOOL["inputSchema"]["properties"]["command"]["enum"]:
-            raise ValueError("undeclared command")
-        if not isinstance(payload, dict):
-            raise ValueError("payload must be an object")
         permitted = ALLOWED | (
             {"search_experience", "save_experience"} if self.access.get("task_prior") else set()
         )
-        if operation == "tool" and payload.get("name") not in permitted:
-            raise ValueError("undeclared robot tool")
+        if operation not in TOOL["inputSchema"]["properties"]["command"]["enum"]:
+            return rejected_robot_request("命令未声明，请使用 robot 接口支持的命令")
+        if not isinstance(payload, dict):
+            return rejected_robot_request("payload 必须是对象")
+        if operation == "tool":
+            tool = payload.get("name")
+            if not isinstance(tool, str) or tool not in permitted:
+                return rejected_robot_request("工具未开放。动作工具需在受限程序内调用")
         # 命令名由宿主最后填写，禁止用模型传入的同名字段覆盖。
         try:
             if operation == "batch":
@@ -246,6 +248,15 @@ class RobotBroker:
                 "success": False,
                 "contentItems": [{"type": "inputText", "text": json.dumps(result)}],
             }, result
+
+
+def rejected_robot_request(reason):
+    """拒绝请求并保留诊断，允许 Agent 在当前预算内修正调用。"""
+    result = {"status": "UNKNOWN", "error": "INVALID_ARGUMENT", "reason": reason}
+    return {
+        "success": False,
+        "contentItems": [{"type": "inputText", "text": json.dumps(result, ensure_ascii=False)}],
+    }, result
 
 
 def run(root, codex="codex", timeout=None, *, model_config=None):

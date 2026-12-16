@@ -268,10 +268,15 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             with patch("roz.agent.codex.command", return_value={"observation": {}}) as request:
                 broker.handle("robot", {"command": "observe", "payload": {"command": "model-call"}})
                 self.assertEqual(request.call_args.args[1]["command"], "observe")
-            with self.assertRaises(ValueError):
-                broker.handle(
+                request.reset_mock()
+                reply, rejected = broker.handle(
                     "robot", {"command": "tool", "payload": {"name": "record_model_call"}}
                 )
+                self.assertFalse(reply["success"])
+                self.assertEqual(rejected["error"], "INVALID_ARGUMENT")
+                request.assert_not_called()
+                next_reply, _ = broker.handle("robot", {"command": "observe", "payload": {}})
+                self.assertTrue(next_reply["success"])
 
     def test_batch_validates_before_dispatching_and_keeps_order_and_evidence(self):
         from roz.runtime.client import SessionError
