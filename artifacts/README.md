@@ -2,6 +2,7 @@
 
 | 想看什么 | 入口 |
 |---|---|
+| LIBERO-PRO 40 题 | [逐题成绩、前后对照图与复现步骤](acceptance/libero-pro-40.md) |
 | 四套 LIBERO 双相机视频 | [四例演示](demos/four-suite/index.html) · [逐例结果与复核](acceptance/four-suite.md) · [结构化结果](demos/four-suite/cases.json) |
 | 上轮三例与蓝罐修复 | [上轮逐例验收](acceptance/README.md) · [上轮三例视频](demos/index.html) |
 | 同卡部署、VLA 和技能入库 | [吞吐与封存](development/libero-throughput.md) · [VLA 复核](development/vla-control.md) · [技能入库](development/skill-admission.md) |

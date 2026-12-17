@@ -1,0 +1,840 @@
+diff --git a/.agents/skills/robot-use/SKILL.md b/.agents/skills/robot-use/SKILL.md
+index 1b5557a..2d7d00c 100644
+--- a/.agents/skills/robot-use/SKILL.md
++++ b/.agents/skills/robot-use/SKILL.md
+@@ -14 +14 @@ description: 在已启动的 Roz 仿真会话中，根据本轮观测分段规
+-会话已启动。用 `context` 确认任务原句、分支、相机、控制器和工具能力。默认使用本轮获准的观测、机器人状态和通用方法。运行期间禁止读取仿真真值、隐藏状态、任务解法、奖励和原生成功标志。跨任务经验由会话权限单独控制。
++会话已启动。用 `context` 确认任务原句、分支、相机、控制器和工具能力。默认使用本轮获准的观测、机器人状态和通用方法。运行期间禁止读取仿真真值、隐藏状态、任务解法、奖励和原生成功标志。本轮只沿用同一次任务内的观测、计划和动作回执。
+@@ -18 +18 @@ description: 在已启动的 Roz 仿真会话中，根据本轮观测分段规
+-输入为任务原句、当前观测和剩余动作、程序、时间预算。`plan` 每阶段提交唯一 `id`、简短 `title` 和完整 `goal`。执行时提交程序、预计动作步、超时及前后检查条件。输出包含实际动作、程序退出、阶段判定和对应证据编号。最终原生判定由宿主封存后给出。
++输入为任务原句、当前观测和剩余动作、程序、时间预算。`plan` 每阶段提交唯一 `id`、简短 `title` 和完整 `goal`。执行时提交程序、预计动作步和超时。在线非特权执行的程序回执包含实际动作、程序退出和当前画面。最终原生判定由宿主封存后给出。
+@@ -24 +24 @@ description: 在已启动的 Roz 仿真会话中，根据本轮观测分段规
+-3. 为每段声明可检查的前后条件。普通到位偏差用 `diagnostic` 记录。可用局部取证确认的依赖用 `confirm`，可能破坏现场的动作所需条件用 `required`。分别核对程序退出、执行结果和阶段进度。优先复用画面检查可见物体的随动和相对参照位置。抓取前、试抬后和松爪后各自检查身份、随动和最终关系。
++3. 在线执行先看画面，再决定是否在程序外调用 `check_collision`、`check_grasp` 或 `check_place`。碰撞诊断可接收 `plan_id`。报告画面实际支持的结果。手动或固定脚本执行仍可在提交时显式指定前后条件。
+@@ -27 +27 @@ description: 在已启动的 Roz 仿真会话中，根据本轮观测分段规
+-一个清晰目标到一个明确目的地时，以完成搬放为一个阶段，用已准入程序调用 `transfer_visible` 并声明 `place_check`。抓取和放置各自留存证据。多个物体、遮挡先决条件或复杂交接按实际依赖拆分。现场证据变得不足时可以增加阶段和复核。
++一个清晰目标到一个明确目的地时，以完成搬放为一个阶段，优先用 `prepare_grasp` 同帧测量并试算接近轨迹，`grasp_visible` 试抬后看图再决定是否调用 `place_visible`。抓持明确时也可用一个程序调用 `transfer_visible`，结束后看画面决定是否需要放置诊断。多个物体、遮挡先决条件或复杂交接按实际依赖拆分。现场证据变得不足时可以增加阶段和复核。
+@@ -29 +29 @@ description: 在已启动的 Roz 仿真会话中，根据本轮观测分段规
+-先按照任务原句选目标和目的地，准备好全开的夹爪与停稳的场景。使用公开 RGB-D 和关节控制时，也可单独调用 `grasp_visible` 对准、夹取并复核试抬，或调用 `place_visible` 携带当前已核对的目标到已选目的地，松爪后复核稳定性。单独执行时分别用 `grasp_check` 和 `place_check` 作后置条件。操作未知或失败时，先查回执的停止环节和对应观测，再决定后续动作。
++先按照任务原句选目标和目的地，准备好全开的夹爪与停稳的场景。使用公开 RGB-D 和关节控制时，也可单独调用 `grasp_visible` 对准、夹取并抬升，或调用 `place_visible` 携带当前已选的目标到已选目的地并松爪。闭环工具需要用候选坐标算轨迹。目标位置已经从画面明确时，可以用 `plan_motion`、`execute` 和 `gripper` 直接执行。操作未知或失败时，先查回执的停止环节和对应观测，再决定后续动作。
+@@ -31 +31 @@ description: 在已启动的 Roz 仿真会话中，根据本轮观测分段规
+-可见部件夹稳，且从本轮观察能判断平移方向和剩余距离时，在一个受限程序调用 `translate_visible` 提交该段位移。位移总长为 0.01 至 0.25 米，工具内部按至多 0.05 米分段复核。直接调用直线规划时，单条接触路径上限是 0.06 米。位移停滞时用回执中的已确认位移和新图核对阶段目标，再决定松爪或续接。
++可见部件夹稳，且从本轮观察能判断平移方向和剩余距离时，在一个受限程序调用 `translate_visible` 提交该段位移。位移总长为 0.01 至 0.25 米，工具按至多 0.05 米分段。直接调用直线规划时，单条接触路径上限是 0.06 米。位移停滞时用实际末端和新图核对阶段目标，再决定松爪或续接。
+diff --git a/src/roz/agent/codex.py b/src/roz/agent/codex.py
+index d411900..e3a5561 100644
+--- a/src/roz/agent/codex.py
++++ b/src/roz/agent/codex.py
+@@ -39 +39,3 @@ execute 传 {"segment":{"id":阶段编号,"code":Python源码,"estimated_actions
+-至少声明一个后置条件。checkpoint 传 {}，restore 传 {"checkpoint":编号,"reflection":失败反思}。
++在线非特权执行的两个条件列表可省略。需要诊断时在程序外单独调用。
++程序回执附动作后的当前画面。先看画面，再决定是否单独调用检查。
++checkpoint 传 {}，restore 传 {"checkpoint":编号,"reflection":失败反思}。
+@@ -49 +51 @@ or null), triangulate(capture_id_a,pixel_xy_a,capture_id_b,pixel_xy_b), measure_
+-quaternion_wxyz=null), propose_grasps(capture_id=null,color="red",measurement_event=null), check_collision(joints=null),
++quaternion_wxyz=null), propose_grasps(capture_id=null,color="red",measurement_event=null), check_collision(joints=null 或 plan_id=轨迹编号),
+@@ -56,0 +59,3 @@ observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左
++运动学规划核对关节限位和逆解。根据相机画面判断是否需要碰撞诊断。
++对遮挡或狭窄区域，可在程序外用 tool 调用 check_collision，提供关节位姿或已有轨迹编号。
++同一画面沿用已有的测量编号。比较位姿时优先用一次 plan_candidates，提交按视觉优先级排好的不同候选。
+@@ -62 +67 @@ propose_contact_alignment(part_event,support_event) 取得可见几何支持的
+-可用 plan_candidates 检查这些接近位姿。连续被拒时，先用接触回执调整视角或接近点，再比较新候选。
++可用 plan_candidates 筛选可到达的接近位姿。遇到停滞或视野不足时，先读回执和当前画面。
+@@ -68 +73 @@ propose_contact_alignment(part_event,support_event) 取得可见几何支持的
+-位移是世界系三维向量，单位为米，整段长 0.01 至 0.25 米。工具会自行分成至多 0.05 米的短段，逐段避障并取图确认随动。
++位移是世界系三维向量，单位为米，整段长 0.01 至 0.25 米。工具会自行分成至多 0.05 米的短段，完成后根据回执画面核对位移。
+@@ -70,2 +75,2 @@ propose_contact_alignment(part_event,support_event) 取得可见几何支持的
+-闭环中止后核对 verified_motion_m、实际末端和新观测，再决定是否继续剩余位移。
+-在同一受限程序里串起计划、执行和取图检查。
++中止后核对实际末端和新观测，再决定是否继续剩余位移。
++同一受限程序可串起计划和执行，动作后用回执画面判断下一步。
+@@ -75 +80 @@ propose_contact_alignment(part_event,support_event) 取得可见几何支持的
+-逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
++逆解核对末端误差和关节限位。按需碰撞诊断使用当前 RGB-D，遮挡和持物隐藏几何仍然未知。
+@@ -79,2 +84,2 @@ propose_contact_alignment(part_event,support_event) 取得可见几何支持的
+-简单抓放用一个受限程序调用 transfer_visible(target_id,candidate_id,destination_id,
+-relation="on" 或 "inside",max_steps=1000)，后置 {"kind":"place_check"}。
++抓持把握高且无中途判断需求时可调用 transfer_visible(target_id,candidate_id,destination_id,
++relation="on" 或 "inside",max_steps=1000)，根据回执画面判断是否已放好。
+@@ -82 +87 @@ relation="on" 或 "inside",max_steps=1000)，后置 {"kind":"place_check"}。
+-软件在同一次程序中核对抓取及放置，可在抓取时准备目的地。最后一次放置可传 withdraw_after_release=False，松爪后原地复核稳定，再封存。复杂抓放可分别调用
++软件在抓取时准备目的地。最后一次放置可传 withdraw_after_release=False，松爪后看原地图，再决定封存。复杂抓放可分别调用
+@@ -85 +90,8 @@ grasp_visible(target_id,candidate_id,max_steps=600)
+-用 measure 从同一场景定位物体与目的地，核对可见语义，并用 select_target 登记目标。
++视觉抓放优先用以下短流程。只使用本次运行的证据和编号，直接发下一条工具请求。
++1. 开爪停稳后看图，精细操作用 capture(resolution=512)。按此图选定目标像素。
++2. 同一次 batch 用 prepare_grasp(obs_id,target,pixel_xy=[x,y]) 和 measure(obs_id,target=目的地短语)。
++前者用原图像素在目标分割框中消歧并返回 candidate_id 和首选接近轨迹，只有一个目标可省 pixel_xy。
++3. 按图 select_target 后，直接在程序中 result=grasp_visible(target_id,candidate_id)。它复用该轨迹。
++4. 看试抬图决定是否搬运。抓取动作 PASS 只代表运动完成。已抓住时，用回执 observation.obs_id
++直接 measure 取得当前持物候选，结合原目的地编号调用 place_visible，松爪后看图决定封存。
++遮挡或多目标时按图选取，必要时补拍。可行轨迹无需反复比选，已完成的动作不重复。
+@@ -89,3 +101,2 @@ grasp_visible(target_id,candidate_id,max_steps=600)
+-抓取用当前候选、全开夹爪，并声明后置 {"kind":"grasp_check"}；成功返回 held_candidate_id。
+-放置用抓取回执的当前持物候选和已看过的目的地候选，relation="on" 或 "inside"，
+-后置 {"kind":"place_check"}。给足两段各自的实际步数上限和超时（首次配置每段可用 240 秒）。
++抓取用当前候选和全开夹爪。动作后用新画面确认持物并选定当前候选，再把它和目的地候选交给放置。
++已有明确位姿时也可直接用 plan_motion、execute 和 gripper 完成动作。
+@@ -101,3 +112 @@ abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/
+-普通移动的 eef_at 省略 tolerance 时用 0.02，建议加 role="diagnostic" 记录偏差。
+-后续依赖结果并可安全补看时用 role="confirm"，收到 confirm 回执先补证据，不重复整段。
+-执行前确需满足的安全或几何条件用 role="required"。角色不会改变控制层碰撞检查。
++普通移动的 eef_at 省略 tolerance 时用 0.02。优先只在画面仍有疑问时调用相关诊断。
+@@ -105 +114 @@ abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/
+-位移时，从动作前后已有画面各测量两个局部区域。在程序内用 check 调用
++位移时，可从动作前后已有画面各测量两个局部区域，用 tool 单独调用 check
+@@ -108 +117 @@ abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/
+-后置声明 {"kind":"visual_progress"}。使用相同相机，遮挡时按需补拍。不要对每一步重复取图和测量。
++使用相同相机，遮挡时按需补拍。不要对每一步重复取图和测量。
+@@ -116,2 +125,2 @@ abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/
+-抓放任务先用 select_target 记录可见的语义依据，再用 verify_target 串接 before_grasp、after_lift、
+-可重复的 while_held、after_release。每次 reference_id 来自上一轮已通过的候选。报告目标核对和抓持/放置判定。
++抓放任务先用 select_target 记录可见的语义依据。有身份歧义时可调用 verify_target，
++reference_id 来自上一轮已通过的候选。报告实际画面是否支持抓持和放置。
+@@ -167,0 +177 @@ ALLOWED = {
++    "prepare_grasp",
+@@ -232,0 +243 @@ class RobotBroker:
++            visual = not self.access.get("privileged", False)
+@@ -238 +248,0 @@ class RobotBroker:
+-                and "include_waypoints" in tool_arguments
+@@ -241 +251 @@ class RobotBroker:
+-                include_waypoints = tool_arguments.pop("include_waypoints")
++                include_waypoints = tool_arguments.pop("include_waypoints", False)
+@@ -243,0 +254,2 @@ class RobotBroker:
++                if visual:
++                    tool_arguments["check_collisions"] = False
+@@ -244,0 +257,3 @@ class RobotBroker:
++            if operation == "execute" and visual and isinstance(payload.get("segment"), dict):
++                segment = {"preconditions": [], "postconditions": [], **payload["segment"]}
++                payload = {**payload, "segment": {**segment, "visual_execution": True}}
+@@ -257,0 +273,2 @@ class RobotBroker:
++                else (result.get("observation") or {}).get("frame")
++                if operation == "execute"
+diff --git a/src/roz/agent/queries.py b/src/roz/agent/queries.py
+index 54c8930..d86c3fd 100644
+--- a/src/roz/agent/queries.py
++++ b/src/roz/agent/queries.py
+@@ -18,0 +19 @@ QUERIES = frozenset(
++        "prepare_grasp",
+@@ -25,0 +27 @@ QUERIES = frozenset(
++        "plan_candidates",
+@@ -34 +36 @@ def result_for_model(name, result, *, include_waypoints=False):
+-    if name == "plan_candidates" and isinstance(result.get("plan"), dict):
++    if name in ("plan_candidates", "prepare_grasp") and isinstance(result.get("plan"), dict):
+diff --git a/src/roz/runtime/catalog.py b/src/roz/runtime/catalog.py
+index f4c107f..a657eaa 100644
+--- a/src/roz/runtime/catalog.py
++++ b/src/roz/runtime/catalog.py
+@@ -121,0 +122,5 @@ CATALOG = [
++    {
++        "name": "prepare_grasp",
++        "category": "manipulation_motion_planning",
++        "description": "同帧目标测量和接近逆解，供本轮视觉抓取复用",
++    },
+diff --git a/src/roz/runtime/robot_api.py b/src/roz/runtime/robot_api.py
+index 4e48bbb..a83938f 100644
+--- a/src/roz/runtime/robot_api.py
++++ b/src/roz/runtime/robot_api.py
+@@ -9,0 +10,2 @@ def dispatch(session, name, arguments):
++    if session.visual_execution and name in {"check", "check_collision", "check_grasp", "check_place"}:
++        return {"status": "NOT_CHECKED", "reason": "请在程序结束后按画面需要单独调用诊断"}
+@@ -16,0 +19 @@ def dispatch(session, name, arguments):
++    from roz.tools.prepare import prepare_grasp
+@@ -38,0 +42 @@ def dispatch(session, name, arguments):
++        "prepare_grasp": partial(prepare_grasp, session),
+diff --git a/src/roz/runtime/runner.py b/src/roz/runtime/runner.py
+index 86cc664..9a7ef90 100644
+--- a/src/roz/runtime/runner.py
++++ b/src/roz/runtime/runner.py
+@@ -23,0 +24,3 @@ def execute(runtime, segment):
++    visual = segment.get("visual_execution", False)
++    if type(visual) is not bool or (visual and runtime.access.privileged):
++        raise ValueError("视觉决策执行仅用于非特权仿真会话")
+@@ -32 +35 @@ def execute(runtime, segment):
+-    if not segment["postconditions"]:
++    if not visual and not segment["postconditions"]:
+@@ -51,0 +55 @@ def execute(runtime, segment):
++            visual_execution=visual,
+@@ -54 +58,3 @@ def execute(runtime, segment):
+-        pre = [runtime.check(p, submission_id=submission_id, timing="pre") for p in segment["preconditions"]]
++        pre = [] if visual else [
++            runtime.check(p, submission_id=submission_id, timing="pre") for p in segment["preconditions"]
++        ]
+@@ -58 +64 @@ def execute(runtime, segment):
+-            if predicate.get("role") != "diagnostic" and check["status"] != Verdict.PASS
++            if not visual and predicate.get("role") != "diagnostic" and check["status"] != Verdict.PASS
+@@ -86,0 +93 @@ def execute(runtime, segment):
++        runtime.visual_execution = visual
+@@ -152,0 +160 @@ def execute(runtime, segment):
++                runtime.visual_execution = False
+@@ -155 +163,3 @@ def execute(runtime, segment):
+-        post = [runtime.check(p, submission_id=submission_id, timing="post") for p in segment["postconditions"]]
++        post = [] if visual else [
++            runtime.check(p, submission_id=submission_id, timing="post") for p in segment["postconditions"]
++        ]
+@@ -158 +168 @@ def execute(runtime, segment):
+-            if predicate.get("role") != "diagnostic"
++            if not visual and predicate.get("role") != "diagnostic"
+@@ -176,0 +187 @@ def execute(runtime, segment):
++            "visual_execution": visual,
+@@ -190 +201 @@ def execute(runtime, segment):
+-        if program.status != Verdict.PASS or verdict != Verdict.PASS:
++        if program.status != Verdict.PASS or (not visual and verdict != Verdict.PASS):
+@@ -213 +224,3 @@ def execute(runtime, segment):
+-        runtime.observe()
++        observation = runtime.observe()
++        if visual:
++            entry["observation"] = observation
+@@ -215,0 +229,3 @@ def execute(runtime, segment):
++        with runtime.tool_lock:
++            runtime.segment_token = None
++            runtime.visual_execution = False
+diff --git a/src/roz/runtime/session.py b/src/roz/runtime/session.py
+index e254945..7a733ad 100644
+--- a/src/roz/runtime/session.py
++++ b/src/roz/runtime/session.py
+@@ -96,0 +97 @@ class Runtime:
++        self.visual_execution = False
+diff --git a/src/roz/runtime/worker.py b/src/roz/runtime/worker.py
+index 279fcbb..a2fa8a5 100644
+--- a/src/roz/runtime/worker.py
++++ b/src/roz/runtime/worker.py
+@@ -112 +112,3 @@ def main():
+-        "check_collision": lambda joints=None: call("check_collision", joints=joints),
++        "check_collision": lambda joints=None, plan_id=None: call(
++            "check_collision", joints=joints, **({"plan_id": plan_id} if plan_id is not None else {})
++        ),
+diff --git a/src/roz/tools/approach.py b/src/roz/tools/approach.py
+index 6b17f60..74ea329 100644
+--- a/src/roz/tools/approach.py
++++ b/src/roz/tools/approach.py
+@@ -237 +237 @@ def descend(address, model, target, guard, *, start_joints=None):
+-def linear_path(address, model, target, guard):
++def linear_path(address, model, target, guard, *, contact=None):
+@@ -248 +248,2 @@ def linear_path(address, model, target, guard):
+-    contact = (model.world.contact_region or {}) if model.world is not None else {}
++    if contact is None:
++        contact = (model.world.contact_region or {}) if model.world is not None else {}
+@@ -257 +258,2 @@ def linear_path(address, model, target, guard):
+-    checks = 1
++    checked = getattr(model, "check_collisions", True)
++    checks = int(checked)
+@@ -269 +271 @@ def linear_path(address, model, target, guard):
+-        for q in np.linspace(a, b, 5)[1:]:
++        for q in np.linspace(a, b, 5)[1:] if checked else ():
+@@ -316 +318 @@ def vertical_path(address, model, target, guard, *, start_joints=None, lift=Fals
+-        for q in np.linspace(a, b, 5):
++        for q in np.linspace(a, b, 5) if getattr(model, "check_collisions", True) else ():
+diff --git a/src/roz/tools/carry_route.py b/src/roz/tools/carry_route.py
+index 0c57c97..0627d53 100644
+--- a/src/roz/tools/carry_route.py
++++ b/src/roz/tools/carry_route.py
+@@ -17,2 +17,2 @@ def elevated_path(address, model, goal, target_pose, guard):
+-    held = model.world.held
+-    object_extent = np.clip(held.radius, 0.06, 0.12)
++    held = model.world.held if model.world is not None else None
++    object_extent = np.clip(held.radius, 0.06, 0.12) if held is not None else 0.08
+@@ -48 +48,2 @@ def elevated_path(address, model, goal, target_pose, guard):
+-            return dict(status="PASS", method="checked elevated carry", waypoints=waypoints,
++            method = "checked elevated carry" if getattr(model, "check_collisions", True) else "elevated carry"
++            return dict(status="PASS", method=method, waypoints=waypoints,
+diff --git a/src/roz/tools/closed_grasp.py b/src/roz/tools/closed_grasp.py
+index ee7d1fb..d1da333 100644
+--- a/src/roz/tools/closed_grasp.py
++++ b/src/roz/tools/closed_grasp.py
+@@ -13,11 +13,16 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
+-    selected = state.call(
+-        "before_grasp",
+-        "verify_target",
+-        target_id=target_id,
+-        candidate_id=candidate_id,
+-        reference_id=candidate_id,
+-        phase="before_grasp",
+-    )
+-    if selected["status"] != "PASS":
+-        return state.stop("before_grasp", selected)
+-    observation = sample(runtime, candidate_id, require_unique=False)
++    if not getattr(runtime, "visual_execution", False):
++        selected = state.call(
++            "before_grasp",
++            "verify_target",
++            target_id=target_id,
++            candidate_id=candidate_id,
++            reference_id=candidate_id,
++            phase="before_grasp",
++        )
++        if selected["status"] != "PASS":
++            return state.stop("before_grasp", selected)
++    try:
++        observation = sample(runtime, candidate_id, require_unique=False)
++        identity = runtime.measurements.identities[target_id]
++    except (KeyError, ValueError):
++        return state.result("UNKNOWN", "before_grasp", "需要当前候选和已登记的目标")
+@@ -29 +33,0 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
+-    identity = runtime.measurements.identities[target_id]
+@@ -73,0 +78 @@ def grasp_attempt(
++    allow_approach_recovery = allow_approach_recovery and not getattr(runtime, "visual_execution", False)
+@@ -75,0 +81,10 @@ def grasp_attempt(
++    if getattr(runtime, "visual_execution", False) and rejected_pose is None and deeper_than is None:
++        from roz.tools.prepare import take_prepared
++
++        prepared = take_prepared(runtime, candidate_id)
++        if prepared:
++            plan = state.note("prepared_approach", prepared)["plan"]
++            approached = state.move("approach", plan, -1, 400)
++            if approached["status"] != "PASS":
++                return state.stop("approach", approached, candidate_id=candidate_id)
++            return descend_visual(state, target_id, candidate_id, plan, camera, target)
+@@ -147,0 +163,2 @@ def grasp_attempt(
++        if getattr(runtime, "visual_execution", False):
++            return descend_visual(state, target_id, candidate_id, plan, camera, target)
+@@ -166,0 +184,8 @@ def grasp_attempt(
++def descend_visual(state, target_id, candidate_id, plan, camera, target):
++    """接近后从真实末端位置重新规划下探。"""
++    descent = state.call("descend", "plan_motion", target_pose=plan["preview_grasp"])
++    if descent["status"] != "PASS":
++        return state.stop("descend", descent, candidate_id=candidate_id)
++    return close_and_lift(state, target_id, candidate_id, descent, camera, target)
++
++
+@@ -282 +307,2 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
+-    state.supporting_view(pre_contact_id)
++    if not getattr(runtime, "visual_execution", False):
++        state.supporting_view(pre_contact_id)
+@@ -345,0 +372,14 @@ def finish_grasp(state, target_id, candidate_id, plan, camera, target, *, pre_co
++    if getattr(state.runtime, "visual_execution", False):
++        runtime = state.runtime
++        observed = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
++        position = list(observed["eef"])
++        position[2] += 0.06
++        pose = dict(frame="world", position=position, quaternion_wxyz=observed["eef_quaternion_wxyz"])
++        lift = state.note("lift_plan", runtime.sensor_motion.plan_trial_lift(pose, None))
++        if lift["status"] != "PASS":
++            return state.stop("lift_plan", lift, candidate_id=candidate_id)
++        moved = state.move("lift", lift, 1, 130)
++        return state.result(
++            moved["status"], "lift", moved["reason"], target_id=target_id,
++            candidate_id=candidate_id, grasp_status="NOT_CHECKED",
++        )
+diff --git a/src/roz/tools/closed_place.py b/src/roz/tools/closed_place.py
+index ff29343..179ff0f 100644
+--- a/src/roz/tools/closed_place.py
++++ b/src/roz/tools/closed_place.py
+@@ -36,0 +37 @@ def place(
++    visual = getattr(runtime, "visual_execution", False)
+@@ -46,3 +47,4 @@ def place(
+-        if phase not in ("after_lift", "while_held"):
+-            raise ValueError("须先通过本轮目标的抬升或持物核对")
+-        verified_samples(runtime, target_id, {held_candidate_id: phase})
++        if not visual:
++            if phase not in ("after_lift", "while_held"):
++                raise ValueError("须先通过本轮目标的抬升或持物核对")
++            verified_samples(runtime, target_id, {held_candidate_id: phase})
+@@ -101,0 +104,8 @@ def place(
++        if visual:
++            if moved["status"] != "PASS":
++                return state.stop("carry", moved, held_candidate_id=held_candidate_id)
++            return release_and_check(
++                state, target_id, held_candidate_id, target_pose, destination_id,
++                destination, held_obs, relation, preparation,
++                withdraw_after_release=withdraw_after_release,
++            )
+@@ -235 +245,3 @@ def release_candidates(runtime, item, observed, proposal):
+-    height = float(np.quantile(points[:, 2], 0.03))
++    # 视觉路径对掩码边缘漏入的背景深度使用稳健分位数。
++    quantile = 0.10 if proposal.get("clearance_status") == "NOT_CHECKED" else 0.03
++    height = float(np.quantile(points[:, 2], quantile))
+@@ -313,0 +326,5 @@ def release_and_check(
++    if getattr(state.runtime, "visual_execution", False):
++        return state.result(
++            "PASS", "release", "松爪动作已完成，由 Agent 根据当前画面判断放置",
++            target_id=target_id, retreat_status=retreat_status, placement_status="NOT_CHECKED",
++        )
+diff --git a/src/roz/tools/closed_transfer.py b/src/roz/tools/closed_transfer.py
+index 298dfac..8ceafd3 100644
+--- a/src/roz/tools/closed_transfer.py
++++ b/src/roz/tools/closed_transfer.py
+@@ -7,0 +8 @@ from roz.tools.destination_preparation import DestinationPreparation
++from roz.tools.evidence import sample
+@@ -30,0 +32,16 @@ def transfer_visible(runtime, target_id, candidate_id, destination_id, relation,
++        held_id = grasp.get("held_candidate_id")
++        if getattr(runtime, "visual_execution", False):
++            # 组合搬运需要当前目标坐标来计算释放点。单独抓取可由 Agent 看图后再决定。
++            reference_id = grasp["candidate_id"]
++            reference = sample(runtime, reference_id, require_unique=False)
++            located = state.measure("locate_for_place", reference["camera"], reference["target"], reference_id)
++            usable = [
++                item["candidate_id"] for item in located.get("candidates", ())
++                if item["quality"]["usable_3d"]
++            ]
++            if len(usable) != 1:
++                return state.result(
++                    "UNKNOWN", "locate_for_place", "请根据当前画面选定持物坐标后再放置",
++                    target_id=target_id, grasp=grasp,
++                )
++            held_id = usable[0]
+@@ -41 +58 @@ def transfer_visible(runtime, target_id, candidate_id, destination_id, relation,
+-                grasp["held_candidate_id"],
++                held_id,
+diff --git a/src/roz/tools/contact_translation.py b/src/roz/tools/contact_translation.py
+index 6ec9162..4fda813 100644
+--- a/src/roz/tools/contact_translation.py
++++ b/src/roz/tools/contact_translation.py
+@@ -23,0 +24 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
++    visual = getattr(runtime, "visual_execution", False)
+@@ -26 +27 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
+-        initial_contact = grip_patch(runtime, hardware, contact_measurement_event)
++        initial_contact = None if visual else grip_patch(runtime, hardware, contact_measurement_event)
+@@ -48 +49,2 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
+-            "plan", "plan_motion", straight=True, contact_measurement_event=measured,
++            "plan", "plan_motion", straight=True,
++            contact_measurement_event=None if visual else measured,
+@@ -53,0 +56,4 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
++        if visual:
++            if moved["status"] != "PASS":
++                return state.stop("translate", moved, requested_motion_m=distance)
++            continue
+@@ -97,0 +104,3 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
++    if visual:
++        return state.result("PASS", "translate", "定向动作已完成，部件位移由 Agent 看图判断",
++                            requested_motion_m=distance, contact_motion_status="NOT_CHECKED")
+diff --git a/src/roz/tools/control.py b/src/roz/tools/control.py
+index 414a7a8..820e5be 100644
+--- a/src/roz/tools/control.py
++++ b/src/roz/tools/control.py
+@@ -30 +30 @@ class SensorMotion:
+-        if r.access.sensors != "rgbd":
++        if r.access.sensors != "rgbd" or getattr(r, "visual_execution", False):
+@@ -73 +73,14 @@ class SensorMotion:
+-    def collision(self, joints=None):
++    def collision(self, joints=None, plan_id=None):
++        """查询单个位姿或登记的路径。诊断不改变已有轨迹。"""
++        import numpy as np
++
++        r = self.runtime
++        if joints is not None and plan_id is not None:
++            raise ValueError("joints 与 plan_id 只能选一项")
++        plan = r.motion.plans.get(plan_id) if plan_id is not None else None
++        if plan_id is not None and (
++            not plan or plan["branch"] != r.branch or plan["scene_revision"] != r.scene_revision
++        ):
++            return dict(status="UNKNOWN", reason="轨迹不存在或已失效")
++        if plan is not None:
++            self.capture_current()
+@@ -78,8 +91,15 @@ class SensorMotion:
+-        q = (
+-            model.current_q.tolist()
+-            if joints is None
+-            else finite_vector(joints, len(model.current_q))
+-        )
+-        if any(not lo <= x <= hi for x, (lo, hi) in zip(q, model.limits)):
+-            return {"status": "FAIL", "reason": "joint limits violated"}
+-        contacts = model.collisions(q)
++        if plan is None:
++            samples = [model.current_q if joints is None else finite_vector(joints, len(model.current_q))]
++        else:
++            waypoints = np.asarray(plan["waypoints"])
++            samples = [waypoints[0]]
++            for start, goal in zip(waypoints, waypoints[1:]):
++                count = max(1, int(np.ceil(np.max(np.abs(goal - start)) / 0.02)))
++                samples.extend(np.linspace(start, goal, count + 1)[1:])
++        for index, q in enumerate(samples):
++            r.guard()
++            if any(not lo <= x <= hi for x, (lo, hi) in zip(q, model.limits)):
++                return {"status": "FAIL", "reason": "joint limits violated"}
++            contacts = model.collisions(q)
++            if contacts:
++                break
+@@ -93 +113 @@ class SensorMotion:
+-        return {
++        result = {
+@@ -104,0 +125,4 @@ class SensorMotion:
++        if plan is None:
++            return result
++        result.update(sample_count=index + 1, plan_id=plan_id, payload_checked=False)
++        return {**result, "evidence_event": r.event("collision_check", result=result)["id"]}
+@@ -126 +150 @@ class SensorMotion:
+-            if held_candidate_id is not None:
++            if held_candidate_id is not None and not getattr(r, "visual_execution", False):
+@@ -129 +153 @@ class SensorMotion:
+-            elif opening is None or maximum is None or opening < maximum - 0.005:
++            elif held_candidate_id is None and (opening is None or maximum is None or opening < maximum - 0.005):
+@@ -137 +161 @@ class SensorMotion:
+-                    straight=False, contact_measurement_event=None):
++                    straight=False, contact_measurement_event=None, check_collisions=None):
+@@ -141,0 +166 @@ class SensorMotion:
++        checked = self._check_collisions(check_collisions)
+@@ -175 +200,4 @@ class SensorMotion:
+-                held = held_profile(r, hardware, held_candidate_id)
++                if checked:
++                    held = held_profile(r, hardware, held_candidate_id)
++                else:
++                    r.measurements.for_planning(held_candidate_id)
+@@ -202 +230,2 @@ class SensorMotion:
+-            self.capture_current()
++            if checked:
++                self.capture_current()
+@@ -204 +233 @@ class SensorMotion:
+-                              checked_region=region)
++                              checked_region=region, check_collisions=checked)
+@@ -208 +237,2 @@ class SensorMotion:
+-        self.capture_current()
++        if checked:
++            self.capture_current()
+@@ -211 +241 @@ class SensorMotion:
+-            elevated=elevated,
++            elevated=elevated, check_collisions=checked,
+@@ -215,2 +245,7 @@ class SensorMotion:
+-    def plan(self, joints):
+-        return self._plan(joints)
++    def _check_collisions(self, requested):
++        if requested is not None and type(requested) is not bool:
++            raise ValueError("check_collisions 须为布尔值")
++        return not getattr(self.runtime, "visual_execution", False) if requested is None else requested
++
++    def plan(self, joints, *, check_collisions=None):
++        return self._plan(joints, check_collisions=check_collisions)
+@@ -267 +302 @@ class SensorMotion:
+-    def plan_candidates(self, candidates):
++    def plan_candidates(self, candidates, *, check_collisions=None):
+@@ -282,0 +318,3 @@ class SensorMotion:
++        unique = []
++        visual = not self._check_collisions(check_collisions)
++        options = {} if check_collisions is None else {"check_collisions": check_collisions}
+@@ -285,0 +324,4 @@ class SensorMotion:
++            if visual and candidate in unique:
++                attempts.append({"status": "NOT_CHECKED", "reason": "同批相同位姿已处理"})
++                continue
++            unique.append(candidate)
+@@ -299 +341 @@ class SensorMotion:
+-            plan = self.plan_motion(**candidate)
++            plan = self.plan_motion(**candidate, **options)
+@@ -529,0 +572 @@ class SensorMotion:
++        check_collisions=None,
+@@ -537,2 +580,8 @@ class SensorMotion:
+-        model, reused = self.planning_model(hardware, target_pose is not None)
+-        if not model.scene.views:
++        checked = self._check_collisions(check_collisions)
++        if not checked and (clearance is not None or visual_trial):
++            return dict(status="UNKNOWN", reason="净空短移属于专门的碰撞诊断路径")
++        model, reused = (
++            self.planning_model(hardware, target_pose is not None)
++            if checked else (SensorJointModel(hardware, None), False)
++        )
++        if checked and not model.scene.views:
+@@ -540 +589 @@ class SensorMotion:
+-        if held:
++        if held and checked:
+@@ -576 +625 @@ class SensorMotion:
+-            if region is not None:
++            if region is not None and checked:
+@@ -580 +629 @@ class SensorMotion:
+-            result = linear_path(self.pyroki_socket, model, target_pose, r.guard)
++            result = linear_path(self.pyroki_socket, model, target_pose, r.guard, contact=region)
+@@ -605 +654,3 @@ class SensorMotion:
+-                region = checked_region or contact_region(r, model.hardware, target_pose)
++                region = checked_region
++                if checked and region is None:
++                    region = contact_region(r, model.hardware, target_pose)
+@@ -608 +659,2 @@ class SensorMotion:
+-            bind_contact(model.world, r, region)
++            if checked:
++                bind_contact(model.world, r, region)
+@@ -621,7 +673,9 @@ class SensorMotion:
+-            try:
+-                preview_region = contact_region(
+-                    r, model.hardware, preview_grasp, approach=target_pose
+-                )
+-            except ValueError as exc:
+-                return dict(status="UNKNOWN", reason=str(exc))
+-            bind_contact(model.world, r, preview_region)
++            preview_region = None
++            if checked:
++                try:
++                    preview_region = contact_region(
++                        r, model.hardware, preview_grasp, approach=target_pose
++                    )
++                except ValueError as exc:
++                    return dict(status="UNKNOWN", reason=str(exc))
++                bind_contact(model.world, r, preview_region)
+@@ -637 +691,2 @@ class SensorMotion:
+-                from roz.tools.lift_preview import preview as preview_lift
++                if checked:
++                    from roz.tools.lift_preview import preview as preview_lift
+@@ -639,4 +694,4 @@ class SensorMotion:
+-                try:
+-                    result["lift_preview"] = preview_lift(r, model, preview_region, preview_grasp)
+-                except (OSError, ValueError):
+-                    result["lift_preview"] = {"status": "UNKNOWN", "reason": "试抬证据不足"}
++                    try:
++                        result["lift_preview"] = preview_lift(r, model, preview_region, preview_grasp)
++                    except (OSError, ValueError):
++                        result["lift_preview"] = {"status": "UNKNOWN", "reason": "试抬证据不足"}
+@@ -654 +709 @@ class SensorMotion:
+-            scope=model.scene.scope,
++            scope=model.scene.scope if checked else "运动学轨迹，碰撞未检查",
+@@ -657 +712 @@ class SensorMotion:
+-            self_surface_points_removed=model.scene.self_surface_points_removed,
++            self_surface_points_removed=model.scene.self_surface_points_removed if checked else 0,
+@@ -660 +715 @@ class SensorMotion:
+-            capture_ids=[v[4] for v in model.scene.views],
++            capture_ids=[v[4] for v in model.scene.views] if checked else [],
+@@ -662 +717 @@ class SensorMotion:
+-            tcp_proxy_radius_m=model.scene.radius if target_pose is None else None,
++            tcp_proxy_radius_m=model.scene.radius if checked and target_pose is None else None,
+@@ -666,0 +722,2 @@ class SensorMotion:
++        if not checked:
++            result.update(collision_status="NOT_CHECKED", collision_checks=0)
+@@ -678 +735,6 @@ class SensorMotion:
+-            if clearance is not None:
++            if not checked:
++                result.update(
++                    reason="运动学轨迹已生成，可按需单独查询碰撞",
++                    tracking_scene="仅跟踪编码器和运动误差",
++                )
++            if clearance is not None and checked:
+diff --git a/src/roz/tools/gripper.py b/src/roz/tools/gripper.py
+index 4e47370..e17d39b 100644
+--- a/src/roz/tools/gripper.py
++++ b/src/roz/tools/gripper.py
+@@ -36,0 +37 @@ def gripper(session, command, max_steps=16, opening_m=None):
++    visual = getattr(session, "visual_execution", False)
+@@ -38 +39 @@ def gripper(session, command, max_steps=16, opening_m=None):
+-        status="PASS" if settled else "UNKNOWN",
++        status="PASS" if settled or visual else "UNKNOWN",
+@@ -47,0 +49,3 @@ def gripper(session, command, max_steps=16, opening_m=None):
++    if visual:
++        result["settling_status"] = "PASS" if settled else "UNKNOWN"
++        result["reason"] = "夹爪开合指令已执行，根据动作后画面判断"
+diff --git a/src/roz/tools/measurement.py b/src/roz/tools/measurement.py
+index 964ef07..52e57c8 100644
+--- a/src/roz/tools/measurement.py
++++ b/src/roz/tools/measurement.py
+@@ -109,0 +110,2 @@ class Measurements:
++        self.frame_measurements = OrderedDict()
++        self.prepared_grasp = None
+@@ -147,0 +150,5 @@ class Measurements:
++        measurement_key = (self.session.branch, self.session.scene_revision, obs_id,
++                           target.strip(), prompt.strip())
++        if frame is not None and measurement_key in self.frame_measurements:
++            self.frame_measurements.move_to_end(measurement_key)
++            return {**self.frame_measurements[measurement_key], "reused_measurement": True}
+@@ -185 +192,6 @@ class Measurements:
+-        return {**result, "evidence_event": event["id"]}
++        receipt = {**result, "evidence_event": event["id"]}
++        if receipt["status"] == "PASS":
++            self.frame_measurements[measurement_key] = receipt
++            if len(self.frame_measurements) > 64:
++                self.frame_measurements.popitem(last=False)
++        return receipt
+diff --git a/src/roz/tools/placement_geometry.py b/src/roz/tools/placement_geometry.py
+index 78df021..1c6a857 100644
+--- a/src/roz/tools/placement_geometry.py
++++ b/src/roz/tools/placement_geometry.py
+@@ -169,0 +170,22 @@ def recheck_support_surface(points, frame):
++def visual_release_region(points, region):
++    """从可见点云估计持物中心和释放参考点，不把净空预测作为执行条件。"""
++    import numpy as np
++
++    # 忽略掩码边缘混入的少量背景。支撑面选内部实测点，开口选内部中心。
++    center = np.quantile(points[:, :2], [0.05, 0.95], axis=0).mean(axis=0)
++    polygon = np.asarray(region["polygon_xy_m"])
++    target = (polygon.min(axis=0) + polygon.max(axis=0)) / 2
++    if region["relation"] == "on":
++        xy = region["support_points"][:, :2]
++        target = xy[np.argmin(np.linalg.norm(xy - target, axis=1))]
++    elif signed_edges(target, region) >= 0:
++        target = polygon.mean(axis=0)
++    return dict(
++        status="PASS", reason="已生成可见释放参考点，净空与放置结果未检查",
++        clearance_status="NOT_CHECKED", region=public_region(region),
++        footprint_center_base_m=center.tolist(),
++        candidates=[dict(point_base_m=[*target.tolist(), region["height_m"]],
++                         point_kind="visual_release")],
++    )
++
++
+@@ -191,0 +214,4 @@ def placement_from_observation(runtime, reference_id, candidate_id, relation, pr
++        if getattr(runtime, "visual_execution", False):
++            result.update(visual_release_region(points, region))
++            event = runtime.event("placement_candidates", result=result)
++            return {**result, "evidence_event": event["id"]}
+diff --git a/src/roz/tools/planning.py b/src/roz/tools/planning.py
+index 9b593d6..f57ba2b 100644
+--- a/src/roz/tools/planning.py
++++ b/src/roz/tools/planning.py
+@@ -105,0 +106,7 @@ def plan_joint_path(
++    if not getattr(model, "check_collisions", True):
++        guard()
++        count = max(1, int(np.ceil(np.max(np.abs(goal - start)) / resolution)))
++        return dict(
++            status="PASS", waypoints=np.linspace(start, goal, count + 1).tolist(),
++            method="joint interpolation", collision_checks=0,
++        )
+diff --git a/src/roz/tools/prepare.py b/src/roz/tools/prepare.py
+new file mode 100644
+index 0000000..9df4827
+--- /dev/null
++++ b/src/roz/tools/prepare.py
+@@ -0,0 +1,66 @@
++"""单帧公开视觉候选与接近规划，暂存于本轮测量对象。"""
++
++from roz.tools.closed_grasp import rank_grasps
++from roz.tools.cylinder import grasp_candidates
++from roz.tools.evidence import sample
++
++
++def choose(items, pixel):
++    """同类物体重叠时返回歧义，交由观察者决定。"""
++    if pixel is not None and (
++        not isinstance(pixel, list)
++        or len(pixel) != 2
++        or any(type(x) is not int or x < 0 for x in pixel)
++    ):
++        raise ValueError("pixel_xy 须为原图非负整数像素坐标")
++    options = []
++    for item in items:
++        x, y, right, bottom = item["bbox_xyxy"]
++        if pixel is None or (x <= pixel[0] < right and y <= pixel[1] < bottom):
++            options.append(item)
++    if len(options) == 1 and options[0]["quality"]["usable_3d"]:
++        return options[0]["candidate_id"]
++    return None
++
++
++def prepare_grasp(runtime, obs_id, target, pixel_xy=None):
++    """只准备接近轨迹，不登记目标、不发动作、不判定抓取。"""
++    if runtime.access.privileged or runtime.access.sensors != "rgbd":
++        raise ValueError("需要非特权 RGB-D")
++    measurements = runtime.measurements
++    found = measurements.measure(obs_id, target)
++    options = found["candidates"]
++    cid = choose(options, pixel_xy)
++    result = dict(
++        status="UNKNOWN",
++        obs_id=obs_id,
++        candidates=[
++            {k: item[k] for k in ("candidate_id", "bbox_xyxy", "quality")} for item in options
++        ],
++    )
++    if cid is None:
++        return dict(result, reason=found.get("reason", "请根据画面消歧或补充深度"))
++    result["candidate_id"] = cid
++    geometry = grasp_candidates(runtime, cid, expanded=True)
++    if geometry["status"] != "PASS":
++        return dict(result, reason=geometry.get("reason", "可见抓取几何不足"))
++    _, ranked = rank_grasps(geometry["candidates"], sample(runtime, cid, require_unique=False))
++    if not ranked:
++        return dict(result, reason="没有可用接近位姿")
++    planned = runtime.sensor_motion.plan_candidates(
++        [dict(target_pose=c["approach_pose"], preview_grasp=c["grasp_pose"]) for c in ranked[:6]],
++        check_collisions=False,
++    )
++    if planned["status"] == "PASS":
++        measurements.prepared_grasp = (runtime.branch, runtime.scene_revision, cid, planned)
++    return {**result, **planned}
++
++
++def take_prepared(runtime, cid):
++    """跨动作、跨分支和过期观测均不允许复用。"""
++    stored = runtime.measurements.prepared_grasp
++    if stored is None or stored[:3] != (runtime.branch, runtime.scene_revision, cid):
++        return None
++    runtime.measurements.prepared_grasp = None
++    runtime.measurements.for_planning(cid)
++    return stored[3]
+diff --git a/src/roz/tools/scene.py b/src/roz/tools/scene.py
+index 6d8f395..644c144 100644
+--- a/src/roz/tools/scene.py
++++ b/src/roz/tools/scene.py
+@@ -158 +158,2 @@ class SensorJointModel:
+-        if hasattr(hardware, "source_xml"):
++        self.check_collisions = scene is not None
++        if scene is not None and hasattr(hardware, "source_xml"):
+@@ -194,0 +196,2 @@ class SensorJointModel:
++        if not self.check_collisions:
++            return []
+diff --git a/src/roz/tools/sensing.py b/src/roz/tools/sensing.py
+index e0c0f6f..1afa506 100644
+--- a/src/roz/tools/sensing.py
++++ b/src/roz/tools/sensing.py
+@@ -5,0 +6 @@ import uuid
++from collections import OrderedDict
+@@ -14,0 +16 @@ class Sensing:
++        self.region_queries = OrderedDict()
+@@ -219,0 +222,4 @@ class Sensing:
++        key = (r.branch, r.scene_revision, capture_id, digest([bbox_xyxy, seed_xy]))
++        if key in self.region_queries:
++            self.region_queries.move_to_end(key)
++            return {**self.region_queries[key], "reused_measurement": True}
+@@ -265,0 +272,3 @@ class Sensing:
++        self.region_queries[key] = result
++        if len(self.region_queries) > 64:
++            self.region_queries.popitem(last=False)
+diff --git a/src/roz/tools/tracking.py b/src/roz/tools/tracking.py
+index 920a626..3f017c9 100644
+--- a/src/roz/tools/tracking.py
++++ b/src/roz/tools/tracking.py
+@@ -235,0 +236,12 @@ def bounded_command(current, waypoint, step_bounds):
++def pose_errors(hardware, joints, target_pose):
++    """跟踪和最终回执以同一独立正解衡量实际末端误差。"""
++    import numpy as np
++
++    from roz.tools.planning import rotation_error
++    from roz.tools.pose_ik import world_target
++
++    goal, heading, _ = world_target(hardware, target_pose)
++    position, rotation, _ = hardware.evaluate(joints)
++    return float(np.linalg.norm(position - goal)), float(np.linalg.norm(rotation_error(rotation, heading)))
++
++
+@@ -244 +256,2 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
+-    reason = "到达关节目标，已复核采样路径"
++    visual = getattr(r, "visual_execution", False)
++    reason = "到达关节目标，碰撞未检查" if visual else "到达关节目标，已复核采样路径"
+@@ -262 +275 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
+-    clearance_waypoints = plan.get("clearance_waypoints", 0)
++    clearance_waypoints = 0 if visual else plan.get("clearance_waypoints", 0)
+@@ -264 +277 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
+-    if profile.get("lift_evidence"):
++    if not visual and profile.get("lift_evidence"):
+@@ -297,2 +310,11 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
+-            interval = view_interval(r, plan, pose_tracking, grip)
+-            if fixed is None or r.actions - last_view >= interval:
++            if visual:
++                from roz.tools.scene import SensorJointModel
++
++                if fixed is None:
++                    hardware = r.motion._model()
++                    if hardware is not None:
++                        fixed = SensorJointModel(hardware, None)
++                else:
++                    collision.stats["encoder_updates"] += int(update_robot(r, fixed))
++                model = fixed
++            elif fixed is None or r.actions - last_view >= view_interval(r, plan, pose_tracking, grip):
+@@ -350 +372,6 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
+-                if error <= 0.0025 and (drift is None or drift <= 0.0005):
++                settled = drift is None or drift <= 0.0005
++                reached = error <= 0.0025
++                if visual and settled and error <= 0.012:
++                    distance, angle = pose_errors(model.hardware, model.current_q, plan["target_pose"])
++                    reached = distance <= 0.003 and angle <= 0.02
++                if reached and settled:
+@@ -395 +422 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
+-            checks = collision.sample(model, command)
++            checks = [] if visual else collision.sample(model, command)
+@@ -417 +444 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
+-    if status == "PASS" and plan.get("payload_clearance"):
++    if not visual and status == "PASS" and plan.get("payload_clearance"):
+@@ -439,3 +465,0 @@ def summarize(r, plan, state, before, started):
+-        from roz.tools.planning import rotation_error
+-        from roz.tools.pose_ik import world_target
+-
+@@ -443,4 +467 @@ def summarize(r, plan, state, before, started):
+-        goal, R, _ = world_target(h, plan["target_pose"])
+-        p, actual_R, _ = h.evaluate(actual["joints"])
+-        position_error = float(np.linalg.norm(p - goal))
+-        angle_error = float(np.linalg.norm(rotation_error(actual_R, R)))
++        position_error, angle_error = pose_errors(h, actual["joints"], plan["target_pose"])
+@@ -469,0 +491,2 @@ def summarize(r, plan, state, before, started):
++    if getattr(r, "visual_execution", False):
++        result["collision_status"] = "NOT_CHECKED"

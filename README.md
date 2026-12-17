@@ -1,5 +1,7 @@
 # Roz · 机器人仿真与分段编程
 
+**LIBERO-PRO 全套 40 题 · 35/40（87.5%）** [逐题成绩、前后对照图与复现步骤](artifacts/acceptance/libero-pro-40.md)
+
 给机械臂一个任务，先看画面，再写一段 Python 控制动作。每段结束后查看实际结果和剩余步数，再决定下一段。支持人工操作和 Coding Agent 在线规划。
 
 **四套 LIBERO 各一例已完成在线验收，原生通过 4/4。** [逐例结果与评测口径](artifacts/acceptance/four-suite.md) · [开发进度](MILESTONES.md)
