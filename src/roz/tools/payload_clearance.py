@@ -57,11 +57,16 @@ def separating_points(held, clearance, position, rotation, ids, gaps):
         or 3 - np.trace(np.asarray(clearance["rotation"]).T @ rotation) > 0.0001
     ):
         return allowed
-    minimum_gap = 0.0001 if clearance.get("trial_retreat") else held.margin[ids] + 0.002
+    visual = clearance.get("visual_trial", False)
+    if visual:
+        minimum_gap = np.maximum(-.004, -held.margin[ids] / 2)
+    else:
+        minimum_gap = .0001 if clearance.get("trial_retreat") else held.margin[ids] + .002
+    tolerance = .0007 if visual else .00025
     for point in clearance["points"]:
         same = (held.points[ids] == point["xyz"]).all(axis=1)
         gap = gaps[:, point["face"]]
-        allowed |= same & (gap >= point["gap_m"] - 0.00025) & (gap >= minimum_gap)
+        allowed |= same & (gap >= point["gap_m"] - tolerance) & (gap >= minimum_gap)
     return allowed
 
 
@@ -108,3 +113,28 @@ def trial_retreat(held):
             for i, face, gap in zip(ids, faces, initial, strict=True)
         ],
     }
+
+
+def visual_trial_clearance(held):
+    """只跟踪起点包络的少数边缘疑点。新增障碍继续按原模型检查。"""
+    import numpy as np
+
+    if held is None or held.planes is None or held.trial_origin is None:
+        return None
+    position, rotation = held._pose()
+    ids, local = held.contact_candidates(position, rotation)
+    gaps = local @ held.planes[:, :3].T + held.planes[:, 3]
+    active = (gaps <= (held.margin[ids] + held.padding)[:, None]).all(axis=1)
+    ids, gaps = ids[active], gaps[active]
+    if not 1 <= len(ids) <= 24:
+        return None
+    faces = gaps.argmax(axis=1)
+    signed = gaps[np.arange(len(ids)), faces]
+    if (signed < -.003).any() or (signed < -held.margin[ids] / 2).any():
+        return None
+    return dict(
+        visual_trial=True, position=position.tolist(), rotation=rotation.tolist(),
+        direction=[0., 0., 1.], distance_m=.019,
+        points=[dict(xyz=held.points[i].tolist(), face=int(face), gap_m=float(gap))
+                for i, face, gap in zip(ids, faces, signed, strict=True)],
+    )

@@ -29,15 +29,8 @@ def sample(runtime, candidate_id, *, require_unique=True):
     meta = runtime.measurements.observations.get(item["obs_id"])
     if meta is None or meta["branch"] != runtime.branch:
         raise ValueError("无法核对同一分支的原始观测")
-    calibration = meta["calibration"]
     robot = meta["proprioception"]
-    optical = np.asarray(calibration["world_rotation"]) @ np.diag([1, -1, -1])
-    transform = np.asarray(calibration["T_base_from_camera"])
-    base_from_world = transform[:3, :3] @ optical.T
-    position = (
-        base_from_world @ (np.asarray(robot["eef"]) - calibration["world_position"])
-        + transform[:3, 3]
-    )
+    position, rotation = end_effector_in_base(meta)
     left, right = robot["gripper_qpos"]
     if (
         position.shape != (3,)
@@ -55,10 +48,26 @@ def sample(runtime, candidate_id, *, require_unique=True):
         opening=abs(left - right),
         point=item["visible_reference"],
     )
-    if "eef_quaternion_wxyz" in robot:
-        from scipy.spatial.transform import Rotation
-
-        q = np.asarray(robot["eef_quaternion_wxyz"], dtype=float)
-        if q.shape == (4,) and np.isfinite(q).all() and abs(np.linalg.norm(q) - 1) < 0.001:
-            result["rotation"] = (base_from_world @ Rotation.from_quat(q[[1, 2, 3, 0]]).as_matrix()).tolist()
+    if rotation is not None:
+        result["rotation"] = rotation.tolist()
     return result
+
+
+def end_effector_in_base(meta):
+    """将同一取图时刻的公开末端位姿转换到基座坐标系。"""
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    calibration, robot = meta["calibration"], meta["proprioception"]
+    optical = np.asarray(calibration["world_rotation"]) @ np.diag([1, -1, -1])
+    transform = np.asarray(calibration["T_base_from_camera"])
+    base_from_world = transform[:3, :3] @ optical.T
+    position = (
+        base_from_world @ (np.asarray(robot["eef"]) - calibration["world_position"])
+        + transform[:3, 3]
+    )
+    q = np.asarray(robot.get("eef_quaternion_wxyz", []), dtype=float)
+    rotation = None
+    if q.shape == (4,) and np.isfinite(q).all() and abs(np.linalg.norm(q) - 1) < 0.001:
+        rotation = base_from_world @ Rotation.from_quat(q[[1, 2, 3, 0]]).as_matrix()
+    return position, rotation

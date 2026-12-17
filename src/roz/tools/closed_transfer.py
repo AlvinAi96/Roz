@@ -8,7 +8,7 @@ from roz.tools.destination_preparation import DestinationPreparation
 from roz.tools.manipulation_evidence import Manipulation
 
 
-def transfer_visible(runtime, target_id, candidate_id, destination_id, relation, *, max_steps=1000):
+def transfer_visible(runtime, target_id, candidate_id, destination_id, relation, *, max_steps=1000, withdraw_after_release=True):
     state = Manipulation(runtime, "transfer_visible", max_steps)
     if not state.enabled or relation not in ("on", "inside") or candidate_id == destination_id:
         return state.result("UNKNOWN", "admission", "需要独立可见目标、目的地和已支持的放置关系")
@@ -43,6 +43,7 @@ def transfer_visible(runtime, target_id, candidate_id, destination_id, relation,
                 relation,
                 available,
                 preparation,
+                withdraw_after_release=withdraw_after_release,
             ),
         )
         return state.result(

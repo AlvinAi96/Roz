@@ -256,3 +256,43 @@ def original_mask_matches(runtime, profile, model, world_points):
     if len(points):
         result = cKDTree(points).query(world_points)[0] <= 0.000001
     return result
+
+
+def trial_closing_surface(runtime, profile, model, points, position):
+    """用闭爪前后同一目标的实测面和当前副机位确认采样边缘。"""
+    from scipy.spatial import cKDTree
+
+    from roz.tools.destination_identity import projection_agreement
+    from roz.tools.measurement import read_points
+
+    ids = profile.get("pre_contact_candidate_id"), profile.get("candidate_id")
+    origin = profile.get("trial_origin")
+    if not all(ids) or not origin or np.linalg.norm(position - origin["position"]) > .003:
+        return np.zeros(len(points), dtype=bool)
+    measures = runtime.measurements
+    old, closed = (measures.candidates.get(item) for item in ids)
+    if old is None or closed is None:
+        return np.zeros(len(points), dtype=bool)
+    frames = runtime.sensing.captures
+    latest = frames.get(closed["obs_id"])
+    scene_ids = {view[4] for view in model.scene.views}
+    if latest is None or closed["obs_id"] not in scene_ids:
+        return np.zeros(len(points), dtype=bool)
+    camera = latest["metadata"]["camera"]
+    hardware = model.hardware
+    axes = hardware.data.xmat[1].reshape(3, 3)
+    base_points = (points - hardware.data.xpos[1]) @ axes
+    supported = np.ones(len(points), dtype=bool)
+    for item in (old, closed):
+        cloud = read_points(runtime, item)
+        if len(cloud) < 32:
+            return np.zeros(len(points), dtype=bool)
+        supported &= (cKDTree(cloud).query(base_points, k=2)[0] <= .0035).all(axis=1)
+    proven = np.zeros(len(points), dtype=bool)
+    for other_id in scene_ids:
+        other = frames.get(other_id)
+        if other is None or other["depth"] is None or other["metadata"]["camera"] == camera:
+            continue
+        agrees, _ = projection_agreement(base_points, other["depth"], other["metadata"])
+        proven |= agrees
+    return supported & proven

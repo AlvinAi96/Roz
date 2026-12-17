@@ -585,8 +585,8 @@ class SensorSceneTests(unittest.TestCase):
             r.scene_revision += 1
             self.assertIsNone(r.measurements.current(first_id))
             with patch("roz.tools.destination_preparation.prepare_region",
-                       return_value=({"relation": "inside"}, 0., 0.)) as fit:
-                job = DestinationPreparation(r, item["candidate_id"], "inside")
+                       return_value=({"relation": "on"}, 0., 0.)) as fit:
+                job = DestinationPreparation(r, item["candidate_id"], "on")
                 try:
                     job.future.result(timeout=3)
                     new_id = r.tool("capture", {})["obs_id"]
@@ -595,7 +595,7 @@ class SensorSceneTests(unittest.TestCase):
                     reused = job.confirm(new_id)
                     self.assertEqual(reused["status"], "PASS")
                     self.assertEqual(r.measurements.for_planning(reused["candidate_id"])["obs_id"], new_id)
-                    next_place = DestinationPreparation(r, item["candidate_id"], "inside")
+                    next_place = DestinationPreparation(r, item["candidate_id"], "on")
                     try:
                         self.assertEqual(next_place.confirm(new_id)["status"], "PASS")
                         self.assertEqual(fit.call_count, 1)

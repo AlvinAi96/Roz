@@ -17,7 +17,7 @@ def saved_depth(runtime, metadata):
     return np.load(io.BytesIO(data), allow_pickle=False)
 
 
-def projection_agreement(points, depth, metadata):
+def projection_agreement(points, depth, metadata, *, missing_contradiction=1.0):
     """只把完整像素邻域确实为空的观测视为静止假设的反证。"""
     import numpy as np
 
@@ -42,7 +42,7 @@ def projection_agreement(points, depth, metadata):
     explains = np.zeros(len(points), dtype=bool)
     explains[ids] = (valid & (np.abs(delta) <= 0.004 + error)).sum(axis=(1, 2)) >= 6
     free = (valid & (delta > 0.009 + error)).all(axis=(1, 2))
-    return explains, float(free.mean()) if len(ids) else 1.0
+    return explains, float(free.mean()) if len(ids) else missing_contradiction
 
 
 def compare_stationary_views(runtime, anchor, candidate, first, second):

@@ -153,3 +153,56 @@ def retreat_correspondence(runtime, before_id, after_id, initial_profile):
         "before_obs_id": before["obs_id"], "surface_gripper_m": initial_profile["points_gripper_m"],
         "displacement_m": displacement, "surface_overlap": overlap,
     }
+
+
+def visual_trial_lift(state, target_id, candidate_id, camera, target, target_pose, profile):
+    """低幅试抬后必须看到物体随动，才重新核对剩余路径。"""
+    from roz.tools.evidence import sample
+    from roz.tools.manipulation_evidence import pose_from_sample
+    from roz.tools.surface_payload import surface_payload_profile
+
+    runtime = state.runtime
+    short = {**target_pose, "position": [*target_pose["position"][:2], target_pose["position"][2] - .041]}
+    probe = state.note("visual_lift_plan", runtime.sensor_motion.plan_visual_trial_lift(short, profile))
+    if probe["status"] != "PASS":
+        return probe, probe
+    moved = state.move("visual_lift", probe, 1, 55)
+    if not moved.get("actual_steps"):
+        return probe, moved
+    current = state.match(target_id, candidate_id, "before_grasp", camera, target,
+                          alternate_view=True, prompt_fallback=True)
+    if current["status"] != "PASS":
+        return probe, current
+    candidate = current["candidate_id"]
+    correspondence = retreat_correspondence(runtime, candidate_id, candidate, profile)
+    if correspondence is None:
+        return probe, dict(status="UNKNOWN", reason="短试抬后没有足够的物体同步移动证据")
+    from roz.tools.grasp_check import record_visual_probe
+
+    proof = record_visual_probe(runtime, candidate_id, candidate)
+    if proof is not None:
+        return probe, {**moved, "visual_probe_candidate_id": candidate, "visual_probe_event": proof}
+    state.supporting_view(candidate, try_projection=True)
+    try:
+        new = surface_payload_profile(
+            runtime, runtime.motion._model(), candidate, trial_evidence=current["evidence_event"],
+        )
+    except (OSError, ValueError) as exc:
+        return probe, dict(status="UNKNOWN", reason=str(exc))
+    new = registered_trial_envelope(new, correspondence)
+    updated = pose_from_sample(sample(runtime, candidate, require_unique=False))
+    updated["position"][2] = target_pose["position"][2]
+    lift = state.note("visual_lift_continue_plan", runtime.sensor_motion.plan_trial_lift(updated, new))
+    if lift["status"] == "PASS":
+        return lift, state.move("visual_lift_continue", lift, 1, 75)
+    if not lift.get("contacts") or any(
+        contact.get("source") != "随动包络与实测障碍相交" for contact in lift["contacts"]
+    ):
+        return lift, lift
+    # 已在现时图像中核对同一物体随动。第二段仍在观测位置重新生成有限的试抬。
+    step = pose_from_sample(sample(runtime, candidate, require_unique=False))
+    step["position"][2] += .019
+    second = state.note("visual_lift_second_plan", runtime.sensor_motion.plan_visual_trial_lift(step, new))
+    if second["status"] != "PASS":
+        return second, second
+    return second, state.move("visual_lift_second", second, 1, 55)

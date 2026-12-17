@@ -26,12 +26,16 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
     maximum = maximum_gripper_opening(runtime)
     if maximum is None or observation["opening"] < maximum - 0.005:
         return state.result("UNKNOWN", "before_grasp", "接近前需要观察到夹爪全开")
-    result = grasp_attempt(state, target_id, observation)
+    identity = runtime.measurements.identities[target_id]
+    earlier_rejections = identity.get("grasp_rejections", ())
+    result = grasp_attempt(state, target_id, observation, earlier_rejected_poses=earlier_rejections)
     if result["step"] == "shallow_close":
         result = retry_deeper(state, target_id, result, observation)
     rejected_pose = result.get("rejected_contact_pose")
     rejected_lift = result["step"] == "trial_lift_plan" and result["status"] == "FAIL"
     if not (rejected_pose or rejected_lift) or not state.remaining():
+        if result["status"] == "PASS":
+            identity.pop("grasp_rejections", None)
         return result
     descent_id = result.get("contact_descent_plan_id") if rejected_lift else None
     if rejected_lift:
@@ -40,6 +44,7 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
         if opened["status"] != "PASS":
             return state.stop("retry_open", opened, target_id=target_id)
         rejected_pose = pose_from_sample(contact)
+    identity["grasp_rejections"] = (*earlier_rejections[-1:], rejected_pose)
     # 只有尚未闭爪的下降和尚未执行的试抬可以尝试撤回，最多换一个接触位置。
     cleared = clear_rejected_grasp(
         state, target_id, result["candidate_id"], observation, descent_id=descent_id
@@ -47,14 +52,20 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
     if cleared["status"] != "PASS":
         return state.stop("retry_clearance", cleared, target_id=target_id)
     ready = sample(runtime, cleared["candidate_id"], require_unique=False)
-    return grasp_attempt(
-        state, target_id, ready, rejected_pose=rejected_pose, allow_approach_recovery=False
+    result = grasp_attempt(
+        state, target_id, ready, rejected_pose=rejected_pose, allow_approach_recovery=False,
+        earlier_rejected_poses=earlier_rejections,
     )
+    if result["status"] == "PASS":
+        identity.pop("grasp_rejections", None)
+    elif alternative := result.get("rejected_contact_pose"):
+        identity["grasp_rejections"] = (rejected_pose, alternative)
+    return result
 
 
 def grasp_attempt(
     state, target_id, observation, rejected_pose=None, *, allow_approach_recovery=True,
-    deeper_than=None, earlier_view_id=None,
+    deeper_than=None, earlier_view_id=None, earlier_rejected_poses=(),
 ):
     from roz.tools import approach_recovery
     from roz.tools.cylinder import grasp_candidates
@@ -84,7 +95,9 @@ def grasp_attempt(
                 )
         if proposals["status"] != "PASS":
             return state.stop("grasp_geometry", proposals, candidate_id=candidate_id)
-        aligned, ranked = rank_grasps(proposals["candidates"], observation, rejected_pose)
+        aligned, ranked = rank_grasps(
+            proposals["candidates"], observation, rejected_pose, earlier_rejected_poses=earlier_rejected_poses,
+        )
         if deeper_than is not None:
             aligned = [choice for choice in aligned
                        if choice["grasp_pose"]["position"][2] <= deeper_than - 0.003]
@@ -110,7 +123,7 @@ def grasp_attempt(
             "plan_candidates",
             candidates=[
                 {"target_pose": choice["approach_pose"], "preview_grasp": choice["grasp_pose"]}
-                for choice in approach_recovery.shortest_approaches(runtime, ranked)[:6]
+                for choice in prefer_untried_approaches(runtime, ranked, earlier_rejected_poses)[:6]
             ],
         )
         if planned["status"] != "PASS":
@@ -151,6 +164,15 @@ def grasp_attempt(
     )
 
 
+def prefer_untried_approaches(runtime, ranked, earlier_rejected_poses):
+    """历史拒绝同一轮可作为较后候选，现场改变后仍须重新实测。"""
+    from roz.tools.approach_recovery import shortest_approaches
+
+    if not earlier_rejected_poses:
+        return shortest_approaches(runtime, ranked)
+    return ranked
+
+
 def retry_deeper(state, target_id, result, observation):
     """浅抓闭空时保持同一抓取轴，开爪后只预检本地稍深的下降候选。"""
     opened = state.hand("open")
@@ -184,9 +206,7 @@ def clear_rejected_grasp(state, target_id, reference_id, observation, *, descent
             state.runtime.sensor_motion.plan_contact_retreat(descent_id, target_id, candidate_id),
         )
     if not cleared or cleared["status"] != "PASS":
-        pose = pose_from_sample(sample(state.runtime, candidate_id, require_unique=False))
-        pose["position"][2] += 0.10
-        cleared = state.call("retry_retreat", "plan_motion", target_pose=pose)
+        cleared = retry_free_retreat(state, candidate_id)
     if cleared["status"] != "PASS":
         return cleared
     moved = state.move("retry_retreat", cleared, -1, 110)
@@ -195,7 +215,36 @@ def clear_rejected_grasp(state, target_id, reference_id, observation, *, descent
     return state.match(target_id, candidate_id, "before_grasp", camera, target)
 
 
-def rank_grasps(candidates, observation, rejected_pose=None):
+def retry_free_retreat(state, candidate_id):
+    """优先同一局部的定向短撤，最后才交还常规规划。"""
+    import numpy as np
+
+    observed = sample(state.runtime, candidate_id, require_unique=False)
+    pose = pose_from_sample(observed)
+    position = np.asarray(pose["position"])
+    up = np.array([0., 0., .045])
+    straight_up = {**pose, "position": (position + up).tolist()}
+    plan = state.note(
+        "retry_linear_retreat",
+        state.runtime.sensor_motion.plan_motion(straight_up, straight=True),
+    )
+    if plan["status"] == "PASS":
+        return plan
+    rotation = np.asarray(observed["rotation"])
+    across = rotation[:2, 0] * .022
+    for side in (across, -across):
+        shifted = {**pose, "position": (position + up + np.r_[side, 0.]).tolist()}
+        plan = state.note(
+            "retry_view_adjustment",
+            state.runtime.sensor_motion.plan_view_adjustment(shifted, None),
+        )
+        if plan["status"] == "PASS":
+            return plan
+    far = {**pose, "position": (position + [0., 0., .10]).tolist()}
+    return state.call("retry_retreat", "plan_motion", target_pose=far)
+
+
+def rank_grasps(candidates, observation, rejected_pose=None, *, earlier_rejected_poses=()):
     """薄边优先用内外侧共同可见的位置，同等级按腕部转动和接近距离排序。"""
     import numpy as np
 
@@ -205,21 +254,24 @@ def rank_grasps(candidates, observation, rejected_pose=None):
     q = np.asarray(current["quaternion_wxyz"])
     xyz = np.asarray(current["position"])
     ranked = []
+    def same_contact(previous, pose):
+        return (
+            previous is not None
+            and np.linalg.norm(np.subtract(previous["position"][:2], pose["position"][:2])) < .015
+            and abs(np.dot(previous["quaternion_wxyz"], pose["quaternion_wxyz"])) >= np.cos(.125)
+        )
+
     for choice in candidates:
         pose = choice["grasp_pose"]
-        if (
-            rejected_pose is not None
-            and np.linalg.norm(np.subtract(rejected_pose["position"][:2], pose["position"][:2]))
-            < 0.015
-            and abs(np.dot(rejected_pose["quaternion_wxyz"], pose["quaternion_wxyz"]))
-            >= np.cos(0.125)
-        ):
+        if same_contact(rejected_pose, pose):
             continue
+        known_rejection = any(same_contact(previous, pose) for previous in earlier_rejected_poses)
         offset = xyz - np.asarray(pose["position"])
         rotation = 2 * np.arccos(np.clip(abs(q @ pose["quaternion_wxyz"]), 0, 1))
         planar = float(np.linalg.norm(offset[:2]))
         aligned = planar <= 0.005 and 0 < offset[2] <= 0.25 and rotation <= 0.05
-        ranked.append((choice, (weak_rim(choice), planar + 0.08 * rotation), aligned))
+        ranked.append((choice, (known_rejection, weak_rim(choice), planar + 0.08 * rotation),
+                       aligned and not known_rejection))
     ranked.sort(key=lambda row: row[1])
     return [item for item, _, aligned in ranked if aligned], [item for item, _, _ in ranked]
 
@@ -244,6 +296,15 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
                 if down["status"] == "PASS":
                     plan = settled
                     candidate_id = pre_contact_id = refreshed["candidate_id"]
+    if descent_sensor_contact(plan, down) and state.remaining() >= 25:
+        from roz.tools.visual_descent import margin_only_warning, resume_visual_descent
+
+        if margin_only_warning(down):
+            down, plan, candidate_id = resume_visual_descent(
+                state, target_id, candidate_id, plan, down, camera, target,
+            )
+            if down["status"] == "PASS":
+                pre_contact_id = candidate_id
     if descent_sensor_contact(plan, down) and state.remaining() >= 25:
         from roz.tools.scene import current_captures
 
@@ -273,6 +334,12 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
             "descend", down, candidate_id=candidate_id,
             **({"rejected_contact_pose": contact} if retry else {}),
         )
+    return finish_grasp(state, target_id, candidate_id, plan, camera, target,
+                        pre_contact_id=pre_contact_id, earlier_view_id=earlier_view_id)
+
+
+def finish_grasp(state, target_id, candidate_id, plan, camera, target, *, pre_contact_id, earlier_view_id=None):
+    """夹爪到位后，按当前公开观测闭合、试抬并确认随动。"""
     closed = state.hand("close")
     if closed["status"] != "PASS":
         return state.stop("close", closed)
@@ -286,11 +353,18 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
             "FAIL", "shallow_close", "浅抓开度接近闭空，只尝试已测得的更深接触位姿",
             candidate_id=candidate_id, rejected_height_m=plan["target_pose"]["position"][2],
         )
+    return lift_closed_target(state, target_id, candidate_id, plan, camera, target,
+                              pre_contact_id=pre_contact_id, earlier_view_id=earlier_view_id)
+
+
+def lift_closed_target(state, target_id, candidate_id, plan, camera, target, *, pre_contact_id, earlier_view_id=None):
+    """重新取证当前闭爪状态，只在短抬实际观察到随动后提交抓持通过。"""
+    runtime = state.runtime
     contact = state.match(target_id, candidate_id, "before_grasp", camera, target)
     if contact["status"] != "PASS":
         return state.stop("closed_observation", contact)
     candidate_id = contact["candidate_id"]
-    state.supporting_view(candidate_id)
+    state.supporting_view(candidate_id, try_projection=True)
     from roz.tools.surface_payload import surface_payload_profile
 
     try:
@@ -310,14 +384,25 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
     lift = state.note(
         "trial_lift_plan", runtime.sensor_motion.plan_trial_lift(target_pose, profile)
     )
-    if lift["status"] != "PASS":
-        return state.stop(
-            "trial_lift_plan", lift, candidate_id=candidate_id,
-            contact_descent_plan_id=plan["plan_id"],
-        )
+    if lift["status"] != "PASS" and lift.get("contacts") and all(
+        contact.get("source") == "随动包络与实测障碍相交" for contact in lift["contacts"]
+    ):
+        shorter = {**target_pose, "position": [*target_pose["position"][:2], target_pose["position"][2] - .017]}
+        short_lift = state.note("short_trial_lift_plan", runtime.sensor_motion.plan_trial_lift(shorter, profile))
+        if short_lift["status"] == "PASS":
+            lift = short_lift
     before_obs_id = profile["observed_capture_ids"][0]
     prior_obstacles = runtime.sensor_motion.current_obstacle_points(before_obs_id)
-    moved = state.move("trial_lift", lift, 1, 130)
+    if lift["status"] == "PASS":
+        moved = state.move("trial_lift", lift, 1, 130)
+    elif lift.get("contacts") and all(
+        item.get("source") == "随动包络与实测障碍相交" for item in lift["contacts"]
+    ):
+        from roz.tools.trial_lift import visual_trial_lift
+
+        lift, moved = visual_trial_lift(state, target_id, candidate_id, camera, target, target_pose, profile)
+    else:
+        moved = lift
     if moved["status"] != "PASS" and not moved.get("actual_steps"):
         return state.stop("trial_lift", moved, candidate_id=candidate_id)
     if moved["status"] != "PASS":
@@ -325,10 +410,19 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
 
         moved = resume_trial(state, target_id, candidate_id, camera, target, lift, moved)
     # 跟踪可能在物体已抬起后因新视角而停止。此时只取证，仍由随动检查决定阶段结果。
-    after = state.match(target_id, candidate_id, "after_lift", camera, target)
-    if after["status"] != "PASS":
-        return state.stop("after_lift", after, candidate_id=candidate_id)
-    held_id = after["candidate_id"]
+    held_id = moved.get("visual_probe_candidate_id")
+    if held_id is None:
+        after = state.match(target_id, candidate_id, "after_lift", camera, target)
+        if after["status"] != "PASS":
+            return state.stop("after_lift", after, candidate_id=candidate_id)
+        held_id = after["candidate_id"]
+    else:
+        after = state.call(
+            "after_visual_lift", "verify_target", target_id=target_id, reference_id=candidate_id,
+            candidate_id=held_id, phase="after_lift",
+        )
+        if after["status"] != "PASS":
+            return state.stop("after_visual_lift", after, candidate_id=candidate_id)
     check = state.call(
         "check_grasp", "check_grasp", before_id=candidate_id, after_id=held_id, target_id=target_id
     )

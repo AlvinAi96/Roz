@@ -42,7 +42,15 @@ def check_place(session, first_id, after_id, basket_id=None, *, reference_id=Non
         if (reference_id is None) == (basket_id is None):
             raise ValueError("须提供一个目的地候选，请使用 reference_id 或旧版 basket_id")
         destination = basket_id if reference_id is None else reference_id
-        if destination_anchor_id is not None:
+        continuity = (
+            getattr(session.measurements, "released_openings", {}).get(destination) if relation_kind == "inside" else None
+        )
+        continuity = continuity if continuity and (
+            continuity["anchor"] == destination_anchor_id
+            and continuity["branch"] == session.branch
+            and continuity["revision"] == session.scene_revision
+        ) else None
+        if destination_anchor_id is not None and continuity is None:
             from roz.tools.manipulation_evidence import static_destination
 
             item = session.measurements.for_planning(destination)
@@ -81,7 +89,9 @@ def check_place(session, first_id, after_id, basket_id=None, *, reference_id=Non
             result["opening"] = opening
             locations = [relation(points(cid), opening) for cid in (first_id, after_id)]
         else:
-            region = placement_region(points(reference_id), relation_kind)
+            region = continuity["region"] if continuity else placement_region(points(reference_id), relation_kind)
+            if continuity is not None:
+                result["destination_continuity_event"] = continuity["event"]
             clouds = [points(first_id), points(after_id)]
             locations = [placement_relation(cloud, region) for cloud in clouds]
             if destination_anchor_id is not None and relation_kind == "on" and "uncertain" in locations:

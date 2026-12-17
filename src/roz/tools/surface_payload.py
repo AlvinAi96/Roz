@@ -76,8 +76,10 @@ def surface_payload_profile(
     near = near_fingers(points, opening)
     if near.sum() < 18 or len(points) < 64:
         raise ValueError("实测持物表面未充分覆盖夹爪指间")
-    if trial_evidence is None:
-        points = connected_surface(points, near)
+    from_current = np.arange(len(points)) < observed_count
+    if trial_evidence is None or supporting_event is not None:
+        component = connected_surface_mask(points, near)
+        points, from_current = points[component], from_current[component]
     if np.ptp(points, axis=0).max() > 0.35:
         raise ValueError("无法约束物体的三维包络，请补取其他角度")
     lo, hi = np.quantile(points, [0.004, 0.996], axis=0)
@@ -108,19 +110,22 @@ def surface_payload_profile(
         "scope": "根据当前可见形状给出的随动包络，遮挡下真实几何未知",
     }
     if trial_evidence is not None and pre_contact_id is not None:
-        profile["observed_sample_indices"] = np.flatnonzero(retained < observed_count).tolist()
+        profile["observed_sample_indices"] = np.flatnonzero(from_current[retained]).tolist()
     if supporting_event is not None:
         from scipy.spatial import ConvexHull, QhullError
 
         try:
-            hull = ConvexHull(points)
+            # 深度掩码边缘可能有少量相连的异常射线。保留实测主体，
+            # 稳健边界之外仍以当前障碍模型检查。
+            trimmed = points[((points >= lo - .003) & (points <= hi + .003)).all(axis=1)]
+            hull = ConvexHull(trimmed)
         except QhullError:
             pass
         else:
             # 双视角证据足够时，用膨胀凸包覆盖实测形状及其内部空间。
             # 单视角或退化数据保留原包围盒。
             profile["convex_hull"] = {
-                "vertices": points[hull.vertices].tolist(),
+                "vertices": trimmed[hull.vertices].tolist(),
                 "planes": hull.equations.tolist(),
                 "margin_m": 0.006,
             }
@@ -134,6 +139,11 @@ def surface_payload_profile(
 
 def connected_surface(points, near):
     """抬起后保留与指间相连的实测表面，把分割中的脱离深度留给静态障碍物。"""
+    return points[connected_surface_mask(points, near)]
+
+
+def connected_surface_mask(points, near):
+    """保留原像素点顺序，供试抬融合继续标记真实当前深度。"""
     import numpy as np
     from scipy.ndimage import label
 
@@ -150,7 +160,7 @@ def connected_surface(points, near):
     kept = membership == component
     if counts[component] < 0.65 * near.sum() or kept.sum() < max(64, 0.55 * len(points)):
         raise ValueError("无法从闭爪后的分割分离与指间连通的主要物体表面")
-    return points[kept]
+    return kept
 
 
 class HeldSurface:
@@ -215,6 +225,14 @@ class HeldSurface:
             if len(fringe):
                 carried[fringe] |= original_mask_matches(
                     runtime, profile, model, self.world.points[fringe]
+                )
+        if runtime is not None and profile.get("trial_lift") and profile.get("pre_contact_candidate_id"):
+            from roz.tools.payload_evidence import trial_closing_surface
+
+            fringe = indices[~carried[indices] & (distances[:, 1] <= .0045)]
+            if len(fringe):
+                carried[fringe] |= trial_closing_surface(
+                    runtime, profile, model, self.world.points[fringe], p,
                 )
         if runtime is not None and profile.get("pre_contact_supporting_id"):
             from roz.tools.payload_evidence import trial_mask_matches

@@ -4,12 +4,13 @@ import argparse
 import base64
 import hashlib
 import json
+import math
 import os
 import socketserver
 from pathlib import Path
 
 
-def predict(processor, rgb, height, width, target):
+def predict(processor, rgb, height, width, target, box=None):
     """解码来自宿主的 RGB，保留每一个达到置信度要求的独立实例。"""
     import numpy as np
     import torch
@@ -19,10 +20,26 @@ def predict(processor, rgb, height, width, target):
         raise ValueError("图像尺寸无效")
     if not isinstance(target, str) or not 1 <= len(target.strip()) <= 200:
         raise ValueError("目标描述无效")
+    if box is not None:
+        if (
+            not isinstance(box, list) or len(box) != 4
+            or any(type(value) not in (float, int) or not math.isfinite(value) for value in box)
+        ):
+            raise ValueError("投影框需要四个有限的归一化坐标")
+        x, y, box_width, box_height = box
+        if (
+            box_width <= 0 or box_height <= 0
+            or not box_width / 2 <= x <= 1 - box_width / 2
+            or not box_height / 2 <= y <= 1 - box_height / 2
+        ):
+            raise ValueError("投影框需要完整位于图像中")
     image = Image.frombytes("RGB", (width, height), base64.b85decode(rgb))
     with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
         state = processor.set_image(image)
-        output = processor.set_text_prompt(prompt=target, state=state)
+        output = (
+            processor.set_text_prompt(prompt=target, state=state) if box is None
+            else processor.add_geometric_prompt(box=box, label=True, state=state)
+        )
         masks = output["masks"].detach().cpu().numpy()
         # 自动混合精度可能返回 bfloat16，先转单精度再交给 NumPy。
         scores = output["scores"].detach().float().cpu().numpy()

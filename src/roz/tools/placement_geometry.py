@@ -114,7 +114,15 @@ def placement_relation(cloud, region):
         return "outside"
     inside = (distance < -margin).mean() >= 0.95
     if region["relation"] == "inside":
-        return "inside" if inside and (z < -0.005).mean() >= 0.9 else "uncertain"
+        if not inside:
+            return "uncertain"
+        if (z < -.005).mean() >= .9:
+            return "inside"
+        # 容器可比物体浅。要求当前实测低部也在边界内，并有足够的深度和空间覆盖。
+        lower = cloud[(z < -.012) & (distance < -margin)]
+        if len(lower) >= max(48, len(cloud) * .15) and np.ptp(lower[:, :2], axis=0).min() >= .015:
+            return "inside"
+        return "uncertain"
     bottom = float(np.quantile(z, 0.08))
     low = cloud[z <= bottom + 0.004, :2]
     contact_inside = len(low) >= 12 and (signed_edges(low, region) < -margin).mean() >= 0.95

@@ -24,6 +24,7 @@ def dispatch(session, name, arguments):
     from roz.tools.place_check import check_place
     from roz.tools.placement_geometry import placement_candidates
     from roz.tools.target_identity import select_target, verify_target
+    from roz.tools.view_adjustment import adjust_view
     from roz.tools.vla import run_vla
 
     planner = session.motion if session.access.privileged else session.sensor_motion
@@ -57,6 +58,7 @@ def dispatch(session, name, arguments):
         "grasp_visible": partial(grasp_visible, session),
         "place_visible": partial(place_visible, session),
         "transfer_visible": partial(transfer_visible, session),
+        "adjust_view": partial(adjust_view, session),
         "translate_visible": partial(translate_visible, session),
         "plan_joint_path": planner.plan,
         "execute_joint_path": planner.execute,

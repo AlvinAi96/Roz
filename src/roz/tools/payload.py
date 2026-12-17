@@ -3,6 +3,40 @@
 
 def held_profile(runtime, hardware, candidate_id):
     """优先复用可靠的圆柱拟合。其余形状用已核对的实测点云建立包络。"""
+    measurements = runtime.measurements
+    identity = next((
+        item for item in measurements.identities.values()
+        if item["branch"] == runtime.branch and item["samples"].get(candidate_id) in {"after_lift", "while_held"}
+    ), None)
+    try:
+        profile = _measured_profile(runtime, hardware, candidate_id)
+    except ValueError:
+        cached = (identity or {}).get("held_profile")
+        if cached is None or not _same_grasp_surface(runtime, cached, candidate_id):
+            raise
+        return {**cached, "candidate_id": candidate_id, "profile_reference_id": cached["candidate_id"]}
+    if identity is not None:
+        identity["held_profile"] = profile
+    return profile
+
+
+def _same_grasp_surface(runtime, prior, candidate_id):
+    """保留同一次抓持已测出的轮廓，当前图须仍有同物体的独立实测支持。"""
+    from roz.tools.evidence import sample
+    from roz.tools.target_identity import shared_held_surface
+
+    try:
+        old = sample(runtime, prior["candidate_id"], require_unique=False)
+        live = sample(runtime, candidate_id, require_unique=False)
+        return (
+            abs(live["opening"] - prior["opening_m"]) <= 0.003
+            and shared_held_surface(runtime, old, live) >= 0.50
+        )
+    except (KeyError, OSError, ValueError):
+        return False
+
+
+def _measured_profile(runtime, hardware, candidate_id):
     try:
         return _cylinder_profile(runtime, hardware, candidate_id)
     except ValueError as cylinder_error:

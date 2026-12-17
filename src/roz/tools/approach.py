@@ -69,7 +69,12 @@ def bind_contact(world, runtime, region):
     world.contact_points = np.zeros(len(delta), dtype=bool)
     ids = np.flatnonzero(near)
     # 同一表面在不同视角有少量采样差，按已验证的跨视角 3 毫米阈值匹配。
-    world.contact_points[ids] = cKDTree(observed).query(world.points[ids])[0] <= 0.003
+    nearest = cKDTree(observed).query(world.points[ids])[0]
+    world.contact_points[ids] = nearest <= 0.003
+    if region.get("visual_jaw_margin_probe"):
+        # 临边点需要当前目标表面支持，其他实测障碍沿用完整余量。
+        world.visual_jaw_points = np.zeros(len(delta), dtype=bool)
+        world.visual_jaw_points[ids] = nearest <= .008
 
 
 def read_current_region(runtime, measurement_event):
@@ -197,6 +202,12 @@ def finger_contact(world, gid, index, distance):
     name = world.model.geom(gid).name
     if not name.startswith("gripper0_finger") or not name.endswith("_collision"):
         return False
+    if (
+        region.get("visual_jaw_margin_probe")
+        and distance >= 0
+        and world.visual_jaw_points[index]
+    ):
+        return True
     if not world.contact_points[index]:
         return False
     point = world.points[index]

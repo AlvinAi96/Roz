@@ -339,7 +339,10 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
             error = float(np.max(np.abs(model.current_q - waypoint)))
             max_error = max(max_error, error)
             final = index == count - 1
-            clearance_boundary = clearance_waypoints and index + 1 == clearance_waypoints
+            clearance_boundary = (
+                clearance_waypoints and index + 1 == clearance_waypoints
+                and not (plan.get("payload_clearance") or {}).get("visual_trial")
+            )
             drift = (
                 None if previous_q is None else float(np.max(np.abs(model.current_q - previous_q)))
             )

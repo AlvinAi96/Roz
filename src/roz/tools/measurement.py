@@ -104,9 +104,11 @@ class Measurements:
         self.appearances = {}
         self.supporting_views = {}
         self.verified_lifts = {}
+        self.visual_probe_pairs = {}
         self.lift_static_reference = None
         self.segmentations = OrderedDict()
         self.destination_regions = OrderedDict()
+        self.released_openings = {}
 
     def current(self, obs_id):
         """分支或场景版本变化后，图像仍可回放，不能再用于规划。"""

@@ -140,6 +140,11 @@ CATALOG = [
         "description": "仅在受限程序中完成一件已选物体的抓放，保持独立抓取和放置复核",
     },
     {
+        "name": "adjust_view",
+        "category": "execution_control",
+        "description": "仅在受限程序中，短平移或微转腕并补拍。持物需提供核对过的候选",
+    },
+    {
         "name": "translate_visible",
         "category": "execution_control",
         "description": "仅在受限程序中，按世界系位移分段拉动已夹住的可见部件，逐段验证随动",
@@ -189,7 +194,7 @@ def tool_catalog(access):
             continue
         if tool["name"] == "record_model_call" and not access.get("trusted_code"):
             continue
-        if tool["name"] == "translate_visible" and (access.get("privileged") or access.get("sensors") != "rgbd"):
+        if tool["name"] in {"translate_visible", "adjust_view"} and (access.get("privileged") or access.get("sensors") != "rgbd"):
             continue
         item = dict(tool)
         if not access.get("privileged") and item["name"] in descriptions:

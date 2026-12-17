@@ -91,7 +91,7 @@ def contact_samples(runtime, observation):
     return int(near_fingers(local, observation["opening"]).sum())
 
 
-def short_lift_surface(runtime, before, after, result):
+def short_lift_surface(runtime, before, after, result, *, visual_probe=False):
     """短试抬用两帧实测表面证明随动，并核对低处表面确实抬高。"""
     import numpy as np
     from scipy.spatial import cKDTree
@@ -99,8 +99,11 @@ def short_lift_surface(runtime, before, after, result):
     from roz.tools.measurement import read_points
     from roz.tools.surface_payload import near_fingers
 
+    min_arm, min_object, min_lower, min_overlap = (
+        (.015, .012, .012, .90) if visual_probe else (.024, .020, .018, .80)
+    )
     if (
-        not 0.024 <= result["eef_rise_m"] < 0.04 or result["object_rise_m"] < 0.020
+        not min_arm <= result["eef_rise_m"] < 0.04 or result["object_rise_m"] < min_object
         or result["relative_error_m"] > 0.008
         or min(before["opening"], after["opening"]) < 0.008
         or abs(before["opening"] - after["opening"]) > 0.003
@@ -118,9 +121,33 @@ def short_lift_surface(runtime, before, after, result):
         return None
     overlap = float(min((cKDTree(a).query(b)[0] <= 0.004).mean(),
                         (cKDTree(b).query(a)[0] <= 0.004).mean()))
-    if height < 0.018 or overlap < 0.80:
+    if height < min_lower or overlap < min_overlap:
         return None
     return {"surface_overlap": overlap, "lower_surface_rise_m": height}
+
+
+def visual_probe_present(runtime, before_id, after_id):
+    """只查询宿主在受限短试抬后留存的同版次复核。"""
+    records = getattr(runtime.measurements, "visual_probe_pairs", {})
+    return records.get((before_id, after_id)) == (runtime.branch, runtime.scene_revision)
+
+
+def record_visual_probe(runtime, before_id, after_id):
+    """更短的试抬必须见到绝大部分物面同步移动和物体低部抬高。"""
+    try:
+        before, after = (sample(runtime, item, require_unique=False) for item in (before_id, after_id))
+        result = classify(before, after)
+        proof = short_lift_surface(runtime, before, after, result, visual_probe=True)
+    except (KeyError, OSError, ValueError):
+        return None
+    if proof is None:
+        return None
+    event = runtime.event(
+        "visual_short_lift", target_before=before_id, target_after=after_id,
+        eef_rise_m=result["eef_rise_m"], object_rise_m=result["object_rise_m"], **proof,
+    )
+    runtime.measurements.visual_probe_pairs[before_id, after_id] = runtime.branch, runtime.scene_revision
+    return event["id"]
 
 
 def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
@@ -144,7 +171,8 @@ def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
         if target_id is not None and lifted_id is None:
             result.update(task_target_identity="PASS", target_id=target_id)
             if result["status"] == "UNKNOWN" and samples[1]["opening"] < maximum - 0.005:
-                evidence = short_lift_surface(runtime, *samples, result)
+                probe = visual_probe_present(runtime, before_id, after_id)
+                evidence = short_lift_surface(runtime, *samples, result, visual_probe=probe)
                 if evidence is not None:
                     result.update(status="PASS", outcome="lifted", short_lift_evidence=evidence,
                                   reason="短试抬前后实测表面一致并随夹爪抬高")

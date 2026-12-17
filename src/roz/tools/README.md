@@ -121,6 +121,18 @@ result = execute(plan["plan_id"], max_steps=200)
 
 在空爪的自由空间接近位，用 `gripper("preset", max_steps=42, opening_m=目标开度)` 缩小指间宽度。工具保持关节目标，每次发出短指令后用编码器复核，差值在 6 毫米以内时返回实际开度。预设后用新观测规划，跟踪时传入 `gripper=0` 保持开度。闭爪与抓持核对另行执行。
 
+### 短距微调和补拍
+
+在受限程序中调用 `adjust_view(target_pose, camera, held_candidate_id=None, max_steps=70)`。目标位姿使用基座系或世界系，单次上限为 60 毫米、12 度。持物时提供本轮已核对的候选。短路径只有一次逆解和直接路径采样，未通过时保留原因供程序判断。执行回执给出实际步数和新观测编号。
+
+[view_adjustment.py](view_adjustment.py) 生成短路径并补拍，[placement_view.py](placement_view.py) 根据持物和容器在当前图像上的相对位置尝试补齐视野。新图必须重新核对持物和放置区域。历史点云只用于定位需要取证的区域，当前未测到的障碍仍不能按净空处理。局部微调的规划边界可用 `python -m unittest discover -s tests -p test_view_adjustment.py -v` 检查。
+
+### 空爪视觉短下探与末次放置
+
+[visual_descent.py](visual_descent.py) 只处理原抓取轨迹已在夹指估计余量处停止的情况。用当下图像核对目标、夹爪开度和局部表面，再沿原下降方向分段续接。继续期间保持空爪，正常检查仍覆盖其他部位与实际的几何交叠。每段目标取在当前末端下方最多 10 毫米，目标发生位移或当前图无法确认时退出。
+
+最后一件通过 `place_visible(..., withdraw_after_release=False)` 或 `transfer_visible(..., withdraw_after_release=False)` 放置后直接原地确认稳定。继续操作另一件物体时沿用默认撤离。
+
 ### 闭环抓放与多候选规划
 
 [closed_transfer.py](closed_transfer.py) 使用本轮 Agent 选定的两个可见候选和放置关系。先用 `select_target` 登记目标并准备空爪。简单抓放可以在同一受限程序内完成。
@@ -155,6 +167,8 @@ result = place_visible(target_id, held_candidate_id, destination_id, "on", max_s
 [destination_identity.py](destination_identity.py) 可核对同一分支在不同机位观测到的同一静止容器。两边各自需要足量的三维近邻和像素深度证据覆盖共同表面，投影到明确净空的点作为反证。出现多个符合的候选时停止。新观测确认身份后，当前图像仍须提供足以拟合口沿或支撑面的深度。
 
 多个物体共用一个静止容器时，后续的 `transfer_visible` 或 `place_visible` 可以沿用同一分支先前的 `destination_id`。[destination_preparation.py](destination_preparation.py) 读取原始参考帧并在后台准备区域几何。从当前标定一致的 RGB-D 图像复核原参考区域，符合原有深度和颜色条件才复用。容器移动、被遮挡或已放入的物体改变参考区域时，用本轮新测量核对，碰撞与松爪后的稳定性检查照常进行。
+
+位姿变化时，[destination_reprojection.py](destination_reprojection.py) 将旧口沿投影到当前深度。每条边的两端都须有足量同深度采样且无明显净空反证。使用当前深度重新拟合口沿，中心、高度和边缘仍相合才复用。视角遮挡使一段边界缺证据时，继续走本轮常规测量。
 
 [approach_recovery.py](approach_recovery.py) 在空爪接近已执行部分动作，且触发停滞、跟踪步数上限或按已到航点推算明显超出上限时，最多尝试一次局部改路。沿用原 `target_id`，现场重新取图并复核唯一身份，确认夹爪全开后从当前姿态规划一个不同的接近位姿。预算充足时，首次跟踪预留改路和后续抓取所需步数，备用轨迹最多跟踪 160 步，并给后续下探、闭爪和试抬保留至少 100 步。安全检查照常执行。证据不足或改路失败，回执保留原跟踪失败和本次恢复的证据编号。
 

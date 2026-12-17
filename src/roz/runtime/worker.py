@@ -131,13 +131,21 @@ def main():
         "grasp_visible": lambda target_id, candidate_id, max_steps=600: call(
             "grasp_visible", target_id=target_id, candidate_id=candidate_id, max_steps=max_steps
         ),
-        "place_visible": lambda target_id, held_candidate_id, destination_id, relation, max_steps=500: call(
+        "place_visible": lambda target_id, held_candidate_id, destination_id, relation, max_steps=500,
+        withdraw_after_release=True: call(
             "place_visible", target_id=target_id, held_candidate_id=held_candidate_id,
-            destination_id=destination_id, relation=relation, max_steps=max_steps
+            destination_id=destination_id, relation=relation, max_steps=max_steps,
+            withdraw_after_release=withdraw_after_release,
         ),
-        "transfer_visible": lambda target_id, candidate_id, destination_id, relation, max_steps=1000: call(
+        "transfer_visible": lambda target_id, candidate_id, destination_id, relation, max_steps=1000,
+        withdraw_after_release=True: call(
             "transfer_visible", target_id=target_id, candidate_id=candidate_id,
-            destination_id=destination_id, relation=relation, max_steps=max_steps
+            destination_id=destination_id, relation=relation, max_steps=max_steps,
+            withdraw_after_release=withdraw_after_release,
+        ),
+        "adjust_view": lambda target_pose, camera, held_candidate_id=None, max_steps=70: call(
+            "adjust_view", target_pose=target_pose, camera=camera,
+            held_candidate_id=held_candidate_id, max_steps=max_steps,
         ),
         "translate_visible": lambda contact_measurement_event, displacement_world, max_steps=300: call(
             "translate_visible", contact_measurement_event=contact_measurement_event,

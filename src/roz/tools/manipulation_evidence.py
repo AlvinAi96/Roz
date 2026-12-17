@@ -113,6 +113,14 @@ class Manipulation:
                                          resolution=resolution, prompt_fallback=prompt_fallback)
                 if other_match["status"] == "PASS" or not prompt_fallback:
                     return other_match
+        if phase == "while_held":
+            from roz.tools.held_projection import measure_held_projection
+
+            projected = measure_held_projection(self.runtime, reference_id, measured["obs_id"])
+            if projected is not None:
+                checked = self.match_candidates(target_id, reference_id, phase, projected)
+                if checked["status"] == "PASS":
+                    return checked
         words = target.split()
         if prompt_fallback and len(words) > 1:
             # 遮挡和视角变化可能使长描述漏检，仍用原观测核对返回候选的位置和外观。
@@ -154,7 +162,7 @@ class Manipulation:
             "evidence_event": measured["evidence_event"],
         }
 
-    def supporting_view(self, candidate_id):
+    def supporting_view(self, candidate_id, *, try_projection=False):
         """用另一已标定视角补充同一表面，要求点云重叠及外观均支持匹配。"""
         import numpy as np
         from scipy.spatial import cKDTree
@@ -196,6 +204,14 @@ class Manipulation:
             required_overlap = 0.80 if color_error > 0.30 else 0.30
             if min(close, reverse) >= required_overlap:
                 matches.append((cid, float(close), float(reverse)))
+        if not matches and try_projection:
+            from roz.tools.held_projection import measure_held_projection
+
+            # 此处的原候选与另一机位是同一时刻。两向共享实测面可补充分割漏检。
+            projected = measure_held_projection(runtime, candidate_id, measured["obs_id"])
+            if projected is not None:
+                cid = projected["candidates"][0]["candidate_id"]
+                matches.append((cid, projected["overlap"], projected["overlap"]))
         if len(matches) == 1:
             cid, forward, reverse = matches[0]
             event = runtime.event(

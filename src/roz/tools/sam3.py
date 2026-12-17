@@ -1,4 +1,4 @@
-"""SAM 3 的轻量客户端。只发送 RGB 像素和目标描述，深度与标定始终保留在任务进程。"""
+"""SAM 3 的轻量客户端。深度与标定始终保留在任务进程。"""
 
 import base64
 
@@ -11,6 +11,13 @@ class Sam3:
 
     def segment(self, rgb, target):
         """同一服务可以供多轮任务使用，每个响应必须与输入图像尺寸一致。"""
+        return self._segment(rgb, target)
+
+    def segment_box(self, rgb, target, box):
+        """同一目标的当前视图补证可发送物体投影框。"""
+        return self._segment(rgb, target, box=box)
+
+    def _segment(self, rgb, target, **prompt):
         import numpy as np
 
         from roz.runtime.client import Client
@@ -24,6 +31,7 @@ class Sam3:
             height=h,
             width=w,
             target=target,
+            **prompt,
         )
         if not isinstance(response, dict) or not isinstance(response.get("masks"), list):
             raise ValueError("分割服务返回格式异常")

@@ -103,6 +103,36 @@ class SensorMotion:
             "reused_obstacle_geometry": reused,
         }
 
+    def plan_view_adjustment(self, pose, held_candidate_id):
+        """微调仅试一条受限的关节插值路径，失败时交由调用方决定。"""
+        from roz.tools.gripper import width
+        from roz.tools.payload import held_profile
+        from roz.tools.target_identity import current_held_evidence, maximum_gripper_opening
+
+        r = self.runtime
+        if (
+            r.access.privileged or r.access.sensors != "rgbd"
+            or getattr(r.backend, "controller_name", None) != "JOINT_POSITION"
+            or not self.pyroki_socket
+        ):
+            return dict(status="UNKNOWN", reason="微调需要非特权 RGB-D、关节控制和逆解服务")
+        hardware = r.motion._model()
+        if hardware is None:
+            return dict(status="UNKNOWN", reason="缺少独立机械臂模型")
+        obs = r.access.observation(r.backend.observe(), r.meta["instruction"])
+        opening, maximum = width(obs), maximum_gripper_opening(r)
+        held = None
+        try:
+            if held_candidate_id is not None:
+                current_held_evidence(r, held_candidate_id)
+                held = held_profile(r, hardware, held_candidate_id)
+            elif opening is None or maximum is None or opening < maximum - 0.005:
+                return dict(status="UNKNOWN", reason="夹爪未全开，需提供已核对的持物")
+        except (ValueError, OSError) as exc:
+            return dict(status="UNKNOWN", reason=str(exc), held_geometry_unavailable=True)
+        self.capture_current(rim_view=(held or {}).get("rim_evidence"))
+        return self._plan(None, target_pose=pose, held=held, view_adjustment=True)
+
     def plan_motion(self, target_pose, held_candidate_id=None, preview_grasp=None, *, elevated=False,
                     straight=False, contact_measurement_event=None):
         """先以同一硬件模型核对逆解，再检查从当前关节位置出发的整段路径。"""
@@ -333,6 +363,13 @@ class SensorMotion:
         self.capture_current()
         return self._plan(None, target_pose=target_pose, held=profile, trial_lift=True)
 
+    def plan_visual_trial_lift(self, target_pose, profile):
+        """只按当前双机位持物证据请求一次短距试抬。"""
+        if not profile.get("trial_lift") or not profile.get("supporting_view_event"):
+            return dict(status="UNKNOWN", reason="视觉试抬需要两个当前机位支持的目标轮廓")
+        self.capture_current()
+        return self._plan(None, target_pose=target_pose, held=profile, visual_trial=True)
+
     def current_obstacle_points(self, capture_id):
         """取出当前规划已用机械臂标定过滤过的源帧，供抬升后区分固定障碍。"""
         r = self.runtime
@@ -488,6 +525,8 @@ class SensorMotion:
         elevated=False,
         straight=False,
         settle=False,
+        view_adjustment=False,
+        visual_trial=False,
     ):
         from roz.tools.planning import plan_joint_path
 
@@ -506,7 +545,18 @@ class SensorMotion:
             except ValueError as exc:
                 return dict(status="UNKNOWN", reason=str(exc))
         region = None
-        if clearance is not None:
+        if visual_trial:
+            from roz.tools.approach import vertical_path
+            from roz.tools.payload_clearance import visual_trial_clearance
+
+            clearance = visual_trial_clearance(model.world.held)
+            if clearance is None:
+                return dict(status="UNKNOWN", reason="当前试抬点超出短距视觉探测的几何范围")
+            model.world.held.clearance = clearance
+            result = vertical_path(self.pyroki_socket, model, target_pose, r.guard, lift=True)
+            if result["status"] == "PASS":
+                result.update(method="视觉短试抬", clearance_waypoints=len(result["waypoints"]) - 1)
+        elif clearance is not None:
             contacts = model.collisions(joints)
             if contacts:
                 result = dict(status="FAIL", reason="净空短移终点仍受阻", contacts=contacts)
@@ -515,6 +565,10 @@ class SensorMotion:
                 result = plan_joint_path(
                     model, joints, guard=r.guard, resolution=0.004, iterations=0
                 )
+        elif view_adjustment:
+            from roz.tools.view_adjustment import direct_view_path
+
+            result = direct_view_path(self.pyroki_socket, model, target_pose, r.guard)
         elif straight:
             from roz.tools.approach import bind_contact, linear_path
 
@@ -624,7 +678,11 @@ class SensorMotion:
             if clearance is not None:
                 result.update(
                     payload_clearance=clearance,
-                    reason="短移采样保持实测表面间距，终点恢复完整净空",
+                    reason=(
+                        "短距试抬采样通过，执行后需复核目标随动"
+                        if clearance.get("visual_trial")
+                        else "短移采样保持实测表面间距，终点恢复完整净空"
+                    ),
                 )
             pid = uuid.uuid4().hex[:12]
             result.update(plan_id=pid, artifact="artifacts/planning/" + pid + ".json")

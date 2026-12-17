@@ -74,6 +74,7 @@ class DestinationPreparation:
                 self.executor.shutdown(wait=False, cancel_futures=True)
                 raise
         self.checks = 0
+        self.verified_opening = None
 
     def foreground_finished(self, begin):
         end = time.monotonic()
@@ -108,32 +109,47 @@ class DestinationPreparation:
             compute_s = stop - start
             reason = "新图未确认原目的地表面"
             new = self.matching_frame(capture_id)
-            if prepared is not None and new is not None and self.compatible(new):
-                # 使用新帧保存候选，准备产物只用于已核对的静止目的地。
-                fresh = self.runtime.measurements.save(
-                    new,
-                    self.mask,
-                    self.item["score"],
-                    "静止表面 RGB-D 复核",
-                    self.item["target"],
-                    1,
-                )
-                if fresh["quality"]["usable_3d"]:
-                    fresh["measurement_group"] = uuid.uuid4().hex
-                    event = self.runtime.event(
-                        "destination_preparation_used",
-                        preparation_event=self.start_event,
-                        capture_id=new["metadata"]["capture_id"],
-                        candidate_id=fresh["candidate_id"],
-                        compute_s=compute_s,
-                        elapsed_s=time.monotonic() - self.started,
+            if prepared is not None and new is not None:
+                label = "静止表面 RGB-D 复核"
+                proof = {}
+                mask = self.mask if self.compatible(new) else None
+                if mask is None and self.relation == "inside":
+                    from roz.tools.destination_reprojection import fresh_opening
+
+                    anchored = read_points(self.runtime, self.item)
+                    observed = fresh_opening(anchored, prepared, new)
+                    if observed is None:
+                        related = self.other_views(new)
+                        if related:
+                            observed = fresh_opening(anchored, prepared, new, related)
+                    if observed is not None:
+                        mask, prepared, proof = observed
+                        new = self.runtime.measurements.current(proof["candidate_obs_id"])
+                        label = "当前深度口沿复核"
+                if mask is not None:
+                    fresh = self.runtime.measurements.save(
+                        new, mask, self.item["score"], label, self.item["target"], 1
                     )
-                    return dict(
-                        status="PASS",
-                        candidate_id=fresh["candidate_id"],
-                        evidence_event=event["id"],
-                        prepared_region=prepared,
-                    )
+                    if fresh["quality"]["usable_3d"]:
+                        fresh["measurement_group"] = uuid.uuid4().hex
+                        event = self.runtime.event(
+                            "destination_preparation_used",
+                            preparation_event=self.start_event,
+                            capture_id=new["metadata"]["capture_id"],
+                            candidate_id=fresh["candidate_id"],
+                            source=label,
+                            proof=proof,
+                            compute_s=compute_s,
+                            elapsed_s=time.monotonic() - self.started,
+                        )
+                        if self.relation == "inside" and "support_points" in prepared:
+                            self.verified_opening = prepared, event["id"]
+                        return dict(
+                            status="PASS",
+                            candidate_id=fresh["candidate_id"],
+                            evidence_event=event["id"],
+                            prepared_region=prepared,
+                        )
         event = self.runtime.event(
             "destination_preparation_fallback",
             preparation_event=self.start_event,
@@ -142,6 +158,63 @@ class DestinationPreparation:
             compute_s=compute_s,
         )
         return dict(status="UNKNOWN", reason=reason, evidence_event=event["id"])
+
+    def confirm_after_release(self, capture_id):
+        """证明当前还有足够的静止周边，避免入篮后要求每一段口沿重新可见。"""
+        from roz.tools.destination_reprojection import reproject_mask, stationary_opening_support
+        from roz.tools.measurement import visible_points
+
+        runtime = self.runtime
+        if self.verified_opening is None:
+            return None
+        frame = runtime.measurements.current(capture_id)
+        if frame is None or frame["depth"] is None:
+            return None
+        frames = (frame, *self.other_views(frame))
+        if len(frames) < 2:
+            return None
+        region, reference_event = self.verified_opening
+        edges = stationary_opening_support(region, frames)
+        if edges is None:
+            return None
+        previous = read_points(runtime, self.item)
+        for frame in frames:
+            mask = reproject_mask(previous, frame)
+            metadata = frame["metadata"]
+            quality, _ = visible_points(mask, frame["depth"], metadata["calibration"])
+            if not quality["usable_3d"]:
+                continue
+            fresh = runtime.measurements.save(
+                frame, mask, self.item["score"], "松爪后静止边缘复核", self.item["target"], 1,
+            )
+            event = runtime.event(
+                "destination_continuity", reference_id=self.item["candidate_id"],
+                candidate_id=fresh["candidate_id"], prior_opening_event=reference_event,
+                supported_edges=edges, observations=[item["metadata"]["obs_id"] for item in frames],
+            )
+            runtime.measurements.released_openings[fresh["candidate_id"]] = {
+                "anchor": self.item["candidate_id"], "branch": runtime.branch,
+                "revision": runtime.scene_revision, "region": region, "event": event["id"],
+            }
+            return dict(status="PASS", candidate_id=fresh["candidate_id"], evidence_event=event["id"])
+        return None
+
+    def other_views(self, frame):
+        """只联合同一场景版次、不同相机当前深度。每机位取最新一帧。"""
+        current = frame["metadata"]
+        seen = {current["camera"]}
+        views = []
+        for item in reversed(self.runtime.sensing.captures.values()):
+            metadata = item["metadata"]
+            if (
+                metadata["camera"] in seen or item["depth"] is None
+                or metadata["branch"] != current["branch"]
+                or metadata["scene_revision"] != current["scene_revision"]
+            ):
+                continue
+            seen.add(metadata["camera"])
+            views.append(item)
+        return views
 
     def matching_frame(self, capture_id):
         """补拍高分图时，查找同版次下已有的原标定帧。"""

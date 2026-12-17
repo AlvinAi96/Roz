@@ -68,7 +68,9 @@ propose_contact_alignment(part_event,support_event) 取得可见几何支持的�
 位移是世界系三维向量，单位为米，整段长 0.01 至 0.25 米。工具会自行分成至多 0.05 米的短段，逐段避障并取图确认随动。
 单独使用 plan_motion(straight=True, contact_measurement_event=...) 时，单条路径上限为 0.06 米。方向或距离不明时先取证。
 闭环中止后核对 verified_motion_m、实际末端和新观测，再决定是否继续剩余位移。
-在同一受限程序里串起计划、执行和取图检查。遇到碰撞、滑脱或证据不足时停止，引用本次回执。
+在同一受限程序里串起计划、执行和取图检查。
+取景微调用 adjust_view(target_pose,camera,held_candidate_id=null,max_steps=70)，单次最多 60 毫米和 12 度。
+微调返回实际动作和当前图编号。先判断本段目标是否取得所需证据，再决定续接。遇到碰撞、滑脱或证据不足时停止，引用本次回执。
 将当前有效选区的 evidence_event 传给 propose_grasps 的 measurement_event，或提供 capture_id 与颜色。
 逆解只检查机器人自身约束。轨迹依据可见点云和采样射线检查，遮挡区和携带物的隐藏几何仍然未知。
 规划回执提供 plan_id、采样点数、关节端点和诊断。执行时使用 plan_id，宿主记录保存完整关节路径。
@@ -77,7 +79,7 @@ propose_contact_alignment(part_event,support_event) 取得可见几何支持的�
 简单抓放用一个受限程序调用 transfer_visible(target_id,candidate_id,destination_id,
 relation="on" 或 "inside",max_steps=1000)，后置 {"kind":"place_check"}。
 组合程序包含多段跟踪，提交时按剩余时间给足 timeout_s，可用 420 秒作为起点。
-软件在同一次程序中核对抓取及放置，可在抓取时准备目的地。复杂抓放可分别调用
+软件在同一次程序中核对抓取及放置，可在抓取时准备目的地。最后一次放置可传 withdraw_after_release=False，松爪后原地复核稳定，再封存。复杂抓放可分别调用
 grasp_visible(target_id,candidate_id,max_steps=600)
 和 place_visible(target_id,held_candidate_id,destination_id,relation,max_steps=500)。
 用 measure 从同一场景定位物体与目的地，核对可见语义，并用 select_target 登记目标。
@@ -88,7 +90,9 @@ grasp_visible(target_id,candidate_id,max_steps=600)
 放置用抓取回执的当前持物候选和已看过的目的地候选，relation="on" 或 "inside"，
 后置 {"kind":"place_check"}。给足两段各自的实际步数上限和超时（首次配置每段可用 240 秒）。
 闭环停止时返回 step、reason、actual_steps 和 evidence，先核对实际夹爪状态再决定继续。
-已执行过的程序从实际停止位置续接。碰撞或净空已导致一次规划耗尽时，先根据回执改变视角、起点或路径方向，再提交下一次规划。
+已执行过的程序从实际停止位置续接。目标未变时沿用原阶段编号，优先用同一程序完成微调、补拍和复核。
+result 优先保留 status、停止环节、实际步数及后续所需的候选或证据编号。短恢复成功时继续本阶段，不额外提交计划。
+碰撞或净空已导致一次规划耗尽时，先根据回执改变视角、起点或路径方向，再提交下一次规划。
 输入遵循 observation 中的 action_dim、action_bounds 和 control_spec。最后一维控制夹爪。
 普通函数和列表推导可用，不能使用 .get 等属性。数学和集合函数包括
 abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/asin/tan/exp/log/isfinite 和 pi。

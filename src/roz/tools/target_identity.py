@@ -61,7 +61,7 @@ def select_target(runtime, candidate_id, instruction_fragment, basis, reference_
             "semantic_source": selection["semantic_source"]}
 
 
-def _prediction(phase, before, current, maximum_opening):
+def _prediction(phase, before, current, maximum_opening, *, short_probe=False):
     """比较静止、随夹爪运动、松开后的三种假设。"""
     import numpy as np
 
@@ -72,7 +72,8 @@ def _prediction(phase, before, current, maximum_opening):
             raise ValueError("没有观察到夹爪闭合")
         if phase == "after_lift":
             rise = current["point"][2] - before["point"][2]
-            if arm[2] < 0.025 or rise < 0.02:
+            required_arm, required_object = (.015, .012) if short_probe else (.025, .020)
+            if arm[2] < required_arm or rise < required_object:
                 raise ValueError("夹爪和物体均需有明显抬升，才能与留在原处的物体区分")
         if "rotation" in before and "rotation" in current:
             local = np.subtract(position, before["eef"]) @ np.asarray(before["rotation"])
@@ -157,6 +158,32 @@ def shared_stationary_surface(runtime, reference, candidate):
     return support
 
 
+def shared_held_surface(runtime, before, after):
+    """在夹爪坐标系核对双向可见面，遮挡改变中位点时仍可确认同一实体。"""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    from roz.tools.measurement import read_points
+
+    if before["target"] != after["target"] or any("rotation" not in item for item in (before, after)):
+        return 0.0
+    clouds = [
+        (read_points(runtime, runtime.measurements.candidates[item["candidate_id"]]) - item["eef"])
+        @ np.asarray(item["rotation"])
+        for item in (before, after)
+    ]
+    if min(map(len, clouds)) < 64:
+        return 0.0
+    fractions = []
+    for cloud, other in (clouds, clouds[::-1]):
+        overlaps = cKDTree(other).query(cloud)[0] <= .006
+        matched = cloud[overlaps]
+        if len(matched) < 64 or np.count_nonzero(np.ptp(matched, axis=0) >= .02) < 2:
+            return 0.0
+        fractions.append(float(overlaps.mean()))
+    return min(fractions)
+
+
 def verify_target(runtime, target_id, reference_id, candidate_id, phase):
     """比对所选实体的公有证据，比较同次查询中的其他候选。"""
     import numpy as np
@@ -192,7 +219,10 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
         if phase == "while_held" and abs(current["opening"] - before["opening"]) > 0.006:
             raise ValueError("两次持物开度不一致")
         maximum = maximum_gripper_opening(runtime) if phase != "before_grasp" else None
-        predicted, tolerance = _prediction(phase, before, current, maximum)
+        from roz.tools.grasp_check import visual_probe_present
+
+        short_probe = phase == "after_lift" and visual_probe_present(runtime, reference_id, candidate_id)
+        predicted, tolerance = _prediction(phase, before, current, maximum, short_probe=short_probe)
         reference = measurements.appearances[reference_id]
         if reference is None:
             raise ValueError("先前观测缺少足够的外观像素")
@@ -216,6 +246,10 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             ):
                 report["shared_stationary_surface"] = shared_stationary_surface(
                     runtime, measurements.candidates[reference_id], other
+                )
+            if phase == "while_held" and difference <= .38 and distance > tolerance:
+                report["shared_held_surface"] = shared_held_surface(
+                    runtime, before, sample(runtime, other["candidate_id"], require_unique=False)
                 )
             return report
 
@@ -256,14 +290,18 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             and np.linalg.norm(predicted[:2] - np.asarray(current["point"][:2])) <= tolerance
         ):
             result["reason"] = "平面位置相符但可见高度变化，需检查物体是否已停稳或补取共享表面"
-        elif (observed["distance_m"] > tolerance and not observed.get("shared_stationary_surface")) or (
+        elif (
+            observed["distance_m"] > tolerance and not observed.get("shared_stationary_surface")
+            and observed.get("shared_held_surface", 0) < .50
+        ) or (
             observed["appearance_distance"] > 0.38 and observed.get("cross_view_overlap", 0) < 0.80
         ):
             result.update(status="FAIL", reason="候选外观或位置与本轮选定实体不符")
         elif preexisting:
             result["reason"] = "释放前的同类候选已在落点附近，无法仅凭当前观测排除混淆"
         elif any(other is None or (
-            (other["distance_m"] <= tolerance or other.get("shared_stationary_surface", 0) >= .40)
+            (other["distance_m"] <= tolerance or other.get("shared_stationary_surface", 0) >= .40
+             or other.get("shared_held_surface", 0) >= .50)
             and (other["appearance_distance"] <= 0.38
             or other.get("cross_view_overlap", 0) >= 0.80)
             and (phase != "after_release" or other["height_change_m"] <= .025)
