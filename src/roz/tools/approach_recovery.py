@@ -57,6 +57,14 @@ def shortest_approaches(runtime, candidates):
     return [choice for _, choice in choices]
 
 
+def planned_joint_travel(plan):
+    """累加已检查路径各段最大关节增量，保留绕行产生的代价。"""
+    import numpy as np
+
+    waypoints = np.asarray(plan["waypoints"], dtype=float)
+    return float(np.max(np.abs(np.diff(waypoints, axis=0)), axis=1).sum())
+
+
 def recover(state, target_id, observation, plan, *, rank_grasps):
     import math
 

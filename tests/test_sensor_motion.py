@@ -195,6 +195,29 @@ class SensorSceneTests(unittest.TestCase):
         self.assertFalse(descent_sensor_contact(plan, {**stopped, "contacts": [contact, {"source": "self"}]}))
         self.assertFalse(descent_sensor_contact({**plan, "held_profile": {"candidate_id": "held"}}, stopped))
 
+    def test_equal_lift_uncertainty_prefers_materially_shorter_checked_approach(self):
+        from roz.tools.control import SensorMotion
+
+        runtime = SimpleNamespace(guard=lambda: None, event=lambda *_a, **_kw: {"id": 3})
+        motion = SensorMotion(runtime)
+        data = [{"status": "PASS", "plan_id": str(i), "preview_grasp": {"frame": "base"},
+                 "waypoints": [[0, 0], [distance, 0]],
+                 "lift_preview": {"status": "UNKNOWN", "reason": "同一遮挡"}}
+                for i, distance in enumerate((3.3, .65, .3))]
+        choices = [{"target_pose": {"frame": "base"}} for _ in data]
+        with patch.object(motion, "plan_motion", side_effect=data) as call:
+            outcome = motion.plan_candidates(choices)
+        self.assertEqual(outcome["selected_index"], 1)
+        self.assertEqual(call.call_count, 2)
+
+        different_evidence = {**data[1], "lift_preview": {"status": "UNKNOWN", "reason": "不同原因"}}
+        with patch.object(motion, "plan_motion", side_effect=[data[0], different_evidence]):
+            self.assertEqual(motion.plan_candidates(choices)["selected_index"], 0)
+
+        supported_longer = {**data[1], "waypoints": [[0, 0], [4, 0]], "lift_preview": {"status": "PASS"}}
+        with patch.object(motion, "plan_motion", side_effect=[data[0], supported_longer]):
+            self.assertEqual(motion.plan_candidates(choices)["selected_index"], 1)
+
     def test_linear_motion_validates_intermediate_states_without_detour(self):
         import numpy as np
 

@@ -286,6 +286,18 @@ class SensorMotion:
                     fallback = index, plan
                     break
                 if fallback is not None:
+                    from roz.tools.approach_recovery import planned_joint_travel
+
+                    first = fallback[1]
+                    if (
+                        plan.get("preview_grasp")
+                        and first.get("preview_grasp")
+                        and plan["lift_preview"].get("reason") == first["lift_preview"].get("reason")
+                    ):
+                        first_travel = planned_joint_travel(first)
+                        next_travel = planned_joint_travel(plan)
+                        if next_travel * 2 < first_travel and first_travel - next_travel >= 0.25:
+                            fallback = index, plan
                     break
                 fallback = index, plan
                 continue
