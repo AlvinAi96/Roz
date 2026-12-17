@@ -139,6 +139,29 @@ def descent_near_goal(plan, execution):
     )
 
 
+def descent_sensor_contact(plan, execution):
+    """只从空爪下降的指部实测报警复核原路径，保留所有碰撞门槛。"""
+    region = plan.get("contact_region") or {}
+    contacts = execution.get("contacts") or ()
+    return bool(
+        plan.get("status") == "PASS"
+        and plan.get("target_pose")
+        and plan.get("waypoints")
+        and region.get("candidate_id")
+        and not region.get("grip_patch_local")
+        and not plan.get("held_profile")
+        and plan.get("plan_id") == execution.get("plan_id")
+        and execution.get("status") == "FAIL"
+        and execution.get("actual_steps", 0) > 0
+        and contacts
+        and all(
+            contact.get("source") == "RGB-D 占用体素内实测点"
+            and (contact.get("robot_geom") or "").startswith("gripper0_finger")
+            for contact in contacts
+        )
+    )
+
+
 def recheck_contact(runtime, original, current_id, target_pose):
     """保留预检过的夹取位置，新帧须重新测到同一局部接触面。"""
     import numpy as np

@@ -182,6 +182,19 @@ class SensorSceneTests(unittest.TestCase):
         self.assertIsNone(free_pose_step_bounds({**plan, "contact_region": {"id": "box"}}, -1, observation))
         self.assertIsNone(free_pose_step_bounds({**plan, "held_profile": {"candidate_id": "held"}}, -1, observation))
 
+    def test_descent_rescan_requires_current_finger_depth_contact(self):
+        from roz.tools.approach import descent_sensor_contact
+
+        plan = {"status": "PASS", "plan_id": "descent", "target_pose": {"frame": "base"},
+                "waypoints": [[0], [.2]], "contact_region": {"candidate_id": "target"}}
+        contact = {"source": "RGB-D 占用体素内实测点", "robot_geom": "gripper0_finger1_collision"}
+        stopped = {"status": "FAIL", "plan_id": "descent", "actual_steps": 42, "contacts": [contact]}
+        self.assertTrue(descent_sensor_contact(plan, stopped))
+        self.assertFalse(descent_sensor_contact(plan, {**stopped, "plan_id": "another"}))
+        self.assertFalse(descent_sensor_contact(plan, {**stopped, "actual_steps": 0}))
+        self.assertFalse(descent_sensor_contact(plan, {**stopped, "contacts": [contact, {"source": "self"}]}))
+        self.assertFalse(descent_sensor_contact({**plan, "held_profile": {"candidate_id": "held"}}, stopped))
+
     def test_linear_motion_validates_intermediate_states_without_detour(self):
         import numpy as np
 

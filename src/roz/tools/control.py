@@ -365,18 +365,71 @@ class SensorMotion:
         target = {**grasp, "candidate_id": current_id}
         return self._plan(None, target_pose=target, checked_region=region)
 
-    def plan_descent_settle(self, plan_id, target_id, current_id):
-        """只从实际限额停止的位置，复核接触后接到原下降终点。"""
+    def plan_contact_retreat(self, descent_id, target_id, current_id):
+        """全开空爪、同一接触面和原下降到位证据均成立时，先检查短距离上撤。"""
         import numpy as np
 
-        from roz.tools.approach import descent_near_goal, recheck_contact
+        from roz.tools.approach import recheck_contact
+        from roz.tools.evidence import sample
+        from roz.tools.manipulation_evidence import pose_from_sample
+        from roz.tools.target_identity import maximum_gripper_opening, verified_samples
+
+        r = self.runtime
+        descent = r.motion.plans.get(descent_id) or {}
+        previous = r.motion.last_execution or {}
+        reference = descent.get("contact_region") or {}
+        hardware = r.motion._model()
+        if (
+            not hardware
+            or not reference.get("candidate_id")
+            or reference.get("grip_patch_local")
+            or not descent.get("target_pose")
+            or not descent.get("waypoints")
+            or descent.get("held_profile")
+            or descent.get("branch") != r.branch
+            or previous.get("plan_id") != descent_id
+            or previous.get("status") != "PASS"
+            or previous.get("branch") != r.branch
+            or not 0 <= r.scene_revision - previous.get("scene_revision", -100) <= 40
+            or np.max(np.abs(hardware.current_q - descent["waypoints"][-1])) > 0.012
+        ):
+            return dict(status="UNKNOWN", reason="缺少本轮实际到达原抓取接触面的证据")
+        try:
+            maximum = maximum_gripper_opening(r)
+            current = sample(r, current_id, require_unique=False)
+            if maximum is None or current["opening"] < maximum - 0.005:
+                return dict(status="UNKNOWN", reason="上撤前需要当前夹爪全开的证据")
+            verified_samples(r, target_id, {
+                reference["candidate_id"]: "before_grasp", current_id: "before_grasp",
+            })
+            region = recheck_contact(r, reference, current_id, descent["target_pose"])
+            pose = pose_from_sample(current)
+        except (KeyError, ValueError, OSError) as exc:
+            return dict(status="UNKNOWN", reason=str(exc))
+        pose["position"][2] += 0.055
+        self.capture_current()
+        return self._plan(None, target_pose=pose, checked_region=region, straight=True)
+
+    def plan_descent_settle(self, plan_id, target_id, current_id):
+        """只从实际限额停止的位置，复核接触后接到原下降终点。"""
+        return self._resume_descent(plan_id, target_id, current_id, rescan=False)
+
+    def plan_descent_rescan(self, plan_id, target_id, current_id):
+        """用更细的当前障碍图复核下降指部报警后的剩余路径。"""
+        return self._resume_descent(plan_id, target_id, current_id, rescan=True)
+
+    def _resume_descent(self, plan_id, target_id, current_id, *, rescan):
+        import numpy as np
+
+        from roz.tools.approach import descent_near_goal, descent_sensor_contact, recheck_contact
         from roz.tools.gripper import width
         from roz.tools.target_identity import maximum_gripper_opening, verified_samples
 
         r = self.runtime
         original = r.motion.plans.get(plan_id, {})
         last = r.motion.last_execution or {}
-        if not descent_near_goal(original, last) or (
+        eligible = descent_sensor_contact if rescan else descent_near_goal
+        if not eligible(original, last) or (
             last.get("scene_revision") != r.scene_revision or last.get("branch") != r.branch
         ):
             return dict(status="UNKNOWN", reason="缺少当前分支接近下降终点的执行证据")
@@ -385,7 +438,7 @@ class SensorMotion:
             return dict(status="UNKNOWN", reason="缺少独立机械臂模型")
         goal = original["waypoints"][-1]
         if (
-            np.max(np.abs(hardware.current_q - goal)) > 0.012
+            (not rescan and np.max(np.abs(hardware.current_q - goal)) > 0.012)
             or np.max(np.abs(hardware.current_q - last["actual"]["joints"])) > 0.0025
         ):
             return dict(status="UNKNOWN", reason="当前关节读数已离开下降停止点")
@@ -401,9 +454,14 @@ class SensorMotion:
             region = recheck_contact(r, reference, current_id, pose)
         except (KeyError, ValueError, OSError) as exc:
             return dict(status="UNKNOWN", reason=str(exc))
-        self.capture_current()
+        if rescan:
+            self.capture_current(finest=True)
+        else:
+            self.capture_current()
         target = {**pose, "candidate_id": current_id}
-        return self._plan(goal, target_pose=target, checked_region=region, settle=True)
+        return self._plan(
+            None if rescan else goal, target_pose=target, checked_region=region, settle=not rescan
+        )
 
     def _plan(
         self,

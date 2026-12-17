@@ -1,6 +1,6 @@
 """从当前视觉目标出发，闭环完成接近、夹取、试抬和身份核对。"""
 
-from roz.tools.approach import descent_near_goal
+from roz.tools.approach import descent_near_goal, descent_sensor_contact
 from roz.tools.evidence import sample
 from roz.tools.manipulation_evidence import Manipulation, pose_from_sample
 
@@ -33,6 +33,7 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
     rejected_lift = result["step"] == "trial_lift_plan" and result["status"] == "FAIL"
     if not (rejected_pose or rejected_lift) or not state.remaining():
         return result
+    descent_id = result.get("contact_descent_plan_id") if rejected_lift else None
     if rejected_lift:
         contact = sample(runtime, result["candidate_id"], require_unique=False)
         opened = state.hand("open")
@@ -40,7 +41,9 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
             return state.stop("retry_open", opened, target_id=target_id)
         rejected_pose = pose_from_sample(contact)
     # 只有尚未闭爪的下降和尚未执行的试抬可以尝试撤回，最多换一个接触位置。
-    cleared = clear_rejected_grasp(state, target_id, result["candidate_id"], observation)
+    cleared = clear_rejected_grasp(
+        state, target_id, result["candidate_id"], observation, descent_id=descent_id
+    )
     if cleared["status"] != "PASS":
         return state.stop("retry_clearance", cleared, target_id=target_id)
     ready = sample(runtime, cleared["candidate_id"], require_unique=False)
@@ -165,16 +168,25 @@ def retry_deeper(state, target_id, result, observation):
     )
 
 
-def clear_rejected_grasp(state, target_id, reference_id, observation):
+def clear_rejected_grasp(state, target_id, reference_id, observation, *, descent_id=None):
     """从停止处读取当前位姿，用新障碍图验证上撤并核对同一目标。"""
     camera, target = observation["camera"], observation["target"]
-    current = state.match(target_id, reference_id, "before_grasp", camera, target)
+    current = state.match(
+        target_id, reference_id, "before_grasp", camera, target, alternate_view=True, prompt_fallback=True
+    )
     if current["status"] != "PASS":
         return current
     candidate_id = current["candidate_id"]
-    pose = pose_from_sample(sample(state.runtime, candidate_id, require_unique=False))
-    pose["position"][2] += 0.10
-    cleared = state.call("retry_retreat", "plan_motion", target_pose=pose)
+    cleared = None
+    if descent_id is not None:
+        cleared = state.note(
+            "retry_contact_retreat",
+            state.runtime.sensor_motion.plan_contact_retreat(descent_id, target_id, candidate_id),
+        )
+    if not cleared or cleared["status"] != "PASS":
+        pose = pose_from_sample(sample(state.runtime, candidate_id, require_unique=False))
+        pose["position"][2] += 0.10
+        cleared = state.call("retry_retreat", "plan_motion", target_pose=pose)
     if cleared["status"] != "PASS":
         return cleared
     moved = state.move("retry_retreat", cleared, -1, 110)
@@ -232,6 +244,28 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
                 if down["status"] == "PASS":
                     plan = settled
                     candidate_id = pre_contact_id = refreshed["candidate_id"]
+    if descent_sensor_contact(plan, down) and state.remaining() >= 25:
+        from roz.tools.scene import current_captures
+
+        resolutions = getattr(runtime.backend, "capture_resolutions", ())
+        views = current_captures(runtime)
+        if resolutions and any(frame["metadata"]["calibration"]["height"] < max(resolutions) for frame in views):
+            finer = state.match(
+                target_id, candidate_id, "before_grasp", camera, target,
+                resolution=max(resolutions), alternate_view=True, prompt_fallback=True,
+            )
+            if finer["status"] == "PASS":
+                replanned = state.note(
+                    "descend_rescan",
+                    runtime.sensor_motion.plan_descent_rescan(
+                        plan["plan_id"], target_id, finer["candidate_id"]
+                    ),
+                )
+                if replanned["status"] == "PASS":
+                    down = state.move("descend_rescan", replanned, -1, 90)
+                    if down["status"] == "PASS":
+                        plan = replanned
+                        candidate_id = pre_contact_id = finer["candidate_id"]
     if down["status"] != "PASS":
         contact = plan.get("target_pose")
         retry = down["status"] == "FAIL" and down.get("contacts") and contact
@@ -277,7 +311,10 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
         "trial_lift_plan", runtime.sensor_motion.plan_trial_lift(target_pose, profile)
     )
     if lift["status"] != "PASS":
-        return state.stop("trial_lift_plan", lift, candidate_id=candidate_id)
+        return state.stop(
+            "trial_lift_plan", lift, candidate_id=candidate_id,
+            contact_descent_plan_id=plan["plan_id"],
+        )
     before_obs_id = profile["observed_capture_ids"][0]
     prior_obstacles = runtime.sensor_motion.current_obstacle_points(before_obs_id)
     moved = state.move("trial_lift", lift, 1, 130)
