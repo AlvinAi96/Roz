@@ -112,7 +112,10 @@ def track(motion, plan_id, gripper, max_steps, *, home, pace_check=False):
     before = r.actions
     try:
         check_approach_pace = pace_check and "preview_grasp" in plan and grip == -1
-        state = follow(motion, plan, grip, max_steps, home, pace_check=check_approach_pace)
+        state = follow(
+            motion, plan, grip, max_steps, home, pace_check=check_approach_pace,
+            step_bounds=free_pose_step_bounds(plan, grip, observation),
+        )
         return summarize(r, plan, state, before, started)
     except Exception:
         r.motion.last_execution = {
@@ -169,7 +172,68 @@ def tracking_waypoints(plan, grip):
     return kept
 
 
-def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
+def free_pose_step_bounds(plan, grip, observation):
+    """仅在普通空爪接近的公开对称关节控制范围内启用连续跟踪。"""
+    import numpy as np
+
+    if (
+        grip != -1
+        or "target_pose" not in plan
+        or not plan.get("preview_grasp")
+        or plan.get("contact_region")
+        or plan.get("payload_clearance")
+        or plan.get("held_profile")
+    ):
+        return None
+    spec = observation.get("control_spec") or {}
+    try:
+        lower = np.asarray(spec["output_min"], dtype=float)
+        upper = np.asarray(spec["output_max"], dtype=float)
+    except (KeyError, TypeError, ValueError):
+        return None
+    if (
+        lower.shape != upper.shape
+        or upper.shape != (len(observation.get("joints", ())),)
+        or not np.isfinite(upper).all()
+        or (upper <= 0).any()
+        or not np.allclose(lower, -upper, atol=1e-10, rtol=0)
+    ):
+        return None
+    # 保持 5 个碰撞样本的间距至多为 12.5 毫弧度。
+    return np.minimum(upper, 0.05)
+
+
+def collinear_sections(waypoints):
+    """删除同一直线段内部的分割点，保留起终点、方向变化和折返点。"""
+    import numpy as np
+
+    if len(waypoints) < 3:
+        return waypoints
+    remaining = [waypoints[0]]
+    points = np.asarray(waypoints, dtype=float)
+    for index in range(1, len(points) - 1):
+        first = np.asarray(remaining[-1], dtype=float)
+        middle, end = points[index : index + 2]
+        length = end - first
+        squared = length @ length
+        if squared > 0:
+            progress = (middle - first) @ length / squared
+            if 0 < progress < 1 and np.max(np.abs(middle - first - progress * length)) < 1e-8:
+                continue
+        remaining.append(waypoints[index])
+    return [*remaining, waypoints[-1]]
+
+
+def bounded_command(current, waypoint, step_bounds):
+    """整条关节向量同相缩放，使用本步实际会发出的目标做碰撞采样。"""
+    import numpy as np
+
+    displacement = np.asarray(waypoint) - current
+    ratio = max(1.0, float(np.max(np.abs(displacement) / step_bounds)))
+    return current + displacement / ratio
+
+
+def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds=None):
     """每步根据实际关节读数检查到下一航点的运动，遇到遮挡只原地补测一次。"""
     import numpy as np
 
@@ -202,6 +266,15 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
 
         history = CarrySurfaceHistory()
     waypoints = tracking_waypoints(plan, grip)
+    # 已有航点节奏估算能触发时，保留原进度基准。
+    if pace_check and len(waypoints) >= 25:
+        step_bounds = None
+    if step_bounds is not None:
+        combined = collinear_sections(waypoints)
+        if len(combined) < len(waypoints):
+            waypoints = combined
+        else:
+            step_bounds = None
     count = len(waypoints) - 1
     collision.stats["tracking_waypoints"] = count
     for index, waypoint in enumerate(waypoints[1:]):
@@ -313,7 +386,10 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
                     fixed = None
                     r.event("tracking_view_refresh", plan_id=plan_id, reason="跟踪停滞，原地复核")
                     continue
-            checks = collision.sample(model, waypoint)
+            command = (
+                waypoint if step_bounds is None else bounded_command(model.current_q, waypoint, step_bounds)
+            )
+            checks = collision.sample(model, command)
             if any(checks):
                 rejected = [item for check in checks for item in check]
                 unknown = all(c.get("status") == "UNKNOWN" for c in rejected)
@@ -331,7 +407,7 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False):
                 reason = "观测不足或存在碰撞，停止跟踪"
                 break
             previous_q = model.current_q.copy()
-            action = r.backend.joint_action(waypoint, grip)
+            action = r.backend.joint_action(command, grip)
             r._step(action, use_reserve=home)
         if status != "PASS":
             break

@@ -168,6 +168,20 @@ class SensorSceneTests(unittest.TestCase):
             tracking_waypoints({**plan, "method": "PyRoki 定向直线平移"}, -1), path
         )
 
+    def test_continuous_approach_keeps_reversals_and_checks_bounded_command(self):
+        import numpy as np
+
+        from roz.tools.tracking import bounded_command, collinear_sections, free_pose_step_bounds
+
+        points = [[0, 0], [.05, 0], [.10, 0], [.05, 0], [.05, .05], [.05, .10]]
+        self.assertEqual(collinear_sections(points), [points[0], points[2], points[3], points[5]])
+        observation = dict(joints=[0., 0.], control_spec=dict(output_min=[-.05, -.02], output_max=[.05, .02]))
+        plan = dict(target_pose={}, preview_grasp=True)
+        bounds = free_pose_step_bounds(plan, -1, observation)
+        np.testing.assert_allclose(bounded_command(np.array([0., 0.]), [.12, .12], bounds), [.02, .02])
+        self.assertIsNone(free_pose_step_bounds({**plan, "contact_region": {"id": "box"}}, -1, observation))
+        self.assertIsNone(free_pose_step_bounds({**plan, "held_profile": {"candidate_id": "held"}}, -1, observation))
+
     def test_linear_motion_validates_intermediate_states_without_detour(self):
         import numpy as np
 
