@@ -568,6 +568,45 @@ class SensorSceneTests(unittest.TestCase):
             self.assertEqual(r.tool("check_collision", {"joints": [0, 0, 0.005]})["status"], "FAIL")
             self.assertEqual(r.tool("plan_joint_path", {"joints": [3, 0, 0.3]})["status"], "FAIL")
 
+    def test_destination_reference_reloads_after_a_stage_and_cache_eviction(self):
+        import numpy as np
+
+        from roz.tools.destination_preparation import DestinationPreparation
+
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.runtime(Path(tmp) / "run")
+            first_id = r.tool("capture", {})["obs_id"]
+            frame = r.measurements.current(first_id)
+            # 沿用此传感器的 RGB 和原生深度，只补齐测试夹具内的坐标约定。
+            frame["metadata"]["calibration"]["T_base_from_camera"] = np.eye(4).tolist()
+            item = r.measurements.save(frame, np.ones(frame["depth"].shape, dtype=bool),
+                                       1.0, "fixture", "container", 1)
+            r.sensing.captures.pop(first_id)
+            r.scene_revision += 1
+            self.assertIsNone(r.measurements.current(first_id))
+            with patch("roz.tools.destination_preparation.prepare_region",
+                       return_value=({"relation": "inside"}, 0., 0.)) as fit:
+                job = DestinationPreparation(r, item["candidate_id"], "inside")
+                try:
+                    job.future.result(timeout=3)
+                    new_id = r.tool("capture", {})["obs_id"]
+                    new = r.measurements.current(new_id)
+                    new["metadata"]["calibration"]["T_base_from_camera"] = np.eye(4).tolist()
+                    reused = job.confirm(new_id)
+                    self.assertEqual(reused["status"], "PASS")
+                    self.assertEqual(r.measurements.for_planning(reused["candidate_id"])["obs_id"], new_id)
+                    next_place = DestinationPreparation(r, item["candidate_id"], "inside")
+                    try:
+                        self.assertEqual(next_place.confirm(new_id)["status"], "PASS")
+                        self.assertEqual(fit.call_count, 1)
+                    finally:
+                        next_place.close()
+                    new["depth"] = np.full(new["depth"].shape, 0.85)
+                    self.assertEqual(job.confirm(new_id)["status"], "UNKNOWN")
+                finally:
+                    job.close()
+                    self.assertNotIn(first_id, r.sensing.captures)
+
     def test_carry_candidates_share_rejected_start_only_for_same_payload(self):
         from roz.tools.control import SensorMotion
 

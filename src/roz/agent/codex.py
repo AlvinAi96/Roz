@@ -22,6 +22,8 @@ BASE = """你是仿真任务中的在线编程策略。只可调用 robot 工具
 独立生成和修订分段程序，禁止虚构结果。根据观测证据和预算决定何时封存，说明未解决的不确定性。"""
 
 SDK = """使用 robot(command, payload)。
+运行中直接提交工具请求。计划填在 plan，程序源码填在 execute.segment.code，中间回执由宿主记录。
+封存后只输出一行 JSON，包含 status 和 evidence_event。没有证据编号时填 null。若有未解决的问题，另加一条简短的 reason。
 observe 和 context 传 {}。observe 返回 observation、frame 和 budget，末端位置在 observation.eef。
 plan 传 {"stages":[{"id":字符串,"title":简短标题,"goal":完整目标},...]}。title 供回放展示。
 按可独立验收的目标拆阶段。若是一个已选物体、一个已选目的地、同一抓放关系且场景清楚，
@@ -79,12 +81,14 @@ relation="on" 或 "inside",max_steps=1000)，后置 {"kind":"place_check"}。
 grasp_visible(target_id,candidate_id,max_steps=600)
 和 place_visible(target_id,held_candidate_id,destination_id,relation,max_steps=500)。
 用 measure 从同一场景定位物体与目的地，核对可见语义，并用 select_target 登记目标。
+同一分支的多个物体放入同一容器时，后续程序沿用已核对的 destination_id。宿主用新图确认参考面；画面变化时重新测量。
 如果初始为空爪而开度不足，用准备段 gripper("open")，保持关节停稳后再取图选择候选。
 可声明 {"kind":"eef_at","position":准备段实际末端坐标,"tolerance":0.03} 检查期间未偏离。
 抓取用当前候选、全开夹爪，并声明后置 {"kind":"grasp_check"}；成功返回 held_candidate_id。
 放置用抓取回执的当前持物候选和已看过的目的地候选，relation="on" 或 "inside"，
 后置 {"kind":"place_check"}。给足两段各自的实际步数上限和超时（首次配置每段可用 240 秒）。
 闭环停止时返回 step、reason、actual_steps 和 evidence，先核对实际夹爪状态再决定继续。
+已执行过的程序从实际停止位置续接。碰撞或净空已导致一次规划耗尽时，先根据回执改变视角、起点或路径方向，再提交下一次规划。
 输入遵循 observation 中的 action_dim、action_bounds 和 control_spec。最后一维控制夹爪。
 普通函数和列表推导可用，不能使用 .get 等属性。数学和集合函数包括
 abs/min/max/sum/len/float/int/bool/round/sorted/all/any/sqrt/sin/cos/atan2/acos/asin/tan/exp/log/isfinite 和 pi。

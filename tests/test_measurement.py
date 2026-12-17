@@ -6,6 +6,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -75,6 +76,23 @@ class MeasurementTests(unittest.TestCase):
         session.restore(saved["checkpoint"], "核对分支隔离")
         with self.assertRaises(ValueError):
             session.measurements.for_planning(left["candidate_id"])
+
+    def test_identical_rgb_reuses_mask_and_measures_current_depth(self):
+        session = self.runtime()
+        first = session.tool("capture", {})["obs_id"]
+        segmenter = session.measurements.segmenter
+        with patch.object(segmenter, "segment", wraps=segmenter.segment) as segment:
+            before = session.measurements.measure(first, "blue cup")
+            session.step([0, 0, 0, -1])
+            second = session.tool("capture", {})["obs_id"]
+            session.sensing.captures[second]["depth"] *= 0.8
+            after = session.measurements.measure(second, "blue cup")
+            self.assertEqual(segment.call_count, 1)
+        self.assertTrue(after["reused_segmentation"])
+        self.assertEqual(after["candidates"][0]["obs_id"], second)
+        self.assertAlmostEqual(after["candidates"][0]["visible_reference"][2], 0.8)
+        self.assertNotEqual(before["evidence_event"], after["evidence_event"])
+        self.assertEqual(session.measurements.measure(first, "blue cup")["status"], "UNKNOWN")
 
     def test_only_2d_without_depth(self):
         session = self.runtime("rgb")

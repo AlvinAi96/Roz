@@ -3,6 +3,7 @@
 import hashlib
 import time
 import uuid
+from collections import OrderedDict
 
 
 def visible_points(mask, depth, calibration, *, min_points=16, min_fraction=0.5):
@@ -104,6 +105,8 @@ class Measurements:
         self.supporting_views = {}
         self.verified_lifts = {}
         self.lift_static_reference = None
+        self.segmentations = OrderedDict()
+        self.destination_regions = OrderedDict()
 
     def current(self, obs_id):
         """分支或场景版本变化后，图像仍可回放，不能再用于规划。"""
@@ -149,13 +152,21 @@ class Measurements:
             result["reason"] = "尚未配置分割服务"
         else:
             started = time.monotonic()
+            # 语义模型只看 RGB 和短语。相同图像可以复用掩码，深度仍随本帧重算。
+            rgb_digest = frame["metadata"].get("sha256", {}).get("rgb.png")
+            key = (self.session.branch, rgb_digest, prompt.strip())
+            cached = self.segmentations.get(key) if rgb_digest else None
             try:
-                masks, source = self.segmenter.segment(frame["rgb"].copy(), prompt.strip())
+                masks, source = (
+                    self.segmenter.segment(frame["rgb"].copy(), prompt.strip())
+                    if cached is None else cached
+                )
             except (OSError, ValueError, RuntimeError, TimeoutError) as error:
                 result["reason"] = "分割调用失败，未确认目标是否存在"
                 result["error"] = type(error).__name__
             else:
-                result.update(source=source, status="PASS", duration_s=time.monotonic() - started)
+                result.update(source=source, status="PASS", duration_s=time.monotonic() - started,
+                              reused_segmentation=cached is not None)
                 group = uuid.uuid4().hex
                 for mask, score in masks:
                     item = self.save(frame, mask, score, source, target.strip(), len(masks))
@@ -163,6 +174,11 @@ class Measurements:
                     result["candidates"].append(item)
                 if not masks:
                     result["reason"] = "没有匹配候选"
+                if rgb_digest:
+                    self.segmentations[key] = masks, source
+                    self.segmentations.move_to_end(key)
+                    if len(self.segmentations) > 16:
+                        self.segmentations.popitem(last=False)
         event = self.session.event("semantic_measurement", obs_id=obs_id, measurement=result)
         return {**result, "evidence_event": event["id"]}
 

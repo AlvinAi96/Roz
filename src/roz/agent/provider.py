@@ -296,6 +296,7 @@ class ProductClient:
         terminal_received = False
         violation = None
         seen_types = set()
+        last_tool_reply = None
         declared = {tool["name"] for tool in tools}
         try:
             while True:
@@ -311,11 +312,23 @@ class ProductClient:
                     arguments = params.get("arguments", {})
                     if isinstance(arguments, str):
                         arguments = json.loads(arguments)
+                    received_at = time.monotonic()
                     reply, record = handler(params["tool"], arguments)
+                    handled_at = time.monotonic()
+                    timing = {
+                        "received_offset_s": received_at - start,
+                        "host_handling_s": handled_at - received_at,
+                        "since_previous_reply_s": (
+                            None if last_tool_reply is None else received_at - last_tool_reply
+                        ),
+                    }
                     transcript.append(
-                        {"tool": params["tool"], "arguments": arguments, "reply": record}
+                        {"tool": params["tool"], "arguments": arguments, "reply": record,
+                         "timing": timing}
                     )
                     self.send({"id": value["id"], "result": reply})
+                    last_tool_reply = time.monotonic()
+                    timing["reply_send_s"] = last_tool_reply - handled_at
                 elif method in ("item/started", "item/completed"):
                     item = params.get("item", {})
                     seen_types.add(item.get("type", "unknown"))

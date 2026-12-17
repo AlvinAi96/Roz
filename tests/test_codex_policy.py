@@ -125,6 +125,11 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "completed")
         self.assertEqual(len(result["tool_transcript"]), 1)
+        timing = result["tool_transcript"][0]["timing"]
+        self.assertIsNone(timing["since_previous_reply_s"])
+        self.assertGreaterEqual(timing["received_offset_s"], 0)
+        self.assertGreaterEqual(timing["host_handling_s"], 0)
+        self.assertGreaterEqual(timing["reply_send_s"], 0)
         self.assertEqual(result["provider_usage"]["inputTokens"], 17)
         self.assertNotIn("MUST_NOT_RECORD", json.dumps(result))
 

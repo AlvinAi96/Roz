@@ -15,7 +15,7 @@ def transfer_visible(runtime, target_id, candidate_id, destination_id, relation,
     try:
         runtime.measurements.for_planning(candidate_id)
         preparation = DestinationPreparation(runtime, destination_id, relation)
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, KeyError) as exc:
         return state.result("UNKNOWN", "destination", str(exc))
     try:
         available = state.remaining()

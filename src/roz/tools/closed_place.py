@@ -9,7 +9,19 @@ from roz.tools.target_identity import verified_samples
 def place_visible(
     runtime, target_id, held_candidate_id, destination_id, relation, *, max_steps=500
 ):
-    return place(runtime, target_id, held_candidate_id, destination_id, relation, max_steps)
+    from roz.tools.destination_preparation import DestinationPreparation
+
+    preparation = None
+    try:
+        preparation = DestinationPreparation(runtime, destination_id, relation)
+    except (OSError, ValueError, KeyError):
+        # 归档缺失时保留现有的重新取证路径。
+        pass
+    try:
+        return place(runtime, target_id, held_candidate_id, destination_id, relation, max_steps, preparation)
+    finally:
+        if preparation is not None:
+            preparation.close()
 
 
 def place(
@@ -145,6 +157,7 @@ def place(
                 destination,
                 held_obs,
                 relation,
+                preparation,
             )
         # 已移动的旧轨迹随场景版次失效。继续前必须核对持物并用当前图重算路线。
         held_candidate_id = at_goal["candidate_id"]
@@ -256,7 +269,7 @@ def reacquire_destination(state, reference_id, observation, current_obs_id, prep
 
 
 def release_and_check(
-    state, target_id, held_id, target_pose, anchor_id, destination, held_obs, relation
+    state, target_id, held_id, target_pose, anchor_id, destination, held_obs, relation, preparation=None
 ):
     opened = state.hand("open")
     if opened["status"] != "PASS":
@@ -288,7 +301,7 @@ def release_and_check(
     if second["status"] != "PASS":
         return state.stop("release_stability", second)
     release_observation = sample(runtime, second["candidate_id"], require_unique=False)
-    current = reacquire_destination(state, anchor_id, destination, release_observation["obs_id"])
+    current = reacquire_destination(state, anchor_id, destination, release_observation["obs_id"], preparation)
     if current["status"] != "PASS":
         return state.stop("destination", current)
     check = state.call(
