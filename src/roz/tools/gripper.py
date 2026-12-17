@@ -34,8 +34,9 @@ def gripper(session, command, max_steps=16, opening_m=None):
             settled = command == "close" or widths[-1] >= 0.075
             if settled:
                 break
+    visual = getattr(session, "visual_execution", False)
     result = dict(
-        status="PASS" if settled else "UNKNOWN",
+        status="PASS" if settled or visual else "UNKNOWN",
         command=command,
         reason="夹爪开度已稳定，尚未验证抓取" if settled else "达到开合步数上限，未确认稳定",
         actual_steps=session.actions - before,
@@ -45,6 +46,9 @@ def gripper(session, command, max_steps=16, opening_m=None):
         joint_error_rad=max(abs(a - b) for a, b in zip(start, observation["joints"], strict=True)),
         budget=session.budget(),
     )
+    if visual:
+        result["settling_status"] = "PASS" if settled else "UNKNOWN"
+        result["reason"] = "夹爪开合指令已执行，根据动作后画面判断"
     result["evidence_event"] = session.event("gripper_motion", result=result)["id"]
     return result
 

@@ -234,7 +234,7 @@ def descend(address, model, target, guard, *, start_joints=None):
     return vertical_path(address, model, target, guard, start_joints=start_joints)
 
 
-def linear_path(address, model, target, guard):
+def linear_path(address, model, target, guard, *, contact=None):
     """保持当前朝向，在实测障碍图上直线平移并逐段复核逆解与碰撞。"""
     import numpy as np
 
@@ -245,7 +245,8 @@ def linear_path(address, model, target, guard):
     start, orientation, _ = hardware.evaluate(model.current_q)
     goal, requested, pose = world_target(hardware, target)
     length = float(np.linalg.norm(goal - start))
-    contact = (model.world.contact_region or {}) if model.world is not None else {}
+    if contact is None:
+        contact = (model.world.contact_region or {}) if model.world is not None else {}
     limit = 0.06 if "grip_patch_local" in contact else 0.25
     if not 0 < length <= limit or np.linalg.norm(rotation_error(orientation, requested)) > 0.03:
         return dict(status="UNKNOWN", reason=f"直线位移须保持朝向，长度在 0 至 {limit} 米内")
@@ -254,7 +255,8 @@ def linear_path(address, model, target, guard):
         return dict(status="FAIL", reason="直线位移起点存在实测碰撞或证据不足",
                     collision_endpoint="start", contacts=contacts)
     path = [model.current_q.tolist()]
-    checks = 1
+    checked = getattr(model, "check_collisions", True)
+    checks = int(checked)
     count = math.ceil(length / 0.01)
     for i in range(1, count + 1):
         guard()
@@ -266,7 +268,7 @@ def linear_path(address, model, target, guard):
         a, b = np.array(path[-1]), np.asarray(solved["joints"])
         if np.max(np.abs(b - a)) > 0.12:
             return dict(status="UNKNOWN", reason="直线位移相邻逆解跳变")
-        for q in np.linspace(a, b, 5)[1:]:
+        for q in np.linspace(a, b, 5)[1:] if checked else ():
             checks += 1
             contacts = model.collisions(q)
             if contacts:
@@ -313,7 +315,7 @@ def vertical_path(address, model, target, guard, *, start_joints=None, lift=Fals
         a, b = np.array(path[-1]), np.asarray(ik["joints"])
         if np.max(np.abs(b - a)) > 0.12:
             return dict(status="UNKNOWN", reason="相邻逆解跳变，不能沿直线下降")
-        for q in np.linspace(a, b, 5):
+        for q in np.linspace(a, b, 5) if getattr(model, "check_collisions", True) else ():
             checks += 1
             contacts = model.collisions(q)
             if contacts:

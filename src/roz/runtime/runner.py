@@ -21,6 +21,9 @@ def execute(runtime, segment):
     stages = [stage for stage in runtime.plan if stage["id"] == segment["id"]]
     if len(stages) != 1:
         raise ValueError("segment id must identify an existing plan stage")
+    visual = segment.get("visual_execution", False)
+    if type(visual) is not bool or (visual and runtime.access.privileged):
+        raise ValueError("视觉决策执行仅用于非特权仿真会话")
     for field in ("preconditions", "postconditions"):
         if not isinstance(segment.get(field), list) or not all(
             isinstance(p, dict) for p in segment[field]
@@ -29,7 +32,7 @@ def execute(runtime, segment):
         if any(p.get("role", "required") not in ("diagnostic", "confirm", "required")
                for p in segment[field]):
             raise ValueError("检查 role 须为 diagnostic、confirm 或 required")
-    if not segment["postconditions"]:
+    if not visual and not segment["postconditions"]:
         raise ValueError("at least one host-checked postcondition required")
     timeout = float(segment.get("timeout_s", 120))
     if not math.isfinite(timeout) or timeout <= 0:
@@ -49,13 +52,16 @@ def execute(runtime, segment):
             postconditions=segment["postconditions"],
             estimated_actions=estimate,
             timeout_s=timeout,
+            visual_execution=visual,
         )
         submission_id = submitted["id"]
-        pre = [runtime.check(p, submission_id=submission_id, timing="pre") for p in segment["preconditions"]]
+        pre = [] if visual else [
+            runtime.check(p, submission_id=submission_id, timing="pre") for p in segment["preconditions"]
+        ]
         blockers = [
             predicate.get("role", "required")
             for predicate, check in zip(segment["preconditions"], pre)
-            if predicate.get("role") != "diagnostic" and check["status"] != Verdict.PASS
+            if not visual and predicate.get("role") != "diagnostic" and check["status"] != Verdict.PASS
         ]
         if blockers:
             decision = "confirm" if all(role == "confirm" for role in blockers) else "block"
@@ -84,6 +90,7 @@ def execute(runtime, segment):
         runtime.records.artifact(f"artifacts/segments/{number:03d}/request.json", segment)
         (folder / "program.py").write_text(segment["code"])
         runtime.segment_token = secrets.token_urlsafe(32)
+        runtime.visual_execution = visual
         env = {
             **os.environ,
             "ROZ_SESSION": runtime.session_path,
@@ -150,12 +157,15 @@ def execute(runtime, segment):
         finally:
             with runtime.tool_lock:
                 runtime.segment_token = None
+                runtime.visual_execution = False
                 # A cancelled loop stops between native simulator steps.
                 runtime.cancelled.clear()
-        post = [runtime.check(p, submission_id=submission_id, timing="post") for p in segment["postconditions"]]
+        post = [] if visual else [
+            runtime.check(p, submission_id=submission_id, timing="post") for p in segment["postconditions"]
+        ]
         statuses = [
             check["status"] for predicate, check in zip(segment["postconditions"], post)
-            if predicate.get("role") != "diagnostic"
+            if not visual and predicate.get("role") != "diagnostic"
         ]
         verdict = (
             Verdict.FAIL
@@ -174,6 +184,7 @@ def execute(runtime, segment):
             "branch": runtime.branch,
             "program": program.json(),
             "subtask": subtask.json(),
+            "visual_execution": visual,
             "duration_s": time.monotonic() - started,
             "artifacts": f"artifacts/segments/{number:03d}",
             "budget": runtime.budget(),
@@ -187,7 +198,7 @@ def execute(runtime, segment):
                 if (folder / (name + ".txt")).exists()
             }
         runtime.memory["history"].append(entry)
-        if program.status != Verdict.PASS or verdict != Verdict.PASS:
+        if program.status != Verdict.PASS or (not visual and verdict != Verdict.PASS):
             runtime.memory["failures"].append(
                 {
                     "branch": runtime.branch,
@@ -210,9 +221,14 @@ def execute(runtime, segment):
         # The source result artifact remains the canonical event payload. This
         # response/context pointer references its event without a circular hash.
         entry["evidence_event"] = finished["id"]
-        runtime.observe()
+        observation = runtime.observe()
+        if visual:
+            entry["observation"] = observation
         return entry
     finally:
+        with runtime.tool_lock:
+            runtime.segment_token = None
+            runtime.visual_execution = False
         if pending is not None:
             runtime.failure_checkpoints.complete(pending, failed=True)
         runtime.active = None

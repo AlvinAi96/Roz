@@ -155,7 +155,8 @@ class SensorJointModel:
         self.support_release = None
         self.unknown_encountered = False
         self.world = None
-        if hasattr(hardware, "source_xml"):
+        self.check_collisions = scene is not None
+        if scene is not None and hasattr(hardware, "source_xml"):
             from roz.tools.obstacles import ObservedCollisionWorld
 
             self.world = ObservedCollisionWorld(hardware, scene)
@@ -192,6 +193,8 @@ class SensorJointModel:
         return model
 
     def collisions(self, joints):
+        if not self.check_collisions:
+            return []
         contacts = self.hardware.collisions(joints)
         if contacts:
             return contacts

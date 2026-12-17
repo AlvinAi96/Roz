@@ -14,8 +14,8 @@ def elevated_path(address, model, goal, target_pose, guard):
     origin = hardware.data.xpos[1]
     orientation = np.empty(4)
     hardware.mj.mju_mat2Quat(orientation, (base.T @ start_rotation).ravel())
-    held = model.world.held
-    object_extent = np.clip(held.radius, 0.06, 0.12)
+    held = model.world.held if model.world is not None else None
+    object_extent = np.clip(held.radius, 0.06, 0.12) if held is not None else 0.08
     low = max(start_position[2], goal_position[2])
     attempts = []
     for height in (low + object_extent, low + object_extent + 0.055):
@@ -45,6 +45,7 @@ def elevated_path(address, model, goal, target_pose, guard):
             checks += section["collision_checks"]
             waypoints.extend(section["waypoints"][1:])
         else:
-            return dict(status="PASS", method="checked elevated carry", waypoints=waypoints,
+            method = "checked elevated carry" if getattr(model, "check_collisions", True) else "elevated carry"
+            return dict(status="PASS", method=method, waypoints=waypoints,
                         collision_checks=checks, transit_height_world_m=float(height))
     return dict(status="UNKNOWN", reason="两条抬高候选均无已验证净空", route_rejections=attempts)

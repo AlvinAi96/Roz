@@ -327,6 +327,33 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 next_reply, _ = broker.handle("robot", {"command": "observe", "payload": {}})
                 self.assertTrue(next_reply["success"])
 
+    def test_compare_candidates_preserves_image_mapping_after_missing_crop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
+            broker = RobotBroker(r.records.root)
+            relative = "artifacts/frames/sample.png"
+            (r.records.root / relative).write_bytes(b"fixture image")
+            with patch("roz.agent.codex.command") as request:
+                def compare(ids):
+                    return broker.handle(
+                        "robot", {"command": "compare_candidates", "payload": {"candidate_ids": ids}}
+                    )
+
+                for invalid in (["a"], ["a", "a"], ["a", 2], list("abcdefg")):
+                    self.assertFalse(compare(invalid)[0]["success"])
+                request.assert_not_called()
+                request.side_effect = [{"status": "UNKNOWN"}, {"artifacts": {"rgb": relative}}]
+                reply, record = compare(["a", "b"])
+                items = json.loads(reply["contentItems"][0]["text"])["results"]
+                self.assertEqual(items, record["results"])
+                self.assertNotIn("inline_image_index", items[0])
+                self.assertEqual(items[1]["candidate_id"], "b")
+                self.assertEqual(items[1]["inline_image_index"], 1)
+                self.assertEqual(reply["contentItems"][1]["type"], "inputImage")
+                self.assertEqual([c.args[1]["name"] for c in request.call_args_list],
+                                 ["inspect_candidate"] * 2)
+            r.finish()
+
     def test_batch_validates_before_dispatching_and_keeps_order_and_evidence(self):
         from roz.runtime.client import SessionError
 
@@ -442,7 +469,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             )
             self.assertEqual(detailed_call["arguments"], {"include_waypoints": True})
             for call in request.call_args_list:
-                self.assertEqual(call.args[1]["arguments"], {})
+                self.assertEqual(call.args[1]["arguments"], {"check_collisions": False})
 
 
 if __name__ == "__main__":

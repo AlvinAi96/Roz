@@ -233,6 +233,18 @@ def bounded_command(current, waypoint, step_bounds):
     return current + displacement / ratio
 
 
+def pose_errors(hardware, joints, target_pose):
+    """跟踪和最终回执以同一独立正解衡量实际末端误差。"""
+    import numpy as np
+
+    from roz.tools.planning import rotation_error
+    from roz.tools.pose_ik import world_target
+
+    goal, heading, _ = world_target(hardware, target_pose)
+    position, rotation, _ = hardware.evaluate(joints)
+    return float(np.linalg.norm(position - goal)), float(np.linalg.norm(rotation_error(rotation, heading)))
+
+
 def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds=None):
     """每步根据实际关节读数检查到下一航点的运动，遇到遮挡只原地补测一次。"""
     import numpy as np
@@ -241,7 +253,8 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
     plan_id = plan["plan_id"]
     before = r.actions
     status = "PASS"
-    reason = "到达关节目标，已复核采样路径"
+    visual = getattr(r, "visual_execution", False)
+    reason = "到达关节目标，碰撞未检查" if visual else "到达关节目标，已复核采样路径"
     stop_code = None
     max_error = 0.0
     # 新鲜的障碍图可以短暂复用，仍按实时编码器逐步检查采样路径。
@@ -259,9 +272,9 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
     contact_axis = np.asarray(plan["linear_axis_world"]) if "grip_patch_local" in region else None
     rim_view = profile.get("rim_evidence")
     trial_retreat = (plan.get("payload_clearance") or {}).get("trial_retreat")
-    clearance_waypoints = plan.get("clearance_waypoints", 0)
+    clearance_waypoints = 0 if visual else plan.get("clearance_waypoints", 0)
     history = None
-    if profile.get("lift_evidence"):
+    if not visual and profile.get("lift_evidence"):
         from roz.tools.payload_evidence import CarrySurfaceHistory
 
         history = CarrySurfaceHistory()
@@ -294,8 +307,17 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
         stall_refreshed = False
         while True:
             r.guard(reserve=not home)
-            interval = view_interval(r, plan, pose_tracking, grip)
-            if fixed is None or r.actions - last_view >= interval:
+            if visual:
+                from roz.tools.scene import SensorJointModel
+
+                if fixed is None:
+                    hardware = r.motion._model()
+                    if hardware is not None:
+                        fixed = SensorJointModel(hardware, None)
+                else:
+                    collision.stats["encoder_updates"] += int(update_robot(r, fixed))
+                model = fixed
+            elif fixed is None or r.actions - last_view >= view_interval(r, plan, pose_tracking, grip):
                 collision.refreshed()
                 if trial_retreat and r.actions > before:
                     motion.capture_current(rim_view, finest=True)
@@ -347,7 +369,12 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
                 None if previous_q is None else float(np.max(np.abs(model.current_q - previous_q)))
             )
             if (final and pose_tracking) or clearance_boundary:
-                if error <= 0.0025 and (drift is None or drift <= 0.0005):
+                settled = drift is None or drift <= 0.0005
+                reached = error <= 0.0025
+                if visual and settled and error <= 0.012:
+                    distance, angle = pose_errors(model.hardware, model.current_q, plan["target_pose"])
+                    reached = distance <= 0.003 and angle <= 0.02
+                if reached and settled:
                     if clearance_boundary:
                         model.world.held.clearance = None
                         rejected = model.collisions(model.current_q)
@@ -392,7 +419,7 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
             command = (
                 waypoint if step_bounds is None else bounded_command(model.current_q, waypoint, step_bounds)
             )
-            checks = collision.sample(model, command)
+            checks = [] if visual else collision.sample(model, command)
             if any(checks):
                 rejected = [item for check in checks for item in check]
                 unknown = all(c.get("status") == "UNKNOWN" for c in rejected)
@@ -414,7 +441,7 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
             r._step(action, use_reserve=home)
         if status != "PASS":
             break
-    if status == "PASS" and plan.get("payload_clearance"):
+    if not visual and status == "PASS" and plan.get("payload_clearance"):
         fixed.world.held.clearance = None
         rejected = fixed.collisions(fixed.current_q)
         if rejected:
@@ -436,14 +463,8 @@ def summarize(r, plan, state, before, started):
         reason = "最终关节误差超限"
     position_error = angle_error = None
     if pose_tracking:
-        from roz.tools.planning import rotation_error
-        from roz.tools.pose_ik import world_target
-
         h = r.motion._model()
-        goal, R, _ = world_target(h, plan["target_pose"])
-        p, actual_R, _ = h.evaluate(actual["joints"])
-        position_error = float(np.linalg.norm(p - goal))
-        angle_error = float(np.linalg.norm(rotation_error(actual_R, R)))
+        position_error, angle_error = pose_errors(h, actual["joints"], plan["target_pose"])
         if status == "PASS" and (position_error > 0.003 or angle_error > 0.02):
             status, reason = "FAIL", "实际末端位姿超出允许误差"
     result = {
@@ -467,6 +488,8 @@ def summarize(r, plan, state, before, started):
         "branch": r.branch,
         "scope": plan["scope"],
     }
+    if getattr(r, "visual_execution", False):
+        result["collision_status"] = "NOT_CHECKED"
     r.motion.last_execution = result
     result["evidence_event"] = r.event("trajectory_execution", result=result)["id"]
     return result

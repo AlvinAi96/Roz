@@ -27,7 +27,7 @@ class SensorMotion:
     def capture_current(self, rim_view=None, *, finest=False):
         """为毫米级罐沿核对保留取证相机的原生分辨率。"""
         r = self.runtime
-        if r.access.sensors != "rgbd":
+        if r.access.sensors != "rgbd" or getattr(r, "visual_execution", False):
             return
         cameras = r.access.observation(r.backend.observe(), r.meta["instruction"]).get(
             "cameras", []
@@ -70,19 +70,39 @@ class SensorMotion:
             self.empty_motion_samples.clear()
         return self.planning_scene[1].planning_copy(hardware), reusable
 
-    def collision(self, joints=None):
+    def collision(self, joints=None, plan_id=None):
+        """查询单个位姿或登记的路径。诊断不改变已有轨迹。"""
+        import numpy as np
+
+        r = self.runtime
+        if joints is not None and plan_id is not None:
+            raise ValueError("joints 与 plan_id 只能选一项")
+        plan = r.motion.plans.get(plan_id) if plan_id is not None else None
+        if plan_id is not None and (
+            not plan or plan["branch"] != r.branch or plan["scene_revision"] != r.scene_revision
+        ):
+            return dict(status="UNKNOWN", reason="轨迹不存在或已失效")
+        if plan is not None:
+            self.capture_current()
         hardware = self.runtime.motion._model()
         if hardware is None:
             return {"status": "UNKNOWN", "reason": "robot-only hardware model unavailable"}
         model, reused = self.planning_model(hardware, False)
-        q = (
-            model.current_q.tolist()
-            if joints is None
-            else finite_vector(joints, len(model.current_q))
-        )
-        if any(not lo <= x <= hi for x, (lo, hi) in zip(q, model.limits)):
-            return {"status": "FAIL", "reason": "joint limits violated"}
-        contacts = model.collisions(q)
+        if plan is None:
+            samples = [model.current_q if joints is None else finite_vector(joints, len(model.current_q))]
+        else:
+            waypoints = np.asarray(plan["waypoints"])
+            samples = [waypoints[0]]
+            for start, goal in zip(waypoints, waypoints[1:]):
+                count = max(1, int(np.ceil(np.max(np.abs(goal - start)) / 0.02)))
+                samples.extend(np.linspace(start, goal, count + 1)[1:])
+        for index, q in enumerate(samples):
+            r.guard()
+            if any(not lo <= x <= hi for x, (lo, hi) in zip(q, model.limits)):
+                return {"status": "FAIL", "reason": "joint limits violated"}
+            contacts = model.collisions(q)
+            if contacts:
+                break
         status = (
             "UNKNOWN"
             if any(c.get("status") == "UNKNOWN" for c in contacts)
@@ -90,7 +110,7 @@ class SensorMotion:
             if contacts
             else "PASS"
         )
-        return {
+        result = {
             "status": status,
             "contacts": contacts,
             "scope": model.scene.scope,
@@ -102,6 +122,10 @@ class SensorMotion:
             "scene_revision": self.runtime.scene_revision,
             "reused_obstacle_geometry": reused,
         }
+        if plan is None:
+            return result
+        result.update(sample_count=index + 1, plan_id=plan_id, payload_checked=False)
+        return {**result, "evidence_event": r.event("collision_check", result=result)["id"]}
 
     def plan_view_adjustment(self, pose, held_candidate_id):
         """微调仅试一条受限的关节插值路径，失败时交由调用方决定。"""
@@ -123,10 +147,10 @@ class SensorMotion:
         opening, maximum = width(obs), maximum_gripper_opening(r)
         held = None
         try:
-            if held_candidate_id is not None:
+            if held_candidate_id is not None and not getattr(r, "visual_execution", False):
                 current_held_evidence(r, held_candidate_id)
                 held = held_profile(r, hardware, held_candidate_id)
-            elif opening is None or maximum is None or opening < maximum - 0.005:
+            elif held_candidate_id is None and (opening is None or maximum is None or opening < maximum - 0.005):
                 return dict(status="UNKNOWN", reason="夹爪未全开，需提供已核对的持物")
         except (ValueError, OSError) as exc:
             return dict(status="UNKNOWN", reason=str(exc), held_geometry_unavailable=True)
@@ -134,11 +158,12 @@ class SensorMotion:
         return self._plan(None, target_pose=pose, held=held, view_adjustment=True)
 
     def plan_motion(self, target_pose, held_candidate_id=None, preview_grasp=None, *, elevated=False,
-                    straight=False, contact_measurement_event=None):
+                    straight=False, contact_measurement_event=None, check_collisions=None):
         """先以同一硬件模型核对逆解，再检查从当前关节位置出发的整段路径。"""
         from roz.tools.pose_ik import inverse_kinematics, world_target
 
         r = self.runtime
+        checked = self._check_collisions(check_collisions)
         if elevated and held_candidate_id is None:
             raise ValueError("抬高搬运路线需要持物证据")
         if not self.pyroki_socket:
@@ -172,7 +197,10 @@ class SensorMotion:
             if not isinstance(held_candidate_id, str) or "candidate_id" in target_pose:
                 raise ValueError("持物移动和新抓取必须分别规划")
             try:
-                held = held_profile(r, hardware, held_candidate_id)
+                if checked:
+                    held = held_profile(r, hardware, held_candidate_id)
+                else:
+                    r.measurements.for_planning(held_candidate_id)
             except (ValueError, OSError) as exc:
                 return dict(
                     status="UNKNOWN",
@@ -199,21 +227,28 @@ class SensorMotion:
                     region = grip_patch(r, hardware, contact_measurement_event)
                 except (ValueError, OSError) as exc:
                     return dict(status="UNKNOWN", reason=str(exc))
-            self.capture_current()
+            if checked:
+                self.capture_current()
             return self._plan(None, target_pose=target_pose, held=held, straight=True,
-                              checked_region=region)
+                              checked_region=region, check_collisions=checked)
         event = r.event("pose_ik", target_pose=target_pose, result=ik)
         if ik["status"] != "PASS":
             return {**ik, "evidence_event": event["id"]}
-        self.capture_current()
+        if checked:
+            self.capture_current()
         result = self._plan(
             ik["joints"], target_pose=target_pose, held=held, preview_grasp=preview_grasp,
-            elevated=elevated,
+            elevated=elevated, check_collisions=checked,
         )
         return {**result, "ik": ik, "ik_event": event["id"]}
 
-    def plan(self, joints):
-        return self._plan(joints)
+    def _check_collisions(self, requested):
+        if requested is not None and type(requested) is not bool:
+            raise ValueError("check_collisions 须为布尔值")
+        return not getattr(self.runtime, "visual_execution", False) if requested is None else requested
+
+    def plan(self, joints, *, check_collisions=None):
+        return self._plan(joints, check_collisions=check_collisions)
 
     def plan_payload_clearance(self, candidate_id):
         """用当前双视角为实测表面以外的起点净空点规划一次短移。"""
@@ -264,7 +299,7 @@ class SensorMotion:
             return {**ik, "evidence_event": event["id"]}
         return self._plan(ik["joints"], target_pose=pose, held=profile, clearance=clearance)
 
-    def plan_candidates(self, candidates):
+    def plan_candidates(self, candidates, *, check_collisions=None):
         """按首选顺序尝试，当找到一条当前可用的轨迹时停止。"""
         if (
             not isinstance(candidates, list)
@@ -280,9 +315,16 @@ class SensorMotion:
         attempts = []
         start_rejections = {}
         unsupported_payloads = {}
+        unique = []
+        visual = not self._check_collisions(check_collisions)
+        options = {} if check_collisions is None else {"check_collisions": check_collisions}
         fallback = None
         for index, candidate in enumerate(candidates):
             self.runtime.guard()
+            if visual and candidate in unique:
+                attempts.append({"status": "NOT_CHECKED", "reason": "同批相同位姿已处理"})
+                continue
+            unique.append(candidate)
             held_id = candidate.get("held_candidate_id")
             if (
                 isinstance(held_id, str)
@@ -296,7 +338,7 @@ class SensorMotion:
                 prior = start_rejections.get(held_id, unsupported_payloads.get(held_id))
                 attempts.append({**prior, "status": "NOT_CHECKED"})
                 continue
-            plan = self.plan_motion(**candidate)
+            plan = self.plan_motion(**candidate, **options)
             attempts.append(
                 {
                     key: plan[key]
@@ -527,6 +569,7 @@ class SensorMotion:
         settle=False,
         view_adjustment=False,
         visual_trial=False,
+        check_collisions=None,
     ):
         from roz.tools.planning import plan_joint_path
 
@@ -534,10 +577,16 @@ class SensorMotion:
         hardware = r.motion._model()
         if hardware is None:
             return {"status": "UNKNOWN", "reason": "robot-only hardware model unavailable"}
-        model, reused = self.planning_model(hardware, target_pose is not None)
-        if not model.scene.views:
+        checked = self._check_collisions(check_collisions)
+        if not checked and (clearance is not None or visual_trial):
+            return dict(status="UNKNOWN", reason="净空短移属于专门的碰撞诊断路径")
+        model, reused = (
+            self.planning_model(hardware, target_pose is not None)
+            if checked else (SensorJointModel(hardware, None), False)
+        )
+        if checked and not model.scene.views:
             return {"status": "UNKNOWN", "reason": "capture current RGB-D before planning"}
-        if held:
+        if held and checked:
             from roz.tools.payload import attach_payload
 
             try:
@@ -573,11 +622,11 @@ class SensorMotion:
             from roz.tools.approach import bind_contact, linear_path
 
             region = checked_region
-            if region is not None:
+            if region is not None and checked:
                 if model.world is None:
                     return dict(status="UNKNOWN", reason="接触平移需要独立的夹爪几何模型")
                 bind_contact(model.world, r, region)
-            result = linear_path(self.pyroki_socket, model, target_pose, r.guard)
+            result = linear_path(self.pyroki_socket, model, target_pose, r.guard, contact=region)
         elif elevated:
             from roz.tools.carry_route import elevated_path
 
@@ -602,10 +651,13 @@ class SensorMotion:
             from roz.tools.approach import bind_contact, contact_region, descend
 
             try:
-                region = checked_region or contact_region(r, model.hardware, target_pose)
+                region = checked_region
+                if checked and region is None:
+                    region = contact_region(r, model.hardware, target_pose)
             except ValueError as exc:
                 return dict(status="UNKNOWN", reason=str(exc))
-            bind_contact(model.world, r, region)
+            if checked:
+                bind_contact(model.world, r, region)
             if settle:
                 result = plan_joint_path(model, joints, guard=r.guard, resolution=0.004, iterations=0)
             else:
@@ -618,13 +670,15 @@ class SensorMotion:
         if preview_grasp is not None and result["status"] == "PASS":
             from roz.tools.approach import bind_contact, contact_region, descend
 
-            try:
-                preview_region = contact_region(
-                    r, model.hardware, preview_grasp, approach=target_pose
-                )
-            except ValueError as exc:
-                return dict(status="UNKNOWN", reason=str(exc))
-            bind_contact(model.world, r, preview_region)
+            preview_region = None
+            if checked:
+                try:
+                    preview_region = contact_region(
+                        r, model.hardware, preview_grasp, approach=target_pose
+                    )
+                except ValueError as exc:
+                    return dict(status="UNKNOWN", reason=str(exc))
+                bind_contact(model.world, r, preview_region)
             # 预检仅筛选方向。实际到位后必须用新观测重新规划，不下发第二段轨迹。
             preview = descend(
                 self.pyroki_socket, model, preview_grasp, r.guard, start_joints=joints
@@ -634,12 +688,13 @@ class SensorMotion:
                 result["reason"] = "下降预检未通过：" + preview["reason"]
             else:
                 result.update(preview_contact=preview_region, preview_grasp=preview_grasp)
-                from roz.tools.lift_preview import preview as preview_lift
+                if checked:
+                    from roz.tools.lift_preview import preview as preview_lift
 
-                try:
-                    result["lift_preview"] = preview_lift(r, model, preview_region, preview_grasp)
-                except (OSError, ValueError):
-                    result["lift_preview"] = {"status": "UNKNOWN", "reason": "试抬证据不足"}
+                    try:
+                        result["lift_preview"] = preview_lift(r, model, preview_region, preview_grasp)
+                    except (OSError, ValueError):
+                        result["lift_preview"] = {"status": "UNKNOWN", "reason": "试抬证据不足"}
             result["descent_preview"] = {k: v for k, v in preview.items() if k != "waypoints"}
         if result["status"] == "FAIL" and any(
             c.get("status") == "UNKNOWN" for c in result.get("contacts", [])
@@ -651,19 +706,21 @@ class SensorMotion:
             backend=r.backend.name,
             payload_attached=False if not held else "UNKNOWN",
             held_profile=held,
-            scope=model.scene.scope,
+            scope=model.scene.scope if checked else "运动学轨迹，碰撞未检查",
             geometry_access="robot-only hardware + calibrated depth; no native scene/contact/grasp oracle",
             hardware_sha256=model.hardware.hardware_sha256,
-            self_surface_points_removed=model.scene.self_surface_points_removed,
+            self_surface_points_removed=model.scene.self_surface_points_removed if checked else 0,
             observed_cells=len(model.world.centers) if model.world is not None else None,
             occupied_cell_size_m=model.world.voxel_size if model.world is not None else None,
-            capture_ids=[v[4] for v in model.scene.views],
+            capture_ids=[v[4] for v in model.scene.views] if checked else [],
             reused_obstacle_geometry=reused,
-            tcp_proxy_radius_m=model.scene.radius if target_pose is None else None,
+            tcp_proxy_radius_m=model.scene.radius if checked and target_pose is None else None,
             contact_region=region,
             support=model.support,
             unobserved_geometry_status="UNKNOWN",
         )
+        if not checked:
+            result.update(collision_status="NOT_CHECKED", collision_checks=0)
         if result["status"] == "PASS":
             result.update(
                 reason="sampled path passes observed-model/self-contact and TCP free-ray checks",
@@ -675,7 +732,12 @@ class SensorMotion:
                     target_pose=target_pose,
                     tracking_scene="每 25 步更新 RGB-D 观测，逐步核对编码器",
                 )
-            if clearance is not None:
+            if not checked:
+                result.update(
+                    reason="运动学轨迹已生成，可按需单独查询碰撞",
+                    tracking_scene="仅跟踪编码器和运动误差",
+                )
+            if clearance is not None and checked:
                 result.update(
                     payload_clearance=clearance,
                     reason=(

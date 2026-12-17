@@ -58,6 +58,11 @@ def main():
             **({"resolution": resolution} if resolution is not None else {}),
         ),
         "basket_opening": lambda candidate_id: call("basket_opening", candidate_id=candidate_id),
+        "propose_relative_placement": lambda reference_id, candidate_id, relation,
+        second_reference_id=None: call(
+            "propose_relative_placement", reference_id=reference_id, candidate_id=candidate_id,
+            relation=relation, second_reference_id=second_reference_id,
+        ),
         "placement_candidates": lambda reference_id, candidate_id, relation: call(
             "placement_candidates", reference_id=reference_id, candidate_id=candidate_id, relation=relation
         ),
@@ -109,7 +114,9 @@ def main():
             color=color,
             measurement_event=measurement_event,
         ),
-        "check_collision": lambda joints=None: call("check_collision", joints=joints),
+        "check_collision": lambda joints=None, plan_id=None: call(
+            "check_collision", joints=joints, **({"plan_id": plan_id} if plan_id is not None else {})
+        ),
         "gripper": lambda command, max_steps=16, opening_m=None: call(
             "gripper", command=command, max_steps=max_steps,
             **({"opening_m": opening_m} if opening_m is not None else {})
@@ -132,8 +139,8 @@ def main():
             "grasp_visible", target_id=target_id, candidate_id=candidate_id, max_steps=max_steps
         ),
         "place_visible": lambda target_id, held_candidate_id, destination_id, relation, max_steps=500,
-        withdraw_after_release=True: call(
-            "place_visible", target_id=target_id, held_candidate_id=held_candidate_id,
+        withdraw_after_release=True, second_reference_id=None: call(
+            "place_visible", second_reference_id=second_reference_id, target_id=target_id, held_candidate_id=held_candidate_id,
             destination_id=destination_id, relation=relation, max_steps=max_steps,
             withdraw_after_release=withdraw_after_release,
         ),

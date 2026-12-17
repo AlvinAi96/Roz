@@ -9,5 +9,5 @@ recursive-include scripts *.py *.md
 recursive-include examples *.py *.json *.md
 recursive-include skills *.py *.json *.md
 include artifacts/README.md
-recursive-include artifacts/acceptance *.md *.png *.json
+recursive-include artifacts/acceptance *.md *.png *.json *.patch *.py
 global-exclude *.py[cod]

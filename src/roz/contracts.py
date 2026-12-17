@@ -41,8 +41,8 @@ class Limits:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int):
                 raise ValueError(f"{name} must be an integer")
-        if self.actions <= 0 or not 1 <= self.programs <= 16:
-            raise ValueError("actions must be positive; programs must be 1..16")
+        if self.actions <= 0 or not 1 <= self.programs <= 128:
+            raise ValueError("actions must be positive; programs must be 1..128")
         if not 0 <= self.reserve < self.actions:
             raise ValueError("reserve must be in [0, actions)")
         if not math.isfinite(self.seconds) or not 0 < self.seconds <= 5400:

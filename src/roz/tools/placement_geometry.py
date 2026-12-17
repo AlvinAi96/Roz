@@ -167,6 +167,28 @@ def recheck_support_surface(points, frame):
     return dict(confirmed_fraction=same, occluded_fraction=occluded)
 
 
+def visual_release_region(points, region):
+    """从可见点云估计持物中心和释放参考点，不把净空预测作为执行条件。"""
+    import numpy as np
+
+    # 忽略掩码边缘混入的少量背景。支撑面选内部实测点，开口选内部中心。
+    center = np.quantile(points[:, :2], [0.05, 0.95], axis=0).mean(axis=0)
+    polygon = np.asarray(region["polygon_xy_m"])
+    target = (polygon.min(axis=0) + polygon.max(axis=0)) / 2
+    if region["relation"] == "on":
+        xy = region["support_points"][:, :2]
+        target = xy[np.argmin(np.linalg.norm(xy - target, axis=1))]
+    elif signed_edges(target, region) >= 0:
+        target = polygon.mean(axis=0)
+    return dict(
+        status="PASS", reason="已生成可见释放参考点，净空与放置结果未检查",
+        clearance_status="NOT_CHECKED", region=public_region(region),
+        footprint_center_base_m=center.tolist(),
+        candidates=[dict(point_base_m=[*target.tolist(), region["height_m"]],
+                         point_kind="visual_release")],
+    )
+
+
 def placement_candidates(runtime, reference_id, candidate_id, relation):
     """在实际可见区域内找净空，按候选的可见足迹留余量。"""
     return placement_from_observation(runtime, reference_id, candidate_id, relation)
@@ -189,6 +211,10 @@ def placement_from_observation(runtime, reference_id, candidate_id, relation, pr
             read_points(runtime, ref), relation
         )
         points = read_points(runtime, item)
+        if getattr(runtime, "visual_execution", False):
+            result.update(visual_release_region(points, region))
+            event = runtime.event("placement_candidates", result=result)
+            return {**result, "evidence_event": event["id"]}
         xy = points[:, :2]
         if relation == "on":
             # 宽口、窄底的物体可以跨出支撑边缘。用底部可见截面估计其接触足迹。

@@ -5,6 +5,7 @@ import time
 from roz.tools.closed_grasp import grasp_visible
 from roz.tools.closed_place import place
 from roz.tools.destination_preparation import DestinationPreparation
+from roz.tools.evidence import sample
 from roz.tools.manipulation_evidence import Manipulation
 
 
@@ -28,6 +29,22 @@ def transfer_visible(runtime, target_id, candidate_id, destination_id, relation,
         preparation.foreground_finished(began)
         if grasp["status"] != "PASS":
             return state.stop("grasp", grasp, target_id=target_id, grasp=grasp)
+        held_id = grasp.get("held_candidate_id")
+        if getattr(runtime, "visual_execution", False):
+            # 组合搬运需要当前目标坐标来计算释放点。单独抓取可由 Agent 看图后再决定。
+            reference_id = grasp["candidate_id"]
+            reference = sample(runtime, reference_id, require_unique=False)
+            located = state.measure("locate_for_place", reference["camera"], reference["target"], reference_id)
+            usable = [
+                item["candidate_id"] for item in located.get("candidates", ())
+                if item["quality"]["usable_3d"]
+            ]
+            if len(usable) != 1:
+                return state.result(
+                    "UNKNOWN", "locate_for_place", "请根据当前画面选定持物坐标后再放置",
+                    target_id=target_id, grasp=grasp,
+                )
+            held_id = usable[0]
         available = state.remaining()
         if not available:
             return state.result(
@@ -38,7 +55,7 @@ def transfer_visible(runtime, target_id, candidate_id, destination_id, relation,
             place(
                 runtime,
                 target_id,
-                grasp["held_candidate_id"],
+                held_id,
                 destination_id,
                 relation,
                 available,

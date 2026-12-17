@@ -10,23 +10,27 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
     state = Manipulation(runtime, "grasp_visible", max_steps)
     if not state.enabled:
         return state.result("UNKNOWN", "admission", "需要非特权 RGB-D、关节控制、分割和 IK")
-    selected = state.call(
-        "before_grasp",
-        "verify_target",
-        target_id=target_id,
-        candidate_id=candidate_id,
-        reference_id=candidate_id,
-        phase="before_grasp",
-    )
-    if selected["status"] != "PASS":
-        return state.stop("before_grasp", selected)
-    observation = sample(runtime, candidate_id, require_unique=False)
+    if not getattr(runtime, "visual_execution", False):
+        selected = state.call(
+            "before_grasp",
+            "verify_target",
+            target_id=target_id,
+            candidate_id=candidate_id,
+            reference_id=candidate_id,
+            phase="before_grasp",
+        )
+        if selected["status"] != "PASS":
+            return state.stop("before_grasp", selected)
+    try:
+        observation = sample(runtime, candidate_id, require_unique=False)
+        identity = runtime.measurements.identities[target_id]
+    except (KeyError, ValueError):
+        return state.result("UNKNOWN", "before_grasp", "需要当前候选和已登记的目标")
     from roz.tools.target_identity import maximum_gripper_opening
 
     maximum = maximum_gripper_opening(runtime)
     if maximum is None or observation["opening"] < maximum - 0.005:
         return state.result("UNKNOWN", "before_grasp", "接近前需要观察到夹爪全开")
-    identity = runtime.measurements.identities[target_id]
     earlier_rejections = identity.get("grasp_rejections", ())
     result = grasp_attempt(state, target_id, observation, earlier_rejected_poses=earlier_rejections)
     if result["step"] == "shallow_close":
@@ -71,8 +75,19 @@ def grasp_attempt(
     from roz.tools.cylinder import grasp_candidates
 
     runtime = state.runtime
+    allow_approach_recovery = allow_approach_recovery and not getattr(runtime, "visual_execution", False)
     candidate_id = observation["candidate_id"]
     camera, target = observation["camera"], observation["target"]
+    if getattr(runtime, "visual_execution", False) and rejected_pose is None and deeper_than is None:
+        from roz.tools.prepare import take_prepared
+
+        prepared = take_prepared(runtime, candidate_id)
+        if prepared:
+            plan = state.note("prepared_approach", prepared)["plan"]
+            approached = state.move("approach", plan, -1, 400)
+            if approached["status"] != "PASS":
+                return state.stop("approach", approached, candidate_id=candidate_id)
+            return descend_visual(state, target_id, candidate_id, plan, camera, target)
     resolutions = getattr(runtime.backend, "capture_resolutions", ())
     finer_used = False
     for approach in range(3):
@@ -145,6 +160,8 @@ def grasp_attempt(
                 return state.stop("approach_retry", approached, candidate_id=candidate_id)
         if approached["status"] != "PASS":
             return state.stop("approach", approached, candidate_id=candidate_id)
+        if getattr(runtime, "visual_execution", False):
+            return descend_visual(state, target_id, candidate_id, plan, camera, target)
         same = state.match(target_id, candidate_id, "before_grasp", camera, target, alternate_view=True)
         if same["status"] != "PASS":
             return state.stop("before_grasp", same, candidate_id=candidate_id)
@@ -162,6 +179,14 @@ def grasp_attempt(
     return state.result(
         "UNKNOWN", "descend", "新观测的抓取候选未与夹爪对准", candidate_id=candidate_id
     )
+
+
+def descend_visual(state, target_id, candidate_id, plan, camera, target):
+    """接近后从真实末端位置重新规划下探。"""
+    descent = state.call("descend", "plan_motion", target_pose=plan["preview_grasp"])
+    if descent["status"] != "PASS":
+        return state.stop("descend", descent, candidate_id=candidate_id)
+    return close_and_lift(state, target_id, candidate_id, descent, camera, target)
 
 
 def prefer_untried_approaches(runtime, ranked, earlier_rejected_poses):
@@ -279,7 +304,8 @@ def rank_grasps(candidates, observation, rejected_pose=None, *, earlier_rejected
 def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earlier_view_id=None):
     runtime = state.runtime
     pre_contact_id = candidate_id
-    state.supporting_view(pre_contact_id)
+    if not getattr(runtime, "visual_execution", False):
+        state.supporting_view(pre_contact_id)
     down = state.move("descend", plan, -1, 155)
     if descent_near_goal(plan, down) and state.remaining() > 12:
         refreshed = state.match(target_id, candidate_id, "before_grasp", camera, target,
@@ -343,6 +369,20 @@ def finish_grasp(state, target_id, candidate_id, plan, camera, target, *, pre_co
     closed = state.hand("close")
     if closed["status"] != "PASS":
         return state.stop("close", closed)
+    if getattr(state.runtime, "visual_execution", False):
+        runtime = state.runtime
+        observed = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
+        position = list(observed["eef"])
+        position[2] += 0.06
+        pose = dict(frame="world", position=position, quaternion_wxyz=observed["eef_quaternion_wxyz"])
+        lift = state.note("lift_plan", runtime.sensor_motion.plan_trial_lift(pose, None))
+        if lift["status"] != "PASS":
+            return state.stop("lift_plan", lift, candidate_id=candidate_id)
+        moved = state.move("lift", lift, 1, 130)
+        return state.result(
+            moved["status"], "lift", moved["reason"], target_id=target_id,
+            candidate_id=candidate_id, grasp_status="NOT_CHECKED",
+        )
     region = plan.get("contact_region") or {}
     if (
         region.get("contact_evidence") in {"supported_edge_clearance", "supported_mid_clearance"}

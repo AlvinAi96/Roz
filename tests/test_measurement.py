@@ -29,6 +29,10 @@ class Sensor(Tabletop):
             "height": 32,
             "intrinsics": [[20, 0, 16], [0, 20, 16], [0, 0, 1]],
             "T_base_from_camera": pose.tolist(),
+            "world_rotation": np.eye(3).tolist(),
+            "world_position": pose[:3, 3].tolist(),
+            "camera_convention": "mujoco_opengl",
+            "image_origin": "top_left",
         }
         rgb = np.zeros((32, 32, 3), dtype=np.uint8)
         rgb[:, :, 0] = np.arange(32)
@@ -62,6 +66,10 @@ class MeasurementTests(unittest.TestCase):
         obs = session.tool("observe", {})
         args = {"obs_id": obs["obs_id"], "target": "blue cup"}
         result = session.tool("measure", args)
+        repeated = session.tool("measure", args)
+        self.assertTrue(repeated["reused_measurement"])
+        self.assertEqual(repeated["evidence_event"], result["evidence_event"])
+        self.assertEqual(repeated["candidates"], result["candidates"])
         left, right = result["candidates"]
         self.assertNotEqual(left["candidate_id"], right["candidate_id"])
         self.assertLess(left["visible_reference"][0], right["visible_reference"][0])
@@ -76,6 +84,17 @@ class MeasurementTests(unittest.TestCase):
         session.restore(saved["checkpoint"], "核对分支隔离")
         with self.assertRaises(ValueError):
             session.measurements.for_planning(left["candidate_id"])
+
+    def test_same_frame_region_reuses_measurement_and_expires_after_motion(self):
+        session = self.runtime()
+        capture = session.tool("capture", {})
+        args = {"capture_id": capture["capture_id"], "bbox_xyxy": [8, 8, 24, 24]}
+        first = session.tool("measure_region", args)
+        second = session.tool("measure_region", args)
+        self.assertTrue(second["reused_measurement"])
+        self.assertEqual(first["evidence_event"], second["evidence_event"])
+        session.step([0, 0, 0, -1])
+        self.assertEqual(session.tool("measure_region", args)["status"], "UNKNOWN")
 
     def test_identical_rgb_reuses_mask_and_measures_current_depth(self):
         session = self.runtime()
@@ -165,3 +184,37 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(record["result"]["status"], "UNKNOWN")
         self.assertEqual(len(reply["contentItems"]), 1)
         self.assertNotIn("inline_image", record)
+
+class PreparationTests(unittest.TestCase):
+    def test_target_disambiguation(self):
+        from roz.tools.prepare import choose
+
+        first = dict(candidate_id="a", quality={"usable_3d": True}, bbox_xyxy=[2, 2, 10, 10])
+        second = {**first, "candidate_id": "b", "bbox_xyxy": [8, 2, 15, 10]}
+        self.assertIsNone(choose([first, second], None))
+        self.assertIsNone(choose([first, second], [9, 5]))
+        self.assertEqual(choose([first, second], [10, 5]), "b")
+        self.assertIsNone(choose([first], [11, 5]))
+        with self.assertRaises(ValueError):
+            choose([first], [True, 7])
+
+    def test_preparation_scope(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from roz.tools.prepare import take_prepared
+
+        prepared = {"plan": {"plan_id": "sample"}}
+        measurements = SimpleNamespace(
+            prepared_grasp=("main", 2, "candidate", prepared), for_planning=Mock()
+        )
+        session = SimpleNamespace(branch="fork", scene_revision=2, measurements=measurements)
+        self.assertIsNone(take_prepared(session, "candidate"))
+        session.branch = "main"
+        session.scene_revision = 3
+        self.assertIsNone(take_prepared(session, "candidate"))
+        session.scene_revision = 2
+        self.assertIsNone(take_prepared(session, "other"))
+        self.assertEqual(take_prepared(session, "candidate"), prepared)
+        self.assertIsNone(take_prepared(session, "candidate"))
+        measurements.for_planning.assert_called_once_with("candidate")

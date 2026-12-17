@@ -3,6 +3,7 @@
 import hashlib
 import time
 import uuid
+from collections import OrderedDict
 
 from roz.records.store import digest
 
@@ -12,6 +13,7 @@ class Sensing:
         self.runtime = runtime
         self.captures = {}
         self.measurements = {}
+        self.region_queries = OrderedDict()
         from roz.tools.sensor_profile import SensorRandomness
 
         self.randomness = SensorRandomness(noise)
@@ -217,6 +219,10 @@ class Sensing:
         metadata = capture["metadata"]
         if metadata["scene_revision"] != r.scene_revision or metadata["branch"] != r.branch:
             return {"status": "UNKNOWN", "reason": "capture is stale after motion or restore"}
+        key = (r.branch, r.scene_revision, capture_id, digest([bbox_xyxy, seed_xy]))
+        if key in self.region_queries:
+            self.region_queries.move_to_end(key)
+            return {**self.region_queries[key], "reused_measurement": True}
         from roz.tools.perception import measure_region
 
         result, mask, points = measure_region(
@@ -263,6 +269,9 @@ class Sensing:
         result["evidence_event"] = r.event("rgbd_measurement", measurement=result)["id"]
         self.measurements[result["evidence_event"]] = result
         capture.setdefault("region_measurements", {})[result["evidence_event"]] = result
+        self.region_queries[key] = result
+        if len(self.region_queries) > 64:
+            self.region_queries.popitem(last=False)
         return result
 
     def visual_motion(

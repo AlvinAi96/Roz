@@ -3,14 +3,23 @@
 from roz.tools.evidence import sample
 from roz.tools.manipulation_evidence import Manipulation, pose_from_sample, static_destination
 from roz.tools.measurement import read_points
+from roz.tools.relative_placement import RELATIONS, carry_relative, tangent_pose
 from roz.tools.target_identity import verified_samples
 
 
 def place_visible(
-    runtime, target_id, held_candidate_id, destination_id, relation, *, max_steps=500, withdraw_after_release=True
+    runtime, target_id, held_candidate_id, destination_id, relation, *, max_steps=500,
+    withdraw_after_release=True, second_reference_id=None,
 ):
     from roz.tools.destination_preparation import DestinationPreparation
 
+    if relation in RELATIONS:
+        return place(
+            runtime, target_id, held_candidate_id, destination_id, relation, max_steps,
+            withdraw_after_release=withdraw_after_release, second_reference_id=second_reference_id,
+        )
+    if second_reference_id is not None:
+        raise ValueError("只有 between 需要第二参照")
     preparation = None
     try:
         preparation = DestinationPreparation(runtime, destination_id, relation)
@@ -29,23 +38,26 @@ def place_visible(
 
 def place(
     runtime, target_id, held_candidate_id, destination_id, relation, max_steps, preparation=None,
-    *, withdraw_after_release=True,
+    *, withdraw_after_release=True, second_reference_id=None,
 ):
     if type(withdraw_after_release) is not bool:
         raise ValueError("withdraw_after_release 须为布尔值")
     state = Manipulation(runtime, "place_visible", max_steps)
-    if not state.enabled or relation not in ("on", "inside"):
+    visual = getattr(runtime, "visual_execution", False)
+    relative = visual and relation in RELATIONS
+    if not state.enabled or (not relative and relation not in ("on", "inside")):
         return state.result("UNKNOWN", "admission", "需要非特权 RGB-D、关节控制和已支持的放置关系")
     try:
         held = runtime.measurements.for_planning(held_candidate_id)
         destination = sample(runtime, destination_id, require_unique=False)
-        if held_candidate_id == destination_id or held["target"] == destination["target"]:
+        if held_candidate_id == destination_id or (not relative and held["target"] == destination["target"]):
             raise ValueError("目的地与持物须有独立的观测")
         identity = runtime.measurements.identities.get(target_id, {})
         phase = identity.get("samples", {}).get(held_candidate_id)
-        if phase not in ("after_lift", "while_held"):
-            raise ValueError("须先通过本轮目标的抬升或持物核对")
-        verified_samples(runtime, target_id, {held_candidate_id: phase})
+        if not visual:
+            if phase not in ("after_lift", "while_held"):
+                raise ValueError("须先通过本轮目标的抬升或持物核对")
+            verified_samples(runtime, target_id, {held_candidate_id: phase})
         held_obs = sample(runtime, held_candidate_id, require_unique=False)
     except ValueError as exc:
         return state.result("UNKNOWN", "reference", str(exc))
@@ -53,10 +65,17 @@ def place(
     tried_clearance = False
     view_retries = 0
     for attempt in range(4):
-        destination_now = reacquire_destination(
-            state, destination_id, destination, held_obs["obs_id"], preparation
-        )
-        step, proposal = placement_proposal(state, held_candidate_id, relation, destination_now)
+        if relative:
+            step = "relative_placement"
+            proposal = state.call(
+                step, "propose_relative_placement", reference_id=destination_id,
+                candidate_id=held_candidate_id, relation=relation, second_reference_id=second_reference_id,
+            )
+        else:
+            destination_now = reacquire_destination(
+                state, destination_id, destination, held_obs["obs_id"], preparation
+            )
+            step, proposal = placement_proposal(state, held_candidate_id, relation, destination_now)
         if proposal["status"] != "PASS":
             if relation == "inside" and view_retries < 2 and attempt < 3:
                 from roz.tools.placement_view import adjust_placement_view
@@ -73,9 +92,13 @@ def place(
                     held_obs = sample(runtime, held_candidate_id, require_unique=False)
                     continue
             return state.stop(step, proposal, held_candidate_id=held_candidate_id)
-        state.supporting_view(held_candidate_id)
+        if not relative:
+            state.supporting_view(held_candidate_id)
         options = release_candidates(runtime, held, held_obs, proposal)
-        plan = plan_carry(state, options, held_obs)
+        if relative:
+            plan = carry_relative(state, options, held_obs)
+        else:
+            plan = plan_carry(state, options, held_obs)
         if plan["status"] != "PASS" and plan.get("start_blocked") and not tried_clearance:
             tried_clearance = True
             clearance = state.note(
@@ -99,6 +122,14 @@ def place(
             return state.stop("carry_plan", plan, held_candidate_id=held_candidate_id)
         target_pose = options[plan["selected_index"]]["target_pose"]
         moved = state.move("carry", plan["plan"], 1, 280)
+        if visual:
+            if moved["status"] != "PASS":
+                return state.stop("carry", moved, held_candidate_id=held_candidate_id)
+            return release_and_check(
+                state, target_id, held_candidate_id, target_pose, destination_id,
+                destination, held_obs, relation, preparation,
+                withdraw_after_release=withdraw_after_release,
+            )
         refresh_payload = payload_obstructed(moved)
         if moved["status"] != "PASS" and not moved.get("actual_steps") and not refresh_payload:
             return state.stop("carry", moved, held_candidate_id=held_candidate_id)
@@ -232,10 +263,18 @@ def release_candidates(runtime, item, observed, proposal):
     points = read_points(runtime, item)
     pose = pose_from_sample(observed)
     center = np.asarray(proposal["footprint_center_base_m"])
-    height = float(np.quantile(points[:, 2], 0.03))
+    # 视觉路径对掩码边缘漏入的背景深度使用稳健分位数。
+    quantile = 0.10 if proposal.get("clearance_status") == "NOT_CHECKED" else 0.03
+    height = float(np.quantile(points[:, 2], quantile))
     options = []
     for clearance in (0.018, 0.030):
         for candidate in proposal["candidates"][:3]:
+            if proposal.get("relation") in RELATIONS:
+                options.append(dict(
+                    target_pose=tangent_pose(pose, points, proposal, candidate, clearance),
+                    held_candidate_id=item["candidate_id"],
+                ))
+                continue
             target = np.array(candidate["point_base_m"])
             offset = np.r_[target[:2] - center, target[2] + clearance - height]
             options.append(
@@ -311,6 +350,11 @@ def release_and_check(
                 return state.stop("retreat", moved)
         # 零动作停止后的夹爪保持原位。驻停判定与放置证据分别保存。
         retreat_status = retreat["status"]
+    if getattr(state.runtime, "visual_execution", False):
+        return state.result(
+            "PASS", "release", "松爪动作已完成，由 Agent 根据当前画面判断放置",
+            target_id=target_id, retreat_status=retreat_status, placement_status="NOT_CHECKED",
+        )
     camera, target = held_obs["camera"], held_obs["target"]
     first = state.match(target_id, held_id, "after_release", camera, target, alternate_view=True,
                         prompt_fallback=True)

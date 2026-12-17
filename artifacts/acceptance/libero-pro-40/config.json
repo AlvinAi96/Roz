@@ -62,6 +62,15 @@
         "seconds": 5400
       },
       "runtime_sha256": "da2b77efceee20b892cbd0cab612fba401b781151a882612dc86e472e6fbcaa5"
+    },
+    "C2": {
+      "limits": {
+        "actions": 10000,
+        "reserve": 50,
+        "programs": 128,
+        "seconds": 5400
+      },
+      "runtime_sha256": "81f80fa9397b4f28851fbb581771252d96bb4d92cc1682e847e1e114ed921e02"
     }
   }
 }

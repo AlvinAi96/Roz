@@ -21,9 +21,10 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
     hardware = runtime.motion._model()
     if hardware is None:
         return state.result("UNKNOWN", "admission", "缺少机械臂运动学模型")
+    visual = getattr(runtime, "visual_execution", False)
     try:
         metadata, points = read_current_region(runtime, contact_measurement_event)
-        initial_contact = grip_patch(runtime, hardware, contact_measurement_event)
+        initial_contact = None if visual else grip_patch(runtime, hardware, contact_measurement_event)
         frame = runtime.sensing.captures.get(metadata["capture_id"])
         if frame is None:
             raise ValueError("需要本次夹持面的原始 RGB-D 观察")
@@ -45,12 +46,17 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
         if not state.remaining():
             return state.result("UNKNOWN", "translate", "动作预算不足", verified_motion_m=matched)
         planned = state.call(
-            "plan", "plan_motion", straight=True, contact_measurement_event=measured,
+            "plan", "plan_motion", straight=True,
+            contact_measurement_event=None if visual else measured,
             target_pose=dict(frame="world", position=target.tolist(), quaternion_wxyz=quaternion.tolist()),
         )
         if planned["status"] != "PASS":
             return state.stop("plan", planned, verified_motion_m=matched)
         moved = state.move("translate", planned, 1, state.remaining())
+        if visual:
+            if moved["status"] != "PASS":
+                return state.stop("translate", moved, requested_motion_m=distance)
+            continue
         stalled = (
             moved["status"] == "UNKNOWN" and moved.get("stop_code") == "contact_stalled"
             and moved.get("actual_steps", 0) > 0 and not moved.get("contacts")
@@ -95,6 +101,9 @@ def translate_visible(runtime, contact_measurement_event, displacement_world, ma
         if stalled:
             return state.stop("translate", moved, verified_motion_m=matched,
                               requested_motion_m=distance, measurement_event=measured)
+    if visual:
+        return state.result("PASS", "translate", "定向动作已完成，部件位移由 Agent 看图判断",
+                            requested_motion_m=distance, contact_motion_status="NOT_CHECKED")
     status = "PASS" if matched >= distance - .010 else "UNKNOWN"
     return state.result(status, "confirm", "已核对可见接触面位移",
                         verified_motion_m=matched, requested_motion_m=distance, measurement_event=measured)

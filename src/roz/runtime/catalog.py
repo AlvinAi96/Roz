@@ -17,6 +17,8 @@ CATALOG = [
         category="perception_measurement",
         description="核对松爪后物体稳定性、位于支撑面上或进入测得的容器开口",
     ),
+    dict(name="propose_relative_placement", category="planning",
+         description="同帧主视图测量相对方向、可见足迹与支撑面，返回有序放置候选"),
     dict(name="placement_candidates", category="planning",
          description="按物体可见足迹及实测支撑面或容器开口，寻找有余量的放置参考点"),
     dict(
@@ -120,6 +122,11 @@ CATALOG = [
         "description": "Joint-controller feedback tracking with local collision rechecks and actual step accounting",
     },
     {
+        "name": "prepare_grasp",
+        "category": "manipulation_motion_planning",
+        "description": "同帧目标测量和接近逆解，供本轮视觉抓取复用",
+    },
+    {
         "name": "plan_candidates",
         "category": "manipulation_motion_planning",
         "description": "按首选顺序试算至多六个位姿，同一帧复用障碍几何，选首条通过的轨迹",
@@ -132,7 +139,7 @@ CATALOG = [
     {
         "name": "place_visible",
         "category": "execution_control",
-        "description": "仅在受限程序中，将已核对持物放在观测支撑面或容器中并检查稳定关系",
+        "description": "仅在受限程序中，支持可见支撑面、容器和视觉模式下的相对放置，动作后看图判断",
     },
     {
         "name": "transfer_visible",
@@ -194,7 +201,7 @@ def tool_catalog(access):
             continue
         if tool["name"] == "record_model_call" and not access.get("trusted_code"):
             continue
-        if tool["name"] in {"translate_visible", "adjust_view"} and (access.get("privileged") or access.get("sensors") != "rgbd"):
+        if tool["name"] in {"translate_visible", "adjust_view", "propose_relative_placement"} and (access.get("privileged") or access.get("sensors") != "rgbd"):
             continue
         item = dict(tool)
         if not access.get("privileged") and item["name"] in descriptions:

@@ -16,13 +16,16 @@ QUERIES = frozenset(
         "inspect_candidate",
         "triangulate",
         "solve_ik",
+        "prepare_grasp",
         "grasp_candidates",
+        "propose_relative_placement",
         "placement_candidates",
         "basket_opening",
         "propose_grasps",
         "check_collision",
         "plan_motion",
         "plan_joint_path",
+        "plan_candidates",
     }
 )
 
@@ -31,7 +34,7 @@ def result_for_model(name, result, *, include_waypoints=False):
     """规划只发送可执行引用、端点和诊断。完整采样轨迹仍留在宿主回执。"""
     if not isinstance(result, dict):
         return result
-    if name == "plan_candidates" and isinstance(result.get("plan"), dict):
+    if name in ("plan_candidates", "prepare_grasp") and isinstance(result.get("plan"), dict):
         return {
             **result,
             "plan": result_for_model(
@@ -99,3 +102,23 @@ def query_batch(payload, handle):
             *images,
         ],
     }, {"results": results, "inline_images": image_records}
+
+
+def compare_candidates(payload, handle):
+    """按候选顺序返回原图局部与证据，身份由模型结合全景判断。"""
+    ids = payload.get("candidate_ids")
+    if (
+        set(payload) != {"candidate_ids"}
+        or not isinstance(ids, list)
+        or not 2 <= len(ids) <= 6
+        or any(not isinstance(i, str) or not i.strip() for i in ids)
+        or len(set(ids)) != len(ids)
+    ):
+        raise ValueError("compare_candidates requires 2..6 distinct candidate IDs")
+    calls = [{"name": "inspect_candidate", "arguments": {"candidate_id": i}} for i in ids]
+    reply, record = query_batch({"calls": calls}, handle)
+    visible = json.loads(reply["contentItems"][0]["text"])
+    for i, item, evidence in zip(ids, visible["results"], record["results"], strict=True):
+        item["candidate_id"] = evidence["candidate_id"] = i
+    reply["contentItems"][0]["text"] = json.dumps(visible, ensure_ascii=False)
+    return reply, record

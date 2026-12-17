@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -20,6 +21,15 @@ def load(path):
 
 def checkout(src, version):
     """只在导出的固定基线上依次应用补丁。"""
+    if version == "C2":
+        # 只复制运行所需源码与通用说明，避免将成绩或本机状态带入新目录。
+        repo = HERE.parents[2]
+        src.mkdir()
+        for folder in ("src/roz", ".agents/skills/robot-use"):
+            shutil.copytree(repo / folder, src / folder, ignore=shutil.ignore_patterns("__pycache__"))
+        for name in ("AGENTS.md", "LICENSE", "pyproject.toml"):
+            shutil.copyfile(repo / name, src / name)
+        return
     src.mkdir()
     archive = src.parent / "base.tar"
     subprocess.run(["git", "archive", BASE, "-o", archive], cwd=HERE.parents[2], check=True)
@@ -61,7 +71,7 @@ def services(devices, folder, version, jobs):
             CUDA_VISIBLE_DEVICES="",
             JAX_PLATFORMS="cpu",
         )
-        gpu = [0, 0, 2, 3][i] if version == "C" else i
+        gpu = [0, 0, 2, 3][i] if version in ("C", "C2") else i
         start(
             f"sam{i}",
             [
@@ -93,13 +103,13 @@ def services(devices, folder, version, jobs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=["1A", "1B", "1C", "2", "3", "4", "5"])
+    parser.add_argument("group", choices=["review", "1A", "1B", "1C", "2", "3", "4", "5"])
     parser.add_argument("output", type=Path)
     parser.add_argument("--development", type=Path, required=True)
     parser.add_argument("--single", action="store_true")
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
-    version = args.group[1:] or "C"
+    version = "C2" if args.group == "review" else (args.group[1:] or "C")
     root = args.output.resolve() / args.group
     src = root / "source"
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -123,11 +133,18 @@ def main():
     digest = hashlib.sha256(json.dumps(provenance(), sort_keys=True).encode()).hexdigest()
     if digest != runtime["runtime_sha256"]:
         raise ValueError("Runtime checksum mismatch")
-    cases = [
-        row["case"]
-        for row in load(HERE / "tasks.json")
-        if row["batch"] == int(args.group[0]) and (version == "C" or row["version"] == version)
-    ]
+    if version == "C2":
+        cases = [
+            row["case"] for row in load(HERE / "tasks.json")
+            if (row["batch"] == 1 and row["case"]["id"] != "long-06-35")
+            or row["case"]["id"] in {"object-03-19", "object-00-49"}
+        ]
+    else:
+        cases = [
+            row["case"]
+            for row in load(HERE / "tasks.json")
+            if row["batch"] == int(args.group[0]) and (version == "C" or row["version"] == version)
+        ]
     device = spec.pop("device")
     devices = []
     for i in range(1 if args.single else min(4, len(cases))):

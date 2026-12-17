@@ -10,7 +10,7 @@ from pathlib import Path
 from roz.contracts import Limits, Verdict
 from roz.envs.tabletop import Tabletop
 from roz.runtime.access import AccessPolicy
-from roz.runtime.budget import BudgetExceeded
+from roz.runtime.budget import Budget, BudgetExceeded
 from roz.runtime.client import command
 from roz.runtime.session import Runtime
 from roz.runtime.transport import make_server, start_thread
@@ -110,9 +110,21 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(BudgetExceeded):
             self.r.step([0, 0, 0, -1])
 
+    def test_long_program_budget(self):
+        self.assertEqual(Limits().programs, 16)
+        for size in (17, 64, 128):
+            self.assertEqual(Limits(programs=size).programs, size)
+        usage = Budget(Limits(programs=128), time.monotonic())
+        for number in range(1, 129):
+            self.assertEqual(usage.start_program(), number)
+        self.assertEqual(usage.snapshot()["programs_remaining"], 0)
+        with self.assertRaises(BudgetExceeded):
+            usage.start_program()
+
     def test_invalid_limits(self):
         for kw in (
-            {"programs": 17},
+            {"programs": 0},
+            {"programs": 129},
             {"seconds": float("nan")},
             {"reserve": 1000},
             {"actions": True},

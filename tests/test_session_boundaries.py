@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from roz.agent.codex import RobotBroker
 from roz.contracts import Limits
@@ -99,4 +100,29 @@ class SessionBoundaries(unittest.TestCase):
         self.session.request_stop()
         with self.assertRaises(BudgetExceeded):
             self.session.restore(saved, "关停后尝试恢复")
+
+    def test_online_visual_segment_skips_inline_checks_and_returns_observation(self):
+        server = make_server(self.session)
+        start_thread(server)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.session.set_plan([{"id": "move", "goal": "移动一步并观察"}])
+        broker = RobotBroker(self.root)
+        condition = {"kind": "eef_at", "position": [10, 10, 10], "tolerance": .01}
+        with patch.object(self.session, "check", wraps=self.session.check) as check:
+            reply, receipt = broker.handle("robot", {"command": "execute", "payload": {"segment": {
+                "id": "move", "code": "step([0, 0, 0, -1])\nresult = check_collision()",
+                "estimated_actions": 1,
+                "preconditions": [condition], "postconditions": [condition],
+            }}})
+            check.assert_not_called()
+        self.assertTrue(reply["success"], receipt)
+        self.assertEqual(receipt["result"]["program"]["status"], "PASS")
+        self.assertEqual(receipt["result"]["subtask"]["status"], "NOT_CHECKED")
+        self.assertEqual(self.session.memory["failures"], [])
+        self.assertEqual(self.session.actions_confirmed, 1)
+        self.assertFalse(self.session.visual_execution)
+        self.assertEqual(receipt["result"]["observation"]["env_step"], 1)
+        output = json.loads(receipt["result"]["program_output"]["stdout"])
+        self.assertEqual(output["result"]["status"], "NOT_CHECKED")
         self.assertEqual(self.session.branch, "main")

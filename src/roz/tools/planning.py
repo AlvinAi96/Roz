@@ -103,6 +103,13 @@ def plan_joint_path(
         return {"status": "FAIL", "reason": "start violates joint limits"}
     if (goal < limits[:, 0]).any() or (goal > limits[:, 1]).any():
         return {"status": "FAIL", "reason": "goal violates joint limits"}
+    if not getattr(model, "check_collisions", True):
+        guard()
+        count = max(1, int(np.ceil(np.max(np.abs(goal - start)) / resolution)))
+        return dict(
+            status="PASS", waypoints=np.linspace(start, goal, count + 1).tolist(),
+            method="joint interpolation", collision_checks=0,
+        )
     checks = 0
 
     def collision(q):

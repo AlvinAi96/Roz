@@ -94,6 +94,7 @@ class Runtime:
         self.tool_lock = threading.RLock()
         self.command_lock = threading.Lock()
         self.segment_token = None
+        self.visual_execution = False
         self.call = threading.local()
         self.session_path = None
         self.meta = {

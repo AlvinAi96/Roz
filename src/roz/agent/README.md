@@ -2,6 +2,20 @@
 
 组织可见上下文，向在线模型提供受控的机器人命令。
 
+## 相对位置指令
+
+先根据指令主视图选择持物和参照物，用同一张当前图测量。查询
+`propose_relative_placement(reference_id, candidate_id, relation)` 后若选择自动规划，程序用
+`result = place_visible(target_id, candidate_id, reference_id, relation)`。注意参照和持物编号在两个接口中的顺序。
+若希望改用其他落点，可据候选单独规划。松爪后看新图判断，未指定的精确距离保留不确定性。
+
+## 单次任务内的视觉规划
+
+先用本轮原图选取像素，再批量提交 `prepare_grasp` 和目的地测量。沿用当前回合的编号，
+在试抬后根据返回画面决定续接。原始轨迹留在宿主，模型默认只收到轨迹编号、端点和诊断。
+冷启动评测需保持 `task_prior=false` 且不加载历史经验、外部技能或策略。
+开发用失败快照只供宿主重建现场，完整评测重新初始化独立会话。
+
 ## 设计思路
 
 每个任务使用独立模型会话。工具请求经 RobotBroker 转发，宿主裁剪观测与权限。最近四段反馈进入上下文，原生终局评分留在宿主。模型调用会消耗额度。
@@ -39,11 +53,13 @@
 
 直接规划和批量规划均由 `result_for_model()` 精简模型回执。通过后可用 `plan_id` 在程序中执行原路径，也可查看 `waypoint_count`、`start_joints`、`goal_joints` 和碰撞诊断。自定义程序确实需要逐点数据时，可在规划查询的 `arguments` 加 `"include_waypoints": true`。需要复盘时，从宿主工具记录读取完整路径和持物表面采样。
 
-对一个物体、一个目的地且两者可见的抓放，Agent 依据任务原句选择目标、目的地和关系，可把同一个 `place_check` 目标交给调用 `transfer_visible` 的一个程序。空爪和视角准备可随场景安排。涉及多物体、遮挡后的重新定位或必须先满足的条件时，按这些依赖拆段，再用 `grasp_visible`、`place_visible` 或其他工具。工具传回停止环节和证据，供 Agent 只调整受影响的阶段。见[闭环抓放与多候选规划](../tools/README.md#闭环抓放与多候选规划)。
+在线非特权 Coding Agent 默认采用视觉决策。宿主返回程序结果和动作后的 RGB 图像。
+Agent 依据画面决定是否从程序外查询 `check_collision(plan_id=…)`、`check_grasp` 或 `check_place`。
+可用 `plan_candidates` 按视觉优先级在宿主筛选位姿，同帧同参数测量复用已有证据编号。
 
-短距补拍调用 `adjust_view`，同一程序可依据新观测编号核对摆放条件或继续原已选目标。普通抓放继续使用 `transfer_visible`，其中放置阶段遇到口沿视野不足会尝试局部续接。只有失去当前实体证据或耗尽局部预算才提交新程序判断。扰动现场或更换目标时重新核对计划。
-
-已确认最后一件时，在 `place_visible` 或 `transfer_visible` 传入 `withdraw_after_release=False`。松爪后仍需核对当前的两次实际画面并封存相同的终局判定。
+对一个物体、一个目的地且两者可见的抓放，可提交调用 `transfer_visible` 的一个程序。程序移动和松爪后看回执画面。
+也可用 `plan_motion`、`execute` 和 `gripper` 执行已确定的位姿。
+最后一件可用 `withdraw_after_release=False` 原地松爪，然后根据画面决定封存。
 
 ## 依赖方向
 
@@ -62,3 +78,9 @@ python -m unittest discover -s tests -p 'test_codex_policy.py' -v
 [skill.py](skill.py) 从项目或安装包读取通用[操作说明](../../../.agents/skills/robot-use/SKILL.md)。
 模型只收到该说明、工具签名、任务原句和当前上下文。对照说明和本机其他技能不在输入中。
 `run.json` 的 source_manifest 含操作说明摘要。查看[配置示例](../../../configs/README.md)了解如何区分手动与在线模式。
+
+### 包装相似时对照候选
+
+在同一帧用中性类别词调用 `measure`，再提交 `robot(command="compare_candidates", payload={"candidate_ids":["候选 A","候选 B"]})`。这是 Agent 侧的只读快捷命令。它按顺序复用已有的 `inspect_candidate`，每次接受 2 到 6 个不同编号。单项失败时保留该项回执，仅有图的条目带从 1 开始的 `inline_image_index`。调用方应检查各项的观测编号与相机再比较。
+
+模型结合全景和局部图判断包装、文字和形状，在 `select_target` 的 `basis` 中说明依据。图像模糊时可重新取证。分割分数只表示检测置信度。命令不代选、不执行动作，也不要求清晰的单一目标增加一次调用。见 `tests/test_codex_policy.py` 中的缺图与编号测试。

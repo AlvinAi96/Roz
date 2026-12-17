@@ -7,6 +7,8 @@ class InvalidArguments(RuntimeError):
 
 def dispatch(session, name, arguments):
     """按会话权限选择规划器，传感器模式禁止访问仿真场景碰撞信息。"""
+    if session.visual_execution and name in {"check", "check_collision", "check_grasp", "check_place"}:
+        return {"status": "NOT_CHECKED", "reason": "请在程序结束后按画面需要单独调用诊断"}
     if name == "record_model_call" and not session.access.trusted_code:
         raise ValueError("model accounting is a host-only operation for restricted policies")
     from functools import partial
@@ -14,6 +16,8 @@ def dispatch(session, name, arguments):
     from roz.tools.basket import basket_opening
     from roz.tools.candidate_image import inspect_candidate
     from roz.tools.closed_grasp import grasp_visible
+    from roz.tools.relative_placement import propose_relative_placement
+    from roz.tools.prepare import prepare_grasp
     from roz.tools.closed_place import place_visible
     from roz.tools.closed_transfer import transfer_visible
     from roz.tools.contact_alignment import propose_contact_alignment
@@ -36,6 +40,8 @@ def dispatch(session, name, arguments):
         "execute_learned_policy": session.learning.run,
         "check": session.check,
         "capture": session.sensing.capture,
+        "propose_relative_placement": partial(propose_relative_placement, session),
+        "prepare_grasp": partial(prepare_grasp, session),
         "grasp_candidates": partial(grasp_candidates, session),
         "measure": session.measurements.measure,
         "inspect_candidate": partial(inspect_candidate, session),

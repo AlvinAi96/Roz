@@ -107,6 +107,8 @@ class Measurements:
         self.visual_probe_pairs = {}
         self.lift_static_reference = None
         self.segmentations = OrderedDict()
+        self.frame_measurements = OrderedDict()
+        self.prepared_grasp = None
         self.destination_regions = OrderedDict()
         self.released_openings = {}
 
@@ -145,6 +147,11 @@ class Measurements:
         ):
             raise ValueError("需要观测编号和 1 到 200 个字符的目标描述")
         frame = self.current(obs_id)
+        measurement_key = (self.session.branch, self.session.scene_revision, obs_id,
+                           target.strip(), prompt.strip())
+        if frame is not None and measurement_key in self.frame_measurements:
+            self.frame_measurements.move_to_end(measurement_key)
+            return {**self.frame_measurements[measurement_key], "reused_measurement": True}
         result = {"obs_id": obs_id, "target": target, "candidates": [], "status": "UNKNOWN"}
         if prompt != target:
             result["segmentation_prompt"] = prompt
@@ -182,7 +189,12 @@ class Measurements:
                     if len(self.segmentations) > 16:
                         self.segmentations.popitem(last=False)
         event = self.session.event("semantic_measurement", obs_id=obs_id, measurement=result)
-        return {**result, "evidence_event": event["id"]}
+        receipt = {**result, "evidence_event": event["id"]}
+        if receipt["status"] == "PASS":
+            self.frame_measurements[measurement_key] = receipt
+            if len(self.frame_measurements) > 64:
+                self.frame_measurements.popitem(last=False)
+        return receipt
 
     def save(self, frame, mask, score, source, target, matches):
         """保存单个候选的真实掩码和点云，响应只返回相对路径和几何摘要。"""

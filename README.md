@@ -1,10 +1,12 @@
 # Roz · 机器人仿真与分段编程
 
-**LIBERO-PRO 全套 40 题 · 35/40（87.5%）** [逐题成绩、前后对照图与复现步骤](artifacts/acceptance/libero-pro-40.md)
+**LIBERO-PRO · C2 复测 9/9（100.0%） · 四路并发 20 分 50 秒** [逐题成绩、前后对照图与复现步骤](artifacts/acceptance/libero-pro-40.md)
+
+40 题合并成绩为 **37/40（92.5%）**，其中 9 题由当前 C2 重测，31 题沿用原记录。相同 9 题的通过数从 7 提高到 9，单题平均耗时从 356.63 秒增至 420.06 秒。
 
 给机械臂一个任务，先看画面，再写一段 Python 控制动作。每段结束后查看实际结果和剩余步数，再决定下一段。支持人工操作和 Coding Agent 在线规划。
 
-[查看初态和末帧对照](artifacts/acceptance/libero-pro-40.md#从初态到最后一次观测) · [回放指南](docs/replay.md)
+[查看初态和末帧对照](artifacts/acceptance/libero-pro-40.md#两道识别题的实测画面) · [回放指南](docs/replay.md)
 
 ## 第一次运行
 
@@ -55,7 +57,7 @@ roz report --run runs/can-local
 | 哪一步出现问题 | 回放的调试页，或按编号查看 [run.sqlite](src/roz/records/README.md) 和导出的 `events.jsonl` |
 | 扣了多少步、调用了几次模型 | `roz report --run runs/first-session` |
 | 批次跑了几例、通过几例 | `roz evaluate report --plan <批次目录>/plan.json --summary` |
-| 当前三例演示、结果和后台过程 | [验收产物索引](artifacts/README.md) |
+| LIBERO-PRO 40 题结果与观测 | [验收产物索引](artifacts/README.md) |
 
 ## 继续使用或开发
 
@@ -71,7 +73,7 @@ roz report --run runs/can-local
 | `skills/` | [已验证技能](skills/README.md)，由开发配置按需加载 |
 | `src/roz/` | [编程策略](src/roz/agent/README.md)、运行与控制、[记忆](src/roz/memory/README.md)、[记录](src/roz/records/README.md)、[评测](src/roz/eval/README.md)、[回放](src/roz/web/README.md) |
 | `tests/`、`scripts/` | 模块回归和离线复核脚本 |
-| `runs/`、`artifacts/` | 本地生成的运行目录、当前验收视频和证据索引 |
+| `runs/`、`artifacts/` | 本地生成的运行目录、验收图片和证据索引 |
 | `docs/` | 安装、技术接口、评测和来源说明 |
 
 [开发约定](AGENTS.md) · [来源与依赖](docs/provenance.md) · [MIT 许可](LICENSE)
