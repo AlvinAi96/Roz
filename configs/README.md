@@ -37,4 +37,4 @@ python -m unittest discover -s tests -p test_task_config.py -v
 
 可选 `vla_socket` 为独立 π₀.₅ 服务的绝对地址。`vla_seed` 控制同一步的采样噪声。批次用例在 devices 下填写它们。服务没有启动时固定传统程序可以照常运行。
 
-单卡组合部署时，把渲染、SAM 3 和 π₀.₅ 设到同一设备。先按 `concurrency: 1` 确认服务和渲染正常，再使用实测资源有余量的并发数。RTX 4090 的一路与两路结果见[部署复测](../artifacts/development/libero-throughput.md)。
+单卡组合部署时，把渲染、SAM 3 和 π₀.₅ 设到同一设备。先按 `concurrency: 1` 确认服务和渲染正常，再使用实测资源有余量的并发数。

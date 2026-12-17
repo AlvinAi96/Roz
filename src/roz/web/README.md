@@ -20,7 +20,7 @@
 
 运行 `roz view --run runs/first-session --port 0`，打开打印的网址。对应 Python 入口是 `serve(root, port=0)`，其中 root 指向已有运行目录。按 Ctrl+C 退出。
 
-需要一次查看多个用例时，运行 `roz view --plan /path/to/plan.json --demos artifacts/demos --port 0`。批次首页进入单例回放。单例 `api/replay` 提供初态、基准任务、总用时和可选媒体索引。索引需与封存成绩及视频摘要匹配。`--demos` 可省略，页面可回看保存的观测图和程序。
+需要一次查看多个用例时，运行 `roz view --plan /path/to/plan.json --port 0`。批次首页进入单例回放。单例 `api/replay` 提供初态、基准任务、总用时和可选媒体索引。索引需与封存成绩及视频摘要匹配。`--demos` 可省略，页面可回看保存的观测图和程序。
 
 ## 依赖方向
 

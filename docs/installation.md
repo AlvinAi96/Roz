@@ -54,7 +54,7 @@ MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa .venv/bin/roz host \
 产品客户端建立独立临时profile，只用已有认证symlink，不复制/输出凭据。
 不注入开发文档/历史代码/任务配方；实际额外工具调用令episode无效。
 CLI仍可能展示内置工具定义，不能将其宣称为完全OS安全沙箱。
-RGB-only 用 `--sensors rgb`，深度工具会根据观测权限显示不可用。当前三例采用公开 RGB-D，见[验收记录](../artifacts/acceptance/README.md)。
+RGB-only 用 `--sensors rgb`，深度工具会根据观测权限显示不可用。40 题采用公开 RGB-D，见[验收记录](../artifacts/acceptance/libero-pro-40.md)。
 
 本机验证的 Linux/Python 3.12 传递依赖版本见
 `configs/requirements-native.lock.txt`（不包含 editable 的 Roz/LIBERO 源码）。可先用
@@ -154,7 +154,7 @@ cmake --build build --parallel 4
 
 ## π₀.₅ 推理服务
 
-模型适配采用 RPent 的 LIBERO 观测格式和 RLinf 的 OpenPI 推理入口。代码对应 [RPent 8078653](https://github.com/RLinf/RPent/tree/8078653fc4e45f7ec6056ed4f9904909c32b1289)、[RLinf 2348ece](https://github.com/RLinf/RLinf/tree/2348ece3df113874671478be1360ae3115b346e3) 和 [OpenPI 分支 a560f4d](https://github.com/RLinf/openpi/tree/a560f4dd8205b8423ecd4c8a0fabb5f54140b8a0)。以下为独立安装入口。本机实测独立环境使用 Python 3.12、PyTorch 2.7.1，权重加载和原生控制的结果见 [π₀.₅ 复核记录](../artifacts/development/vla-control.md)。
+模型适配采用 RPent 的 LIBERO 观测格式和 RLinf 的 OpenPI 推理入口。代码对应 [RPent 8078653](https://github.com/RLinf/RPent/tree/8078653fc4e45f7ec6056ed4f9904909c32b1289)、[RLinf 2348ece](https://github.com/RLinf/RLinf/tree/2348ece3df113874671478be1360ae3115b346e3) 和 [OpenPI 分支 a560f4d](https://github.com/RLinf/openpi/tree/a560f4dd8205b8423ecd4c8a0fabb5f54140b8a0)。以下为独立安装入口。本机实测独立环境使用 Python 3.12、PyTorch 2.7.1。
 
 ```bash
 uv venv --python 3.12 ../Roz-vla-venv
