@@ -4,6 +4,30 @@
 
 从单臂基线 [a5b6f3b](https://github.com/AlvinAi96/Roz/commit/a5b6f3b) 建立独立工作树和 `feature/dual-arm` 分支。当前目标是在 [RoboTwin 2.0](https://github.com/RoboTwin-Platform/RoboTwin/tree/11702113eb0ef07d57222e2de88770d020b925c5) 上验证在线控制，保留 LIBERO-PRO 的代码、依赖、历史记录与评分口径。
 
+## 第二批四个新任务 · 2026-12-18
+
+**原生通过 3/4。** 本轮保留修订后的控制器、官方任务原句、统一工具和提示词。只修改入口，按基准目录发现任务。[运行版本](https://github.com/AlvinAi96/Roz/commit/86d87dd) · [逐题记录、用量和哈希](dual-arm/second/runs.json)
+
+| 任务 | 种子 | 原生结果 | 动作步 | 耗时（秒） | Token | 初始观测 | 最后观测 |
+|---|---:|---|---:|---:|---:|:---:|:---:|
+| 积木交接 | 0 | PASS | 62 | 169.71 | 685,350 | ![积木交接初态](dual-arm/second/handover_block-start.png) | ![积木交接末帧](dual-arm/second/handover_block-end.png) |
+| 异型双瓶 | 1 | FAIL | 11 | 91.93 | 285,417 | ![异型双瓶初态](dual-arm/second/pick_diverse_bottles-start.png) | ![异型双瓶末帧](dual-arm/second/pick_diverse_bottles-end.png) |
+| 双罐入盒 | 0 | PASS | 57 | 133.25 | 680,554 | ![双罐入盒初态](dual-arm/second/place_cans_plasticbox-start.png) | ![双罐入盒末帧](dual-arm/second/place_cans_plasticbox-end.png) |
+| 两块积木堆叠 | 0 | PASS | 58 | 141.63 | 563,649 | ![两块积木堆叠初态](dual-arm/second/stack_blocks_two-start.png) | ![两块积木堆叠末帧](dual-arm/second/stack_blocks_two-end.png) |
+
+每题使用一个独立会话和一个有效初态，Clean、Aloha-AgileX、RGB-D、GPT-6.3 Astra medium。四个在线回合的平均耗时为 134.13 秒，按各自从环境启动到模型关闭的时间计算，不除以并发数。每题平均 553,742 Token，每题最多 32 次工具调用。首次初始化时，异型双瓶的种子 0 被模拟器判为不稳定，模型尚未启动，作为 UNKNOWN 单列，耗时 8.63 秒。随后顺序使用种子 1。没有为已执行动作的任务更换种子或重跑。
+
+异型双瓶执行了 11 步，模型发出结束请求，未触发原生成功。末帧中夹爪在主相机视野外，无法确认两瓶是否都被稳定抓持。未用评分条件补写指令。此轮新增资产目录为 `objects/062_plasticbox` 和 `objects/071_can`。全套测试 337 项，314 通过、23 跳过。
+
+
+### 交接积木的中间过程
+
+| 左手持块 | 右手合拢 | 左手退出，右手接住 |
+|:---:|:---:|:---:|
+| ![左手抓取](dual-arm/second/handover-013.png) | ![右手接触](dual-arm/second/handover-018.png) | ![右手接住](dual-arm/second/handover-020.png) |
+
+第 18 次工具调用让右爪闭合，第 19 次让左爪打开，第 20 次让左手撤离。最后由右臂移到蓝垫上方并松爪。以上图像均来自同一次在线执行。
+
 ## 双臂控制修订与单题复测
 
 **跟踪偏差已在原失败动作上复核，双瓶在线复测仍为原生 FAIL。** 首轮四题结果保留在下方。两轮指令与控制接口有变化，未合并成绩。
