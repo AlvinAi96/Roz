@@ -20,15 +20,16 @@ def index(filename):
     return by_id
 
 
-def report(label, rows):
+def report(label, rows, usage):
     times = [r["wall_s"] for r in rows]
     passed = sum(r["native"] == "PASS" for r in rows)
-    print(f"{label} {passed}/{len(rows)}  平均 {mean(times):.2f}s  中位 {median(times):.2f}s")
+    tokens = mean(usage[r["id"]]["total_tokens"] for r in rows)
+    print(f"{label} {passed}/{len(rows)}  平均 {mean(times):.2f}s  中位 {median(times):.2f}s  平均 {tokens:,.0f} Token")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--plan", type=Path, help="可选的 C2 封存计划路径")
+    parser.add_argument("--plan", type=Path, help="可选的感知修订封存计划路径")
     args = parser.parse_args()
     old, latest = index("results.json"), index("latest.json")
     tasks = load(HERE / "tasks.json")
@@ -77,9 +78,23 @@ def main():
                 or latest[k]["native"] != row["task_status"] or grade != row["task_status"]
             ):
                 raise ValueError(k)
-    report("原九题", [old[k] for k in ids])
-    report("C2 九题", [latest[k] for k in ids])
-    report("合并成绩", list(latest.values()))
+    usage = index("tokens.json")
+    if set(usage) != set(latest):
+        raise ValueError("Token 任务清单不一致")
+    for k, u in usage.items():
+        if (
+            u["result_hash"] != latest[k]["result_hash"]
+            or u["total_tokens"] != u["input_tokens"] + u["output_tokens"]
+            or not 0 <= u["cached_input_tokens"] <= u["input_tokens"]
+            or u["output_tokens"] < 0
+        ):
+            raise ValueError(k)
+    for suite in ("Spatial", "Object", "Goal", "Long"):
+        rows = [r for k, r in latest.items() if k.startswith(suite.lower() + "-")]
+        if len(rows) != 10:
+            raise ValueError(suite)
+        report(suite, rows, usage)
+    report("合并成绩", list(latest.values()), usage)
 
 
 if __name__ == "__main__":
