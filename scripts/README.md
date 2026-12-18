@@ -4,6 +4,7 @@
 
 | 工作 | 入口 |
 |---|---|
+| 不启动仿真，检查双臂合成目标的可达性 | [check_dual_ik.py](check_dual_ik.py) · [运行说明](../docs/dual-arm.md) |
 | 检查下载权重大小和摘要 | `python scripts/verify_models.py 模型目录` |
 | 核对 LIBERO 初态清单 | `python scripts/audit_initial_states.py --help` |
 | 核对已有实验的发布包 | `python scripts/verify_public_checkpoint.py 导出目录` |

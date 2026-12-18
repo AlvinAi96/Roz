@@ -1,10 +1,20 @@
 # RoboTwin 双臂开发入口
 
-只在独立的 RoboTwin 根目录运行。环境、安装和任务范围见[开发记录](../../docs/dual-arm.md)。
+在独立 RoboTwin 根目录执行 `python -m roz_dual pick_dual_bottles /tmp/roz-dual-01 --seed 0`。每次指定全新目录。此命令只控制仿真，会调用在线模型并消耗额度。安装和实验边界见[开发记录](../../docs/dual-arm.md)。
 
-- `__main__.py` 接收任务名、全新输出目录和种子，通过 Roz ProductClient 开启临时会话，记录模型回执、图像和原生结论。
-- `backend.py` 加载 Aloha-AgileX、Clean 配置和双臂 qpos 时间参数化器。单臂 CLI 不导入这里的模块。
-- `control.py` 使用 RGB-D、标定和本体状态，将左右目标合为一条 14 维关节命令。先检查整段，再执行。省略某侧就保留该侧目标。
-- `kinematics.py` 从 URDF 构造正运动学链，数值求解竖直夹取姿态。无碰撞保证，运动失败后必须根据新观测重新判断。
+## 数据边界
 
-在 RoboTwin 根目录执行 `python -m roz_dual grab_roller /tmp/roz-roller-01` 会调用在线模型并消耗额度。仅仿真。查看 `events.jsonl`、PNG、`agent.json` 和 `result.json`。启动或推理异常保留 UNKNOWN，不自动重试。单元测试见 `tests/test_dual.py`。
+- `backend.py` 从公开的 `description/task_instruction/<task>.json` 取 `full_description`。任务标识只用于环境加载、原句和记录。缺少原句时停止。不得拼接目标位置、执行步骤、旧经验或评分条件。
+- `__main__.py` 以新会话执行。所有任务共用同一份操作说明和工具。模型仅能看头部 RGB、测量可见像素、发出双臂指令或结束。无 SQL 查询、文件工具、经验检索或旧轨迹输入。
+- `RobotPort` 只导出选定传感器、本体接口、动作计数和宿主停止通知。原生评分由宿主处理。控制器不接收环境对象、任务名、奖励、物体真值或碰撞标签。
+- `control.py` 只依赖每臂运动学接口和本体读取函数。迁移平台时替换传感器适配、动作封装和运动学。当前动作封装假设双臂维数相同。相机深度按毫米转换为米。
+
+## 动作约定
+
+`move` 的每臂参数是 `[x, y, z, yaw_deg, grip]`，可附加倾角。省略一侧保留该侧实测关节位置和夹爪指令。倾角从竖直向下计算，显式指定 0 表示严格竖直。自动模式逐级尝试 0、15、30、45、60 度。开合轴的水平投影保持指定方位，平行两指允许等价半转。夹爪命令不证明已经抓住物体。
+
+`kinematics.py` 实现 Aloha 的 URDF 运动链、工作空间和腕部保守限制。先整段预检，再按双臂同步路点执行。每步用实际关节反馈重算位姿，位置误差大于 35 毫米或角度误差大于 20 度时取消余下路点，交回新画面和误差。这是当前跟踪保护配置，不保证无碰撞，也不改变评分。
+
+## 核验
+
+查看 `events.jsonl` 的请求、动作、实测反馈和图片序号，以及 `agent.json` 和 `result.json`。中断不自动重试。测试从 Roz 根目录运行 `PYTHONPATH=src python -m unittest discover -s tests -p test_dual.py`。

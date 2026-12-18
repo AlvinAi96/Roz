@@ -10,8 +10,8 @@ from pathlib import Path
 from PIL import Image
 
 from roz.agent.provider import ProductClient
-from .backend import TASKS, start
-from .control import Control, measure
+from .backend import TASKS, start, instruction, RobotPort
+from .control import measure
 
 TOOL = {
     "type": "function",
@@ -29,17 +29,15 @@ TOOL = {
         "additionalProperties": False,
     },
 }
-BASE = """You control a simulated dual arm robot. Only use dual. First look, then measure visible
-object pixels for 3D, act and verify by images. Head image x right, y down. World metres:
-+x right, +y away, +z up. measure pixels=[[u,v],...] gives visible surface xyz in order.
-move left=[x,y,z,yaw_deg,grip], right=same schema. Omit arm to hold. Both move together.
-XYZ is center between fingertips. Vertical approach. Yaw is the horizontal finger CLOSING axis
-measured CCW from world +x, not object axis. Grip 1=open (about 9 cm), 0=close.
-Approach above target open, descend open, close separately at same pose, then lift.
-For cylindrical handles pinch across their width at the cylinder center below the visible top.
-Stay above table. For straight lifts and descents keep yaw fixed. Avoid inter-arm collisions.
-Each motion returns a new image. Recover from misses using new observations. Finish when done
-or stopped. No shell, hidden state, expert data or other tools. Limit 32 tool calls."""
+BASE = """Use only dual. Work from the current instruction, head image, pixel depth and proprioception.
+look before acting. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
+metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
+Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,
+CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from down (0 to 75
+degrees toward the target from the arm base). Otherwise vertical is preferred with automatic tilt.
+Inspect actual TCP and approach after each motion. A tracking stop cancels remaining waypoints.
+Observe before revising. Avoid collisions. No prior solutions, hidden state or other tools.
+Finish when done or unable to progress. Limit 32 calls."""
 
 
 def save(path, data):
@@ -47,9 +45,9 @@ def save(path, data):
 
 
 class Episode:
-    def __init__(self, env, out):
-        self.env, self.out = env, out
-        self.control = Control(env)
+    def __init__(self, port, out):
+        self.port, self.out = port, out
+        self.control = port.control
         self.closed = False
         self.camera = None
         self.count = 0
@@ -81,18 +79,24 @@ class Episode:
                     info["rejected"] = str(exc)
                     commands = []
                 for command in commands:
-                    self.record({"action": command.tolist(), "before": self.env.take_action_cnt})
-                    self.env.take_action(command, action_type="qpos")
-                    if self.env.eval_success or self.env.take_action_cnt >= self.env.step_lim:
+                    self.record({"action": command.tolist(), "before": self.port.steps})
+                    closed = self.port.submit(command)
+                    feedback, stop = self.control.tracking(command)
+                    self.record({"tracking": feedback, "stop": stop})
+                    info["feedback"] = feedback
+                    if closed:
                         self.closed = True
                         info["message"] = "Session closed. End turn."
                         break
-            self.camera = self.env.get_obs()["observation"]["head_camera"]
+                    if stop:
+                        info["tracking_stop"] = True
+                        break
+            self.camera = self.port.capture()
             frame = Image.fromarray(self.camera["rgb"])
             info.update(
                 tcp=self.control.state(),
                 size=frame.size,
-                step=self.env.take_action_cnt,
+                step=self.port.steps,
                 image=f"{self.count:03}.png",
             )
             buf = io.BytesIO()
@@ -118,17 +122,19 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     t0 = time.monotonic()
-    summary = dict(task=args.task, seed=args.seed, instruction=TASKS[args.task], native="UNKNOWN")
+    summary = dict(
+        task=args.task, seed=args.seed, instruction=instruction(args.task), native="UNKNOWN"
+    )
     client = ProductClient(
         model_config={"model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
     )
     try:
         env = start(args.task, args.seed)
-        episode = Episode(env, args.out)
+        episode = Episode(RobotPort(env), args.out)
         client.open()
         t1 = time.monotonic()
         reply = client.run(
-            TASKS[args.task], BASE, [TOOL], episode.handle, timeout=480, max_tools=32
+            summary["instruction"], BASE, [TOOL], episode.handle, timeout=480, max_tools=32
         )
         episode.closed = True
         save(args.out / "agent.json", reply)

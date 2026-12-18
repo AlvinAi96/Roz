@@ -25,3 +25,81 @@ class DualTests(unittest.TestCase):
         self.assertEqual(measure(camera, [[1, 1], [1, 0]]), [[2, 2, 2], None])
         with self.assertRaises(ValueError):
             measure(camera, [[-1, 0]])
+
+
+@unittest.skipUnless(all(importlib.util.find_spec(x) for x in ("numpy", "scipy")), "双臂数值依赖")
+class FeedbackTests(unittest.TestCase):
+    def setUp(self):
+        from roz_dual.control import Control
+        import numpy as np
+
+        class GenericArm:
+            def in_workspace(self, point):
+                return np.linalg.norm(point) < 2
+
+            def fk(self, q):
+                return q[:3], np.eye(3)
+
+            def solve(self, target, current, tilt):
+                return np.array(target[:3])
+
+            def inverse(self, point, rotation, current):
+                return point
+
+        self.q = {"left": np.array([0.2, 0.0, 0.5, 1.0]), "right": np.array([0.4, 0.0, 0.6, 0.0])}
+        self.control = Control({s: GenericArm() for s in self.q}, self.q.__getitem__)
+
+    def test_measured_origin_and_hold(self):
+        import numpy as np
+
+        cmds = self.control.plan({"left": [0.3, 0, 0.5, 0, 0], "right": []})
+        self.assertGreater(len(cmds), 1)
+        self.assertLessEqual(cmds[0][0], 0.226)
+        for row in cmds:
+            np.testing.assert_allclose(row[4:], self.q["right"])
+        self.assertAlmostEqual(self.q["left"][0], 0.2)
+        report, stop = self.control.tracking(cmds[-1])
+        self.assertTrue(stop)
+        self.assertEqual(report["left"]["error_mm"], 100)
+        self.q["left"] = cmds[-1][:4]
+        self.assertFalse(self.control.tracking(cmds[-1])[1])
+
+    def test_reject_invalid_target(self):
+        for bad in ([0, 0, 0, 0, 0, 90], [float("nan"), 0, 1, 0, 1], [4, 0, 1, 0, 1]):
+            with self.assertRaises(ValueError):
+                self.control.plan({"left": [0.3, 0, 0.5, 0, 1], "right": bad})
+
+    def test_instruction_is_only_official_text(self):
+        import json
+        from unittest.mock import patch
+        from roz_dual.backend import instruction
+
+        with patch(
+            "pathlib.Path.read_text",
+            return_value=json.dumps(
+                dict(full_description="public", schema="hidden", seen=["other"])
+            ),
+        ):
+            self.assertEqual(instruction(TASKS[0]), "public")
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "图像依赖")
+    def test_stop_remaining_steps(self):
+        from roz_dual.__main__ import Episode
+        from types import SimpleNamespace
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        import numpy as np
+
+        sent = []
+        port = SimpleNamespace(
+            control=self.control,
+            steps=0,
+            capture=lambda: dict(rgb=np.zeros((8, 8, 3), dtype=np.uint8)),
+            submit=lambda x: sent.append(x),
+        )
+        with TemporaryDirectory() as d:
+            episode = Episode(port, Path(d))
+            _, info = episode.handle("dual", {"op": "move", "left": [0.45, 0, 0.5, 0, 0]})
+            self.assertTrue(info["tracking_stop"])
+            self.assertEqual(len(sent), 2)
+            self.assertNotIn("native", info)

@@ -1,17 +1,24 @@
 """Aloha 双臂试跑。只初始化 qpos 所需的时间参数化器，不调用专家规划。"""
 
 import importlib
+import json
 from pathlib import Path
 from unittest.mock import patch
 
 import yaml
 
-TASKS = {
-    "grab_roller": "Grab the roller at both ends with both arms and lift it up.",
-    "lift_pot": "Lift the pot by its two handles with both arms, keeping it level.",
-    "pick_dual_bottles": "Pick both bottles, one per arm, lift and bring them together towards the front center.",
-    "click_bell": "Press the bell with the gripper on the same side.",
-}
+TASKS = ("grab_roller", "lift_pot", "pick_dual_bottles", "click_bell")
+
+
+def instruction(task):
+    """只读取官方任务原句。缺失时终止，不拼接动作策略或额外位置条件。"""
+    if task not in TASKS:
+        raise ValueError(task)
+    data = json.loads(Path("description/task_instruction", task + ".json").read_text())
+    text = data["full_description"]
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("缺少任务原句")
+    return text
 
 
 def joint_planners(robot, scene):
@@ -70,3 +77,39 @@ def start(task, seed):
     with patch.object(Robot, "set_planner", joint_planners):
         env.setup_demo(**config)
     return env
+
+
+def make_control(robot):
+    """仅向控制器提供 URDF 和编码器反馈，末位是夹爪指令，不代表抓持成功。"""
+    import numpy as np
+    from .control import Control, SIDES
+    from .kinematics import AlohaArm
+
+    def read(side):
+        values = np.asarray(getattr(robot, f"get_{side}_arm_real_jointState")(), dtype=float)
+        if values.shape != (7,) or not np.isfinite(values).all():
+            raise ValueError("关节反馈无效")
+        return values
+
+    return Control({s: AlohaArm(robot, s) for s in SIDES}, read)
+
+
+class RobotPort:
+    """在线工具只接收本体控制、彩色图、测距输入及宿主的停止通知。"""
+
+    def __init__(self, env):
+        self.control = make_control(env.robot)
+        self._env = env
+
+    @property
+    def steps(self):
+        return self._env.take_action_cnt
+
+    def capture(self):
+        camera = self._env.get_obs()["observation"]["head_camera"]
+        return {k: camera[k] for k in ("rgb", "depth", "intrinsic_cv", "extrinsic_cv")}
+
+    def submit(self, action):
+        self._env.take_action(action, action_type="qpos")
+        # 仅宿主处理原生终止，不向策略提供分数或终止原因。
+        return self._env.eval_success or self.steps >= self._env.step_lim
