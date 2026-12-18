@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 from roz.agent.provider import ProductClient
-from .backend import TASKS, start, instruction, RobotPort
+from .backend import task_names, start, instruction, RobotPort
 from .control import measure
 
 TOOL = {
@@ -116,7 +116,7 @@ class Episode:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task", choices=TASKS)
+    parser.add_argument("task", choices=task_names())
     parser.add_argument("out", type=Path)
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()

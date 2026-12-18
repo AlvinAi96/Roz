@@ -2,18 +2,39 @@
 
 import importlib
 import json
+import re
 from pathlib import Path
 from unittest.mock import patch
 
 import yaml
 
-TASKS = ("grab_roller", "lift_pot", "pick_dual_bottles", "click_bell")
+
+def task_names(root=Path(".")):
+    """只接纳基准清单中有公开指令和同名环境的任务。枚举不加载仿真。"""
+    config = root / "env_cfg/task_config/_eval_step_limit.yml"
+    tasks = yaml.safe_load(config.read_text())
+    if not isinstance(tasks, dict):
+        raise ValueError("无效的 RoboTwin 任务清单")
+    return tuple(
+        sorted(
+            name
+            for name in tasks
+            if isinstance(name, str)
+            and re.fullmatch(r"[a-z][a-z0-9_]*", name)
+            and (root / "description/task_instruction" / (name + ".json")).is_file()
+            and (root / "envs" / (name + ".py")).is_file()
+        )
+    )
+
+
+def validate_task(task):
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", task) or task not in task_names():
+        raise ValueError(task)
 
 
 def instruction(task):
     """只读取官方任务原句。缺失时终止，不拼接动作策略或额外位置条件。"""
-    if task not in TASKS:
-        raise ValueError(task)
+    validate_task(task)
     data = json.loads(Path("description/task_instruction", task + ".json").read_text())
     text = data["full_description"]
     if not isinstance(text, str) or not text.strip():
@@ -44,8 +65,7 @@ def joint_planners(robot, scene):
 
 
 def start(task, seed):
-    if task not in TASKS:
-        raise ValueError(task)
+    validate_task(task)
     from envs.robot.robot import Robot
 
     config = yaml.safe_load(Path("env_cfg/task_config/demo_clean.yml").read_text())

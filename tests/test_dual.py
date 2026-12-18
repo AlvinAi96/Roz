@@ -3,14 +3,29 @@
 import importlib.util
 import unittest
 
-from roz_dual.backend import start, TASKS
+from roz_dual.backend import start, task_names
 
 
 class DualTests(unittest.TestCase):
     def test_reject_unknown_before_native_import(self):
         with self.assertRaises(ValueError):
             start("not-a-task", 0)
-        self.assertEqual(len(TASKS), 4)
+
+    def test_catalog_requires_both_files(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for folder in ("envs", "description/task_instruction", "env_cfg/task_config"):
+                (root / folder).mkdir(parents=True)
+            (root / "env_cfg/task_config/_eval_step_limit.yml").write_text(
+                "alpha: 1\nbeta: 2\n../unsafe: 3\n"
+            )
+            (root / "envs/alpha.py").touch()
+            (root / "description/task_instruction/alpha.json").touch()
+            (root / "envs/beta.py").touch()
+            self.assertEqual(task_names(root), ("alpha",))
 
     @unittest.skipUnless(
         all(importlib.util.find_spec(x) for x in ("numpy", "scipy")), "双臂数值依赖"
@@ -80,7 +95,8 @@ class FeedbackTests(unittest.TestCase):
                 dict(full_description="public", schema="hidden", seen=["other"])
             ),
         ):
-            self.assertEqual(instruction(TASKS[0]), "public")
+            with patch("roz_dual.backend.task_names", return_value=("example",)):
+                self.assertEqual(instruction("example"), "public")
 
     @unittest.skipUnless(importlib.util.find_spec("PIL"), "图像依赖")
     def test_stop_remaining_steps(self):

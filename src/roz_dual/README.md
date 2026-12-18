@@ -2,6 +2,8 @@
 
 在独立 RoboTwin 根目录执行 `python -m roz_dual pick_dual_bottles /tmp/roz-dual-01 --seed 0`。每次指定全新目录。此命令只控制仿真，会调用在线模型并消耗额度。安装和实验边界见[开发记录](../../docs/dual-arm.md)。
 
+从 RoboTwin 根目录运行 `python -m roz_dual --help` 可查看当前候选任务。入口只登记官方步数清单、公开指令和环境模块三者均存在的任务，运行前还需相应资产。见[任务清单](../../docs/robotwin-tasks.md)。
+
 ## 数据边界
 
 - `backend.py` 从公开的 `description/task_instruction/<task>.json` 取 `full_description`。任务标识只用于环境加载、原句和记录。缺少原句时停止。不得拼接目标位置、执行步骤、旧经验或评分条件。

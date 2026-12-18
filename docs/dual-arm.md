@@ -1,5 +1,7 @@
 # Roz 双臂开发记录
 
+[查看 50 题中文清单、协作类型和步数上限](robotwin-tasks.md)
+
 从单臂基线 [a5b6f3b](https://github.com/AlvinAi96/Roz/commit/a5b6f3b) 建立独立工作树和 `feature/dual-arm` 分支。当前目标是在 [RoboTwin 2.0](https://github.com/RoboTwin-Platform/RoboTwin/tree/11702113eb0ef07d57222e2de88770d020b925c5) 上验证在线控制，保留 LIBERO-PRO 的代码、依赖、历史记录与评分口径。
 
 ## 双臂控制修订与单题复测
