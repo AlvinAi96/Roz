@@ -1,6 +1,7 @@
 # Roz · 机器人仿真与分段编程
 
 [双臂工程隔离与 RoboTwin 试跑记录](docs/dual-arm.md) · 开发分支
+
 给机械臂一个任务，先看画面，再写一段 Python 控制动作。每段结束后查看实际结果和剩余步数，再决定下一段。支持人工操作和 Coding Agent 在线规划。
 
 [Roz C 感知修订](https://github.com/AlvinAi96/Roz/commit/518db433da70645cecba8bff7644686f17c2274e) 于 2026-12-18 00:14（北京时间）提交，增加同帧多候选比较和换视角复核。

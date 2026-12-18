@@ -1,0 +1,12 @@
+diff --git a/envs/robot/robot.py b/envs/robot/robot.py
+index 6f95f93..3e62d8e 100644
+--- a/envs/robot/robot.py
++++ b/envs/robot/robot.py
+@@ -14,3 +14,2 @@ import envs._GLOBAL_CONFIGS as CONFIGS
+ from envs.utils import transforms
+-from .planner import CuroboPlanner
+ import torch.multiprocessing as mp
+@@ -271,2 +270,3 @@ class Robot:
+     def set_planner(self, scene=None):
++        from .planner import CuroboPlanner
+         abs_left_curobo_yml_path = os.path.join(CONFIGS.ROOT_PATH, self.left_curobo_yml_path)
