@@ -1,0 +1,102 @@
+[
+  {
+    "task": "grab_roller",
+    "seed": 0,
+    "instruction": "Grab the roller at both ends with both arms and lift it up.",
+    "native": "PASS",
+    "status": "completed",
+    "steps": 12,
+    "calls": 10,
+    "model": "gpt-6.3-astra",
+    "usage": {
+      "totalTokens": 229124,
+      "inputTokens": 228619,
+      "cachedInputTokens": 205842,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 505,
+      "reasoningOutputTokens": 28
+    },
+    "online_s": 64.58999404590577,
+    "elapsed_s": 71.86122490698472,
+    "sha256": {
+      "result.json": "30df26a4b72abe8842f8d426e0d251c8c825c29728de7c83e410ad6c62dbc86a",
+      "events.jsonl": "0bf8b512567d2e394b26d4721813f540a72a69f117a40f8a3064984f39b60864",
+      "agent.json": "2961d77e42750a1ed39a48dfaecf008dfc4e244d94b7afad260e2294463971ec"
+    }
+  },
+  {
+    "task": "lift_pot",
+    "seed": 0,
+    "instruction": "Lift the pot by its two handles with both arms, keeping it level.",
+    "native": "PASS",
+    "status": "completed",
+    "steps": 13,
+    "calls": 9,
+    "model": "gpt-6.3-astra",
+    "usage": {
+      "totalTokens": 206679,
+      "inputTokens": 206188,
+      "cachedInputTokens": 183606,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 491,
+      "reasoningOutputTokens": 32
+    },
+    "online_s": 71.86048448795918,
+    "elapsed_s": 79.612322909059,
+    "sha256": {
+      "result.json": "9821c2df7c97db70ab3d1a19cf567ae0024634960326be55bd99a8f21524308b",
+      "events.jsonl": "1f1d7fd817b817c61a5b26c13a65519449c3f9c865b684ad1ee6dce89a7b8e63",
+      "agent.json": "f619b01d065564f510c22425937e485774cb81e72cc1f4df5a83ab555f7e1321"
+    }
+  },
+  {
+    "task": "pick_dual_bottles",
+    "seed": 0,
+    "instruction": "Pick both bottles, one per arm, lift and bring them together towards the front center.",
+    "native": "FAIL",
+    "status": "completed",
+    "steps": 1,
+    "calls": 23,
+    "model": "gpt-6.3-astra",
+    "usage": {
+      "totalTokens": 549747,
+      "inputTokens": 548595,
+      "cachedInputTokens": 522605,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 1152,
+      "reasoningOutputTokens": 100
+    },
+    "online_s": 133.20331595500465,
+    "elapsed_s": 141.65382703894284,
+    "sha256": {
+      "result.json": "631225b77e1064c157b7ac91f45a8f11dadb3f41203bc6d2df4149742b91f270",
+      "events.jsonl": "b66dbab449b29fd706bb08aed30400356563e2ab3e41e0c08254ae65e3d5edec",
+      "agent.json": "80431d545a911bef322f337f9b2f2fa6f0c171adc2463e4e35da2da0e39a4f26"
+    }
+  },
+  {
+    "task": "click_bell",
+    "seed": 0,
+    "instruction": "Press the bell with the gripper on the same side.",
+    "native": "PASS",
+    "status": "completed",
+    "steps": 5,
+    "calls": 8,
+    "model": "gpt-6.3-astra",
+    "usage": {
+      "totalTokens": 182545,
+      "inputTokens": 182107,
+      "cachedInputTokens": 159943,
+      "cacheWriteInputTokens": 0,
+      "outputTokens": 438,
+      "reasoningOutputTokens": 0
+    },
+    "online_s": 59.08183970593382,
+    "elapsed_s": 66.54257922503166,
+    "sha256": {
+      "result.json": "f2738d2b426d65d4e548f1b2ebac010eb8777e7ee1fd91aebf4c25734dc9545c",
+      "events.jsonl": "96a1dd2ac2a2580f6d9a101d63ad2f3cbb8e67e4cb451e3071877cb7cba9bf43",
+      "agent.json": "6abdab2fbe25e47e9c6af811c554188fc6f540ff3113fc6892fac1ab38310581"
+    }
+  }
+]
