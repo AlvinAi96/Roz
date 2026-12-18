@@ -20,7 +20,7 @@
 
 [实际跑评测](#实际跑-libero-pro-benchmark) · [看成绩和视频](#3-看成绩和可视化回放)
 
-成绩合并了不同修订的实测记录。详见[逐题成绩和版本时间线](artifacts/acceptance/libero-pro-40.md) · [感知示例](artifacts/acceptance/libero-pro-40.md#两道识别题的实测画面) · [回放指南](docs/replay.md)
+成绩合并了不同修订的实测记录。详见[逐题成绩和版本时间线](artifacts/acceptance/libero-pro-40.md) · [感知示例](artifacts/acceptance/libero-pro-40.md#两道识别题的实测画面) · [回放指南](docs/replay.md) · [离线核验](artifacts/README.md#离线核验)
 
 ## 实际跑 LIBERO-PRO Benchmark
 
@@ -88,7 +88,9 @@ PLAN="$BATCH/plan.json"
 
 ```bash
 VIDEO="$JOB/videos"
-MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$PY" scripts/render_evaluation_video.py --plan "$PLAN" --out "$VIDEO"
+MUJOCO_GL=egl PYOPENGL_PLATFORM=egl MUJOCO_EGL_DEVICE_ID=0 \
+  __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json \
+  "$PY" scripts/render_evaluation_video.py --plan "$PLAN" --out "$VIDEO"
 "$PY" -m roz view --plan "$PLAN" --demos "$VIDEO" --port 0
 ```
 

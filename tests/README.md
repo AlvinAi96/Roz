@@ -4,4 +4,18 @@
 
 轻量测试验证工具协议、权限、计数、记录和调度。固定掩码或动作块是输入夹具，只覆盖契约。原生测试读取已安装的 Robosuite 或 LIBERO-PRO，见[安装说明](../docs/installation.md)。需要独立分割或逆解服务时，按测试文件的首部声明设置套接字。未准备依赖时应看到跳过，与原生通过分开记录。
 
-最终三次在线任务是单独封存的验收批次。单元测试和本地固定程序从不自动触发该批次。
+[LIBERO-PRO 在线评测](../README.md#实际跑-libero-pro-benchmark)需要显式启动。单元测试不会自动触发该批次。修改前后可按[离线核验](../artifacts/README.md#离线核验)检查运行指纹及历史证据。网页回放和时间线的测试使用 `node --test tests/test_playback.cjs tests/test_timeline.cjs`。
+
+## 复查与正式评测一致的渲染路径
+
+在 Linux 上使用与评测相同的 NVIDIA EGL 配置，先按[安装说明](../docs/installation.md)准备原生环境、SAM 3 和 PyRoki。以下示例假定两个服务已就绪，按本机修改套接字。命令只影响当前测试进程。
+
+```bash
+ROZ_TEST_LIBERO=1 ROZ_TEST_ROBOSUITE=1 \
+ROZ_SAM3_SOCKET=/absolute/path/to/sam.sock ROZ_PYROKI_SOCKET=/absolute/path/to/ik.sock \
+MUJOCO_GL=egl PYOPENGL_PLATFORM=egl CUDA_VISIBLE_DEVICES=0 MUJOCO_EGL_DEVICE_ID=0 \
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json \
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+渲染后端会影响分割。2026-12-18 在同一台机器上用相同的 SAM 3 服务、阈值 0.5、`libero-swap-can` 初态 0 和 512 像素图像复查，两个后端的主视图均检出一个候选。腕部视图使用 `can` 时，EGL 检出一个，OSMesa 检出两个，额外候选分数为 0.50390625。因此 [双视角测试](test_cylinder.py) 在 OSMesa 下未通过唯一性断言。该差异发生在执行动作之前。复查时记录渲染后端、相机和候选分数，保留失败回执。这个调试场景不计入 40 题成绩。

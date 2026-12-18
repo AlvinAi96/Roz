@@ -27,7 +27,7 @@
 
 任务共用宿主、RGB-D、数值 IK、路径规划与关节跟踪接口。OSC 组合可直接提交
 笛卡尔增量；`execute_joint_path` 只接受关节控制组合。不要把“初始化并能控制”
-当作“某个参考策略能成功完成全部任务”；端到端证据和失败见 [MILESTONES.md](../MILESTONES.md)。
+当作“某个参考策略能成功完成全部任务”；LIBERO-PRO 各任务的结果见[逐题记录](../artifacts/acceptance/libero-pro-40.md#40-题明细)。
 
 ```sh
 roz backends
@@ -111,9 +111,8 @@ RGB-D 可采集，但红绿蓝分割器不是 LIBERO 物体识别器。`object_i
 | libero-mug-microwave | 杯子放入微波炉并关门 |
 
 默认使用代理提供的自然语言指令、当前图像与声明硬件/标定，不能读取上述任务
-的机器目标、原生物体清单/位姿、历史解法或初始化文件。原生In的参考点语义
-不等于整物体完整包含/长期稳定。Frozen v1的8×3正式实验尚未完成；见
-[验收矩阵](../artifacts/README.md)，不以资产存在或开发PASS关闭全部任务验收。
+的机器目标、原生物体清单/位姿、历史解法或初始化文件。原生 In 判定
+只检查指定参考点，无法证明整个物体完全进入容器或长期稳定。在线评测的任务、初态及完整终局见[LIBERO-PRO 40 题记录](../artifacts/acceptance/libero-pro-40.md)。
 
 Robosuite/LIBERO的默认相机为256×256；新开发快照可显式请求原生512采样。
 RGB模式不保存/返回深度，支持当前两视角匹配特征的标定三角化；RGB-D支持

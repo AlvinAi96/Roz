@@ -7,7 +7,7 @@
 | 最短的受限 Python 调用 | [first_step.py](first_step.py) |
 | 传统抓取、抬升检查、放置 | [can_to_basket.py](can_to_basket.py) |
 | 冻结批次结构 | [evaluation-tabletop.json](evaluation-tabletop.json) |
-| 旧版策略和原生对照 | [reference/](reference/README.md) |
+| 固定策略与特权对照 | [reference/](reference/README.md) |
 | 标定、规划、记忆等单项调试 | 对应的 `*_probe.py` |
 
 固定程序展示怎样调用接口。要让 Agent 自己制定动作时，使用任务配置并检查观测权限。提供任务步骤的示例不得注入正式在线评测。程序的调用方式和结果见[首页](../README.md)。

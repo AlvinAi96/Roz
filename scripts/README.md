@@ -7,6 +7,8 @@
 | 检查下载权重大小和摘要 | `python scripts/verify_models.py 模型目录` |
 | 核对 LIBERO 初态清单 | `python scripts/audit_initial_states.py --help` |
 | 核对已有实验的发布包 | `python scripts/verify_public_checkpoint.py 导出目录` |
+| 校验当前运行指纹和历史证据 | [离线核验](../artifacts/README.md#离线核验) |
+| 渲染双相机视频并核对动作 | `python scripts/render_evaluation_video.py --help` |
 | 导出冻结用例的观测帧回放 | `python scripts/export_observation_replay.py --help` |
 | 导出已封存用例、程序和末次图像 | `python scripts/export_evaluation_checkpoint.py --plan 计划.json --output 新目录` |
 | 审查旧版原生终局保持或中断 | `audit_release_hold.py` 和 `review_interrupted_case.py` |

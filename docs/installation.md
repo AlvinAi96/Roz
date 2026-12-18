@@ -40,7 +40,7 @@ MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa .venv/bin/python \
 
 默认 `privileged=false, task_prior=false, trusted_code=false, sensors=rgbd`。
 上面的host会持续运行；从另一个终端调用observe/plan/execute，结束后用view。
-旧 `demo` 与 `libero_probe.py` 是显式特权对照；不能作为新默认使用示例或成绩。
+`demo` 与 [libero_probe.py](../examples/libero_probe.py) 是显式特权对照；不能作为新默认使用示例或成绩。
 
 实际产品模型策略需要已安装且已认证的 Codex CLI，默认沿用用户模型选择：
 
@@ -61,15 +61,15 @@ RGB-only 用 `--sensors rgb`，深度工具会根据观测权限显示不可用�
 `pip install -r configs/requirements-native.lock.txt` 固定这些包，再安装对应源码。
 此清单不包含系统 OSMesa/EGL，也不保证其他 Python/操作系统的二进制兼容。
 
-测试方式见 README；第二基准的物理测试另外开启 `ROZ_TEST_LIBERO=1`。
+LIBERO-PRO 原生测试需开启 `ROZ_TEST_LIBERO=1`。包含 SAM 3 和 PyRoki 的完整测试见[测试说明](../tests/README.md)。
 生成程序默认由有限AST解释器运行，并有CPU/内存/墙钟限额；它不是完整OS安全沙箱。
 旧unrestricted Python仅显式三开关 `--privileged --task-prior --trusted-code` 可用。
 
 ## 从源码归档复核测试
 
-源码归档包含测试、脚本、示例、技能和原生依赖锁，也带上各模块指南及首页可直接打开的演示和验收摘要。
+源码归档包含测试、脚本、示例、技能、原生依赖锁、模块指南和公开的 40 题验收附件。
 在解压目录运行测试，保留该目录结构。先按上文准备 Python 环境和固定版本
-LIBERO-PRO，再从解压目录安装本包。以下命令使用已激活的独立虚拟环境。
+LIBERO-PRO，再从解压目录安装本包。以下命令使用已激活的独立虚拟环境和 OSMesa。与正式评测对照时应使用[相同的 EGL 渲染配置](../tests/README.md#复查与正式评测一致的渲染路径)，尤其要注意分割候选数量可能不同。
 
 ```sh
 python -m pip install -r configs/requirements-native.lock.txt
@@ -80,9 +80,9 @@ PYTHONPATH= PYTHONNOUSERSITE=1 MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa \
   python -m unittest discover -s tests -v
 ```
 
-回放分支的 JavaScript 测试另需 Node.js，在解压目录执行 `node --test tests/test_playback.cjs`。
+回放分支的 JavaScript 测试另需 Node.js，在解压目录执行 `node --test tests/test_playback.cjs tests/test_timeline.cjs`。
 
-wheel 安装运行时、操作 Skill 和回放页面。模块指南、测试和当前三例视频随源码归档提供。
+安装 wheel 可获得运行时、操作 Skill 和回放页面。浏览[公开观测图](../artifacts/acceptance/libero-pro-40.md)无需仿真。双相机视频需从本地完整封存另行[渲染](../README.md#3-看成绩和可视化回放)。
 
 ## 语义分割与 VLA 权重
 

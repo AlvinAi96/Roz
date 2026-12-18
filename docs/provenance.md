@@ -2,7 +2,7 @@
 
 [需求说明书](https://my.feishu.cn/docx/VMw1dbOuwo9nMxxcIKwcRse6nep)与
 [开发技术方案](https://my.feishu.cn/docx/Wm4XdCjSsoZ8Brxe5OFcamNynjf)是两份独立文档。
-旧版把两份链接记成同一份文档，现已更正。公开仓库只保留实现说明和进度，不发布原始飞书响应。
+公开仓库只保留实现说明和进度，不发布原始飞书响应。
 
 | 来源 | 用途与边界 |
 |---|---|

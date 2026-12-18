@@ -7,9 +7,13 @@
 |---|---|
 | [tabletop.yaml](tabletop.yaml) | 无需显卡或模型的手动会话，先读这个文件 |
 | [libero_can_manual.yaml](libero_can_manual.yaml) | 关节控制的蓝罐抓放，需要本地 SAM 3 与 PyRoki，使用固定程序 |
-| [libero_pro_eval.yaml](libero_pro_eval.yaml) | 固定程序的批次评测，按设备设置并发与模型服务 |
-| [libero_can.yaml](libero_can.yaml) | 指定 swap 任务 0 初态 0，**会启动在线 Codex**。当前仍在联调 |
+| [libero_pro_eval.yaml](libero_pro_eval.yaml) | 同一蓝罐任务的两个初态，运行固定脚本 `can_to_basket.py`，需手动配置服务 |
+| [libero_can.yaml](libero_can.yaml) | 指定 swap 任务 0 初态 0，**会启动在线 Codex**。用于单会话调试，默认 16 段，未配置分割和逆解服务 |
 | [requirements-native.lock.txt](requirements-native.lock.txt) | 复核原生测试的 Python 依赖，安装方法见[安装说明](../docs/installation.md) |
+
+## 选择评测入口
+
+要运行 Roz C 的 40 题或指定一题，请用[在线评测命令](../README.md#实际跑-libero-pro-benchmark)。它从[任务清单](../artifacts/acceptance/libero-pro-40/tasks.json)读取初态并自动启动分割和逆解服务。上表中的 YAML 示例用于单会话或固定程序调试。
 
 ## 怎么改
 

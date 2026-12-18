@@ -8,7 +8,7 @@
 
 ## 阅读顺序
 
-从 [CLI](../cli.py) 的 evaluate 分支读起，先看 freeze，再看 run 和 aggregate。
+Roz C 的标准任务由[评测脚本](../../../artifacts/acceptance/libero-pro-40/reproduce.py)选择初态、创建独立源码目录、冻结计划并管理服务。自定义批次可从 [CLI](../cli.py) 的 evaluate 分支进入。两条路径都可沿 freeze、run、aggregate 阅读。
 
 - [plan.py](plan.py) 划分、冻结与核对版本。
 - [batch.py](batch.py) 加锁、调度并监督进程。
