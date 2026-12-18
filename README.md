@@ -18,9 +18,83 @@
 
 每题取最近一次完整运行，成功和失败均计入。单题耗时按各自的起止时间计算，包含在线决策、仿真与收尾。实验采用四路并发，未将耗时除以并发数，也未单独测量串行性能。Token 为模型回执中的输入与输出之和，包含缓存输入，不代表账单用量。
 
+[实际跑评测](#实际跑-libero-pro-benchmark) · [看成绩和视频](#3-看成绩和可视化回放)
+
 成绩合并了不同修订的实测记录。详见[逐题成绩和版本时间线](artifacts/acceptance/libero-pro-40.md) · [感知示例](artifacts/acceptance/libero-pro-40.md#两道识别题的实测画面) · [回放指南](docs/replay.md)
 
-## 第一次运行
+## 实际跑 LIBERO-PRO Benchmark
+
+从仓库根目录用 Bash 执行。建议先跑一题，确认能看到机械臂的观测和执行记录，再跑全套。每题从指定初态启动仿真，Codex 根据当次 RGB-D 画面在线编写并执行程序，结束后由 LIBERO 独立评分。**加上 `--run` 会调用在线模型并消耗额度。**
+
+### 1. 准备环境
+
+按[安装说明](docs/installation.md)准备 Linux、Python 3.12、NVIDIA EGL、LIBERO-PRO、SAM 3 权重和 PyRoki。确认 Codex CLI 已登录并可用[评测配置](artifacts/acceptance/libero-pro-40/config.json)指定的模型。脚本会启动和关闭 SAM 3、PyRoki 服务，无需先运行示例程序或手动开服务。
+
+```bash
+# 按本机安装位置填写三个绝对路径
+export SAM_PYTHON=/absolute/path/to/sam3-env/bin/python
+export IK_PYTHON=/absolute/path/to/pyroki-env/bin/python
+export SAM_WEIGHTS=/absolute/path/to/sam3.pt
+codex login status
+PY="$PWD/.venv/bin/python"
+R="$PWD/artifacts/acceptance/libero-pro-40"
+OUT=$(mktemp -d "$HOME/roz40.XXXXXX")
+echo "保存这个输出目录，稍后查看结果 $OUT"
+# 全新环境可使用空目录。已有开发记录时，将 DEV 指向实际记录目录。
+DEV="$OUT/development"
+mkdir -p "$DEV"
+```
+
+### 2. 跑一题或全部 40 题
+
+**先跑一题。** 下面让 Agent 把饼干盒旁的黑碗放进盘子。第一条 Python 命令只冻结计划，确认输出的任务数为 1 后再执行第二条。可从[任务清单](artifacts/acceptance/libero-pro-40/tasks.json)选择其他 `case.id`，换题时使用新的输出子目录。
+
+```bash
+JOB="$OUT/one"
+CASE=spatial-06-36
+"$PY" "$R/reproduce.py" current "$JOB" --development "$DEV" --single --case "$CASE"
+"$PY" "$R/reproduce.py" current "$JOB" --development "$DEV" --single --case "$CASE" --run
+```
+
+**跑全套。** 可以直接从第 1 步跳到这里。省略 `--case` 会用当前 Roz C 对四个套件各跑 10 题，包括上面试跑的那一题。全套成绩独立计算，不沿用试跑或历史结果。
+
+```bash
+JOB="$OUT/full"
+"$PY" "$R/reproduce.py" current "$JOB" --development "$DEV" --single --run
+```
+
+`--single` 表示在 GPU 0 上串行执行。使用四张卡时去掉该参数，渲染使用 GPU 0、1、2、3，分割使用 0、0、2、3。更换并发配置时另建目录。若 `execution-state.json` 显示 `waiting_for_quota`，额度恢复后用相同目录和原命令继续。已启动但未封存的任务需先检查日志。
+
+### 3. 看成绩和可视化回放
+
+保留上一步的 `JOB`。新开终端时回到仓库根目录，重新设置 `PY="$PWD/.venv/bin/python"` 和 `JOB`（保存的输出目录加上 `/one` 或 `/full`）。批次封存后执行以下命令。
+
+```bash
+BATCH="$JOB/current/batch"
+PLAN="$BATCH/plan.json"
+"$PY" -m roz evaluate report --plan "$PLAN" --summary
+"$PY" -m roz view --plan "$PLAN" --port 0
+```
+
+先看**封存覆盖**是否达到 1/1 或 40/40，再看**原生终局**和**全计划成功率**。打开终端打印的 `viewer` 网址，从批次首页点进任务，查看相机观测、阶段目标、Python 源码和工具反馈。某段程序执行成功并不保证整题通过。按 Ctrl+C 关闭查看器。
+
+| 想查什么 | 文件位置 |
+|---|---|
+| 批次成绩、进度与服务日志 | `$BATCH/report.json`、`$BATCH/execution-state.json`、`$JOB/current/sam0.log` 和 `ik0.log` |
+| 单题原生判定和耗时 | `$BATCH/cases/<任务编号>/result.json` 中的 `task_status` 与 `wall_s` |
+| 程序、观测和模型用量 | 单题目录下的 `run/artifacts/segments/`、`run/artifacts/sensing/` 和 `run/artifacts/model_calls/` |
+
+**可选，生成双相机视频。** 默认查看器可直接浏览已保存的观测。安装 FFmpeg 后，可离线重放整批已确认动作，生成每题的主相机与腕部相机并排 MP4。视频目录放在封存目录外。
+
+```bash
+VIDEO="$JOB/videos"
+MUJOCO_GL=egl PYOPENGL_PLATFORM=egl "$PY" scripts/render_evaluation_video.py --plan "$PLAN" --out "$VIDEO"
+"$PY" -m roz view --plan "$PLAN" --demos "$VIDEO" --port 0
+```
+
+可直接播放 `$VIDEO/<任务编号>.mp4`，也可在网页里点击阶段定位对应程序。渲染会核对动作步数、机器人状态和原生终局，需要完整且可重放的记录。视频省去模型等待时间，实际耗时以 `wall_s` 为准。详见[回放指南](docs/replay.md)。
+
+## 轻量示例，先走一步
 
 使用 Linux、Python 3.12，在仓库根目录打开两个终端。下面只让轻量环境向前走一步，不用显卡，不调用模型。
 
@@ -45,7 +119,7 @@ roz view --run runs/first-session --port 0
 
 观察 `steps` 从 0 变为 1。程序输出中有 `[0, 1]`，程序状态应为 PASS。示例没有设置抓取目标，子任务显示 NOT_CHECKED，终局显示 FAIL。封存后终端 A 自动退出。打开终端 B 打印的网址，查看程序、动作和画面，按 Ctrl+C 退出查看器。再次运行请换新目录。
 
-## 用本地模型跑一次蓝罐入篮
+## 手写程序示例，蓝罐入篮
 
 先按[安装说明](docs/installation.md)准备 LIBERO-PRO，启动 SAM 3 和 PyRoki。把两个服务的绝对路径填到[手动配置](configs/libero_can_manual.yaml)。在已激活虚拟环境的两个终端中操作。
 
