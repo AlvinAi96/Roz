@@ -81,17 +81,33 @@ def placement(control, side, obj, goal, *, descending=False):
                 continue
             release = {s: q.copy() for s, q in current.items()}
             release[side][-1] = 1
-            # 松爪后沿已检查的下降路段逆行，留出物体脱离和观察空间。
+            # 给夹爪留出完全打开的时间，再沿接近轴反向撤离，避免斜指横推物体。
             retreat = []
-            for waypoint in reversed(segment[:-1]):
-                row = waypoint.copy()
-                arms = dict(zip(state, np.split(row, len(state))))
-                arms[side][-1] = 1.0
-                retreat.append(row)
-                if arm.fk(arms[side][:-1])[0][2] - final_pos[2] >= 0.06:
+            q = release[side][:-1].copy()
+            for distance in np.linspace(0.012, 0.072, 6):
+                delta = -final_rot[:, 0]
+                if delta[2] <= 0:
+                    delta = np.array([0.0, 0.0, 1.0])
+                xyz = final_pos + distance * delta
+                if not arm.in_workspace(xyz):
                     break
-            return path + [np.concatenate(list(release.values()))] + retreat, dict(
-                observe_after=len(path) - min(2, len(segment) - 1),
+                q = arm.inverse(xyz, final_rot, q)
+                if (
+                    q is None
+                    or not np.isfinite(q).all()
+                    or np.linalg.norm(arm.fk(q)[1] - final_rot) > 0.05
+                ):
+                    break
+                retracted = {s: v.copy() for s, v in release.items()}
+                retracted[side][:-1] = q
+                retreat.append(np.concatenate(list(retracted.values())))
+            if len(retreat) < 3:
+                failure = "撤离路径不足"
+                continue
+            opened = np.concatenate(list(release.values()))
+            return path + [opened.copy() for _ in range(3)] + retreat, dict(
+                observe_after=len(path),
+                settle_steps=3,
                 withdrawal_steps=len(retreat),
                 offset_tool=off.round(4).tolist(),
                 planned_center=target.round(4).tolist(),

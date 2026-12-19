@@ -118,7 +118,7 @@ class GeometryTests(unittest.TestCase):
         a = dict(center=[0.02, 0.0, 0.0], span=[0.1, 0.03, 0.03], clipped=False)
         o = Objects()
         o.segmenter = object()
-        o.items = {1: a, 2: {}}
+        o.items = {1: a, 2: {"span": [0.05, 0.05, 0.01]}}
         o.labels = {1: "item"}
         args = dict(side="right", item=1, goal=2)
         plan = dict(offset_tool=[0, 0, 0])
