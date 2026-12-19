@@ -92,16 +92,28 @@ class Recovery:
         if points:
             self.offsets.pop(side, None)
             p = np.asarray(points, float)
-            if p.shape != (2, 3) or not np.isfinite(p).all():
-                raise ValueError("需要开口对侧两个可见边缘")
+            if p.shape not in ((2, 3), (4, 3)) or not np.isfinite(p).all():
+                raise ValueError("需要一至两组对边")
             diameter = np.linalg.norm(p[1] - p[0])
             center = p.mean(axis=0)
             if not 0.015 < diameter < 0.18 or np.linalg.norm(center - tcp) > 0.20:
                 raise ValueError("边缘跨度或持物偏移过大")
-            self.offsets[side] = (rot.T @ (center - tcp), diameter)
+            normal = None
+            if len(p) == 4:
+                a, b, c, d = p
+                u, v = b - a, d - c
+                if np.linalg.norm(a + b - c - d) > 0.042 or not 0.015 < np.linalg.norm(v) < 0.18:
+                    raise ValueError("两组对边中心不一致，换角度或重新点选")
+                diameter = min(diameter, np.linalg.norm(v))
+                n = np.cross(u, v)
+                if np.linalg.norm(n) < 0.55 * np.linalg.norm(u) * np.linalg.norm(v):
+                    raise ValueError("对边近共线")
+                normal = rot.T @ (n / np.linalg.norm(n))
+            self.offsets[side] = (rot.T @ (center - tcp), diameter, normal)
         if side not in self.offsets:
             raise ValueError("请提供开口对边")
-        local, diameter = self.offsets[side]
+        local, diameter, normal = self.offsets[side]
+        cosine = None if normal is None else abs(float(direction @ rot @ normal))
         center = tcp + rot @ local
         delta = tip - center
         depth = float(delta @ direction)
@@ -114,7 +126,12 @@ class Recovery:
             insert_tcp=into.round(4).tolist(),
             depth=round(depth, 4),
             lateral=round(lateral, 4),
-            aligned=bool(0.006 < depth < length and lateral < min(0.014, diameter * 0.3)),
+            axis_cosine=None if cosine is None else round(cosine, 3),
+            aligned=bool(
+                (cosine is None or cosine > 0.60)
+                and min(0.015, length * 0.29) < depth < length
+                and lateral < min(0.012, diameter * 0.27)
+            ),
             evidence="visible_pair" if points else "rigid_estimate",
         )
 
@@ -125,9 +142,9 @@ class Recovery:
         q = control.read(side)[:-1]
         start, rot = arm.fk(q)
         tip, direction, length = self.pin
-        offset, _ = self.offsets[side]
+        offset, _, normal = self.offsets[side]
         approach = tip + 0.033 * direction
-        end = tip - min(0.03, 0.48 * length) * direction
+        end = tip - min(0.043, 0.56 * length) * direction
         center = start + rot @ offset
         if np.linalg.norm(center - approach) > 0.18:
             raise ValueError("先移到接近点附近再穿入")
@@ -135,7 +152,21 @@ class Recovery:
 
         failure = "穿入路径不可达"
         yaw, tilt = level_target(arm, rot, start)
+        choices = []
         for angle in dict.fromkeys([tilt, min(75, tilt + 10), max(0, tilt - 10), 45, 60, 30]):
+            for turn in [0] if normal is None else [0, -15, 15, -30, 30]:
+                heading = (yaw + turn + 180) % 360 - 180
+                test = arm.frame([*start, heading], angle)
+                if test[:, 1] @ rot[:, 1] < 0:
+                    test[:, 1:] *= -1
+                change = 3 - np.trace(rot.T @ test)
+                if change > 0.53:
+                    continue
+                score = (
+                    abs(direction @ test @ normal) if normal is not None else 0
+                ) - 0.22 * change
+                choices.append((score, heading, angle))
+        for _, yaw, angle in sorted(choices, reverse=True)[:8]:
             state = {s: control.read(s).copy() for s in SIDES}
             path = []
             try:
@@ -153,12 +184,14 @@ class Recovery:
                     xyz, r = arm.fk(state[side][:-1])
                     if (
                         np.linalg.norm(xyz + r @ offset - target) > 0.005
-                        or np.trace(rot.T @ r) < 2.78
+                        or np.trace(rot.T @ r) < 2.45
                     ):
                         raise ValueError("穿入姿态变化过大")
                     path.extend(steps)
                     if i == 0:
                         estimate["approach_steps"] = len(path)
+                if normal is not None and abs(direction @ r @ normal) < 0.61:
+                    raise ValueError("开口朝向偏差过大，先旋转持物手")
                 return path, estimate
             except ValueError as exc:
                 failure = str(exc)

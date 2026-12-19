@@ -122,5 +122,59 @@ class ContactTests(unittest.TestCase):
         for row in path:
             np.testing.assert_allclose(row[:4], state["left"])
             self.assertEqual(row[-1], 0)
-        self.assertAlmostEqual(path[-1][4], 0.31)
+        self.assertAlmostEqual(path[-1][4], 0.323)
         np.testing.assert_allclose(state["right"], [0.2, 0.1, 0.8, 0])
+
+    def test_rim_requires_visible_interior_and_boundary(self):
+        import numpy as np
+        from roz_manipulation.contact import rim_bounds
+
+        m = np.zeros((100, 140), bool)
+        m[10:95, 10:130] = True
+        d = np.full(m.shape, 800)
+        d[15:90, 15:125] = 700
+        cam = dict(depth=d, extrinsic_cv=np.eye(4), intrinsic_cv=np.diag([500, 500, 1]))
+        obj = dict(span=[0.19, 0.134, 0.1], axis=0.0)
+        self.assertIsNotNone(rim_bounds(cam, m, obj))
+        d[:] = 800
+        self.assertIsNone(rim_bounds(cam, m, obj))
+
+    def test_rest_and_withdraw_preserve_hand(self):
+        import numpy as np
+        from roz_dual.control import Control
+        from roz_dual.recovery import Recovery
+
+        rot = np.array([[0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [-1.0, 0.0, 0.0]])
+        arm = SimpleNamespace(
+            fk=lambda q: (q[:3], rot),
+            in_workspace=lambda p: True,
+            solve=lambda target, q, t: np.asarray(target[:3]),
+            inverse=lambda p, r, q: p,
+        )
+        state = dict(left=np.array([-0.2, 0, 0.9, 1]), right=np.array([0.2, 0.1, 0.8, 0]))
+        control = Control({s: arm for s in state}, state.__getitem__)
+        r = Recovery()
+        r.remember(control, "right")
+        path = r.rest(control, "right", [0.06, 0.05], 0)
+        self.assertAlmostEqual(path[-1][6], 0.804)
+        self.assertEqual(path[-1][-1], 0)
+        with self.assertRaises(ValueError):
+            r.withdraw(control, "right")
+        self.assertGreater(r.withdraw(control, "left")[-1][2], 0.95)
+
+    def test_normal_controls_alignment(self):
+        import numpy as np
+        from roz_dual.recovery import Recovery
+
+        r = Recovery()
+        r.mark([[0, 0, 0.8], [0.09, 0, 0.8]])
+        c = SimpleNamespace(
+            grips=lambda: dict(left=0),
+            arms={"left": SimpleNamespace(fk=lambda q: (np.array([0.03, 0, 0.8]), np.eye(3)))},
+            read=lambda s: np.zeros(7),
+        )
+        pair = [[0.03, -0.02, 0.8], [0.03, 0.02, 0.8]]
+        aligned = r.guide(c, "left", pair + [[0.03, 0, 0.78], [0.03, 0, 0.82]])
+        self.assertTrue(aligned["aligned"])
+        tilted = r.guide(c, "left", pair + [[0.01, 0, 0.8], [0.05, 0, 0.8]])
+        self.assertFalse(tilted["aligned"])

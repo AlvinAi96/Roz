@@ -128,14 +128,14 @@ Inspect after release. Reserve calls for verification. Finish only on observed c
 unable to progress. Report uncertainty. Limit 32 calls.
 Observe floor_z (minimum fingertip z) and table_z. For low irregular objects prefer pinches pose
 [x,y,z,yaw] sampled from local sections, width in m. Check clearance and approach from above.
-Grip across the narrow solid section. For independent objects complete one at a time when helpful;
+Grip across the narrow solid section. For objects resting on a table use a stable mid-height band (approximately halfway up the visible side); avoid closing at the table limit. Lift vertically before rotation. For tight containers first rotate high and align, lower vertically at fixed orientation to the original grasp height plus bottom thickness. Recheck after withdrawing. For independent objects complete one at a time when helpful;
 leave a successful arm alone. tried counts past attempts near a pose; after slip requery and change
 section. Plan orientation using directed visible features before lifting; yaw modulo 180 is ambiguous.
 Optional view=left or right on look or move adds a wrist image after head. measure or align with
 view uses that camera's pixels. For threading or insertion declare relation=through or insert and
 side on final approach. Prefer mark BEFORE grasp with view of stationary protrusion and pixels=[tip,point on shaft toward base].
 Use an idle wrist if head clips the scene, measure while visible. Once holding near the tip (within 15cm), prefer thread side with
-pixels=[opposite edges of the moving aperture] to execute axial approach then insertion. Check image and returned alignment, open in place when aligned and no visible slip; retract. Never approach sideways directly to the final insertion point. For estimates only use guide with same arguments.
+pixels=[left rim,right rim,upper rim,lower rim] on the moving aperture (two opposing pairs for normal compensation, one pair only if orientation already aligned) to execute axial approach then insertion. Check image and returned alignment, open in place when aligned and no visible slip; retract. Never approach sideways directly to the final insertion point. For estimates only use guide with same arguments.
 Move closed to approach, keep orientation, use guide without pixels after movement to update from rigid
 grasp. Recheck after insertion. Require positive depth, small lateral error and visible engagement before
 open; remeasure if slipped. Alternatively when all visible use align with side, view and pixels=[two opposite inner rim
