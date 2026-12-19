@@ -25,9 +25,7 @@ def cloud(camera, mask):
     good = np.isfinite(depth) & (depth > 0)
     if good.sum() < 12:
         raise ValueError("可见深度不足")
-    rays = np.linalg.solve(
-        camera["intrinsic_cv"], np.stack((u, v, np.ones_like(u)))[:, good]
-    )
+    rays = np.linalg.solve(camera["intrinsic_cv"], np.stack((u, v, np.ones_like(u)))[:, good])
     ext = camera["extrinsic_cv"]
     points = (ext[:3, :3].T @ (rays * depth[good] - ext[:3, 3:4])).T
     if not np.isfinite(points).all():
@@ -61,13 +59,11 @@ def describe(camera, mask):
     )
 
 
-def instances(camera, segmenter, label, pixel=None):
+def instances(camera, segmenter, label, pixel=None, *, opening=None):
     """优先使用点选匹配的实例，文本未命中时允许退到局部表面。"""
     rgb = camera["rgb"]
     if pixel is not None:
-        if len(pixel) != 2 or not (
-            0 <= pixel[0] < rgb.shape[1] and 0 <= pixel[1] < rgb.shape[0]
-        ):
+        if len(pixel) != 2 or not (0 <= pixel[0] < rgb.shape[1] and 0 <= pixel[1] < rgb.shape[0]):
             raise ValueError("像素超出画面")
     masks = []
     if segmenter and label:
@@ -77,11 +73,13 @@ def instances(camera, segmenter, label, pixel=None):
         if pixel is not None and not mask[pixel[1], pixel[0]]:
             continue
         try:
-            result.append(
-                dict(describe(camera, mask), source="sam3", score=round(score, 3))
-            )
+            result.append(dict(describe(camera, mask), source="sam3", score=round(score, 3)))
         except ValueError:
             continue
+        if opening:
+            from .contact import sections
+
+            result[-1]["sections"] = sections(cloud(camera, mask), result[-1]["axis"], opening)
         if len(result) >= (1 if pixel is not None else 3):
             break
     if not result and pixel is not None:

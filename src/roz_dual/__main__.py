@@ -24,6 +24,7 @@ TOOL = {
                 "type": "string",
                 "enum": [
                     "look",
+                    "align",
                     "measure",
                     "preview",
                     "move",
@@ -44,8 +45,7 @@ TOOL = {
                 "items": {
                     "type": "object",
                     "properties": {
-                        s: {"type": "array", "items": {"type": "number"}}
-                        for s in ("left", "right")
+                        s: {"type": "array", "items": {"type": "number"}} for s in ("left", "right")
                     },
                     "additionalProperties": False,
                 },
@@ -55,12 +55,15 @@ TOOL = {
                 "items": {
                     "type": "object",
                     "properties": {
+                        "side": {"type": "string", "enum": ["left", "right"]},
                         "label": {"type": "string"},
                         "pixel": {"type": "array", "items": {"type": "integer"}},
                     },
                     "additionalProperties": False,
                 },
             },
+            "view": {"type": "string", "enum": ["left", "right", "head"]},
+            "relation": {"type": "string", "enum": ["through", "insert"]},
             "item": {"type": "integer"},
             "goal": {"type": "integer"},
             "side": {"type": "string", "enum": ["left", "right", "both"]},
@@ -110,7 +113,20 @@ For transfer keep giver holding until receiver encloses a free part and closes. 
 then use release giver=left or right to open the giver in place. Separate and independently lift
 with receiver, verify load follows. For ordinary placement use open side=left/right at rest once supported. Never use release for ordinary placement.
 Inspect after release. Reserve calls for verification. Finish only on observed completion or when
-unable to progress. Report uncertainty. Limit 32 calls."""
+unable to progress. Report uncertainty. Limit 32 calls.
+Observe floor_z (minimum fingertip z) and table_z. For low irregular objects prefer pinches pose
+[x,y,z,yaw] sampled from local sections, width in m. Check clearance and approach from above.
+Grip across the narrow solid section. For independent objects complete one at a time when helpful;
+leave a successful arm alone. tried counts past attempts near a pose; after slip requery and change
+section. Plan orientation using directed visible features before lifting; yaw modulo 180 is ambiguous.
+Optional view=left or right on look or move adds a wrist image after head. measure or align with
+view uses that camera's pixels. For threading or insertion declare relation=through or insert and
+side on final approach. Before opening use align with side, view and pixels=[two opposite inner rim
+points, two orthogonal opposite inner rim points, target tip] (5 [u,v] pairs) in one view. Returns
+world delta from aperture to tip, normal, signed distance and lateral margins. Adjust in small steps,
+observe from another angle if occluded. Only open in place after fresh aligned evidence AND visual
+verification of engagement. Release invalidates evidence. For containers check orientation, clearance
+and footprint containment with compare and images. Leave time for release and reobservation."""
 
 
 def save(path, data):
@@ -127,10 +143,24 @@ class Episode:
         from .objects import Objects
 
         self.objects = Objects()
+        from .recovery import Recovery
+
+        self.recovery = self.objects.recovery = Recovery()
+        self.objects.control = self.control
+        self.table = None
 
     def record(self, event):
         with (self.out / "events.jsonl").open("a") as f:
             print(json.dumps(event, ensure_ascii=False, allow_nan=False), file=f)
+
+    def view(self, args):
+        """测距总是对应最近一次公开取图的同名相机。"""
+        view = args.get("view", "head")
+        if view == "head" and self.camera is not None:
+            return self.camera
+        if view not in getattr(self.port, "wrists", {}):
+            raise ValueError("相机不可用")
+        return self.port.wrists[view]
 
     def handle(self, name, args):
         self.count += 1
@@ -143,9 +173,7 @@ class Episode:
         elif op in ("inspect", "compare"):
             try:
                 if op == "inspect":
-                    info["objects"] = self.objects.inspect(
-                        self.camera, args.get("queries", [])
-                    )
+                    info["objects"] = self.objects.inspect(self.camera, args.get("queries", []))
                 else:
                     info["relation"] = self.objects.compare(args)
             except (KeyError, ValueError, TypeError) as exc:
@@ -155,11 +183,26 @@ class Episode:
                 info["paths"] = self.control.preview(args.get("candidates", []))
             except ValueError as exc:
                 info["error"] = str(exc)
+        elif op == "align":
+            from roz_manipulation.contact import alignment
+
+            try:
+                side = args["side"]
+                if side not in ("left", "right"):
+                    raise ValueError("指定单臂")
+                self.recovery.clearance.pop(side, None)
+                self.recovery.guard[side] = args.get("relation", "through")
+                result = alignment(measure(self.view(args), args["pixels"]))
+                info["alignment"] = result
+                if result["aligned"]:
+                    self.recovery.clearance[side] = self.port.steps
+            except (KeyError, ValueError, TypeError, IndexError) as exc:
+                info["error"] = str(exc)
         elif op == "measure":
             try:
                 if self.camera is None:
                     raise ValueError("先 look")
-                info["xyz"] = measure(self.camera, args["pixels"][:64])
+                info["xyz"] = measure(self.view(args), args["pixels"][:64])
             except (IndexError, ValueError, KeyError, TypeError) as exc:
                 info["error"] = str(exc)
         else:
@@ -167,10 +210,9 @@ class Episode:
             pixels = args.get("pixels", [])[:6]
             if op in ("move", "release", "open", "place", "trial", "shift"):
                 try:
+                    self.recovery.check(args, self.control, self.port.steps)
                     if op == "place":
-                        commands, info["placement"] = self.objects.place(
-                            self.control, args
-                        )
+                        commands, info["placement"] = self.objects.place(self.control, args)
                     elif op == "trial":
                         commands = self.control.trial(args.get("side"))
                     elif op == "shift":
@@ -188,6 +230,8 @@ class Episode:
                 except (KeyError, ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
+                if commands and op == "trial":
+                    self.recovery.remember(self.control, args["side"])
                 if op == "shift" and commands:
                     self.objects.remember(self.control, args["side"])
                 elif commands:
@@ -231,6 +275,23 @@ class Episode:
             self.objects.items.clear()
             self.objects.labels.clear()
             self.camera = self.port.capture()
+            if previous is None:
+                from roz_manipulation.contact import table
+
+                try:
+                    self.table = table(self.camera)
+                except (ValueError, KeyError):
+                    self.table = None
+                for arm in self.control.arms.values():
+                    if hasattr(arm, "calibrate"):
+                        arm.calibrate(self.table)
+            info.update(
+                table_z=self.table, floor_z=getattr(self.control.arms["left"], "floor", None)
+            )
+            for s in list(self.recovery.guard):
+                if self.control.grips()[s] > 0.5:
+                    del self.recovery.guard[s]
+                    self.recovery.clearance.pop(s, None)
             self.objects.observe(self.camera)
             if args.get("queries"):
                 try:
@@ -262,21 +323,30 @@ class Episode:
                     + base64.b64encode(buf.getvalue()).decode(),
                 }
             )
+            if args.get("view") in ("left", "right"):
+                try:
+                    wrist = Image.fromarray(self.view(args)["rgb"])
+                    info["wrist"] = f"{self.count:03}-{args['view']}.png"
+                    path = self.out / info["wrist"]
+                    wrist.save(path)
+                    images.append(
+                        {
+                            "type": "inputImage",
+                            "imageUrl": "data:image/png;base64,"
+                            + base64.b64encode(path.read_bytes()).decode(),
+                        }
+                    )
+                except ValueError as exc:
+                    info["view_error"] = str(exc)
         self.record({"reply": info})
         # 全量反馈保留在宿主记录，模型只需末端姿态和跟踪偏差。
         brief = {**info, "remaining": max(0, 32 - self.count)}
         if "feedback" in brief:
             brief["feedback"] = {
-                s: {
-                    k: v
-                    for k, v in f.items()
-                    if k in ("approach", "error_mm", "error_deg")
-                }
+                s: {k: v for k, v in f.items() if k in ("approach", "error_mm", "error_deg")}
                 for s, f in info["feedback"].items()
             }
-        content = [
-            {"type": "inputText", "text": json.dumps(brief, separators=(",", ":"))}
-        ] + images
+        content = [{"type": "inputText", "text": json.dumps(brief, separators=(",", ":"))}] + images
         return {"success": True, "contentItems": content}, info
 
 

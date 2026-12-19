@@ -16,6 +16,7 @@ class Objects:
         self.items = {}
         self.labels = {}
         self.serial = 0
+        self.recovery = None
         self.first = None
         self.planes = {}
         self.held = {}
@@ -44,19 +45,13 @@ class Objects:
 
     def estimated(self, control, side, obj, label):
         """用局部重观测核对投影，无法关联时保持原来的截断拒绝。"""
-        if (
-            not obj["clipped"]
-            or (side, label) not in self.held
-            or control.grips()[side] >= 0.5
-        ):
+        if not obj["clipped"] or (side, label) not in self.held or control.grips()[side] >= 0.5:
             return obj
         offset, previous = self.held[(side, label)]
         p, r = control.arms[side].fk(control.read(side)[:-1])
         center = p + r @ offset
         delta = np.subtract(obj["center"], center)
-        if np.linalg.norm(delta) > 0.05 or max(obj["span"]) < 0.5 * max(
-            previous["span"]
-        ):
+        if np.linalg.norm(delta) > 0.05 or max(obj["span"]) < 0.5 * max(previous["span"]):
             return obj
         return dict(previous, center=center.tolist(), source="tracked_partial")
 
@@ -69,10 +64,7 @@ class Objects:
         """只在当前深度支持遮挡解释时补充初始平面，其他时候以新帧为准。"""
         if self.first is None or not label or not self.segmenter:
             return found
-        if not all(
-            np.allclose(camera[k], self.first[k])
-            for k in ("extrinsic_cv", "intrinsic_cv")
-        ):
+        if not all(np.allclose(camera[k], self.first[k]) for k in ("extrinsic_cv", "intrinsic_cv")):
             return found
         if label not in self.planes:
             prior = instances(self.first, self.segmenter, label)
@@ -81,9 +73,7 @@ class Objects:
             flat = [
                 x
                 for x in prior
-                if x["span"][2] < 0.012
-                and min(x["span"][:2]) > 0.025
-                and not x["clipped"]
+                if x["span"][2] < 0.012 and min(x["span"][:2]) > 0.025 and not x["clipped"]
             ]
             self.planes[label] = flat[0] if len(flat) == 1 else None
         plane = self.planes[label]
@@ -113,7 +103,11 @@ class Objects:
         for query in queries:
             try:
                 items = instances(
-                    camera, self.segmenter, query.get("label", ""), query.get("pixel")
+                    camera,
+                    self.segmenter,
+                    query.get("label", ""),
+                    query.get("pixel"),
+                    opening=self.control.arms["left"].opening if self.recovery else None,
                 )
                 if not items and "pixel" not in query and "label" in query:
                     items = color_candidates(camera, query["label"])
@@ -127,6 +121,10 @@ class Objects:
                 continue
             group = []
             for x in items:
+                rows = x.pop("sections", [])
+                if rows:
+                    side = query.get("side") or ("left" if x["center"][0] < 0 else "right")
+                    x["pinches"] = self.recovery.rank(side, rows, self.control.arms[side].floor)
                 self.serial += 1
                 self.items[self.serial] = x
                 self.labels[self.serial] = query.get("label", "")
@@ -179,10 +177,7 @@ class Objects:
         details = dict(residual=error.round(4).tolist(), observed=observed["center"])
         gap = relations(observed, goal)["gap_z"]
         details["gap_z"] = gap
-        if (
-            np.linalg.norm(error[:2]) < max(0.005, 0.2 * min(goal["span"][:2]))
-            and gap <= 0.008
-        ):
+        if np.linalg.norm(error[:2]) < max(0.005, 0.2 * min(goal["span"][:2])) and gap <= 0.008:
             return None, dict(details, status="aligned")
         try:
             path, meta = placement(control, side, observed, goal, descending=True)
@@ -221,6 +216,4 @@ class Objects:
         except ValueError:
             return None, {"status": "unreachable"}
         self.items[args["goal"]] = match
-        return path, dict(
-            status="observed", delta=delta.round(4).tolist(), revised=meta
-        )
+        return path, dict(status="observed", delta=delta.round(4).tolist(), revised=meta)
