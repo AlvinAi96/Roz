@@ -23,7 +23,7 @@ class Recovery:
             ranked.append(
                 (
                     score - repeated,
-                    dict(pose=[x, y, max(z, floor), yaw], width=width, tried=repeated),
+                    dict(pose=[x, y, max(z, floor), yaw], width=width, tried=int(repeated)),
                 )
             )
         return [r for _, r in sorted(ranked, key=lambda p: -p[0])[:2]]
