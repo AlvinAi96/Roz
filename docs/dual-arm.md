@@ -4,6 +4,8 @@
 
 从单臂基线 [a5b6f3b](https://github.com/AlvinAi96/Roz/commit/a5b6f3b) 建立独立工作树和 `feature/dual-arm` 分支。当前目标是在 [RoboTwin 2.0](https://github.com/RoboTwin-Platform/RoboTwin/tree/11702113eb0ef07d57222e2de88770d020b925c5) 上验证在线控制，保留 LIBERO-PRO 的代码、依赖、历史记录与评分口径。
 
+2026-12-19 · 双臂 V2 在滚筒检查点通过后独立复测 Clean 前十题，原生通过由 3/10 提高至 4/10。第 11–20 题未启动。[两轮对照和检查点证据](clean-01-v2.md)
+
 Clean 第 1–10 题原生通过 3/10，失败 7 题，未判定 0 题。 [单回合评测与图证](clean-01.md)
 
 ## 第二批四个新任务 · 2026-12-18
