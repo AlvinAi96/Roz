@@ -125,3 +125,33 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(len(path), 1)
         self.assertEqual(path[-1][6], 1)
         self.assertEqual(path[-1][-1], 0)
+
+    def test_settle_is_counted_after_open(self):
+        import numpy as np
+
+        self.control.open_hand.return_value = [np.zeros(14)]
+        self.port.submit.return_value = False
+        self.control.tracking.return_value = ({}, False)
+        _, info = self.ep.handle("dual", dict(op="open", side="left"))
+        self.assertEqual(info["settle_steps"], 1)
+        self.assertEqual(self.port.submit.call_count, 2)
+
+    def test_native_stop_prevents_settle(self):
+        import numpy as np
+
+        self.control.open_hand.return_value = [np.zeros(14)]
+        self.port.submit.return_value = True
+        self.control.tracking.return_value = ({}, False)
+        _, info = self.ep.handle("dual", dict(op="open", side="left"))
+        self.assertNotIn("settle_steps", info)
+        self.assertEqual(self.port.submit.call_count, 1)
+
+    def test_no_settle_while_other_grip_closed(self):
+        import numpy as np
+
+        self.control.grips.return_value["right"] = 0.0
+        self.control.open_hand.return_value = [np.zeros(14)]
+        self.port.submit.return_value = False
+        self.control.tracking.return_value = ({}, False)
+        self.ep.handle("dual", dict(op="open", side="left"))
+        self.assertEqual(self.port.submit.call_count, 1)

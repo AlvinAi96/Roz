@@ -247,8 +247,17 @@ class Episode:
                 elif commands:
                     self.objects.held.clear()
                 active_plan = info.get("placement", {})
+                release_index = len(commands)
+                # 普通放下后维持张爪一拍，让物体脱离。交接或另一手持物时不延长动作。
+                if commands and op in ("open", "deposit"):
+                    grips = self.control.grips()
+                    hand = args["side"]
+                    if grips[hand] < 0.5 and all(
+                        g >= 0.5 for s, g in grips.items() if s != hand
+                    ):
+                        commands.append(commands[-1].copy())
                 for index, command in enumerate(commands, 1):
-                    if op == "deposit" and index == len(commands):
+                    if op == "deposit" and index == release_index:
                         from math import dist
 
                         if (
@@ -261,6 +270,8 @@ class Episode:
                             break
                     self.record({"action": command.tolist(), "before": self.port.steps})
                     closed = self.port.submit(command)
+                    if op in ("open", "deposit") and index > release_index:
+                        info["settle_steps"] = 1
                     feedback, stop = self.control.tracking(command)
                     self.record({"tracking": feedback, "stop": stop})
                     info["feedback"] = feedback
