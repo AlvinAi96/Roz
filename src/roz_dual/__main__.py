@@ -22,7 +22,18 @@ TOOL = {
         "properties": {
             "op": {
                 "type": "string",
-                "enum": ["look", "measure", "preview", "move", "release", "finish"],
+                "enum": [
+                    "look",
+                    "measure",
+                    "preview",
+                    "move",
+                    "release",
+                    "inspect",
+                    "compare",
+                    "place",
+                    "trial",
+                    "finish",
+                ],
             },
             "left": {"type": "array", "items": {"type": "number"}},
             "right": {"type": "array", "items": {"type": "number"}},
@@ -37,6 +48,20 @@ TOOL = {
                     "additionalProperties": False,
                 },
             },
+            "queries": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "label": {"type": "string"},
+                        "pixel": {"type": "array", "items": {"type": "integer"}},
+                    },
+                    "additionalProperties": False,
+                },
+            },
+            "item": {"type": "integer"},
+            "goal": {"type": "integer"},
+            "side": {"type": "string", "enum": ["left", "right", "both"]},
             "giver": {"type": "string", "enum": ["left", "right"]},
             "pixels": {
                 "type": "array",
@@ -55,6 +80,15 @@ CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from
 degrees toward the target from the arm base). Otherwise vertical is preferred with automatic tilt.
 Inspect actual TCP and approach after each motion. A tracking stop cancels remaining waypoints.
 Observe before revising. Avoid collisions. No prior solutions, hidden state or other tools.
+On look, move, release, trial or inspect request queries=[{"label":"short object noun","pixel":[u,v]},...]
+(up to 4, pixel optional) for current visible surface center, spans along major/minor/Z axes, axis degrees,
+and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. Use inspect with an interior
+pixel to disambiguate, or pixel alone for color patches if missing. Clipped/occluded estimates are partial.
+Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
+ref to compensate grasp offset, carry, lower and open on a clear flat surface. Prefer this for centered
+placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
+estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
+a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.
 Use preview candidates=[{left:...,right:...},...] for up to 4 reachability tests before difficult moves.
 On a move, optional pixels (up to 6 visible object features BEFORE moving) give approximate optical
 flow and XYZ displacement after. Null means lost. Compare against TCP motion and reobserve if unsure.
@@ -79,6 +113,9 @@ class Episode:
         self.closed = False
         self.camera = None
         self.count = 0
+        from .objects import Objects
+
+        self.objects = Objects()
 
     def record(self, event):
         with (self.out / "events.jsonl").open("a") as f:
@@ -92,6 +129,16 @@ class Episode:
         if self.closed or op == "finish":
             self.closed = True
             info["message"] = "Session closed. End turn."
+        elif op in ("inspect", "compare"):
+            try:
+                if op == "inspect":
+                    info["objects"] = self.objects.inspect(
+                        self.camera, args.get("queries", [])
+                    )
+                else:
+                    info["relation"] = self.objects.compare(args)
+            except (KeyError, ValueError, TypeError) as exc:
+                info["error"] = str(exc)
         elif op == "preview":
             try:
                 info["paths"] = self.control.preview(args.get("candidates", []))
@@ -107,15 +154,21 @@ class Episode:
         else:
             previous = self.camera
             pixels = args.get("pixels", [])[:6]
-            if op in ("move", "release"):
+            if op in ("move", "release", "place", "trial"):
                 try:
-                    if op == "release":
+                    if op == "place":
+                        commands, info["placement"] = self.objects.place(
+                            self.control, args
+                        )
+                    elif op == "trial":
+                        commands = self.control.trial(args.get("side"))
+                    elif op == "release":
                         commands = self.control.release(args.get("giver"))
                     else:
                         commands = self.control.plan(
                             {s: args.get(s, []) for s in ("left", "right")}
                         )
-                except (ValueError, TypeError) as exc:
+                except (KeyError, ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
                 for command in commands:
@@ -131,9 +184,15 @@ class Episode:
                     if stop:
                         info["tracking_stop"] = True
                         break
+            self.objects.items.clear()
             self.camera = self.port.capture()
+            if args.get("queries"):
+                try:
+                    info["objects"] = self.objects.inspect(self.camera, args["queries"])
+                except (TypeError, ValueError) as exc:
+                    info["vision_error"] = str(exc)
             info["grip_commands"] = self.control.grips()
-            if previous is not None and pixels and op == "move":
+            if previous is not None and pixels and op in ("move", "trial", "place"):
                 from .vision import follow
 
                 try:
@@ -158,7 +217,20 @@ class Episode:
                 }
             )
         self.record({"reply": info})
-        content = [{"type": "inputText", "text": json.dumps(info)}] + images
+        # 全量反馈保留在宿主记录，模型只需末端姿态和跟踪偏差。
+        brief = {**info, "remaining": max(0, 32 - self.count)}
+        if "feedback" in brief:
+            brief["feedback"] = {
+                s: {
+                    k: v
+                    for k, v in f.items()
+                    if k in ("approach", "error_mm", "error_deg")
+                }
+                for s, f in info["feedback"].items()
+            }
+        content = [
+            {"type": "inputText", "text": json.dumps(brief, separators=(",", ":"))}
+        ] + images
         return {"success": True, "contentItems": content}, info
 
 

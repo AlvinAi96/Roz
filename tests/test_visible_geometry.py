@@ -1,0 +1,94 @@
+"""只使用合成 RGB-D 与合成机械臂。"""
+
+from importlib.util import find_spec
+import unittest
+
+
+@unittest.skipUnless(all(find_spec(m) for m in ("numpy", "scipy", "cv2")), "视觉依赖")
+class GeometryTests(unittest.TestCase):
+    def setUp(self):
+        import numpy as np
+
+        rgb = np.zeros((60, 80, 3), np.uint8)
+        rgb[15:35, 10:60] = 200
+        self.camera = dict(
+            rgb=rgb,
+            depth=np.full((60, 80), 1000),
+            intrinsic_cv=np.diag([100, 100, 1]),
+            extrinsic_cv=np.eye(4),
+        )
+
+    def test_patch_and_axis(self):
+        from roz_manipulation.perception import instances
+        from roz_manipulation.geometry import grasps
+
+        (item,) = instances(self.camera, None, "", [20, 20])
+        self.assertAlmostEqual(item["center"][0], 0.345, places=2)
+        self.assertEqual(len(grasps(item)), 3)
+        self.assertEqual(item["axis"], 0)
+        self.assertEqual(item["source"], "patch")
+
+    def test_reject_background_and_missing_depth(self):
+        from roz_manipulation.perception import instances
+
+        for pixel in ([0, 0], [-1, 1], [81, 1]):
+            with self.assertRaises(ValueError):
+                instances(self.camera, None, "", pixel)
+        self.camera["depth"][:] = 0
+        self.assertFalse(instances(self.camera, None, "absent"))
+        with self.assertRaises(ValueError):
+            instances(self.camera, None, "", [20, 20])
+
+    def test_attachment_rotation(self):
+        import numpy as np
+        from roz_manipulation.geometry import attachment
+
+        r = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+        local = attachment([0.1, 0.1, 0.5], np.array([0, 0.1, 0.5]), r)
+        np.testing.assert_allclose(local, [0, -0.1, 0])
+
+    def test_relations(self):
+        from roz_manipulation.geometry import relations
+
+        a = dict(center=[0, 0, 0.55], span=[0.1, 0.05, 0.1], axis=0)
+        b = dict(center=[0, 0, 0.49], span=[0.2, 0.2, 0.02], axis=90)
+        self.assertEqual(relations(a, b)["coverage"], 1)
+        self.assertEqual(relations(a, b)["gap_z"], 0)
+        b["center"][0] = 1
+        self.assertEqual(relations(a, b)["coverage"], 0)
+
+    def test_compensated_plan_and_trial(self):
+        import numpy as np
+        from roz_dual.control import Control
+        from roz_manipulation.geometry import placement
+
+        class Arm:
+            def fk(self, q):
+                return q, np.eye(3)
+
+            def frame(self, target, tilt):
+                return np.eye(3)
+
+            def solve(self, target, q, tilt):
+                return np.asarray(target[:3])
+
+            def inverse(self, point, r, q):
+                return point
+
+            def in_workspace(self, point):
+                return True
+
+        q = dict(
+            left=np.array([0.0, 0.0, 1.0, 0.0]), right=np.array([0.0, 0.0, 1.0, 1.0])
+        )
+        c = Control({s: Arm() for s in q}, q.__getitem__)
+        a = dict(center=[0.05, 0, 1], span=[0.15, 0.05, 0.04], clipped=False)
+        b = dict(center=[0.2, 0, 0.8], span=[0.1, 0.1, 0], clipped=False)
+        path, meta = placement(c, "left", a, b)
+        self.assertAlmostEqual(path[-1][0], 0.15)
+        self.assertTrue(all(x[3] == 0 for x in path[:-1]))
+        self.assertEqual(path[-1][3], 1)
+        self.assertEqual(q["left"][0], 0)
+        self.assertAlmostEqual(c.trial("both")[-1][2], 1.032)
+        with self.assertRaises(ValueError):
+            placement(c, "right", a, b)

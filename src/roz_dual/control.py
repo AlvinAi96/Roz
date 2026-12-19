@@ -37,6 +37,32 @@ class Control:
         """归一化指令值。不能据此推断接触。"""
         return {s: round(float(self.read(s)[-1]), 3) for s in SIDES}
 
+    def trial(self, side):
+        """到达抓取位后原地闭合，再以相同朝向试提两小步。"""
+        if side not in (*SIDES, "both"):
+            raise ValueError("选择试提手臂")
+        state = {s: self.read(s).copy() for s in SIDES}
+        active = SIDES if side == "both" else (side,)
+        for s in active:
+            state[s][-1] = 0
+        path = [np.concatenate(list(state.values()))]
+        for _ in range(2):
+            for s in active:
+                q = state[s][:-1]
+                arm = self.arms[s]
+                p, r = arm.fk(q)
+                p = p + [0, 0, 0.016]
+                sol = arm.inverse(p, r, q) if arm.in_workspace(p) else None
+                if (
+                    sol is None
+                    or not np.isfinite(sol).all()
+                    or np.linalg.norm(arm.fk(sol)[1] - r) > 0.05
+                ):
+                    raise ValueError("试提路径不可达，调整姿态")
+                state[s][:-1] = sol
+            path.append(np.concatenate(list(state.values())))
+        return path
+
     def release(self, giver):
         """交接专用。只在双方都发过闭合指令时允许交出，仍需视觉验证。"""
         if giver not in SIDES:
@@ -83,9 +109,11 @@ class Control:
             stop |= err > 0.035 or angle > 20
         return report, stop
 
-    def plan(self, targets):
+    def plan(self, targets, *, initial=None):
         """仅用本体测量确定起点。全段预检，两臂都通过才提交。"""
-        current = {s: self.read(s).copy() for s in SIDES}
+        current = {
+            s: (self.read(s) if initial is None else initial[s]).copy() for s in SIDES
+        }
         goals = {}
         n = 1
         for s in SIDES:
