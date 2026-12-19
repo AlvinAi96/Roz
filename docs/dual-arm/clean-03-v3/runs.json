@@ -1,0 +1,479 @@
+{
+  "plan": {
+    "tasks": [
+      [
+        "21",
+        "stack_bowls_three"
+      ],
+      [
+        "22",
+        "click_alarmclock"
+      ],
+      [
+        "23",
+        "click_bell"
+      ],
+      [
+        "24",
+        "press_stapler"
+      ],
+      [
+        "25",
+        "turn_switch"
+      ],
+      [
+        "26",
+        "open_laptop"
+      ],
+      [
+        "27",
+        "open_microwave"
+      ],
+      [
+        "28",
+        "adjust_bottle"
+      ],
+      [
+        "29",
+        "beat_block_hammer"
+      ],
+      [
+        "30",
+        "dump_bin_bigbin"
+      ]
+    ],
+    "rev": "5ffd8c39b779b6f6058ad13e1034bb1b82270d30",
+    "seed": 2,
+    "workers": 4,
+    "mode": "demo_clean",
+    "start": 1797681424.881549,
+    "stage": "formal"
+  },
+  "elapsed_s": 293.21728348731995,
+  "episodes": [
+    {
+      "task": "stack_bowls_three",
+      "seed": 2,
+      "instruction": "stack the three bowls on top of each other",
+      "native": "FAIL",
+      "status": "completed",
+      "steps": 94,
+      "calls": 31,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 392689,
+        "inputTokens": 391087,
+        "cachedInputTokens": 374042,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1602,
+        "reasoningOutputTokens": 65
+      },
+      "online_s": 164.1580580259906,
+      "elapsed_s": 171.67395977291744,
+      "number": 21,
+      "cn": "叠三只碗",
+      "exit": 1,
+      "folder": "21-stack_bowls_three-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "006.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "014.png",
+        "016.png",
+        "017.png",
+        "018.png",
+        "019.png",
+        "020.png",
+        "023.png",
+        "024.png",
+        "025.png",
+        "026.png",
+        "028.png",
+        "030.png"
+      ],
+      "rejected": 1,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "c723ee9f6dc1860b60ddebb9e44a63876581bbe76b97e63f3ffac9bf14350f65",
+        "events.jsonl": "f8965ce24d6a57895474a85f7d4d51ac875314f2524d1ed13a36ee89781ac04b",
+        "result.json": "86311aecca9295651fec99eacde08aea1dacebc3f05200e9f00f2c7931b216ff",
+        "21-start.png": "d6e5e6f3c54b82343e350a30ee458a2fd728e81225c73468e6df0ba1cd5f7d5d",
+        "21-end.png": "488c8621bc95b5c8ce7e118801d516ba79e37209e9fadd58fbb1a74b45f9f956"
+      }
+    },
+    {
+      "task": "click_alarmclock",
+      "seed": 2,
+      "instruction": "click the alarm clock's center of the top side button on the table",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 12,
+      "calls": 9,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 320142,
+        "inputTokens": 319540,
+        "cachedInputTokens": 283396,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 602,
+        "reasoningOutputTokens": 14
+      },
+      "online_s": 52.07911202206742,
+      "elapsed_s": 59.60872559796553,
+      "number": 22,
+      "cn": "按闹钟顶部按钮中央",
+      "exit": 0,
+      "folder": "22-click_alarmclock-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "004.png",
+        "005.png",
+        "008.png",
+        "009.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "37a256e0b7cda19a5d1a91c05a08e02ea85c0b2b3e66ef526f150ac953207fcf",
+        "events.jsonl": "e41410ae7e7fa537b9957277eb5a051629e8b1ce8261bb7646bc574309c085a8",
+        "result.json": "c0794b3e1251801b150783c8d1fff50c7596b3959fc7538b976fbb1a682e9b89",
+        "22-start.png": "1ff746c6b981e1d24a13b71957fcdc05b4ade143556bc76a3f93cdf4552e02ba",
+        "22-end.png": "24385db7687fb14562324d337a3f27c61321a56e17aa4f297f9a15ae3ffe8f33"
+      }
+    },
+    {
+      "task": "click_bell",
+      "seed": 2,
+      "instruction": "click the <bell's top center> on the table",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 13,
+      "calls": 7,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 378993,
+        "inputTokens": 378498,
+        "cachedInputTokens": 316684,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 495,
+        "reasoningOutputTokens": 0
+      },
+      "online_s": 49.23204198793974,
+      "elapsed_s": 56.931228678906336,
+      "number": 23,
+      "cn": "按铃顶中央",
+      "exit": 0,
+      "folder": "23-click_bell-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "005.png",
+        "007.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "b5bd8480801a173ff2e07bc32a77e7049aab66def532d5ebea37377dfa034a06",
+        "events.jsonl": "5fa7023c198bc8ea190842bd122366f5fab20e5887b4b5e6d67d7cabbbd3a76a",
+        "result.json": "028c0b35dacdfd348868b5663593ae19cbfa3974a2d620725085c1e41077c461",
+        "23-start.png": "04b31591314efceedb52d4b80bd371b2393aca77d52777c000e730ef231b2b03",
+        "23-end.png": "d6b3cc9686b7d1241a9a31257559bdb8a31401ec070b7f6c571b24e64209b6f1"
+      }
+    },
+    {
+      "task": "press_stapler",
+      "seed": 2,
+      "instruction": "Use one arm to press the stapler.",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 15,
+      "calls": 7,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 65867,
+        "inputTokens": 65444,
+        "cachedInputTokens": 55851,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 423,
+        "reasoningOutputTokens": 0
+      },
+      "online_s": 52.43000191694591,
+      "elapsed_s": 60.1067865609657,
+      "number": 24,
+      "cn": "按订书机",
+      "exit": 0,
+      "folder": "24-press_stapler-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "005.png",
+        "007.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "2e442a68ad85ad77da42eda0a4dca7076ae48cf8735d9e12c7f05a5123deb293",
+        "events.jsonl": "d6c626be31afa674ac08324a2754e7c4468d9abc936eebaaabc1cbead71499f5",
+        "result.json": "d415b1b9ace334ce85fae667541e46057124243dc94fc05eedabbe963b45a464",
+        "24-start.png": "34070df6a06becaafb8718d41b152e796bfb6941f957d7f264b46117b38104ec",
+        "24-end.png": "9956328c392414e7557e53f8bbf93374f3549a4a795ef69c9b16ad2ae8a5a2fb"
+      }
+    },
+    {
+      "task": "turn_switch",
+      "seed": 2,
+      "instruction": "use the robotic arm to click the switch",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 16,
+      "calls": 7,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 170048,
+        "inputTokens": 169575,
+        "cachedInputTokens": 146322,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 473,
+        "reasoningOutputTokens": 22
+      },
+      "online_s": 51.095700381090865,
+      "elapsed_s": 59.03468337911181,
+      "number": 25,
+      "cn": "按开关",
+      "exit": 0,
+      "folder": "25-turn_switch-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "006.png",
+        "007.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "a82fab1fb363d711a5f951405d03e7bd430f0fb0da498e16370a90193fdb5368",
+        "events.jsonl": "8a390ef5aa8541ab0f021894b48609b7ecd3eb2f10e840b8da96fce1e3819e8e",
+        "result.json": "fc3ff15899d558d6d523a7ceaccde9362312844e35203631739c08451c822e9a",
+        "25-start.png": "eee7b6e99da430038517b9b43ce2f3f573fef179025d4e226b77fef05a728948",
+        "25-end.png": "04b19b103b2c993409852815f472ccf8bbfd99d546849d81ba863d232818dad1"
+      }
+    },
+    {
+      "task": "open_laptop",
+      "seed": 2,
+      "instruction": "use one arm to open the laptop",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 22,
+      "calls": 14,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 337218,
+        "inputTokens": 336458,
+        "cachedInputTokens": 309810,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 760,
+        "reasoningOutputTokens": 29
+      },
+      "online_s": 138.17330921604298,
+      "elapsed_s": 146.20250016497448,
+      "number": 26,
+      "cn": "打开笔记本电脑",
+      "exit": 0,
+      "folder": "26-open_laptop-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "004.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "014.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "f2436d7f719a8317ded00a186289e42cda24c8df701e12a771bf1975310c7490",
+        "events.jsonl": "4720efc0e46c408021cb8b858b1a84a2d8d58cf540f167cea5ae84e5817f09f2",
+        "result.json": "9666f94cd52cc8d54700a7d7d09a093e3f5be6a7f45f4737059ac79697dbb024",
+        "26-start.png": "027d3ad2ff1f5915e3f14045adf11fd9f9d7a2b87fc1201e17334276a04d535a",
+        "26-end.png": "6a280e2831a19288b35d849d6b66680a319d6e3281b0f7ed7b206917d56eb7c8"
+      }
+    },
+    {
+      "task": "open_microwave",
+      "seed": 2,
+      "instruction": "Use one arm to open the microwave.",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 39,
+      "calls": 19,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 449484,
+        "inputTokens": 448465,
+        "cachedInputTokens": 420316,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1019,
+        "reasoningOutputTokens": 101
+      },
+      "online_s": 102.44022342795506,
+      "elapsed_s": 110.1513876710087,
+      "number": 27,
+      "cn": "打开微波炉门",
+      "exit": 0,
+      "folder": "27-open_microwave-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "004.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "014.png",
+        "015.png",
+        "016.png",
+        "017.png",
+        "018.png",
+        "019.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "354b363b9b5f756d05ef1d4afa7428eae8e76455d6300c8199059297a49385a8",
+        "events.jsonl": "ec6eb3f0a53f4cfbccfd26b9127750caf8996d85eefd88a099e230dc3b9e63c9",
+        "result.json": "daac0e1c1db322166e5be38a39400c4bd5eda404be6d69ee2ff06f5d2aefe719",
+        "27-start.png": "7b49832194f106eb2fc38e7f933599864cd9ed48e3d5b8434d07d80c3384b572",
+        "27-end.png": "e03f29e006f87c24b81b93204f687ff88a45474f903bbf62846244482c692da7"
+      }
+    },
+    {
+      "task": "adjust_bottle",
+      "seed": 2,
+      "instruction": "Pick up the bottle on the table head-up with the correct arm",
+      "native": "FAIL",
+      "status": "completed",
+      "steps": 38,
+      "calls": 16,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 406042,
+        "inputTokens": 404964,
+        "cachedInputTokens": 377859,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1078,
+        "reasoningOutputTokens": 97
+      },
+      "online_s": 93.39595060003921,
+      "elapsed_s": 101.96820394205861,
+      "number": 28,
+      "cn": "用合适的手拿起瓶子，瓶口朝上",
+      "exit": 1,
+      "folder": "28-adjust_bottle-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "014.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "d3f6e61e05a98d8729e64dad702ce02ff5eabb6213870db6590e986ccd6c829b",
+        "events.jsonl": "a6b40c18a6dd36da255055117886f8ca6998245227ef2bb543f9f2898ee9f07d",
+        "result.json": "da2522cdde44eb7dec379f1d230e4e07f7a4a90fe8bd87c325179eaed548a96e",
+        "28-start.png": "4cec622410431acf52e931747f8c2d73cbf3a509c98548549e062911e4d738ee",
+        "28-end.png": "c97517c78689ddef7595e2af48f75e605f473bb4b59875c7b3ce58fe656f985e"
+      }
+    },
+    {
+      "task": "beat_block_hammer",
+      "seed": 2,
+      "instruction": "there is a hammer and a block on the table, use the arm to <grab the hammer> and <beat the block>",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 43,
+      "calls": 19,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 526498,
+        "inputTokens": 525279,
+        "cachedInputTokens": 495588,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1219,
+        "reasoningOutputTokens": 143
+      },
+      "online_s": 110.69198729703203,
+      "elapsed_s": 118.49253928696271,
+      "number": 29,
+      "cn": "拿锤子敲积木",
+      "exit": 0,
+      "folder": "29-beat_block_hammer-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "006.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "011.png",
+        "013.png",
+        "015.png",
+        "017.png",
+        "019.png"
+      ],
+      "rejected": 1,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "1b8b1d726d0ea78e473c115e721b3585c3f8cac70ac59a107bbee7ee90b9102c",
+        "events.jsonl": "f2db2b8304a181ce9d9c3549cd625b748a7d690d0fb9babda0c0667802a54308",
+        "result.json": "815f373e672a94fb4c855c8c21a1546025f6a0121be145c85927a155f0aff111",
+        "29-start.png": "0fc37183a04d9949792f169f25ccef32dab7c748da2fca69ed56f14bf6d908f4",
+        "29-end.png": "3f8f586ab4df901fafde946e0ba34c0a3b11dc8fd359f62422b7a7ca71ee9021"
+      }
+    },
+    {
+      "task": "dump_bin_bigbin",
+      "seed": 2,
+      "instruction": "Grab the small bin and pour the balls into the big bin",
+      "native": "UNKNOWN",
+      "elapsed_s": 8.49332744604908,
+      "number": 30,
+      "cn": "拿起小桶，把球倒入大桶",
+      "exit": 1,
+      "folder": "30-dump_bin_bigbin-s2",
+      "original": "UNKNOWN",
+      "audit_error": "FileNotFoundError",
+      "phase": "env.setup_demo",
+      "error": "UnStableError: Objects is unstable in seed(2), unstable objects: garbage",
+      "log_sha256": "002c1917f98578f25786cf52716485fc105eb9788f0198fb264fdc4bdf6916d2"
+    }
+  ]
+}
