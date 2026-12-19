@@ -178,3 +178,23 @@ class GeometryTests(unittest.TestCase):
         )
         self.assertAlmostEqual(yaw, 115.0)
         self.assertAlmostEqual(tilt, 60.0)
+
+    def test_occlusion_requires_consistent_depth_and_position(self):
+        from roz_dual.objects import Objects
+        import numpy as np
+
+        o = Objects()
+        o.observe(self.camera)
+        o.segmenter = object()
+        plane = dict(
+            center=[0.0, 0.0, 0.0], span=[0.12, 0.11, 0.001], box=[20, 20, 40, 40]
+        )
+        o.planes["flat"] = plane
+        self.assertFalse(o.support(self.camera, "flat", []))
+        self.camera["depth"][:] = 700
+        self.assertEqual(
+            o.support(self.camera, "flat", [])[0]["source"], "earlier_plane_occluded"
+        )
+        moved = dict(plane, center=[0.3, 0.0, 0.0])
+        self.assertEqual(o.support(self.camera, "flat", [moved]), [moved])
+        self.assertFalse(o.support(self.camera, "flat", []))

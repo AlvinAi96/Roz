@@ -16,6 +16,53 @@ class Objects:
         self.items = {}
         self.labels = {}
         self.serial = 0
+        self.first = None
+        self.planes = {}
+
+    def observe(self, camera):
+        """仅保留本回合第一张公开 RGB-D，固定相机用于补证被遮挡的平面。"""
+        if self.first is None:
+            self.first = {k: v.copy() for k, v in camera.items()}
+
+    def support(self, camera, label, found):
+        """只在当前深度支持遮挡解释时补充初始平面，其他时候以新帧为准。"""
+        if self.first is None or not label or not self.segmenter:
+            return found
+        if not all(
+            np.allclose(camera[k], self.first[k])
+            for k in ("extrinsic_cv", "intrinsic_cv")
+        ):
+            return found
+        if label not in self.planes:
+            prior = instances(self.first, self.segmenter, label)
+            if not prior:
+                prior = color_candidates(self.first, label)
+            flat = [
+                x
+                for x in prior
+                if x["span"][2] < 0.012
+                and min(x["span"][:2]) > 0.025
+                and not x["clipped"]
+            ]
+            self.planes[label] = flat[0] if len(flat) == 1 else None
+        plane = self.planes[label]
+        if plane is None:
+            return found
+        l, t, r, b = plane["box"]
+        region = np.s_[t : b + 1, l : r + 1]
+        old = self.first["depth"].squeeze()[region].astype(float)
+        new = camera["depth"].squeeze()[region].astype(float)
+        if np.mean((old > 0) & (new > 0) & (new + 15 < old)) < 0.25:
+            return found
+        for x in found:
+            if (
+                x["span"][2] > 0.025
+                or np.linalg.norm(np.subtract(x["center"], plane["center"]))
+                > max(plane["span"]) / 1.5
+            ):
+                self.planes[label] = None
+                return found
+        return [dict(plane, source="earlier_plane_occluded")]
 
     def inspect(self, camera, queries):
         """同一帧批量获取候选，漏检可改用点选。"""
@@ -29,6 +76,8 @@ class Objects:
                 )
                 if not items and "pixel" not in query and "label" in query:
                     items = color_candidates(camera, query["label"])
+                if "pixel" not in query and (not items or items[0]["span"][2] < 0.012):
+                    items = self.support(camera, query.get("label", ""), items)
             except (RuntimeError, OSError):
                 result.append({"error": "分割不可用，请仅用 pixel"})
                 continue
