@@ -126,13 +126,7 @@ class RobotPort:
         return self._env.take_action_cnt
 
     def capture(self):
-        obs = self._env.get_obs()["observation"]
-        camera = obs["head_camera"]
-        self.wrists = {
-            s: {k: obs[s + "_camera"][k] for k in ("rgb", "depth", "intrinsic_cv", "extrinsic_cv")}
-            for s in ("left", "right")
-            if s + "_camera" in obs
-        }
+        camera = self._env.get_obs()["observation"]["head_camera"]
         return {k: camera[k] for k in ("rgb", "depth", "intrinsic_cv", "extrinsic_cv")}
 
     def submit(self, action):

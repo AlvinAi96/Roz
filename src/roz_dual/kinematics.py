@@ -15,18 +15,10 @@ class AlohaArm:
 
     bounds_hint = "x [-0.55,0.55], y [-0.5,0.4], z [0.74,1.2] m"
 
-    floor = 0.74
-    opening = 0.09
-
-    def calibrate(self, plane):
-        """仅对可见的大面积工作台更新限位，保留平台机械下限。"""
-        if plane is not None and 0.60 <= plane <= 0.85:
-            self.floor = round(plane + 0.022, 4)
-            self.bounds_hint = f"x [-0.55,0.55], y [-0.5,0.4], z [{self.floor},1.2] m"
-
-    def in_workspace(self, point):
+    @staticmethod
+    def in_workspace(point):
         x, y, z = point
-        return -0.55 <= x <= 0.55 and -0.5 <= y <= 0.4 and self.floor <= z <= 1.2
+        return -0.55 <= x <= 0.55 and -0.5 <= y <= 0.4 and 0.74 <= z <= 1.2
 
     def __init__(self, robot, side):
         pose = getattr(robot, side + "_entity_origion_pose")
