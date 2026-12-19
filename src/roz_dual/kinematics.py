@@ -13,6 +13,8 @@ def vector(element, key):
 class AlohaArm:
     """平台专有参数仅放在 Aloha 适配层。"""
 
+    bounds_hint = "x [-0.55,0.55], y [-0.5,0.4], z [0.74,1.2] m"
+
     @staticmethod
     def in_workspace(point):
         x, y, z = point

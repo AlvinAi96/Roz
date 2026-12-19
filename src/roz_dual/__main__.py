@@ -20,10 +20,28 @@ TOOL = {
     "inputSchema": {
         "type": "object",
         "properties": {
-            "op": {"type": "string", "enum": ["look", "measure", "move", "finish"]},
+            "op": {
+                "type": "string",
+                "enum": ["look", "measure", "preview", "move", "release", "finish"],
+            },
             "left": {"type": "array", "items": {"type": "number"}},
             "right": {"type": "array", "items": {"type": "number"}},
-            "pixels": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}},
+            "candidates": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        s: {"type": "array", "items": {"type": "number"}}
+                        for s in ("left", "right")
+                    },
+                    "additionalProperties": False,
+                },
+            },
+            "giver": {"type": "string", "enum": ["left", "right"]},
+            "pixels": {
+                "type": "array",
+                "items": {"type": "array", "items": {"type": "integer"}},
+            },
         },
         "required": ["op"],
         "additionalProperties": False,
@@ -37,7 +55,17 @@ CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from
 degrees toward the target from the arm base). Otherwise vertical is preferred with automatic tilt.
 Inspect actual TCP and approach after each motion. A tracking stop cancels remaining waypoints.
 Observe before revising. Avoid collisions. No prior solutions, hidden state or other tools.
-Finish when done or unable to progress. Limit 32 calls."""
+Use preview candidates=[{left:...,right:...},...] for up to 4 reachability tests before difficult moves.
+On a move, optional pixels (up to 6 visible object features BEFORE moving) give approximate optical
+flow and XYZ displacement after. Null means lost. Compare against TCP motion and reobserve if unsure.
+Grip values are commands only. Close at contact, test lift a little, verify object follows, then lift
+well clear. For unspecified carry endpoints bring the load comfortably toward the body, centered in
+view with arm separation. Keep coupled grasps synchronized. Move in short increments near contact.
+For transfer keep giver holding until receiver encloses a free part and closes. Check visually,
+then use release giver=left or right to open the giver in place. Separate and independently lift
+with receiver, verify load follows. For placement fully open (1) once supported before withdrawing.
+Inspect after release. Reserve calls for verification. Finish only on observed completion or when
+unable to progress. Report uncertainty. Limit 32 calls."""
 
 
 def save(path, data):
@@ -64,6 +92,11 @@ class Episode:
         if self.closed or op == "finish":
             self.closed = True
             info["message"] = "Session closed. End turn."
+        elif op == "preview":
+            try:
+                info["paths"] = self.control.preview(args.get("candidates", []))
+            except ValueError as exc:
+                info["error"] = str(exc)
         elif op == "measure":
             try:
                 if self.camera is None:
@@ -72,9 +105,16 @@ class Episode:
             except (IndexError, ValueError, KeyError, TypeError) as exc:
                 info["error"] = str(exc)
         else:
-            if op == "move":
+            previous = self.camera
+            pixels = args.get("pixels", [])[:6]
+            if op in ("move", "release"):
                 try:
-                    commands = self.control.plan({s: args.get(s, []) for s in ("left", "right")})
+                    if op == "release":
+                        commands = self.control.release(args.get("giver"))
+                    else:
+                        commands = self.control.plan(
+                            {s: args.get(s, []) for s in ("left", "right")}
+                        )
                 except (ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
@@ -92,6 +132,14 @@ class Episode:
                         info["tracking_stop"] = True
                         break
             self.camera = self.port.capture()
+            info["grip_commands"] = self.control.grips()
+            if previous is not None and pixels and op == "move":
+                from .vision import follow
+
+                try:
+                    info["tracks"] = follow(previous, self.camera, pixels)
+                except (ValueError, IndexError, TypeError):
+                    info["tracks"] = [None] * len(pixels)
             frame = Image.fromarray(self.camera["rgb"])
             info.update(
                 tcp=self.control.state(),
@@ -123,7 +171,10 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     t0 = time.monotonic()
     summary = dict(
-        task=args.task, seed=args.seed, instruction=instruction(args.task), native="UNKNOWN"
+        task=args.task,
+        seed=args.seed,
+        instruction=instruction(args.task),
+        native="UNKNOWN",
     )
     client = ProductClient(
         model_config={"model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
@@ -134,7 +185,12 @@ def main():
         client.open()
         t1 = time.monotonic()
         reply = client.run(
-            summary["instruction"], BASE, [TOOL], episode.handle, timeout=480, max_tools=32
+            summary["instruction"],
+            BASE,
+            [TOOL],
+            episode.handle,
+            timeout=480,
+            max_tools=32,
         )
         episode.closed = True
         save(args.out / "agent.json", reply)

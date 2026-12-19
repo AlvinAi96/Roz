@@ -17,7 +17,11 @@ class DualTests(unittest.TestCase):
 
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for folder in ("envs", "description/task_instruction", "env_cfg/task_config"):
+            for folder in (
+                "envs",
+                "description/task_instruction",
+                "env_cfg/task_config",
+            ):
                 (root / folder).mkdir(parents=True)
             (root / "env_cfg/task_config/_eval_step_limit.yml").write_text(
                 "alpha: 1\nbeta: 2\n../unsafe: 3\n"
@@ -35,14 +39,18 @@ class DualTests(unittest.TestCase):
         from roz_dual.control import measure
 
         camera = dict(
-            depth=np.array([[1000, 0], [500, 2000]]), intrinsic_cv=np.eye(3), extrinsic_cv=np.eye(4)
+            depth=np.array([[1000, 0], [500, 2000]]),
+            intrinsic_cv=np.eye(3),
+            extrinsic_cv=np.eye(4),
         )
         self.assertEqual(measure(camera, [[1, 1], [1, 0]]), [[2, 2, 2], None])
         with self.assertRaises(ValueError):
             measure(camera, [[-1, 0]])
 
 
-@unittest.skipUnless(all(importlib.util.find_spec(x) for x in ("numpy", "scipy")), "双臂数值依赖")
+@unittest.skipUnless(
+    all(importlib.util.find_spec(x) for x in ("numpy", "scipy")), "双臂数值依赖"
+)
 class FeedbackTests(unittest.TestCase):
     def setUp(self):
         from roz_dual.control import Control
@@ -61,7 +69,10 @@ class FeedbackTests(unittest.TestCase):
             def inverse(self, point, rotation, current):
                 return point
 
-        self.q = {"left": np.array([0.2, 0.0, 0.5, 1.0]), "right": np.array([0.4, 0.0, 0.6, 0.0])}
+        self.q = {
+            "left": np.array([0.2, 0.0, 0.5, 1.0]),
+            "right": np.array([0.4, 0.0, 0.6, 0.0]),
+        }
         self.control = Control({s: GenericArm() for s in self.q}, self.q.__getitem__)
 
     def test_measured_origin_and_hold(self):
@@ -115,7 +126,73 @@ class FeedbackTests(unittest.TestCase):
         )
         with TemporaryDirectory() as d:
             episode = Episode(port, Path(d))
-            _, info = episode.handle("dual", {"op": "move", "left": [0.45, 0, 0.5, 0, 0]})
+            _, info = episode.handle(
+                "dual", {"op": "move", "left": [0.45, 0, 0.5, 0, 0]}
+            )
             self.assertTrue(info["tracking_stop"])
             self.assertEqual(len(sent), 2)
             self.assertNotIn("native", info)
+
+    def test_handover_guard(self):
+        with self.assertRaises(ValueError):
+            self.control.release("right")
+        self.q["left"][-1] = 0
+        (cmd,) = self.control.release("right")
+        self.assertEqual((cmd[3], cmd[7]), (0, 1))
+        self.assertEqual(self.q["right"][-1], 0)
+
+    def test_preview_and_delayed_release(self):
+        pair = {"right": [0.3, 0, 0.6, 0, 1]}
+        results = self.control.preview([{"left": [6, 0, 0, 0, 1]}, pair])
+        self.assertIn("rejected", results[0])
+        path = self.control.plan(dict(pair, left=[]))
+        self.assertEqual(len(path), results[1]["waypoints"])
+        self.assertTrue(all(c[-1] == 0 for c in path[:-1]))
+        self.assertEqual(path[-1][-1], 1)
+        self.assertEqual(self.q["right"][-1], 0)
+
+    def test_rotation_during_carry(self):
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+        from roz_dual.control import Control
+
+        class Arm:
+            def in_workspace(self, p):
+                return True
+
+            def fk(self, q):
+                return q[:3], Rotation.from_euler("z", q[-1], degrees=True).as_matrix()
+
+            def solve(self, target, q, tilt):
+                return np.array(target)
+
+            def inverse(self, p, r, q):
+                return np.r_[
+                    p, Rotation.from_matrix(r).as_euler("xyz", degrees=True)[2]
+                ]
+
+        c = Control({"left": Arm(), "right": Arm()}, lambda s: np.zeros(5))
+        path = np.array(c.plan({"left": [0.12, 0, 0, 60, 0], "right": []}))
+        self.assertGreaterEqual(len(path), 6)
+        self.assertLessEqual(np.max(np.diff(path[:, 3])), 10.001)
+        np.testing.assert_allclose(path[-1, :4], [0.12, 0, 0, 60])
+
+    @unittest.skipUnless(importlib.util.find_spec("cv2"), "光流依赖")
+    def test_visible_track_and_missing_depth(self):
+        import numpy as np
+        from roz_dual.vision import follow
+
+        rgb = np.random.default_rng(7).integers(0, 256, (100, 100, 3), dtype=np.uint8)
+        a = dict(
+            rgb=rgb,
+            depth=np.full((100, 100), 1000),
+            intrinsic_cv=np.diag([100, 100, 1]),
+            extrinsic_cv=np.eye(4),
+        )
+        b = dict(a, rgb=np.roll(rgb, 3, axis=1))
+        result = follow(a, b, [[50, 50]])[0]
+        self.assertEqual(result["pixel"], [53, 50])
+        self.assertEqual(result["delta"], [0.03, 0, 0])
+        self.assertEqual(
+            follow(a, dict(b, depth=np.zeros((100, 100))), [[50, 50]]), [None]
+        )

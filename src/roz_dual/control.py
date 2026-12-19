@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 
 SIDES = ("left", "right")
 
@@ -29,7 +29,36 @@ class Control:
         self.arms, self.read = arms, read
 
     def state(self):
-        return {s: self.arms[s].fk(self.read(s)[:-1])[0].round(4).tolist() for s in SIDES}
+        return {
+            s: self.arms[s].fk(self.read(s)[:-1])[0].round(4).tolist() for s in SIDES
+        }
+
+    def grips(self):
+        """归一化指令值。不能据此推断接触。"""
+        return {s: round(float(self.read(s)[-1]), 3) for s in SIDES}
+
+    def release(self, giver):
+        """交接专用。只在双方都发过闭合指令时允许交出，仍需视觉验证。"""
+        if giver not in SIDES:
+            raise ValueError("指定交出手 giver")
+        arms = {s: self.read(s).copy() for s in SIDES}
+        if any(not np.isfinite(v).all() or v[-1] >= 0.5 for v in arms.values()):
+            raise ValueError("交接双方先闭合并核实接收手抓持")
+        arms[giver][-1] = 1.0
+        return [np.concatenate(list(arms.values()))]
+
+    def preview(self, candidates):
+        """仅做双臂路径预检，不执行动作，也不把可达当作无碰撞。"""
+        if not 1 <= len(candidates) <= 4:
+            raise ValueError("提供一至四组候选")
+        results = []
+        for pair in candidates:
+            try:
+                path = self.plan({s: pair.get(s, []) for s in SIDES})
+                results.append({"waypoints": len(path)})
+            except ValueError as exc:
+                results.append({"rejected": str(exc)})
+        return results
 
     def tracking(self, command):
         """根据实测关节计算误差，返回实际姿态和中断条件。"""
@@ -67,35 +96,79 @@ class Control:
                 raise ValueError("每臂需要五个有限数，可附加倾角")
             x, y, z, yaw, grip = target[:5]
             tilt = target[5] if len(target) == 6 else None
-            if not (-180 <= yaw <= 180 and 0 <= grip <= 1 and (tilt is None or 0 <= tilt <= 75)):
+            if not (
+                -180 <= yaw <= 180
+                and 0 <= grip <= 1
+                and (tilt is None or 0 <= tilt <= 75)
+            ):
                 raise ValueError("角度或夹爪开度超出范围")
             arm = self.arms[s]
             if not arm.in_workspace([x, y, z]):
-                raise ValueError(s + " 目标超出工作区")
+                raise ValueError(
+                    s + " 目标超出工作区 " + getattr(arm, "bounds_hint", "")
+                )
             start, rot = arm.fk(current[s][:-1])
             end = arm.solve(target[:4], current[s][:-1], tilt)
             _, goal_rot = arm.fk(end)
-            # 以实测姿态为准。仅在接近方向和开合轴都连续时细分直线。
-            angle = Rotation.from_matrix(rot.T @ goal_rot).magnitude()
-            if angle < np.pi / 6:
-                n = max(n, int(np.ceil(np.linalg.norm(target[:3] - start) / 0.025)))
-            goals[s] = (start, np.asarray(target[:3]), goal_rot, grip, end)
+            # 空爪也分段。持物转向时同时约束朝向和位移。
+            rotations = Rotation.from_matrix([rot, goal_rot])
+            angle = (rotations[0].inv() * rotations[1]).magnitude()
+            distance = np.linalg.norm(np.asarray(target[:3]) - start)
+            carrying = current[s][-1] < 0.5
+            stride, turn = (0.025, 10) if carrying else (0.025, 18)
+            n = max(n, int(np.ceil(max(distance / stride, angle / np.deg2rad(turn)))))
+            goals[s] = (
+                start,
+                np.asarray(target[:3]),
+                Slerp([0, 1], rotations),
+                grip,
+                end,
+                carrying,
+            )
         if not goals:
             raise ValueError("至少指定一只手")
-        commands = []
-        for i in range(1, n + 1):
-            for s, (start, goal, rot, grip, end) in goals.items():
-                q = current[s][:-1]
-                if i == n and n == 1:
-                    sol = end
-                else:
-                    sol = self.arms[s].inverse(start + (goal - start) * i / n, rot, q)
+        paths = {}
+        for s, (start, goal, rotation, grip, end, carrying) in goals.items():
+            q0 = current[s][:-1]
+            q = q0
+            path = []
+            for i in range(1, n + 1):
+                u = i / n
+                rot = rotation(u).as_matrix()
+                sol = (
+                    end
+                    if n == 1
+                    else self.arms[s].inverse(start + (goal - start) * u, rot, q)
+                )
                 if sol is None:
-                    raise ValueError(f"{s} 中间路点 {i}/{n} 不可达")
-                current[s][:-1] = sol
-                current[s][-1] = grip
-            cmd = np.concatenate([current[s] for s in SIDES])
-            if not np.isfinite(cmd).all():
-                raise ValueError("非有限关节目标")
-            commands.append(cmd)
+                    raise ValueError(
+                        f"{s} 中间路点 {i}/{n} 不可达，尝试较短移动或调整倾角"
+                    )
+                # 两指对称的等价逆解可能造成持物时腕部突然翻转。
+                if carrying:
+                    actual = self.arms[s].fk(sol)[1]
+                    if Rotation.from_matrix(actual.T @ rot).magnitude() > np.deg2rad(5):
+                        raise ValueError(f"{s} 持物姿态不连续，请分段转向")
+                # 移动途中保留原夹爪状态，到位后单独开合。
+                path.append(np.r_[sol, current[s][-1]])
+                q = sol
+            paths[s] = path
+        commands = [
+            np.concatenate([paths[s][i] if s in paths else current[s] for s in SIDES])
+            for i in range(n)
+        ]
+        final = commands[-1].copy()
+        width = len(current["left"])
+        for j, s in enumerate(SIDES):
+            if s in goals:
+                final[(j + 1) * width - 1] = goals[s][3]
+        if not np.array_equal(final, commands[-1]):
+            if n == 1 and all(
+                np.linalg.norm(v[0] - v[1]) < 0.005 for v in goals.values()
+            ):
+                commands[-1] = final
+            else:
+                commands.append(final)
+        if not np.isfinite(commands).all():
+            raise ValueError("非有限关节目标")
         return commands
