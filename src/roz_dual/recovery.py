@@ -242,15 +242,37 @@ class Recovery:
         q = state[side][:-1]
         tcp, r = arm.fk(q)
         path = [np.concatenate(list(state.values()))] * 2
-        for distance in np.arange(0.012, 0.085, 0.012):
+        from roz_manipulation.geometry import level_target
+
+        # 姿态固定到达极限后，小幅改变俯仰，但保持指尖仍在退出线上。
+        for distance in np.arange(0.012, 0.109, 0.012):
             p = tcp - distance * r[:, 0]
             if not arm.in_workspace(p):
                 break
-            q = arm.inverse(p, r, q)
-            if q is None or np.linalg.norm(arm.fk(q)[1] - r) > 0.05:
+            yaw, tilt = level_target(arm, r, p)
+            choices = [r]
+            if distance >= 0.048 and hasattr(arm, "frame"):
+                for delta in (4, 8, 12, 16, 20):
+                    if tilt + delta <= 75:
+                        goal = arm.frame([*p, yaw], tilt + delta)
+                        if goal[:, 1] @ r[:, 1] < 0:
+                            goal[:, 1:] *= -1
+                        choices.append(goal)
+            for orientation in choices:
+                sol = arm.inverse(p, orientation, q)
+                if sol is None:
+                    continue
+                xyz, actual = arm.fk(sol)
+                if np.linalg.norm(xyz - p) > 0.003 or np.linalg.norm(actual - orientation) > 0.05:
+                    continue
+                if np.trace(actual.T @ arm.fk(q)[1]) < 2.975:
+                    continue
+                q = sol
+                state[side][:-1] = q
+                path.append(np.concatenate(list(state.values())))
                 break
-            state[side][:-1] = q
-            path.append(np.concatenate(list(state.values())))
+            else:
+                break
         if len(path) < 5:
             raise ValueError("直退距离不足")
         return path
