@@ -25,6 +25,8 @@ TOOL = {
                 "enum": [
                     "look",
                     "align",
+                    "mark",
+                    "guide",
                     "measure",
                     "preview",
                     "move",
@@ -79,7 +81,7 @@ TOOL = {
     },
 }
 BASE = """Use only dual. Work from the current instruction, head image, pixel depth and proprioception.
-look before acting. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
+look before acting. On continuation preserve completed stages and use the remaining budget for unmet goals. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
 metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
 Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,
 CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from down (0 to 75
@@ -121,7 +123,12 @@ leave a successful arm alone. tried counts past attempts near a pose; after slip
 section. Plan orientation using directed visible features before lifting; yaw modulo 180 is ambiguous.
 Optional view=left or right on look or move adds a wrist image after head. measure or align with
 view uses that camera's pixels. For threading or insertion declare relation=through or insert and
-side on final approach. Before opening use align with side, view and pixels=[two opposite inner rim
+side on final approach. Prefer mark BEFORE grasp with view of stationary protrusion and pixels=[tip,point on shaft toward base].
+Use an idle wrist if head clips the scene, measure while visible. Once holding, use guide side with
+pixels=[opposite edges of the moving aperture] to estimate center and get approach_tcp then insert_tcp.
+Move closed to approach, keep orientation, use guide without pixels after movement to update from rigid
+grasp. Recheck after insertion. Require positive depth, small lateral error and visible engagement before
+open; remeasure if slipped. Alternatively when all visible use align with side, view and pixels=[two opposite inner rim
 points, two orthogonal opposite inner rim points, target tip] (5 [u,v] pairs) in one view. Returns
 world delta from aperture to tip, normal, signed distance and lateral margins. Adjust in small steps,
 observe from another angle if occluded. Only open in place after fresh aligned evidence AND visual
@@ -183,7 +190,14 @@ class Episode:
                 info["paths"] = self.control.preview(args.get("candidates", []))
             except ValueError as exc:
                 info["error"] = str(exc)
-        elif op == "align":
+        elif op == "mark":
+            self.recovery.clearance.clear()
+            self.recovery.pin = None
+            try:
+                info["axis"] = self.recovery.mark(measure(self.view(args), args["pixels"]))
+            except (KeyError, ValueError, TypeError, IndexError) as exc:
+                info["error"] = str(exc)
+        elif op in ("align", "guide"):
             from roz_manipulation.contact import alignment
 
             try:
@@ -192,7 +206,12 @@ class Episode:
                     raise ValueError("指定单臂")
                 self.recovery.clearance.pop(side, None)
                 self.recovery.guard[side] = args.get("relation", "through")
-                result = alignment(measure(self.view(args), args["pixels"]))
+                points = measure(self.view(args), args.get("pixels", []))
+                result = (
+                    alignment(points)
+                    if op == "align"
+                    else self.recovery.guide(self.control, side, points)
+                )
                 info["alignment"] = result
                 if result["aligned"]:
                     self.recovery.clearance[side] = self.port.steps
@@ -288,6 +307,9 @@ class Episode:
             info.update(
                 table_z=self.table, floor_z=getattr(self.control.arms["left"], "floor", None)
             )
+            for s in list(self.recovery.offsets):
+                if self.control.grips()[s] > 0.5 or info.get("tracking_stop"):
+                    self.recovery.offsets.pop(s)
             for s in list(self.recovery.guard):
                 if self.control.grips()[s] > 0.5:
                     del self.recovery.guard[s]
