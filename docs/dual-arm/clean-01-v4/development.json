@@ -1,0 +1,615 @@
+[
+  {
+    "id": "dev7",
+    "task": 7,
+    "runtime": "304f0707d803c313d41aa16764dd8833f596617e",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 1,
+      "prefix_steps": 0,
+      "max_joint_diff": 0,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.3003,
+          -0.1938,
+          0.942
+        ],
+        "right": [
+          0.3052,
+          -0.1928,
+          0.941
+        ]
+      }
+    },
+    "last_image": "009.png",
+    "last_call": 9,
+    "steps": 18,
+    "events_sha256": "fc05f9041331d651ffd792ed87694542e8f04dd52ebf86c403d3ee8a481bad60",
+    "image_sha256": "2d72a9abe56bda055eb8a30932e39414ee6e161c33fc902ca07fedda841449ee",
+    "result": {
+      "status": "failed",
+      "native": "UNKNOWN",
+      "calls": 9,
+      "steps": 18,
+      "usage": {
+        "totalTokens": 182176,
+        "inputTokens": 181636,
+        "cachedInputTokens": 141496,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 540,
+        "reasoningOutputTokens": 23
+      },
+      "error": "TypeError: Object of type int64 is not JSON serializable"
+    }
+  },
+  {
+    "id": "dev10",
+    "task": 10,
+    "runtime": "304f0707d803c313d41aa16764dd8833f596617e",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 18,
+      "prefix_steps": 49,
+      "max_joint_diff": 4.985733032203399e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.2428,
+          -0.1065,
+          0.9495
+        ],
+        "right": [
+          0.3052,
+          -0.1928,
+          0.941
+        ]
+      }
+    },
+    "last_image": "032.png",
+    "last_call": 32,
+    "steps": 98,
+    "events_sha256": "646484104d4239777bf423b8184441b1d88d9326654a43dda50be19a942b103d",
+    "image_sha256": "1a505e895c48b13af26878bf3e4c2c8d9e156eaf50d628a08af03e12091eaac6",
+    "result": {
+      "status": "completed",
+      "native": "FAIL",
+      "calls": 32,
+      "steps": 98,
+      "usage": {
+        "totalTokens": 891768,
+        "inputTokens": 890829,
+        "cachedInputTokens": 825233,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 939,
+        "reasoningOutputTokens": 50
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "fix7",
+    "task": 7,
+    "runtime": "745340057b8c522f937856225633140fc21ca973",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 3,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.999084472601112e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.2299,
+          -0.0263,
+          0.7948
+        ],
+        "right": [
+          0.2786,
+          -0.0321,
+          0.7949
+        ]
+      }
+    },
+    "last_image": "015.png",
+    "last_call": 16,
+    "steps": 42,
+    "events_sha256": "842cdd6b973108e1adc03fa9152a47bec171d67940967082489a2353914589f9",
+    "image_sha256": "9b0d415d144548584de2202c15206b335e5d62da4fbe1266551a90e2084285c8",
+    "result": {
+      "status": "interrupted",
+      "native": "UNKNOWN"
+    }
+  },
+  {
+    "id": "guide7",
+    "task": 7,
+    "runtime": "b05af94f99d6cc56a6f53412733082da3d17b0f5",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 3,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.999084472601112e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.2299,
+          -0.0263,
+          0.7948
+        ],
+        "right": [
+          0.2786,
+          -0.0321,
+          0.7949
+        ]
+      }
+    },
+    "last_image": "027.png",
+    "last_call": 30,
+    "steps": 93,
+    "events_sha256": "fe087abec80ae757d99933061ebb4fd518ac0be5354faf0e2db8e56a014ed298",
+    "image_sha256": "88858d037f0118b8dfef972ade4b9bc7bbc54905c209cf93ee86ae73bc3f372e",
+    "result": {
+      "status": "completed",
+      "native": "FAIL",
+      "calls": 30,
+      "steps": 93,
+      "usage": {
+        "totalTokens": 992243,
+        "inputTokens": 990739,
+        "cachedInputTokens": 945312,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1504,
+        "reasoningOutputTokens": 78
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "guide10",
+    "task": 10,
+    "runtime": "b05af94f99d6cc56a6f53412733082da3d17b0f5",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 6,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.956455230686885e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.1785,
+          -0.0084,
+          0.876
+        ],
+        "right": [
+          0.3052,
+          -0.1928,
+          0.941
+        ]
+      }
+    },
+    "last_image": "030.png",
+    "last_call": 31,
+    "steps": 82,
+    "events_sha256": "07d98e72b97cad0be3ff2210ece34de27e106558017dfccd2759f510a479797a",
+    "image_sha256": "62ad3f3504431c6dcccb236833c5d822e7b9c740ce1f7c45b4c669a45dce8e38",
+    "result": {
+      "status": "completed",
+      "native": "FAIL",
+      "calls": 31,
+      "steps": 82,
+      "usage": {
+        "totalTokens": 1475132,
+        "inputTokens": 1473823,
+        "cachedInputTokens": 1406600,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1309,
+        "reasoningOutputTokens": 73
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "axis7",
+    "task": 7,
+    "runtime": "212529414ad2b163d8b2379f88856f1468916e5f",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 3,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.999084472601112e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.2299,
+          -0.0263,
+          0.7948
+        ],
+        "right": [
+          0.2786,
+          -0.0321,
+          0.7949
+        ]
+      }
+    },
+    "last_image": "031.png",
+    "last_call": 31,
+    "steps": 114,
+    "events_sha256": "dd561853c5086755078d4e24ba466d841c363925d114ac8b60bad66c349df1c2",
+    "image_sha256": "983586992925f378979e0575a7f47ee9066bfcc402f25b871d6317b15ba54bc4",
+    "result": {
+      "status": "completed",
+      "native": "PASS",
+      "calls": 31,
+      "steps": 114,
+      "usage": {
+        "totalTokens": 776162,
+        "inputTokens": 774719,
+        "cachedInputTokens": 741240,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1443,
+        "reasoningOutputTokens": 122
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "axis10",
+    "task": 10,
+    "runtime": "212529414ad2b163d8b2379f88856f1468916e5f",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 6,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.956455230686885e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.1785,
+          -0.0084,
+          0.876
+        ],
+        "right": [
+          0.3052,
+          -0.1928,
+          0.941
+        ]
+      }
+    },
+    "last_image": "031.png",
+    "last_call": 32,
+    "steps": 88,
+    "events_sha256": "2c831d678d532a16986fcf55438bc028ef7d9f538384604511b979fdbd7e36ce",
+    "image_sha256": "4b07a8e02c24ec7f6152b3717fc5325d4cc7eaf143c0fa702f47b639625bc924",
+    "result": {
+      "status": "completed",
+      "native": "FAIL",
+      "calls": 32,
+      "steps": 88,
+      "usage": {
+        "totalTokens": 2136795,
+        "inputTokens": 2135251,
+        "cachedInputTokens": 2049797,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1544,
+        "reasoningOutputTokens": 168
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "rest10",
+    "task": 10,
+    "runtime": "24bdd05044b58b381aa5a6b5dd721aa1346a5a9c",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 6,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.956455230686885e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.1785,
+          -0.0084,
+          0.876
+        ],
+        "right": [
+          0.3052,
+          -0.1928,
+          0.941
+        ]
+      }
+    },
+    "last_image": "031.png",
+    "last_call": 32,
+    "steps": 117,
+    "events_sha256": "b5174d4237dde1a7e3279adb38df30cd304e39685bf213ef4241203283b156c7",
+    "image_sha256": "326fcc8b0ab839cc5389343e80d58c46fbc55e40fcf75a9bb0d1c4528c1a8961",
+    "result": {
+      "status": "completed",
+      "native": "FAIL",
+      "calls": 32,
+      "steps": 117,
+      "usage": {
+        "totalTokens": 348474,
+        "inputTokens": 347070,
+        "cachedInputTokens": 330144,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1404,
+        "reasoningOutputTokens": 250
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "rest7",
+    "task": 7,
+    "runtime": "24bdd05044b58b381aa5a6b5dd721aa1346a5a9c",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 3,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.999084472601112e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.2299,
+          -0.0263,
+          0.7948
+        ],
+        "right": [
+          0.2786,
+          -0.0321,
+          0.7949
+        ]
+      }
+    },
+    "last_image": "030.png",
+    "last_call": 31,
+    "steps": 133,
+    "events_sha256": "c35e1bd2ed74be2ae3583421081c7dfa73d784194bf54ee76593404760731c8d",
+    "image_sha256": "de35f0035b9246ae078e66ad11f1c99d414189b3af64911969d84c2ab8d99b4a",
+    "result": {
+      "status": "completed",
+      "native": "FAIL",
+      "calls": 31,
+      "steps": 133,
+      "usage": {
+        "totalTokens": 914173,
+        "inputTokens": 912616,
+        "cachedInputTokens": 876917,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1557,
+        "reasoningOutputTokens": 122
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "normal7",
+    "task": 7,
+    "runtime": "d699e568d6627c0aa8a4fe7812fff5d7e1360430",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 3,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.999084472601112e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.2299,
+          -0.0263,
+          0.7948
+        ],
+        "right": [
+          0.2786,
+          -0.0321,
+          0.7949
+        ]
+      }
+    },
+    "last_image": "031.png",
+    "last_call": 31,
+    "steps": 120,
+    "events_sha256": "63a46a1503bd495ea7c1dd89ec0094063b4eca52b7e91c734e41dd2cb947ad3b",
+    "image_sha256": "2dd8104bbdfaf32c7d251f98baa269421e02253f4eceb23d150fa7e8252a8041",
+    "result": {
+      "status": "completed",
+      "native": "PASS",
+      "calls": 31,
+      "steps": 120,
+      "usage": {
+        "totalTokens": 810587,
+        "inputTokens": 809099,
+        "cachedInputTokens": 774402,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1488,
+        "reasoningOutputTokens": 95
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "normal10",
+    "task": 10,
+    "runtime": "d699e568d6627c0aa8a4fe7812fff5d7e1360430",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 6,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.956455230686885e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.1785,
+          -0.0084,
+          0.876
+        ],
+        "right": [
+          0.3052,
+          -0.1928,
+          0.941
+        ]
+      }
+    },
+    "last_image": "032.png",
+    "last_call": 32,
+    "steps": 120,
+    "events_sha256": "34c31f242e389005c24f98d6a570d1212b1f45f0fa3cc2bdff97699c72f851aa",
+    "image_sha256": "63e2103fd0378aae171a71456e32c911153853d950933b07e5ca8e2adfe8e513",
+    "result": {
+      "status": "completed",
+      "native": "FAIL",
+      "calls": 32,
+      "steps": 120,
+      "usage": {
+        "totalTokens": 717733,
+        "inputTokens": 716282,
+        "cachedInputTokens": 683812,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1451,
+        "reasoningOutputTokens": 235
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "clear7",
+    "task": 7,
+    "runtime": "2e87097c6eb84e63de28524376c9af43bd89088f",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 3,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.999084472601112e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.2299,
+          -0.0263,
+          0.7948
+        ],
+        "right": [
+          0.2786,
+          -0.0321,
+          0.7949
+        ]
+      }
+    },
+    "last_image": "030.png",
+    "last_call": 30,
+    "steps": 124,
+    "events_sha256": "f78b0d7abc23b29d2576b274cd60b38513efa476d5260d4421df74f63da06ab6",
+    "image_sha256": "61392232a3a3bc39cb1fe75ad47997579102dbb6b9c31115825d96d3f5efbabe",
+    "result": {
+      "status": "completed",
+      "native": "PASS",
+      "calls": 30,
+      "steps": 124,
+      "usage": {
+        "totalTokens": 1073303,
+        "inputTokens": 1071951,
+        "cachedInputTokens": 1025433,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1352,
+        "reasoningOutputTokens": 69
+      },
+      "error": null
+    }
+  },
+  {
+    "id": "clear10",
+    "task": 10,
+    "runtime": "2e87097c6eb84e63de28524376c9af43bd89088f",
+    "source": "V3",
+    "prefix": {
+      "prefix_calls": 6,
+      "prefix_steps": 10,
+      "max_joint_diff": 4.956455230686885e-06,
+      "rgb_mae": 0.0,
+      "grip": {
+        "left": 1.0,
+        "right": 1.0
+      },
+      "tcp": {
+        "left": [
+          -0.1785,
+          -0.0084,
+          0.876
+        ],
+        "right": [
+          0.3052,
+          -0.1928,
+          0.941
+        ]
+      }
+    },
+    "last_image": "031.png",
+    "last_call": 31,
+    "steps": 93,
+    "events_sha256": "5a8a133a5d842c9a146b1562be9e5ed92683b67a679bb500778ea2db1950c9a3",
+    "image_sha256": "124beab848993aef0df06f8ada61ae0d8204e610464221a7e3cfaed2cb0f63c6",
+    "result": {
+      "status": "completed",
+      "native": "FAIL",
+      "calls": 31,
+      "steps": 93,
+      "usage": {
+        "totalTokens": 949349,
+        "inputTokens": 947952,
+        "cachedInputTokens": 902882,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1397,
+        "reasoningOutputTokens": 105
+      },
+      "error": null
+    }
+  }
+]
