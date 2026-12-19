@@ -66,3 +66,36 @@ class ContactTests(unittest.TestCase):
         json.dumps(r.rank("left", rows, 0.74))
         self.assertNotEqual(r.rank("left", rows, 0.74)[0]["pose"], pose)
         self.assertEqual(r.rank("right", rows, 0.74)[0]["pose"], pose)
+
+    def test_guide_translation_and_missing_mark(self):
+        import numpy as np
+        from roz_dual.recovery import Recovery
+
+        r = Recovery()
+        xyz = np.array([0.2, 0.1, 0.8])
+        arm = SimpleNamespace(fk=lambda q: (xyz, np.eye(3)))
+        c = SimpleNamespace(
+            grips=lambda: dict(right=0), arms={"right": arm}, read=lambda s: np.zeros(7)
+        )
+        with self.assertRaises(ValueError):
+            r.guide(c, "right", [])
+        r.mark([[0.3, 0.1, 0.8], [0.4, 0.1, 0.8]])
+        first = r.guide(c, "right", [[0.22, 0.08, 0.8], [0.22, 0.12, 0.8]])
+        self.assertFalse(first["aligned"])
+        xyz[:] = first["insert_tcp"]
+        self.assertTrue(r.guide(c, "right", [])["aligned"])
+        xyz[1] += 0.02
+        self.assertFalse(r.guide(c, "right", [])["aligned"])
+        with self.assertRaises(ValueError):
+            r.mark([[0.3, 0.1, 0.8], None])
+        with self.assertRaises(ValueError):
+            r.guide(c, "right", [])
+
+    def test_slots_follow_object_heading(self):
+        from roz_manipulation.contact import paired_slots
+
+        slots = paired_slots([0, 0, 1], [0.3, 0.2, 0], [-1, 0])
+        self.assertEqual(slots["left"], [0, -0.05])
+        self.assertEqual(slots["right"], [0, 0.05])
+        with self.assertRaises(ValueError):
+            paired_slots([0, 0, 1], [0.3, 0.2, 0], [0, 0])

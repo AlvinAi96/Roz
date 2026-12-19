@@ -27,6 +27,8 @@ TOOL = {
                     "align",
                     "mark",
                     "guide",
+                    "thread",
+                    "slots",
                     "measure",
                     "preview",
                     "move",
@@ -69,6 +71,7 @@ TOOL = {
             "item": {"type": "integer"},
             "goal": {"type": "integer"},
             "side": {"type": "string", "enum": ["left", "right", "both"]},
+            "forward": {"type": "array", "items": {"type": "number"}},
             "point": {"type": "array", "items": {"type": "number"}},
             "giver": {"type": "string", "enum": ["left", "right"]},
             "pixels": {
@@ -85,7 +88,7 @@ look before acting. On continuation preserve completed stages and use the remain
 metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
 Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,
 CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from down (0 to 75
-degrees toward the target from the arm base). Otherwise vertical is preferred with automatic tilt.
+degrees toward the target from the arm base). Omit tilt to prefer vertical with automatic fallback; avoid explicitly locking tilt on long reaches.
 Inspect actual TCP and approach after each motion. A tracking stop cancels remaining waypoints.
 Observe before revising. Avoid collisions. No prior solutions, hidden state or other tools.
 On look, move, release, trial or inspect request queries=[{"label":"short object noun","pixel":[u,v]},...]
@@ -124,15 +127,19 @@ section. Plan orientation using directed visible features before lifting; yaw mo
 Optional view=left or right on look or move adds a wrist image after head. measure or align with
 view uses that camera's pixels. For threading or insertion declare relation=through or insert and
 side on final approach. Prefer mark BEFORE grasp with view of stationary protrusion and pixels=[tip,point on shaft toward base].
-Use an idle wrist if head clips the scene, measure while visible. Once holding, use guide side with
-pixels=[opposite edges of the moving aperture] to estimate center and get approach_tcp then insert_tcp.
+Use an idle wrist if head clips the scene, measure while visible. Once holding near the tip (within 15cm), prefer thread side with
+pixels=[opposite edges of the moving aperture] to execute axial approach then insertion. Check image and returned alignment, open in place when aligned and no visible slip; retract. Never approach sideways directly to the final insertion point. For estimates only use guide with same arguments.
 Move closed to approach, keep orientation, use guide without pixels after movement to update from rigid
 grasp. Recheck after insertion. Require positive depth, small lateral error and visible engagement before
 open; remeasure if slipped. Alternatively when all visible use align with side, view and pixels=[two opposite inner rim
 points, two orthogonal opposite inner rim points, target tip] (5 [u,v] pairs) in one view. Returns
 world delta from aperture to tip, normal, signed distance and lateral margins. Adjust in small steps,
 observe from another angle if occluded. Only open in place after fresh aligned evidence AND visual
-verification of engagement. Release invalidates evidence. For containers check orientation, clearance
+verification of engagement. Release invalidates evidence. For matched left/right pairs preserve anatomical handedness relative to desired forward direction.
+Use slots goal=container ref forward=[dx,dy] for left and right object center XY relative to that
+heading. Distinguish handedness from screen position. Allow space for the other part. Move one
+at a time through shared space. Keep a firm grasp until close to the support and withdraw both arms
+clear of the workspace. For containers check orientation, clearance
 and footprint containment with compare and images. Leave time for release and reobservation."""
 
 
@@ -190,6 +197,16 @@ class Episode:
                 info["paths"] = self.control.preview(args.get("candidates", []))
             except ValueError as exc:
                 info["error"] = str(exc)
+        elif op == "slots":
+            from roz_manipulation.contact import paired_slots
+
+            try:
+                goal = self.objects.items[args["goal"]]
+                if goal["clipped"]:
+                    raise ValueError("容器截断")
+                info["pair_xy"] = paired_slots(goal["center"], goal["span"], args["forward"])
+            except (ValueError, KeyError, TypeError) as exc:
+                info["error"] = str(exc)
         elif op == "mark":
             self.recovery.clearance.clear()
             self.recovery.pin = None
@@ -227,10 +244,19 @@ class Episode:
         else:
             previous = self.camera
             pixels = args.get("pixels", [])[:6]
-            if op in ("move", "release", "open", "place", "trial", "shift"):
+            if op in ("thread", "move", "release", "open", "place", "trial", "shift"):
                 try:
                     self.recovery.check(args, self.control, self.port.steps)
-                    if op == "place":
+                    if op == "thread":
+                        side = args["side"]
+                        if side not in ("left", "right"):
+                            raise ValueError("指定穿入手")
+                        self.recovery.guard[side] = "through"
+                        self.recovery.clearance.pop(side, None)
+                        commands, info["entry"] = self.recovery.thread(
+                            self.control, side, measure(self.view(args), pixels)
+                        )
+                    elif op == "place":
                         commands, info["placement"] = self.objects.place(self.control, args)
                     elif op == "trial":
                         commands = self.control.trial(args.get("side"))
@@ -291,6 +317,16 @@ class Episode:
                         self.record({"alignment": correction, "step": self.port.steps})
                         if revised is not None:
                             commands[index:] = revised
+                if (
+                    op == "thread"
+                    and commands
+                    and not self.closed
+                    and not info.get("tracking_stop")
+                ):
+                    result = self.recovery.guide(self.control, side, [])
+                    info["alignment"] = result
+                    if result["aligned"]:
+                        self.recovery.clearance[side] = self.port.steps
             self.objects.items.clear()
             self.objects.labels.clear()
             self.camera = self.port.capture()

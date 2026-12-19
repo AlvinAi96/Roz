@@ -115,3 +115,49 @@ class Recovery:
             aligned=bool(0.006 < depth < length and lateral < min(0.014, diameter * 0.3)),
             evidence="visible_pair" if points else "rigid_estimate",
         )
+
+    def thread(self, control, side, points):
+        """先在轴外对齐，再沿轴小步穿入。全段预检，夹爪保持闭合。"""
+        estimate = self.guide(control, side, points)
+        arm = control.arms[side]
+        q = control.read(side)[:-1]
+        start, rot = arm.fk(q)
+        tip, direction, length = self.pin
+        offset, _ = self.offsets[side]
+        approach = tip + 0.033 * direction
+        end = tip - min(0.03, 0.48 * length) * direction
+        center = start + rot @ offset
+        if np.linalg.norm(center - approach) > 0.18:
+            raise ValueError("先移到接近点附近再穿入")
+        from roz_manipulation.geometry import level_target
+
+        failure = "穿入路径不可达"
+        yaw, tilt = level_target(arm, rot, start)
+        for angle in dict.fromkeys([tilt, min(75, tilt + 10), max(0, tilt - 10), 45, 60, 30]):
+            state = {s: control.read(s).copy() for s in SIDES}
+            path = []
+            try:
+                for i, target in enumerate([approach, *np.linspace(approach, end, 7)[1:]]):
+                    goal = target - rot @ offset
+                    for _ in range(4):
+                        orient = arm.frame([*goal, yaw], angle)
+                        if (orient[:, 1] @ rot[:, 1]) < 0:
+                            orient[:, 1:] *= -1
+                        goal = target - orient @ offset
+                    cmd = {s: [] for s in SIDES}
+                    cmd[side] = [*goal, yaw, 0, angle]
+                    steps = control.plan(cmd, initial=state)
+                    state = dict(zip(SIDES, np.split(steps[-1], 2)))
+                    xyz, r = arm.fk(state[side][:-1])
+                    if (
+                        np.linalg.norm(xyz + r @ offset - target) > 0.005
+                        or np.trace(rot.T @ r) < 2.78
+                    ):
+                        raise ValueError("穿入姿态变化过大")
+                    path.extend(steps)
+                    if i == 0:
+                        estimate["approach_steps"] = len(path)
+                return path, estimate
+            except ValueError as exc:
+                failure = str(exc)
+        raise ValueError(failure)

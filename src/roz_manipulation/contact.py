@@ -83,3 +83,17 @@ def alignment(points):
         plane_distance=round(float(delta @ normal), 4),
         aligned=bool(min(margin) > 0.004 and abs(delta @ normal) < 0.035),
     )
+
+
+def paired_slots(center, span, forward):
+    """按成对物体的朝向定义左右，在容器短轴的两半居中。"""
+    center = np.asarray(center, float)
+    axis = np.asarray(forward, float)
+    if axis.shape != (2,) or not np.isfinite(axis).all() or np.linalg.norm(axis) < 1e-5:
+        raise ValueError("提供水平朝向向量")
+    axis /= np.linalg.norm(axis)
+    offset = np.array([-axis[1], axis[0]]) * min(span[:2]) / 4
+    return {
+        s: (center[:2] + sign * offset).round(4).tolist()
+        for s, sign in (("left", 1), ("right", -1))
+    }
