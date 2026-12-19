@@ -115,10 +115,15 @@ class GeometryTests(unittest.TestCase):
 
         arm = SimpleNamespace(fk=lambda q: (np.zeros(3), np.eye(3)))
         control = SimpleNamespace(arms={"right": arm}, read=lambda s: np.zeros(7))
-        a = dict(center=[0.02, 0.0, 0.0], span=[0.1, 0.03, 0.03], clipped=False)
+        a = dict(
+            axis=None, center=[0.02, 0.0, 0.0], span=[0.1, 0.03, 0.03], clipped=False
+        )
         o = Objects()
         o.segmenter = object()
-        o.items = {1: a, 2: {"span": [0.05, 0.05, 0.01]}}
+        o.items = {
+            1: a,
+            2: dict(center=[0.0, 0.0, 0.0], axis=None, span=[0.05, 0.05, 0.01]),
+        }
         o.labels = {1: "item"}
         args = dict(side="right", item=1, goal=2)
         plan = dict(offset_tool=[0, 0, 0])

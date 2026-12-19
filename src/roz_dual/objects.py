@@ -83,7 +83,12 @@ class Objects:
             return None, {"status": "uncertain"}
         observed, error = options[0]
         details = dict(residual=error.round(4).tolist(), observed=observed["center"])
-        if np.linalg.norm(error[:2]) < max(0.005, 0.2 * min(goal["span"][:2])):
+        gap = relations(observed, goal)["gap_z"]
+        details["gap_z"] = gap
+        if (
+            np.linalg.norm(error[:2]) < max(0.005, 0.2 * min(goal["span"][:2]))
+            and gap <= 0.008
+        ):
             return None, dict(details, status="aligned")
         try:
             path, meta = placement(control, side, observed, goal, descending=True)
