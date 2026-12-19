@@ -1,0 +1,82 @@
+{
+  "plan": {
+    "tasks": [
+      [
+        "50",
+        "put_bottles_dustbin"
+      ]
+    ],
+    "rev": "a34e8558426272ba2b20293f15811da863e4ca9c",
+    "seed": 2,
+    "workers": 1,
+    "mode": "demo_clean",
+    "start": 1797687783.6775339,
+    "stage": "failure_subset"
+  },
+  "elapsed_s": 243.77304244041443,
+  "episodes": [
+    {
+      "task": "put_bottles_dustbin",
+      "seed": 2,
+      "instruction": "use arms to grab the bottles and put them into the dustbin to the left of the table",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 178,
+      "calls": 32,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 416101,
+        "inputTokens": 414237,
+        "cachedInputTokens": 397247,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1864,
+        "reasoningOutputTokens": 156
+      },
+      "online_s": 234.3167102810694,
+      "elapsed_s": 242.25705294008367,
+      "number": 50,
+      "cn": "把桌上的瓶子放入左边的垃圾桶",
+      "exit": 0,
+      "folder": "50-put_bottles_dustbin-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "013.png",
+        "014.png",
+        "015.png",
+        "017.png",
+        "018.png",
+        "019.png",
+        "020.png",
+        "021.png",
+        "022.png",
+        "023.png",
+        "024.png",
+        "027.png",
+        "029.png",
+        "030.png",
+        "031.png",
+        "032.png"
+      ],
+      "rejected": 1,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "d12209e290579722676cda427f812fe6ca47133e23cc073651937990355a0aa9",
+        "events.jsonl": "a8688c8693dad061073dab9c8b6fd85a7bf40b3c8636746ce05a98b3f33394d9",
+        "result.json": "a73e828190ae375f1f244176e3d075504d5e4d7e323b5f326e02217b90446a92",
+        "50-settle.png": "8cab07102453aa17b97f2a635448be259ca30bc4755e475c97ad7fc16b69ff5d"
+      },
+      "review_count": 0,
+      "replan_count": 0,
+      "carry_count": 0,
+      "alignment_count": 0,
+      "deposit_count": 6,
+      "settle_count": 3
+    }
+  ]
+}

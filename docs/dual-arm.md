@@ -4,6 +4,8 @@
 
 从单臂基线 [a5b6f3b](https://github.com/AlvinAi96/Roz/commit/a5b6f3b) 建立独立工作树和 `feature/dual-arm` 分支。当前目标是在 [RoboTwin 2.0](https://github.com/RoboTwin-Platform/RoboTwin/tree/11702113eb0ef07d57222e2de88770d020b925c5) 上验证在线控制，保留 LIBERO-PRO 的代码、依赖、历史记录与评分口径。
 
+2026-12-19 · [受控释放与方向测量的四题复测](actions-four.md)。四题通过 2 题。加入张爪停留后另测第 50 题为 PASS，与四题结果分开记录。未重跑全套。
+
 2026-12-19 · [持物收回与结束复核的九题复测](review-nine.md)。从头执行 9 个原版失败任务，5 题通过，未重跑全套。
 
 2026-12-19 · [原版 V3 的 RoboTwin Clean 50 题结果](robotwin-clean-50.md)。**原生通过 36/50（72%）** · 13 题失败 · 1 题初始化中断。平均每题 **126.75 秒** · **578,165 Token** · 预估 **$0.54**。耗时与用量按 49 个完整回合计算。
