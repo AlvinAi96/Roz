@@ -84,7 +84,7 @@ Observe before revising. Avoid collisions. No prior solutions, hidden state or o
 On look, move, release, trial or inspect request queries=[{"label":"short object noun","pixel":[u,v]},...]
 (up to 4, pixel optional) for current visible surface center, spans along major/minor/Z axes, axis degrees,
 and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. If no mask, immediately inspect with a pixel, do not repeat identical queries. Use inspect with an interior
-pixel to disambiguate, or pixel alone for color patches if missing. Clipped/occluded estimates are partial.
+pixel to disambiguate, or pixel alone for color patches if missing. Clipped estimates are partial. color_only is an unverified color patch, check box in image. Avoid repeating look. Act before budget runs out.
 Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
 ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. Use only if final yaw is unconstrained. Prefer this for centered
 placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal

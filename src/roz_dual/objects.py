@@ -2,7 +2,7 @@
 
 import os
 import numpy as np
-from roz_manipulation.perception import instances
+from roz_manipulation.perception import instances, color_candidates
 from roz_manipulation.geometry import grasps, relations, placement
 
 
@@ -27,6 +27,8 @@ class Objects:
                 items = instances(
                     camera, self.segmenter, query.get("label", ""), query.get("pixel")
                 )
+                if not items and "pixel" not in query and "label" in query:
+                    items = color_candidates(camera, query["label"])
             except (RuntimeError, OSError):
                 result.append({"error": "分割不可用，请仅用 pixel"})
                 continue

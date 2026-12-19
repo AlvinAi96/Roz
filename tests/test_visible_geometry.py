@@ -150,3 +150,12 @@ class GeometryTests(unittest.TestCase):
                 o.reanchor(None, {}, {"item": 1, "goal": 2}, {})[1]["status"],
                 "ambiguous",
             )
+
+    def test_color_proposal_requires_explicit_color(self):
+        from roz_manipulation.perception import color_candidates
+
+        self.camera["rgb"][15:35, 10:60] = [240, 10, 10]
+        self.assertEqual(color_candidates(self.camera, "cup"), [])
+        self.assertEqual(color_candidates(self.camera, "green cup"), [])
+        (item,) = color_candidates(self.camera, "red cup")
+        self.assertEqual(item["source"], "color_only")

@@ -87,3 +87,35 @@ def instances(camera, segmenter, label, pixel=None):
     if not result and pixel is not None:
         result.append(dict(describe(camera, patch(rgb, pixel)), source="patch"))
     return result
+
+
+def color_candidates(camera, label):
+    """用公开颜色词寻找显著同色区域。颜色不足以证明物体身份。"""
+    import re
+    from PIL import ImageColor
+
+    rgb = camera["rgb"]
+    for token in re.findall("[a-z]+", label.lower()):
+        if token not in ImageColor.colormap:
+            continue
+        base = np.asarray(ImageColor.getrgb(token), float)
+        if np.ptp(base) < 50:
+            continue
+        base -= base.mean()
+        values = rgb.astype(float)
+        residual = values - values.mean(axis=-1, keepdims=True)
+        strength = np.linalg.norm(residual, axis=-1)
+        similarity = residual @ (base / np.linalg.norm(base)) / np.maximum(strength, 1)
+        labels, _ = ndimage.label((strength > 45) & (similarity > 0.94))
+        counts = np.bincount(labels.ravel())
+        items = []
+        for i in np.argsort(counts[1:])[::-1][:3] + 1:
+            if not 75 <= counts[i] <= labels.size * 0.25:
+                continue
+            try:
+                item = describe(camera, labels == i)
+            except ValueError:
+                continue
+            items.append(dict(item, source="color_only", color=token))
+        return items
+    return []
