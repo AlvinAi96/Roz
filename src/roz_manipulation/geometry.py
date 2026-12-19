@@ -81,7 +81,17 @@ def placement(control, side, obj, goal):
                 continue
             release = {s: q.copy() for s, q in current.items()}
             release[side][-1] = 1
-            return path + [np.concatenate(list(release.values()))], dict(
+            # 松爪后沿已检查的下降路段逆行，留出物体脱离和观察空间。
+            retreat = []
+            for waypoint in reversed(segment[:-1]):
+                row = waypoint.copy()
+                arms = dict(zip(state, np.split(row, len(state))))
+                arms[side][-1] = 1.0
+                retreat.append(row)
+                if arm.fk(arms[side][:-1])[0][2] - final_pos[2] >= 0.06:
+                    break
+            return path + [np.concatenate(list(release.values()))] + retreat, dict(
+                withdrawal_steps=len(retreat),
                 offset_tool=off.round(4).tolist(),
                 planned_center=target.round(4).tolist(),
                 planned_tcp=final_pos.round(4).tolist(),

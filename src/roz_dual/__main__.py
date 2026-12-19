@@ -82,10 +82,10 @@ Inspect actual TCP and approach after each motion. A tracking stop cancels remai
 Observe before revising. Avoid collisions. No prior solutions, hidden state or other tools.
 On look, move, release, trial or inspect request queries=[{"label":"short object noun","pixel":[u,v]},...]
 (up to 4, pixel optional) for current visible surface center, spans along major/minor/Z axes, axis degrees,
-and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. Use inspect with an interior
+and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. If no mask, immediately inspect with a pixel, do not repeat identical queries. Use inspect with an interior
 pixel to disambiguate, or pixel alone for color patches if missing. Clipped/occluded estimates are partial.
 Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
-ref to compensate grasp offset, carry, lower and open on a clear flat surface. Prefer this for centered
+ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. Prefer this for centered
 placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
 estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
 a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.

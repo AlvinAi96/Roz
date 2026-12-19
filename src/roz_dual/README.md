@@ -27,3 +27,12 @@
 ## 核验
 
 查看 `events.jsonl` 的请求、动作、实测反馈和图片序号，以及 `agent.json` 和 `result.json`。中断不自动重试。测试从 Roz 根目录运行 `PYTHONPATH=src python -m unittest discover -s tests -p test_dual.py`。
+
+## V3 可见几何与复合操作
+
+按[安装文档](../../docs/installation.md)启动独立 SAM 3 服务，在双臂进程中设置 `ROZ_DUAL_SAM3` 为该服务的本机 Unix 套接字路径。实验使用阈值 0.35。未配置服务时仍可点选颜色连通区域。双臂工具由 [objects.py](objects.py) 连接到[物体几何包](../roz_manipulation/README.md)，仅双臂入口加载。
+
+- 用 `{"op":"look","queries":[{"label":"object"},{"pixel":[140,90]}]}` 同时获取图像和几何。单次最多四个查询。`inspect` 复用当前图像，附带 `pixel` 可指定目标。返回的 `ref` 在下一帧失效。
+- `{"op":"trial","side":"both"}` 在当前姿态闭合并分两步试提 32 mm。先通过观察和运动预检到达合适抓取位置。可以附上 `pixels` 请求光流、附上 `queries` 获取移动后的新实例。
+- `{"op":"compare","item":1,"goal":2}` 只估计相对几何。`{"op":"place","side":"right","item":1,"goal":2}` 执行当前持物的平面放置。按实际返回的编号调用。容器、挂钩等复杂结构仍需单独规划。
+- 每次工具回执向模型返回剩余调用数及简化的末端误差。完整关节轨迹、目标和反馈保留在本地事件记录。自动停止不向模型提供评分原因。
