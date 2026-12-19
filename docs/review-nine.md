@@ -1,6 +1,6 @@
 # RoboTwin Clean · 失败九题独立复测
 
-2026-12-19 · [候选提交 464045a](https://github.com/AlvinAi96/Roz/commit/464045a893c1040ad41e8ec20c6b7ed4aa122285) · [原版 V3 的 50 题](robotwin-clean-50.md) · [逐题数据与哈希](dual-arm/review-nine/runs.json)
+2026-12-19 · 候选提交 `464045a` · [原版 V3 的 50 题](robotwin-clean-50.md) · [逐题数据与哈希](dual-arm/review-nine/runs.json)
 
 本轮只运行原版 V3 失败的九个指定任务，原生通过 5/9。未复测其余 41 题，无法得出候选版全套成功率。保留原版 36/50 记录。
 
