@@ -63,6 +63,16 @@ class Control:
             path.append(np.concatenate(list(state.values())))
         return path
 
+    def open_hand(self, side):
+        """普通放置完成后原位松开，不触碰另一只手。"""
+        if side not in SIDES:
+            raise ValueError("指定单只放置手")
+        arms = {s: self.read(s).copy() for s in SIDES}
+        if not all(np.isfinite(v).all() for v in arms.values()):
+            raise ValueError("关节反馈无效")
+        arms[side][-1] = 1.0
+        return [np.concatenate(list(arms.values()))]
+
     def release(self, giver):
         """交接专用。只在双方都发过闭合指令时允许交出，仍需视觉验证。"""
         if giver not in SIDES:

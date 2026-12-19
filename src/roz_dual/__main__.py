@@ -28,6 +28,7 @@ TOOL = {
                     "preview",
                     "move",
                     "release",
+                    "open",
                     "inspect",
                     "compare",
                     "place",
@@ -97,7 +98,7 @@ well clear. For unspecified carry endpoints bring the load comfortably toward th
 view with arm separation. Keep coupled grasps synchronized. Move in short increments near contact.
 For transfer keep giver holding until receiver encloses a free part and closes. Check visually,
 then use release giver=left or right to open the giver in place. Separate and independently lift
-with receiver, verify load follows. For placement fully open (1) once supported before withdrawing.
+with receiver, verify load follows. For ordinary placement use open side=left/right at rest once supported. Never use release for ordinary placement.
 Inspect after release. Reserve calls for verification. Finish only on observed completion or when
 unable to progress. Report uncertainty. Limit 32 calls."""
 
@@ -154,7 +155,7 @@ class Episode:
         else:
             previous = self.camera
             pixels = args.get("pixels", [])[:6]
-            if op in ("move", "release", "place", "trial"):
+            if op in ("move", "release", "open", "place", "trial"):
                 try:
                     if op == "place":
                         commands, info["placement"] = self.objects.place(
@@ -162,6 +163,8 @@ class Episode:
                         )
                     elif op == "trial":
                         commands = self.control.trial(args.get("side"))
+                    elif op == "open":
+                        commands = self.control.open_hand(args.get("side"))
                     elif op == "release":
                         commands = self.control.release(args.get("giver"))
                     else:
@@ -171,7 +174,7 @@ class Episode:
                 except (KeyError, ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
-                for command in commands:
+                for index, command in enumerate(commands, 1):
                     self.record({"action": command.tolist(), "before": self.port.steps})
                     closed = self.port.submit(command)
                     feedback, stop = self.control.tracking(command)
@@ -184,7 +187,17 @@ class Episode:
                     if stop:
                         info["tracking_stop"] = True
                         break
+                    if op == "place" and index == info["placement"]["observe_after"]:
+                        fresh = self.port.capture()
+                        revised, correction = self.objects.refine(
+                            self.control, fresh, args, info["placement"]
+                        )
+                        info["correction"] = correction
+                        self.record({"alignment": correction, "step": self.port.steps})
+                        if revised is not None:
+                            commands[index:] = revised
             self.objects.items.clear()
+            self.objects.labels.clear()
             self.camera = self.port.capture()
             if args.get("queries"):
                 try:

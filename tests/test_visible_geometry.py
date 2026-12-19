@@ -95,3 +95,41 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(c.trial("both")[-1][2], 1.032)
         with self.assertRaises(ValueError):
             placement(c, "right", a, b)
+
+    def test_open_and_handover_are_distinct(self):
+        from roz_dual.control import Control
+        import numpy as np
+
+        q = {"left": np.array([0.0, 0.0]), "right": np.array([0.0, 1.0])}
+        c = Control({}, q.__getitem__)
+        with self.assertRaises(ValueError):
+            c.release("left")
+        self.assertEqual(c.open_hand("left")[0].tolist(), [0.0, 1.0, 0.0, 1.0])
+        self.assertEqual(q["left"][-1], 0.0)
+
+    def test_alignment_uses_unique_visible_match(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import numpy as np
+        from roz_dual.objects import Objects
+
+        arm = SimpleNamespace(fk=lambda q: (np.zeros(3), np.eye(3)))
+        control = SimpleNamespace(arms={"right": arm}, read=lambda s: np.zeros(7))
+        a = dict(center=[0.02, 0.0, 0.0], span=[0.1, 0.03, 0.03], clipped=False)
+        o = Objects()
+        o.segmenter = object()
+        o.items = {1: a, 2: {}}
+        o.labels = {1: "item"}
+        args = dict(side="right", item=1, goal=2)
+        plan = dict(offset_tool=[0, 0, 0])
+        with patch("roz_dual.objects.instances", return_value=[a, a]):
+            self.assertEqual(
+                o.refine(control, {}, args, plan)[1]["status"], "uncertain"
+            )
+        with (
+            patch("roz_dual.objects.instances", return_value=[a]),
+            patch("roz_dual.objects.placement", return_value=([1], {})),
+        ):
+            self.assertEqual(
+                o.refine(control, {}, args, plan)[1]["status"], "corrected"
+            )

@@ -44,7 +44,7 @@ def relations(obj, goal):
     )
 
 
-def placement(control, side, obj, goal):
+def placement(control, side, obj, goal, *, descending=False):
     """平面承放。按候选目标姿态迭代补偿，预检悬停、下降、原地松开。"""
     if side not in control.arms or control.grips()[side] >= 0.5:
         raise ValueError("先确认持物手已闭合")
@@ -70,7 +70,7 @@ def placement(control, side, obj, goal):
             hover[2] = max(tcp[2], end[2] + 0.065)
             path = []
             current = state
-            for xyz in [hover, end]:
+            for xyz in ([end] if descending else [hover, end]):
                 targets = {s: [] for s in state}
                 targets[side] = [*xyz, yaw, float(state[side][-1]), tilt]
                 segment = control.plan(targets, initial=current)
@@ -91,6 +91,7 @@ def placement(control, side, obj, goal):
                 if arm.fk(arms[side][:-1])[0][2] - final_pos[2] >= 0.06:
                     break
             return path + [np.concatenate(list(release.values()))] + retreat, dict(
+                observe_after=len(path) - min(2, len(segment) - 1),
                 withdrawal_steps=len(retreat),
                 offset_tool=off.round(4).tolist(),
                 planned_center=target.round(4).tolist(),
