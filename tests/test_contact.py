@@ -99,3 +99,28 @@ class ContactTests(unittest.TestCase):
         self.assertEqual(slots["right"], [0, 0.05])
         with self.assertRaises(ValueError):
             paired_slots([0, 0, 1], [0.3, 0.2, 0], [0, 0])
+
+    def test_thread_preflight_holds_inactive_arm(self):
+        import numpy as np
+        from roz_dual.control import Control
+        from roz_dual.recovery import Recovery
+
+        rotation = np.array([[0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [-1.0, 0.0, 0.0]])
+        arm = SimpleNamespace(
+            fk=lambda q: (q[:3], rotation),
+            frame=lambda p, t: rotation.copy(),
+            in_workspace=lambda p: True,
+            solve=lambda target, q, t: np.asarray(target[:3]),
+            inverse=lambda p, r, q: p,
+        )
+        state = dict(left=np.array([-0.2, 0, 0.9, 1]), right=np.array([0.2, 0.1, 0.8, 0]))
+        control = Control({s: arm for s in state}, state.__getitem__)
+        r = Recovery()
+        r.mark([[0.3, 0.1, 0.8], [0.4, 0.1, 0.8]])
+        path, info = r.thread(control, "right", [[0.22, 0.08, 0.8], [0.22, 0.12, 0.8]])
+        self.assertGreaterEqual(len(path), info["approach_steps"] + 6)
+        for row in path:
+            np.testing.assert_allclose(row[:4], state["left"])
+            self.assertEqual(row[-1], 0)
+        self.assertAlmostEqual(path[-1][4], 0.31)
+        np.testing.assert_allclose(state["right"], [0.2, 0.1, 0.8, 0])

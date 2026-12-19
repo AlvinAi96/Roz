@@ -97,3 +97,37 @@ def paired_slots(center, span, forward):
         s: (center[:2] + sign * offset).round(4).tolist()
         for s, sign in (("left", 1), ("right", -1))
     }
+
+
+def rim_bounds(camera, mask, obj):
+    """仅在上沿未截断、四边都有深度且中央凹陷时提供矩形口估计。"""
+    from .perception import cloud
+
+    if obj["span"][2] < 0.025 or obj["axis"] is None:
+        return None
+    points = cloud(camera, mask, erode=False)
+    z = np.percentile(points[:, 2], 97)
+    keep = abs(points[:, 2] - z) < 0.008
+    top = points[keep]
+    if len(top) < 80:
+        return None
+    ext = camera["extrinsic_cv"]
+    uv = camera["intrinsic_cv"] @ (ext[:3, :3] @ top.T + ext[:3, 3:4])
+    uv = uv[:2] / uv[2]
+    if np.any(uv < 0.5) or np.any(uv.T >= np.array(mask.shape[::-1]) - 1.5):
+        return None
+    a = np.deg2rad(obj["axis"])
+    axes = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    xy = top[:, :2] @ axes
+    lo, hi = np.percentile(xy, [1, 99], axis=0)
+    if min(hi - lo) < 0.05 or np.any((hi - lo) < np.array(obj["span"][:2]) * 0.83):
+        return None
+    bins = np.histogram2d(*xy.T, bins=6, range=np.stack([lo, hi], axis=1))[0]
+    if bins[1:-1, 1:-1].sum() > 0.05 * len(top):
+        return None
+    for side in [bins[0], bins[-1], bins[:, 0], bins[:, -1]]:
+        if np.count_nonzero(side[1:-1]) < 2 or min(side[0], side[-1]) < 3:
+            return None
+    return dict(
+        center=np.r_[axes @ ((lo + hi) / 2), z].round(4).tolist(), span=(hi - lo).round(4).tolist()
+    )

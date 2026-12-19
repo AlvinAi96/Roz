@@ -28,6 +28,8 @@ TOOL = {
                     "mark",
                     "guide",
                     "thread",
+                    "rest",
+                    "withdraw",
                     "slots",
                     "measure",
                     "preview",
@@ -72,6 +74,7 @@ TOOL = {
             "goal": {"type": "integer"},
             "side": {"type": "string", "enum": ["left", "right", "both"]},
             "forward": {"type": "array", "items": {"type": "number"}},
+            "turn": {"type": "number"},
             "point": {"type": "array", "items": {"type": "number"}},
             "giver": {"type": "string", "enum": ["left", "right"]},
             "pixels": {
@@ -101,6 +104,10 @@ ref to compensate grasp offset, carry, lower open and withdraw on a clear flat s
 placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
 estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
 a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.
+For rotation and regrasp on the same flat table, prefer trial then rest side point=[x,y] (target fingertip XY) turn=signed CCW degrees from grasp. This lifts, rotates and lowers to original height, stays closed.
+Plan the initial grasp so the next hand has room to reach a free part. Use open then withdraw side
+to exit straight before moving away. Use withdraw after opening in tight spaces. Budget at least half
+the calls for the last precision stage. Prefer actions with queries to separate looks.
 For a closed hand use shift side=left/right point=[x,y,z] for TCP translation while preserving
 upright orientation. Prefer shift over move when carrying or clearing an occluded goal. If target
 is hidden by arm, immediately shift toward free space while querying both objects; do not repeat look.
@@ -136,7 +143,7 @@ points, two orthogonal opposite inner rim points, target tip] (5 [u,v] pairs) in
 world delta from aperture to tip, normal, signed distance and lateral margins. Adjust in small steps,
 observe from another angle if occluded. Only open in place after fresh aligned evidence AND visual
 verification of engagement. Release invalidates evidence. For matched left/right pairs preserve anatomical handedness relative to desired forward direction.
-Use slots goal=container ref forward=[dx,dy] for left and right object center XY relative to that
+Use slots goal=container ref (rim measured independently when outer shell clipped) forward=[dx,dy] for left and right object center XY relative to that
 heading. Distinguish handedness from screen position. Allow space for the other part. Move one
 at a time through shared space. Keep a firm grasp until close to the support and withdraw both arms
 clear of the workspace. For containers check orientation, clearance
@@ -202,7 +209,9 @@ class Episode:
 
             try:
                 goal = self.objects.items[args["goal"]]
-                if goal["clipped"]:
+                if "rim" in goal:
+                    goal = goal["rim"]
+                elif goal["clipped"]:
                     raise ValueError("容器截断")
                 info["pair_xy"] = paired_slots(goal["center"], goal["span"], args["forward"])
             except (ValueError, KeyError, TypeError) as exc:
@@ -244,10 +253,26 @@ class Episode:
         else:
             previous = self.camera
             pixels = args.get("pixels", [])[:6]
-            if op in ("thread", "move", "release", "open", "place", "trial", "shift"):
+            if op in (
+                "rest",
+                "withdraw",
+                "thread",
+                "move",
+                "release",
+                "open",
+                "place",
+                "trial",
+                "shift",
+            ):
                 try:
                     self.recovery.check(args, self.control, self.port.steps)
-                    if op == "thread":
+                    if op == "rest":
+                        commands = self.recovery.rest(
+                            self.control, args["side"], args["point"], args["turn"]
+                        )
+                    elif op == "withdraw":
+                        commands = self.recovery.withdraw(self.control, args["side"])
+                    elif op == "thread":
                         side = args["side"]
                         if side not in ("left", "right"):
                             raise ValueError("指定穿入手")
@@ -343,6 +368,9 @@ class Episode:
             info.update(
                 table_z=self.table, floor_z=getattr(self.control.arms["left"], "floor", None)
             )
+            for s in list(self.recovery.grasps):
+                if self.control.grips()[s] > 0.5 or info.get("tracking_stop"):
+                    self.recovery.grasps.pop(s)
             for s in list(self.recovery.offsets):
                 if self.control.grips()[s] > 0.5 or info.get("tracking_stop"):
                     self.recovery.offsets.pop(s)

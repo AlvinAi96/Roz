@@ -11,6 +11,7 @@ class Recovery:
         self.clearance = {}
         self.pin = None
         self.offsets = {}
+        self.grasps = {}
 
     def rank(self, side, rows, floor):
         """物体移开后旧位置自动失效。仅对同位置同角度尝试降权。"""
@@ -36,6 +37,7 @@ class Recovery:
             if side not in (s, "both"):
                 continue
             xyz, r = control.arms[s].fk(control.read(s)[:-1])
+            self.grasps[s] = (xyz.copy(), r.copy())
             self.tried[s].append([*xyz, np.degrees(np.arctan2(r[1, 1], r[0, 1]))])
 
     def check(self, args, control, step):
@@ -161,3 +163,61 @@ class Recovery:
             except ValueError as exc:
                 failure = str(exc)
         raise ValueError(failure)
+
+    def rest(self, control, side, point, turn):
+        """同高度平面转放。按试抓高度和有向旋转规划，先升后转再降，留在原地待确认。"""
+        from scipy.spatial.transform import Rotation
+
+        if side not in self.grasps or control.grips()[side] >= 0.5:
+            raise ValueError("需要当前试提记录")
+        if len(point) != 2 or not np.isfinite(point).all() or not -180 <= turn <= 180:
+            raise ValueError("需要平面目标 XY 和有向旋转角度")
+        xyz, r0 = self.grasps[side]
+        arm = control.arms[side]
+        state = {s: control.read(s).copy() for s in SIDES}
+        tcp, r = arm.fk(state[side][:-1])
+        end = np.r_[point, xyz[2] + 0.004]
+        high = max(end[2] + 0.055, tcp[2])
+        final = Rotation.from_euler("z", turn, degrees=True).as_matrix() @ r0
+        tilt = float(np.degrees(np.arccos(np.clip(-final[2, 0], -1, 1))))
+        if tilt > 15:
+            raise ValueError("试抓倾角过大，请分段规划")
+        angle = np.arctan2(r[1, 1], r[0, 1])
+        target = np.arctan2(final[1, 1], final[0, 1])
+        diff = (target - angle + np.pi) % (2 * np.pi) - np.pi
+        path = []
+        seq = [(np.r_[tcp[:2], high], angle)]
+        for f in (0.5, 1.0):
+            seq.append((np.r_[tcp[:2] * (1 - f) + end[:2] * f, high], angle + f * diff))
+        seq.append((end, target))
+        for goal, yaw in seq:
+            cmd = {s: [] for s in state}
+            cmd[side] = [*goal, (np.degrees(yaw) + 180) % 360 - 180, 0, tilt]
+            part = control.plan(cmd, initial=state)
+            state = dict(zip(SIDES, np.split(part[-1], 2)))
+            path.extend(part)
+        if np.linalg.norm(arm.fk(state[side][:-1])[1] - final) > 0.25:
+            raise ValueError("转放姿态不连续")
+        return path
+
+    def withdraw(self, control, side):
+        """仅开爪后执行，沿当前接近轴反向退出，不横扫放置区。"""
+        if side not in SIDES or control.grips()[side] < 0.5:
+            raise ValueError("先开爪，保持原位")
+        arm = control.arms[side]
+        state = {s: control.read(s).copy() for s in SIDES}
+        q = state[side][:-1]
+        tcp, r = arm.fk(q)
+        path = [np.concatenate(list(state.values()))] * 2
+        for distance in np.arange(0.012, 0.085, 0.012):
+            p = tcp - distance * r[:, 0]
+            if not arm.in_workspace(p):
+                break
+            q = arm.inverse(p, r, q)
+            if q is None or np.linalg.norm(arm.fk(q)[1] - r) > 0.05:
+                break
+            state[side][:-1] = q
+            path.append(np.concatenate(list(state.values())))
+        if len(path) < 5:
+            raise ValueError("直退距离不足")
+        return path

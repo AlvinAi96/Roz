@@ -18,9 +18,9 @@ def patch(rgb, pixel):
     return mask
 
 
-def cloud(camera, mask):
+def cloud(camera, mask, *, erode=True):
     """剔除无效深度，反投影到机器人世界系。"""
-    v, u = np.nonzero(ndimage.binary_erosion(mask) if mask.sum() > 180 else mask)
+    v, u = np.nonzero(ndimage.binary_erosion(mask) if erode and mask.sum() > 180 else mask)
     depth = camera["depth"].squeeze()[v, u].astype(float) / 1000
     good = np.isfinite(depth) & (depth > 0)
     if good.sum() < 12:
@@ -77,9 +77,12 @@ def instances(camera, segmenter, label, pixel=None, *, opening=None):
         except ValueError:
             continue
         if opening:
-            from .contact import sections
+            from .contact import sections, rim_bounds
 
             result[-1]["sections"] = sections(cloud(camera, mask), result[-1]["axis"], opening)
+            rim = rim_bounds(camera, mask, result[-1])
+            if rim is not None:
+                result[-1]["rim"] = rim
         if len(result) >= (1 if pixel is not None else 3):
             break
     if not result and pixel is not None:
