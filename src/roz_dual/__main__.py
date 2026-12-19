@@ -12,7 +12,7 @@ from PIL import Image
 from roz.agent.provider import ProductClient
 from .backend import task_names, start, instruction, RobotPort
 from .control import measure
-from .completion import REVIEW, Review, carry
+from .completion import REVIEW, Review, carry, deposit, alignment
 
 TOOL = {
     "type": "function",
@@ -36,6 +36,8 @@ TOOL = {
                     "place",
                     "trial",
                     "carry",
+                    "deposit",
+                    "alignment",
                     "finish",
                 ],
             },
@@ -113,7 +115,22 @@ overhangs the destination, check orientation before opening. Budget calls for re
 For transfer keep giver holding until receiver encloses a free part and closes. Check visually,
 then use release giver=left or right to open the giver in place. Separate and independently lift
 with receiver, verify load follows. For ordinary placement use open side=left/right at rest once supported. Never use release for ordinary placement.
-For multi-object work track remaining items and plan a reachable route before each grasp.
+Complete a free pickup by calling carry on the verified load after orienting it, even
+if it is already raised. A mid-workspace test lift alone does not complete retrieval.
+For relocation without a named receptacle, clear the work area by setting the object
+down on a clear stable surface toward the requested edge. Do not end mid-transport.
+Use deposit side=left/right point=[x,y,z] to translate at current height, lower
+and OPEN at the specified TCP. Verify clearance, grasp offset and support or open
+container first. Keep z near the observed pickup TCP height for same-level support.
+For multiple items plan the delivery route before pickup. Track remaining items.
+Use the arm that reaches the destination. If transferring across the workspace, set
+the load down stably within both arms' reach before regrasping. Save calls by
+moving both arms concurrently only with separate clear paths.
+For directed tools use alignment pixels=[[back],[working tip],[target]] with
+each pixel [u,v] on visible surfaces. Axis points back to tip. Positive gap
+means target ahead. tip_correction is the world translation perpendicular to axis
+to move tip toward alignment. Correct lateral and height error before closing the gap,
+recheck after movement. No blind sweeping or release of an active tool.
 At contact verify alignment and support before letting go. For tool use check the working
 end against the target from depth and image, then leave it safely supported unless asked to hold it.
 Inspect after release. Reserve calls for verification. A finish review may request one correction. Finish only on observed completion or when
@@ -145,8 +162,10 @@ class Episode:
         self.record({"call": self.count, "args": args})
         op = args["op"]
         info, images = {}, []
-        if not self.closed and op == "finish" and self.review.before_finish(
-            self.control, 32 - self.count
+        if (
+            not self.closed
+            and op == "finish"
+            and self.review.before_finish(self.control, 32 - self.count)
         ):
             info["review"] = REVIEW
             op = "look"
@@ -168,6 +187,11 @@ class Episode:
                 info["paths"] = self.control.preview(args.get("candidates", []))
             except ValueError as exc:
                 info["error"] = str(exc)
+        elif op == "alignment":
+            try:
+                info["alignment"] = alignment(self.camera, args.get("pixels", []))
+            except (ValueError, IndexError, TypeError) as exc:
+                info["error"] = str(exc)
         elif op == "measure":
             try:
                 if self.camera is None:
@@ -178,14 +202,29 @@ class Episode:
         else:
             previous = self.camera
             pixels = args.get("pixels", [])[:6]
-            if op in ("move", "release", "open", "place", "trial", "shift", "carry"):
+            if op in (
+                "move",
+                "release",
+                "open",
+                "place",
+                "trial",
+                "shift",
+                "carry",
+                "deposit",
+            ):
                 try:
                     if op == "place":
                         commands, info["placement"] = self.objects.place(
                             self.control, args
                         )
+                    elif op == "deposit":
+                        commands = deposit(
+                            self.control, args.get("side"), args.get("point", [])
+                        )
                     elif op == "carry":
-                        commands = carry(self.control, self.review.home, args.get("side"))
+                        commands = carry(
+                            self.control, self.review.home, args.get("side")
+                        )
                     elif op == "trial":
                         commands = self.control.trial(args.get("side"))
                     elif op == "shift":
@@ -209,6 +248,17 @@ class Episode:
                     self.objects.held.clear()
                 active_plan = info.get("placement", {})
                 for index, command in enumerate(commands, 1):
+                    if op == "deposit" and index == len(commands):
+                        from math import dist
+
+                        if (
+                            dist(self.control.state()[args["side"]], args["point"])
+                            > 0.015
+                        ):
+                            info["release_blocked"] = (
+                                "TCP missed release point; still holding. Reobserve."
+                            )
+                            break
                     self.record({"action": command.tolist(), "before": self.port.steps})
                     closed = self.port.submit(command)
                     feedback, stop = self.control.tracking(command)

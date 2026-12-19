@@ -72,3 +72,56 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("replan", event)
         review.feedback({"feedback": {}})
         self.assertEqual(review.blocked, 0)
+
+    def test_alignment_signed_distance(self):
+        import numpy as np
+        from roz_dual.completion import alignment
+
+        camera = dict(
+            depth=np.full((12, 12), 1000),
+            intrinsic_cv=np.diag([100, 100, 1]),
+            extrinsic_cv=np.eye(4),
+        )
+        report = alignment(camera, [[1, 3], [5, 3], [9, 6]])
+        self.assertEqual(report["gap"], 0.04)
+        self.assertEqual(report["tip_correction"], [0, 0.03, 0])
+        self.assertLess(alignment(camera, [[5, 3], [3, 3], [9, 6]])["gap"], 0)
+        with self.assertRaises(ValueError):
+            alignment(camera, [[1, 3], [1, 3], [9, 6]])
+        camera["depth"][3, 1] = 0
+        with self.assertRaises(ValueError):
+            alignment(camera, [[1, 3], [5, 3], [9, 6]])
+
+    def test_missed_deposit_keeps_hand_closed(self):
+        from unittest.mock import patch
+        import numpy as np
+
+        cmd = np.zeros(14)
+        self.port.submit.return_value = False
+        self.control.tracking.return_value = ({}, False)
+        with patch("roz_dual.__main__.deposit", return_value=[cmd, cmd.copy()]):
+            _, info = self.ep.handle(
+                "dual", dict(op="deposit", side="left", point=[-0.3, -0.2, 0.8])
+            )
+        self.assertIn("release_blocked", info)
+        self.assertEqual(self.port.submit.call_count, 1)
+
+    def test_deposit_preflight_and_grips(self):
+        from roz_dual.completion import deposit
+        import numpy as np
+
+        p = np.array([-0.3, -0.2, 0.9])
+        self.control.arms["left"].fk.return_value = (
+            p,
+            np.diag([1.0, -1.0, -1.0])[:, [2, 1, 0]],
+        )
+        with self.assertRaises(ValueError):
+            deposit(self.control, "left", [-0.3, -0.2, 1.1])
+        self.control.plan.side_effect = [[np.zeros(14)], ValueError("cannot descend")]
+        with self.assertRaises(ValueError):
+            deposit(self.control, "left", [-0.2, -0.2, 0.8])
+        self.assertEqual(self.control.plan.call_count, 2)
+        path = deposit(self.control, "left", p)
+        self.assertEqual(len(path), 1)
+        self.assertEqual(path[-1][6], 1)
+        self.assertEqual(path[-1][-1], 0)

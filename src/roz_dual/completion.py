@@ -5,12 +5,11 @@ import numpy as np
 from roz_manipulation.geometry import level_target
 
 REVIEW = (
-    "Final review: a close command alone does not prove a grasp. Check the image "
-    "and instruction. For a lift with no destination, use carry to bring separate "
-    "loads back toward the body with clearance. For relocation or contact work, "
-    "check whether the item should rest at the destination with fingers open. "
-    "Do not drop a load or disturb a verified result. For directed interaction "
-    "check the working axis, lateral offset and gap. Correct if needed, otherwise finish."
+    "Check the requested final state against the current image. Select the applicable next action. "
+    "Free pickup still held near pickup area or midline: use carry on the verified load. "
+    "Relocation still in hand: deposit at a clear supported destination. "
+    "Directed interaction uncertain: check the working axis with alignment and adjust. "
+    "Never release unsupported loads or repeat a completed action. If verified or unsafe, finish."
 )
 
 
@@ -76,3 +75,59 @@ def carry(control, home, side):
         except ValueError:
             continue
     raise ValueError("持物收回路径不可达，请预检更短的移动")
+
+
+def deposit(control, side, point):
+    """以指定的末端释放点预检平移、下降和开爪。调用者先确认支撑与净空。"""
+    if side not in control.arms or len(point) != 3 or not np.isfinite(point).all():
+        raise ValueError("需指定一只手和有限的目标末端坐标")
+    state = {s: control.read(s).copy() for s in control.arms}
+    if state[side][-1] >= 0.5:
+        raise ValueError("持物手尚未闭合")
+    arm = control.arms[side]
+    start, rot = arm.fk(state[side][:-1])
+    if point[2] > start[2] + 0.005:
+        raise ValueError("先提至目标上方的安全高度")
+    path = []
+    for xyz in ([point[0], point[1], start[2]], point):
+        pos, _ = arm.fk(state[side][:-1])
+        if np.linalg.norm(pos - xyz) < 0.002:
+            continue
+        yaw, tilt = level_target(arm, rot, xyz)
+        targets = {s: [] for s in control.arms}
+        targets[side] = [*xyz, yaw, float(state[side][-1]), tilt]
+        segment = control.plan(targets, initial=state)
+        for step in segment:
+            state = dict(zip(control.arms, np.split(step, len(control.arms))))
+            _, actual = arm.fk(state[side][:-1])
+            if (actual @ rot.T)[2, 2] < 0.98:
+                raise ValueError("持物倾角变化过大，请缩短移动")
+        path.extend(segment)
+    opened = {s: q.copy() for s, q in state.items()}
+    opened[side][-1] = 1.0
+    return path + [np.concatenate(list(opened.values()))]
+
+
+def alignment(camera, pixels):
+    """从当前深度反投影工具后部、作用端和目标，计算投影距离和横向误差。"""
+    from .control import measure
+
+    if camera is None or len(pixels) != 3:
+        raise ValueError("请在当前画面选择工具后部、作用端、目标三个像素")
+    points = measure(camera, pixels)
+    if any(p is None for p in points):
+        raise ValueError("存在无效深度，请换可见点")
+    back, tip, target = np.asarray(points)
+    axis = tip - back
+    size = np.linalg.norm(axis)
+    if size < 0.015:
+        raise ValueError("工具选点过近，方向不可靠")
+    axis /= size
+    gap = float((target - tip) @ axis)
+    lateral = target - tip - gap * axis
+    return dict(
+        axis=axis.round(4).tolist(),
+        gap=round(gap, 4),
+        tip_correction=lateral.round(4).tolist(),
+        lateral_mm=round(float(np.linalg.norm(lateral) * 1000), 1),
+    )
