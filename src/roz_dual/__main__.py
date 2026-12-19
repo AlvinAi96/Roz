@@ -12,6 +12,7 @@ from PIL import Image
 from roz.agent.provider import ProductClient
 from .backend import task_names, start, instruction, RobotPort
 from .control import measure
+from .completion import REVIEW, Review, carry
 
 TOOL = {
     "type": "function",
@@ -34,6 +35,7 @@ TOOL = {
                     "compare",
                     "place",
                     "trial",
+                    "carry",
                     "finish",
                 ],
             },
@@ -101,7 +103,9 @@ On a move, optional pixels (up to 6 visible object features BEFORE moving) give 
 flow and XYZ displacement after. Null means lost. Compare against TCP motion and reobserve if unsure.
 Grip values are commands only. Close at contact, test lift a little, verify object follows, then lift
 well clear. For unspecified carry endpoints bring the load comfortably toward the body, centered in
-view with arm separation. Keep coupled grasps synchronized. Move in short increments near contact.
+view with arm separation. For a verified free lift with no destination, prefer carry
+side=left/right/both once clear. Check the return path first. Only for independent
+loads, never a shared object. Keep coupled grasps synchronized. Move in short increments near contact.
 Unless instructed otherwise, preserve the initial stable support orientation. For tall upright
 objects prefer a lateral approach with horizontal closing axis, grasp above the base leaving
 another band free for transfer. Keep that approach consistent while carrying. If the footprint
@@ -109,7 +113,10 @@ overhangs the destination, check orientation before opening. Budget calls for re
 For transfer keep giver holding until receiver encloses a free part and closes. Check visually,
 then use release giver=left or right to open the giver in place. Separate and independently lift
 with receiver, verify load follows. For ordinary placement use open side=left/right at rest once supported. Never use release for ordinary placement.
-Inspect after release. Reserve calls for verification. Finish only on observed completion or when
+For multi-object work track remaining items and plan a reachable route before each grasp.
+At contact verify alignment and support before letting go. For tool use check the working
+end against the target from depth and image, then leave it safely supported unless asked to hold it.
+Inspect after release. Reserve calls for verification. A finish review may request one correction. Finish only on observed completion or when
 unable to progress. Report uncertainty. Limit 32 calls."""
 
 
@@ -127,6 +134,7 @@ class Episode:
         from .objects import Objects
 
         self.objects = Objects()
+        self.review = Review(self.control)
 
     def record(self, event):
         with (self.out / "events.jsonl").open("a") as f:
@@ -137,6 +145,11 @@ class Episode:
         self.record({"call": self.count, "args": args})
         op = args["op"]
         info, images = {}, []
+        if not self.closed and op == "finish" and self.review.before_finish(
+            self.control, 32 - self.count
+        ):
+            info["review"] = REVIEW
+            op = "look"
         if self.closed or op == "finish":
             self.closed = True
             info["message"] = "Session closed. End turn."
@@ -165,12 +178,14 @@ class Episode:
         else:
             previous = self.camera
             pixels = args.get("pixels", [])[:6]
-            if op in ("move", "release", "open", "place", "trial", "shift"):
+            if op in ("move", "release", "open", "place", "trial", "shift", "carry"):
                 try:
                     if op == "place":
                         commands, info["placement"] = self.objects.place(
                             self.control, args
                         )
+                    elif op == "carry":
+                        commands = carry(self.control, self.review.home, args.get("side"))
                     elif op == "trial":
                         commands = self.control.trial(args.get("side"))
                     elif op == "shift":
@@ -262,6 +277,7 @@ class Episode:
                     + base64.b64encode(buf.getvalue()).decode(),
                 }
             )
+        self.review.feedback(info)
         self.record({"reply": info})
         # 全量反馈保留在宿主记录，模型只需末端姿态和跟踪偏差。
         brief = {**info, "remaining": max(0, 32 - self.count)}
