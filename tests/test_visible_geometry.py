@@ -133,3 +133,20 @@ class GeometryTests(unittest.TestCase):
             self.assertEqual(
                 o.refine(control, {}, args, plan)[1]["status"], "corrected"
             )
+
+    def test_reanchor_rejects_distant_support(self):
+        from unittest.mock import patch
+        from roz_dual.objects import Objects
+
+        o = Objects()
+        o.items = {
+            1: {},
+            2: dict(center=[0.0, 0.0, 0.0], box=[0, 0, 5, 5], span=[0.1, 0.1, 0.0]),
+        }
+        o.labels = {2: "surface"}
+        other = dict(o.items[2], center=[1.0, 0.0, 0.0], clipped=False)
+        with patch("roz_dual.objects.instances", return_value=[other]):
+            self.assertEqual(
+                o.reanchor(None, {}, {"item": 1, "goal": 2}, {})[1]["status"],
+                "ambiguous",
+            )

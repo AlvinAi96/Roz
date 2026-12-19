@@ -86,7 +86,7 @@ On look, move, release, trial or inspect request queries=[{"label":"short object
 and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. If no mask, immediately inspect with a pixel, do not repeat identical queries. Use inspect with an interior
 pixel to disambiguate, or pixel alone for color patches if missing. Clipped/occluded estimates are partial.
 Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
-ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. Prefer this for centered
+ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. Use only if final yaw is unconstrained. Prefer this for centered
 placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
 estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
 a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.
@@ -174,6 +174,7 @@ class Episode:
                 except (KeyError, ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
+                active_plan = info.get("placement", {})
                 for index, command in enumerate(commands, 1):
                     self.record({"action": command.tolist(), "before": self.port.steps})
                     closed = self.port.submit(command)
@@ -187,10 +188,22 @@ class Episode:
                     if stop:
                         info["tracking_stop"] = True
                         break
-                    if op == "place" and index == info["placement"]["observe_after"]:
+                    if op == "place" and index == active_plan["hover_after"]:
+                        revised, obs = self.objects.reanchor(
+                            self.control, self.port.capture(), args, active_plan
+                        )
+                        info["support"] = obs
+                        self.record({"support": obs, "step": self.port.steps})
+                        if revised is not None:
+                            commands[index:] = revised
+                            active_plan = dict(
+                                obs["revised"],
+                                observe_after=index + obs["revised"]["observe_after"],
+                            )
+                    if op == "place" and index == active_plan["observe_after"]:
                         fresh = self.port.capture()
                         revised, correction = self.objects.refine(
-                            self.control, fresh, args, info["placement"]
+                            self.control, fresh, args, active_plan
                         )
                         info["correction"] = correction
                         self.record({"alignment": correction, "step": self.port.steps})

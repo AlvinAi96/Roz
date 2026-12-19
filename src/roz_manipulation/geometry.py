@@ -56,16 +56,24 @@ def placement(control, side, obj, goal, *, descending=False):
     off = attachment(obj["center"], tcp, rot)
     if np.linalg.norm(off) > max(obj["span"]) * 0.8 + 0.035:
         raise ValueError("物体与手部距离过大")
-    yaw = float(np.degrees(np.arctan2(rot[1, 1], rot[0, 1])))
+    initial_yaw = float(np.degrees(np.arctan2(rot[1, 1], rot[0, 1])))
     target = np.array(goal["center"], float)
-    target[2] += (goal["span"][2] + obj["span"][2]) / 2 + 0.008
+    target[2] += (goal["span"][2] + obj["span"][2]) / 2 + 0.003
     failure = "无连续可行路径"
-    for tilt in (0, 15, 30, 45, 60):
+    # 平面上未指定最终朝向时，优先选择更直立的放置姿态。
+    turns = (0,) if descending else (0, -30, 30, -60, 60, -85, 85)
+    for tilt, turn in ((t, u) for t in (0, 15, 30, 45, 60) for u in turns):
+        yaw = (initial_yaw + turn + 180) % 360 - 180
         try:
             end = target - rot @ off
             for _ in range(3):
                 r = arm.frame([*end, yaw], tilt)
                 end = target - r @ off
+            if (
+                not arm.in_workspace(end)
+                or arm.inverse(end, r, state[side][:-1]) is None
+            ):
+                continue
             hover = end.copy()
             hover[2] = max(tcp[2], end[2] + 0.065)
             path = []
@@ -107,12 +115,14 @@ def placement(control, side, obj, goal, *, descending=False):
             opened = np.concatenate(list(release.values()))
             return path + [opened.copy() for _ in range(3)] + retreat, dict(
                 observe_after=len(path),
+                hover_after=len(path) - len(segment),
                 settle_steps=3,
                 withdrawal_steps=len(retreat),
                 offset_tool=off.round(4).tolist(),
                 planned_center=target.round(4).tolist(),
                 planned_tcp=final_pos.round(4).tolist(),
                 tilt=tilt,
+                yaw_change=turn,
             )
         except ValueError as exc:
             failure = str(exc)

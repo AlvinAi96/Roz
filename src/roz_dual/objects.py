@@ -88,3 +88,38 @@ class Objects:
         except ValueError:
             return None, dict(details, status="unreachable")
         return path, dict(details, status="corrected", revised=meta)
+
+    def reanchor(self, control, camera, args, plan):
+        """悬停时支撑面可能已解除遮挡。仅接纳一致且更完整的目标。"""
+        obj, goal = self.pair(args)
+        label = self.labels[args["goal"]]
+        x, y, x1, y1 = goal["box"]
+        pixel = [(x + x1) // 2, (y + y1) // 2]
+        try:
+            matches = instances(camera, self.segmenter, label, pixel)
+        except (RuntimeError, OSError, ValueError):
+            return None, {"status": "missing"}
+        if not matches:
+            return None, {"status": "missing"}
+        match = matches[0]
+        delta = np.subtract(match["center"], goal["center"])
+        if (
+            match["clipped"]
+            or abs(delta[2]) > 0.01
+            or np.linalg.norm(delta[:2]) > 0.5 * max(goal["span"][:2])
+            or np.prod(match["span"][:2]) < np.prod(goal["span"][:2])
+            or match["span"][2] > 0.025
+        ):
+            return None, {"status": "ambiguous"}
+        side = args["side"]
+        arm = control.arms[side]
+        p, r = arm.fk(control.read(side)[:-1])
+        held = dict(obj, center=(p + r @ plan["offset_tool"]).tolist())
+        try:
+            path, meta = placement(control, side, held, match, descending=True)
+        except ValueError:
+            return None, {"status": "unreachable"}
+        self.items[args["goal"]] = match
+        return path, dict(
+            status="observed", delta=delta.round(4).tolist(), revised=meta
+        )
