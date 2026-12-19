@@ -96,6 +96,10 @@ flow and XYZ displacement after. Null means lost. Compare against TCP motion and
 Grip values are commands only. Close at contact, test lift a little, verify object follows, then lift
 well clear. For unspecified carry endpoints bring the load comfortably toward the body, centered in
 view with arm separation. Keep coupled grasps synchronized. Move in short increments near contact.
+Unless instructed otherwise, preserve the initial stable support orientation. For tall upright
+objects prefer a lateral approach with horizontal closing axis, grasp above the base leaving
+another band free for transfer. Keep that approach consistent while carrying. If the footprint
+overhangs the destination, check orientation before opening. Budget calls for reaching the goal.
 For transfer keep giver holding until receiver encloses a free part and closes. Check visually,
 then use release giver=left or right to open the giver in place. Separate and independently lift
 with receiver, verify load follows. For ordinary placement use open side=left/right at rest once supported. Never use release for ordinary placement.
