@@ -1,0 +1,516 @@
+{
+  "plan": {
+    "tasks": [
+      [
+        "31",
+        "rotate_qrcode"
+      ],
+      [
+        "32",
+        "shake_bottle"
+      ],
+      [
+        "33",
+        "shake_bottle_horizontally"
+      ],
+      [
+        "34",
+        "stamp_seal"
+      ],
+      [
+        "35",
+        "move_can_pot"
+      ],
+      [
+        "36",
+        "move_pillbottle_pad"
+      ],
+      [
+        "37",
+        "move_playingcard_away"
+      ],
+      [
+        "38",
+        "move_stapler_pad"
+      ],
+      [
+        "39",
+        "place_a2b_left"
+      ],
+      [
+        "40",
+        "place_a2b_right"
+      ]
+    ],
+    "rev": "5ffd8c39b779b6f6058ad13e1034bb1b82270d30",
+    "seed": 2,
+    "workers": 4,
+    "mode": "demo_clean",
+    "start": 1797683103.722204,
+    "stage": "formal"
+  },
+  "elapsed_s": 322.39020562171936,
+  "episodes": [
+    {
+      "task": "rotate_qrcode",
+      "seed": 2,
+      "instruction": "Use arm to catch the qrcode board on the table, pick it up, rotate to let the qrcode face towards you, then put it back on the table and release it",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 45,
+      "calls": 25,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 289323,
+        "inputTokens": 287981,
+        "cachedInputTokens": 273162,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1342,
+        "reasoningOutputTokens": 148
+      },
+      "online_s": 133.51564981497359,
+      "elapsed_s": 141.30361647193786,
+      "number": 31,
+      "cn": "转动二维码板，使二维码朝向机器人，放回并松手",
+      "exit": 0,
+      "folder": "31-rotate_qrcode-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "005.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "014.png",
+        "015.png",
+        "016.png",
+        "017.png",
+        "018.png",
+        "020.png",
+        "022.png",
+        "024.png",
+        "025.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "55d18f4b57324e31b998ab5e87f0ad7cd2e2bc2599ab8085c5bfbe9a2251b35b",
+        "events.jsonl": "56b97fae6bccd30b56308d391d54ffae91927f7d1aa3a8f8f4fb0fd9c32064a6",
+        "result.json": "95dad3b24777de34036cc1781faa4714fa2d4e87d0aece915388e8a518e81665",
+        "31-start.png": "f5325f10909719d3e718529e681751fddb10b9296d734bbaf4acf638626f0f0f",
+        "31-end.png": "bedebd5f55a4b90168fc69a2c735ab543cb95e0e161898e9ededa0e118307d73"
+      }
+    },
+    {
+      "task": "shake_bottle",
+      "seed": 2,
+      "instruction": "Shake the bottle with proper arm",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 17,
+      "calls": 7,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 210321,
+        "inputTokens": 209754,
+        "cachedInputTokens": 171226,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 567,
+        "reasoningOutputTokens": 0
+      },
+      "online_s": 50.9484833519673,
+      "elapsed_s": 58.385713050025515,
+      "number": 32,
+      "cn": "摇晃瓶子",
+      "exit": 0,
+      "folder": "32-shake_bottle-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "005.png",
+        "006.png",
+        "007.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "b32ad0a689671c4382756b75a38db18c0b787a398b33c944f0523208d063811f",
+        "events.jsonl": "c75a7adecf92dfb265f81790dcce02152a7a19537deb19d8fcfffd04f154b923",
+        "result.json": "c3b3e7f52b4234a89132c0e54c8c157f28cbf50b170a317c3083e743d16007b2",
+        "32-start.png": "f1c6b0eccbfe617db2a173280dc32d13836e67b46aa7f48564c709e9140b082d",
+        "32-end.png": "f4986b3cacc2a599ad50f959a1fd92be6d6a67b1c8b62a461135c846c4246ab8"
+      }
+    },
+    {
+      "task": "shake_bottle_horizontally",
+      "seed": 2,
+      "instruction": "Shake the bottle horizontally with proper arm",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 17,
+      "calls": 8,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 340302,
+        "inputTokens": 339758,
+        "cachedInputTokens": 276802,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 544,
+        "reasoningOutputTokens": 0
+      },
+      "online_s": 54.090040334966034,
+      "elapsed_s": 61.73433828004636,
+      "number": 33,
+      "cn": "水平摇晃瓶子",
+      "exit": 0,
+      "folder": "33-shake_bottle_horizontally-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "005.png",
+        "006.png",
+        "007.png",
+        "008.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "d18504289880d83511a7dedda4b170c98c106b685d480cb6d8745022619bfa22",
+        "events.jsonl": "abc41f2ee3aaa1f6655a7f3e728ef4f4f8ba9ad913d8b8d7a641bc528f071c40",
+        "result.json": "9076063ae2cfef7f13c2e65bf6b87a69292d8c149506ac6f684aca8ba4bbc274",
+        "33-start.png": "f1c6b0eccbfe617db2a173280dc32d13836e67b46aa7f48564c709e9140b082d",
+        "33-end.png": "4604393af8b980db037b7328dfefa429bed64773f7457bb6f1f622b34c2e2a73"
+      }
+    },
+    {
+      "task": "stamp_seal",
+      "seed": 2,
+      "instruction": "Grab the stamp and stamp onto the specific color mat",
+      "native": "FAIL",
+      "status": "completed",
+      "steps": 35,
+      "calls": 18,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 200296,
+        "inputTokens": 199258,
+        "cachedInputTokens": 190111,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1038,
+        "reasoningOutputTokens": 31
+      },
+      "online_s": 134.14098011492752,
+      "elapsed_s": 141.67039089999162,
+      "number": 34,
+      "cn": "拿印章在指定颜色垫子上盖章",
+      "exit": 1,
+      "folder": "34-stamp_seal-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "006.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "011.png",
+        "012.png",
+        "014.png",
+        "015.png",
+        "016.png",
+        "017.png"
+      ],
+      "rejected": 1,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "025e3b802b1ef7f90ad71a8f605d6f015c802f3cc025e57e9325f8faf2b9e186",
+        "events.jsonl": "47d9b160a13ba84079c293023949f9a9d9c41bf3771721ac77b3a596fc267a29",
+        "result.json": "128dfe5112c23a4cfabc0ee6bbb00b556fada355167dc6042d2ea359c7c32fec",
+        "34-start.png": "7cfd4f6c7da7ebe1ba8957b0e2c175e3a2d0d3730b42e05f9ffb5bfb43da45d7",
+        "34-end.png": "c8b2a2d478e4725d01e477bb97ce64eb81be9eb44ad83a697cbd8ee61e4949e8"
+      }
+    },
+    {
+      "task": "move_can_pot",
+      "seed": 2,
+      "instruction": "there is a can and a pot on the table, use one arm to <pick up the can> and <move it to beside the pot>",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 33,
+      "calls": 13,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 445052,
+        "inputTokens": 444231,
+        "cachedInputTokens": 403478,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 821,
+        "reasoningOutputTokens": 17
+      },
+      "online_s": 88.56061115895864,
+      "elapsed_s": 96.07972090994008,
+      "number": 35,
+      "cn": "把罐子移到锅旁",
+      "exit": 0,
+      "folder": "35-move_can_pot-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "006.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "00174fc3a3d175cbacb7a9fba6e674e6c9641e64d64bfed8e3f1ff13b1969952",
+        "events.jsonl": "ef83d5fe66c4c9dce47b7291b017f0334183a5a02dda5ee90748a91c58fbb07c",
+        "result.json": "44ab01436aef844616d1735dc4aabb1c51d9f291ab57e904a92ecb9205182e76",
+        "35-start.png": "25e79e4ed55ed88ef448375cb5fa182bbae28ff5773b1aa0d4465d2fc05fe4fa",
+        "35-end.png": "fdddee102eaac67b78feac379fb167796d0f9eca431e2ae240c71db8a0a542c3"
+      }
+    },
+    {
+      "task": "move_pillbottle_pad",
+      "seed": 2,
+      "instruction": "Use one arm to pick the pillbottle and place it onto the pad.",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 27,
+      "calls": 11,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 271070,
+        "inputTokens": 270410,
+        "cachedInputTokens": 244596,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 660,
+        "reasoningOutputTokens": 16
+      },
+      "online_s": 91.15070266998373,
+      "elapsed_s": 98.64723083202261,
+      "number": 36,
+      "cn": "把药瓶移到垫子上",
+      "exit": 0,
+      "folder": "36-move_pillbottle_pad-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "005.png",
+        "007.png",
+        "008.png",
+        "010.png",
+        "011.png"
+      ],
+      "rejected": 1,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "3c6dcae8f42dc734f4f6e41ae53fa60e9ec8303a51debe6b1fa95f7e241aba61",
+        "events.jsonl": "f6854b952b61d2b6b28f3978a3c104f5232bd684c870160083b08c4a7fe8e61f",
+        "result.json": "5b531426471108b8ba80a8ce7078d41f985c83f88a81d6b57398548f0d3ac8e8",
+        "36-start.png": "f7de78368c0c2ccba3a78de9829e705522e359427369c410fcfc5f94a568e656",
+        "36-end.png": "6368ff22dc911fc934d51079b0ef89a81c16c9b9b0bc4b56a136e56297b610f7"
+      }
+    },
+    {
+      "task": "move_playingcard_away",
+      "seed": 2,
+      "instruction": "use the arm to <pick up the playing card> and <move it away from the table>.For example, if the playing card is on the outward side of the table, you should move it further outward side of the table.",
+      "native": "FAIL",
+      "status": "completed",
+      "steps": 34,
+      "calls": 20,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 668199,
+        "inputTokens": 667056,
+        "cachedInputTokens": 629164,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1143,
+        "reasoningOutputTokens": 64
+      },
+      "online_s": 111.11155017104466,
+      "elapsed_s": 118.62869283393957,
+      "number": 37,
+      "cn": "将扑克牌向桌外移",
+      "exit": 1,
+      "folder": "37-move_playingcard_away-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "004.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "011.png",
+        "013.png",
+        "016.png",
+        "018.png"
+      ],
+      "rejected": 1,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "6ae5205d7c82334ddb2157d624c8cf0a37a7cec15cbd28a95fd1d773f5abd8e3",
+        "events.jsonl": "e5c72181bd94958f84768e473beb8d13932ae34baba4d02fc6d4e07cc6dc73d7",
+        "result.json": "ec6e9e86c66b7aeb50a6c9759fb154f841e5b2932be486142d09f45d36a1214e",
+        "37-start.png": "8340eef8ac51caa12899749418d7e9740e75f7a9113e7d292097392f5d843174",
+        "37-end.png": "516b4ef396bf552eed171d2fb705d75a4ec7611dc8aaade8fe4449ffbb672c2c"
+      }
+    },
+    {
+      "task": "move_stapler_pad",
+      "seed": 2,
+      "instruction": "use appropriate arm to move the stapler to a colored mat",
+      "native": "FAIL",
+      "status": "completed",
+      "steps": 42,
+      "calls": 13,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 358378,
+        "inputTokens": 357555,
+        "cachedInputTokens": 332452,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 823,
+        "reasoningOutputTokens": 16
+      },
+      "online_s": 91.07161600596737,
+      "elapsed_s": 98.48097686900292,
+      "number": 38,
+      "cn": "把订书机移到彩垫上",
+      "exit": 1,
+      "folder": "38-move_stapler_pad-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "005.png",
+        "006.png",
+        "007.png",
+        "008.png",
+        "011.png",
+        "012.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "839cb1fad3af08b7f2104141f39490fcd6bd8ad9e88f5ae7b97c8439e27a1b4f",
+        "events.jsonl": "3ef5d4a9f8d8c1924f914cae71222e3d202c7a7f653748686f25a7d910ecf582",
+        "result.json": "00817d8394ceee15cd4313062ff37a7f0cbab2dae352318f327faba4908ccdf1",
+        "38-start.png": "91928e35302a1e9deff57cb0e6207c38cd73de8b7c407398297572e32c4c5fcb",
+        "38-end.png": "a3d20903c16aed3f18dd189a7260def9496c6f742af613f7b3a748180b2def41"
+      }
+    },
+    {
+      "task": "place_a2b_left",
+      "seed": 2,
+      "instruction": "use appropriate arm to place object A on the left of object B",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 30,
+      "calls": 15,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 737492,
+        "inputTokens": 736709,
+        "cachedInputTokens": 677053,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 783,
+        "reasoningOutputTokens": 35
+      },
+      "online_s": 83.35432120994665,
+      "elapsed_s": 91.07469250401482,
+      "number": 39,
+      "cn": "把 A 放到 B 左侧",
+      "exit": 0,
+      "folder": "39-place_a2b_left-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "004.png",
+        "005.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "014.png",
+        "015.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "bb2f62b77e95a04ebc1cf20cc9489eb60d2acbcf64077468c72d21154260d7ab",
+        "events.jsonl": "ba1dacfc01538849fa23268825c8e5ca65696269713453d52403f23821ef1609",
+        "result.json": "c49cd993eba7fbf129ad2cf43b6efc892f4c34784cc7374dff4be130dd3e65e0",
+        "39-start.png": "0f332074bb387d6429ddf0bda5dafcc8754891c66d7c5668234cb7a2c4158b30",
+        "39-end.png": "a972d92d1a7381b27ee8266587c336af1e0a05185a5c8e378b0dca9be50c7a2a"
+      }
+    },
+    {
+      "task": "place_a2b_right",
+      "seed": 2,
+      "instruction": "use appropriate arm to place object A on the right of object B",
+      "native": "FAIL",
+      "status": "completed",
+      "steps": 48,
+      "calls": 24,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 652047,
+        "inputTokens": 650668,
+        "cachedInputTokens": 618833,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1379,
+        "reasoningOutputTokens": 115
+      },
+      "online_s": 143.01114805298857,
+      "elapsed_s": 150.490331399953,
+      "number": 40,
+      "cn": "把 A 放到 B 右侧",
+      "exit": 1,
+      "folder": "40-place_a2b_right-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "003.png",
+        "007.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "015.png",
+        "016.png",
+        "018.png",
+        "019.png",
+        "020.png",
+        "021.png",
+        "022.png",
+        "023.png"
+      ],
+      "rejected": 2,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "cbb306991e19f2d36b56bdce6ab3bb706258fd7b581347d34806cb3321e4c663",
+        "events.jsonl": "f39c0a949886e43959c5e2c8c5d9654d70f2735f6cae71c48b1d52612d3641c4",
+        "result.json": "00c1573d0e6cb1e2a5621068fe81cb92133ea0f876f5b84c6473c4bf8906bb38",
+        "40-start.png": "81aa0b0dd42818fa7cdcfd1a8e62b259b85d4bce45a94ad6f01a50c993153381",
+        "40-end.png": "a38b6e9cccce6ef3936cb9c4553087788deae12e37fb197fbeb8440cb8f9e3c9"
+      }
+    }
+  ]
+}
