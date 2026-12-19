@@ -18,6 +18,47 @@ class Objects:
         self.serial = 0
         self.first = None
         self.planes = {}
+        self.held = {}
+
+    def remember(self, control, side):
+        """仅为刚观察到的单一近手候选保存相对偏移，开爪或换手即失效。"""
+        if side not in control.arms or control.grips()[side] >= 0.5:
+            self.held.clear()
+            return
+        p, r = control.arms[side].fk(control.read(side)[:-1])
+        options = {}
+        for ref, x in self.items.items():
+            label = self.labels[ref]
+            delta = np.asarray(x["center"]) - p
+            if (
+                not label
+                or x["source"] != "sam3"
+                or x["clipped"]
+                or np.linalg.norm(delta) > max(x["span"]) * 0.6
+            ):
+                continue
+            options.setdefault(label, []).append((r.T @ delta, x))
+        for label, candidates in options.items():
+            if max(np.linalg.norm(v[0] - candidates[0][0]) for v in candidates) < 0.005:
+                self.held[(side, label)] = candidates[0]
+
+    def estimated(self, control, side, obj, label):
+        """用局部重观测核对投影，无法关联时保持原来的截断拒绝。"""
+        if (
+            not obj["clipped"]
+            or (side, label) not in self.held
+            or control.grips()[side] >= 0.5
+        ):
+            return obj
+        offset, previous = self.held[(side, label)]
+        p, r = control.arms[side].fk(control.read(side)[:-1])
+        center = p + r @ offset
+        delta = np.subtract(obj["center"], center)
+        if np.linalg.norm(delta) > 0.05 or max(obj["span"]) < 0.5 * max(
+            previous["span"]
+        ):
+            return obj
+        return dict(previous, center=center.tolist(), source="tracked_partial")
 
     def observe(self, camera):
         """仅保留本回合第一张公开 RGB-D，固定相机用于补证被遮挡的平面。"""
@@ -103,7 +144,11 @@ class Objects:
         return relations(*self.pair(args))
 
     def place(self, control, args):
-        return placement(control, args["side"], *self.pair(args))
+        obj, goal = self.pair(args)
+        item = self.estimated(control, args["side"], obj, self.labels[args["item"]])
+        commands, plan = placement(control, args["side"], item, goal)
+        plan["estimate_source"] = item["source"]
+        return commands, plan
 
     def refine(self, control, camera, args, planned):
         """下降前用新视角重新关联持物。歧义、截断或不可达时不盲目更新。"""

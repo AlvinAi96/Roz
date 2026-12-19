@@ -89,7 +89,7 @@ and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. If 
 pixel to disambiguate, or pixel alone for color patches if missing. Clipped estimates are partial. color_only is an unverified color patch, check box in image. Avoid repeating look. Act before budget runs out.
 earlier_plane_occluded is a flat surface seen earlier this episode and now occluded. Use only for
 stationary supports, not movable items. Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
-ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. Use only if final yaw is unconstrained. Prefer this for centered
+ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. If already holding and goal visible or stationary earlier plane, use place immediately without extra shifts. Use only if final yaw is unconstrained. Prefer this for centered
 placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
 estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
 a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.
@@ -188,6 +188,10 @@ class Episode:
                 except (KeyError, ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
+                if op == "shift" and commands:
+                    self.objects.remember(self.control, args["side"])
+                elif commands:
+                    self.objects.held.clear()
                 active_plan = info.get("placement", {})
                 for index, command in enumerate(commands, 1):
                     self.record({"action": command.tolist(), "before": self.port.steps})
@@ -200,6 +204,7 @@ class Episode:
                         info["message"] = "Session closed. End turn."
                         break
                     if stop:
+                        self.objects.held.clear()
                         info["tracking_stop"] = True
                         break
                     if op == "place" and index == active_plan["hover_after"]:

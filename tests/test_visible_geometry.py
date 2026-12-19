@@ -198,3 +198,35 @@ class GeometryTests(unittest.TestCase):
         moved = dict(plane, center=[0.3, 0.0, 0.0])
         self.assertEqual(o.support(self.camera, "flat", [moved]), [moved])
         self.assertFalse(o.support(self.camera, "flat", []))
+
+    def test_partial_track_only_when_closed_and_close(self):
+        import numpy as np
+        from types import SimpleNamespace
+        from roz_dual.objects import Objects
+
+        grip = {"right": 0.0}
+        arm = SimpleNamespace(fk=lambda q: (np.zeros(3), np.eye(3)))
+        control = SimpleNamespace(
+            arms={"right": arm}, read=lambda s: np.zeros(7), grips=lambda: grip
+        )
+        obj = dict(
+            center=[0.0, 0.0, 0.03],
+            span=[0.05, 0.04, 0.13],
+            clipped=False,
+            source="sam3",
+        )
+        o = Objects()
+        o.items = {1: obj}
+        o.labels = {1: "item"}
+        o.remember(control, "right")
+        part = dict(obj, clipped=True, center=[0.0, 0.0, 0.0])
+        self.assertEqual(
+            o.estimated(control, "right", part, "item")["source"], "tracked_partial"
+        )
+        self.assertTrue(
+            o.estimated(control, "right", dict(part, center=[1.0, 0.0, 0.0]), "item")[
+                "clipped"
+            ]
+        )
+        grip["right"] = 1.0
+        self.assertTrue(o.estimated(control, "right", part, "item")["clipped"])
