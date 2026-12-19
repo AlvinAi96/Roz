@@ -44,6 +44,36 @@ def relations(obj, goal):
     )
 
 
+def level_target(arm, rot, point):
+    """沿基座径向改变方位时保持俯仰和滚转，避免将侧抓变成顶抓。"""
+    tilt = min(75.0, float(np.degrees(np.arccos(np.clip(-rot[2, 0], -1, 1)))))
+    yaw = np.arctan2(rot[1, 1], rot[0, 1])
+    if tilt > 3:
+        approach = arm.frame([*point, 0], tilt)[:, 0]
+        yaw += np.arctan2(approach[1], approach[0]) - np.arctan2(rot[1, 0], rot[0, 0])
+    return float((np.degrees(yaw) + 180) % 360 - 180), tilt
+
+
+def shift(control, side, point):
+    """移动已夹持物体的末端，主动保持原有重力方向。"""
+    if side not in control.arms or len(point) != 3 or not np.isfinite(point).all():
+        raise ValueError("需要单只手与三维目标")
+    arm = control.arms[side]
+    q = control.read(side)
+    if q[-1] >= 0.5:
+        raise ValueError("需要闭合手")
+    _, rot = arm.fk(q[:-1])
+    yaw, tilt = level_target(arm, rot, point)
+    targets = {s: [] for s in control.arms}
+    targets[side] = [*point, yaw, float(q[-1]), tilt]
+    path = control.plan(targets)
+    for row in path:
+        q = dict(zip(targets, np.split(row, len(targets))))[side]
+        if (arm.fk(q[:-1])[1] @ rot.T)[2, 2] < 0.98:
+            raise ValueError("途中姿态偏离，请缩短移动")
+    return path
+
+
 def placement(control, side, obj, goal, *, descending=False):
     """平面承放。按候选目标姿态迭代补偿，预检悬停、下降、原地松开。"""
     if side not in control.arms or control.grips()[side] >= 0.5:
@@ -62,11 +92,18 @@ def placement(control, side, obj, goal, *, descending=False):
     failure = "无连续可行路径"
     # 平面上未指定最终朝向时，优先选择更直立的放置姿态。
     turns = (0,) if descending else (0, -30, 30, -60, 60, -85, 85)
-    for tilt, turn in ((t, u) for t in (0, 15, 30, 45, 60) for u in turns):
+    level = obj["span"][2] > max(obj["span"][:2]) or rot[2, 0] > -0.6
+    candidates = (
+        [(0, 0)] if level else [(t, u) for t in (0, 15, 30, 45, 60) for u in turns]
+    )
+    for tilt, turn in candidates:
         yaw = (initial_yaw + turn + 180) % 360 - 180
         try:
             end = target - rot @ off
             for _ in range(3):
+                if level:
+                    yaw, tilt = level_target(arm, rot, end)
+                    turn = (yaw - initial_yaw + 180) % 360 - 180
                 r = arm.frame([*end, yaw], tilt)
                 end = target - r @ off
             if (
@@ -85,6 +122,8 @@ def placement(control, side, obj, goal, *, descending=False):
                 path.extend(segment)
                 current = dict(zip(state, np.split(segment[-1], len(state))))
             final_pos, final_rot = arm.fk(current[side][:-1])
+            if level and (final_rot @ rot.T)[2, 2] < 0.98:
+                continue
             if np.linalg.norm(final_pos + final_rot @ off - target) > 0.005:
                 continue
             release = {s: q.copy() for s, q in current.items()}

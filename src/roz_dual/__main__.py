@@ -29,6 +29,7 @@ TOOL = {
                     "move",
                     "release",
                     "open",
+                    "shift",
                     "inspect",
                     "compare",
                     "place",
@@ -63,6 +64,7 @@ TOOL = {
             "item": {"type": "integer"},
             "goal": {"type": "integer"},
             "side": {"type": "string", "enum": ["left", "right", "both"]},
+            "point": {"type": "array", "items": {"type": "number"}},
             "giver": {"type": "string", "enum": ["left", "right"]},
             "pixels": {
                 "type": "array",
@@ -90,6 +92,9 @@ ref to compensate grasp offset, carry, lower open and withdraw on a clear flat s
 placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
 estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
 a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.
+For a closed hand use shift side=left/right point=[x,y,z] for TCP translation while preserving
+upright orientation. Prefer shift over move when carrying or clearing an occluded goal. If target
+is hidden by arm, immediately shift toward free space while querying both objects; do not repeat look.
 Use preview candidates=[{left:...,right:...},...] for up to 4 reachability tests before difficult moves.
 On a move, optional pixels (up to 6 visible object features BEFORE moving) give approximate optical
 flow and XYZ displacement after. Null means lost. Compare against TCP motion and reobserve if unsure.
@@ -159,7 +164,7 @@ class Episode:
         else:
             previous = self.camera
             pixels = args.get("pixels", [])[:6]
-            if op in ("move", "release", "open", "place", "trial"):
+            if op in ("move", "release", "open", "place", "trial", "shift"):
                 try:
                     if op == "place":
                         commands, info["placement"] = self.objects.place(
@@ -167,6 +172,10 @@ class Episode:
                         )
                     elif op == "trial":
                         commands = self.control.trial(args.get("side"))
+                    elif op == "shift":
+                        from roz_manipulation.geometry import shift
+
+                        commands = shift(self.control, args["side"], args["point"])
                     elif op == "open":
                         commands = self.control.open_hand(args.get("side"))
                     elif op == "release":

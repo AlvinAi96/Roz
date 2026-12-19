@@ -164,3 +164,17 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(color_candidates(self.camera, "green cup"), [])
         (item,) = color_candidates(self.camera, "red cup")
         self.assertEqual(item["source"], "color_only")
+
+    def test_side_grasp_follows_base_yaw(self):
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+        from types import SimpleNamespace
+        from roz_manipulation.geometry import level_target
+
+        r = Rotation.from_euler("y", 30, degrees=True).as_matrix()
+        turned = Rotation.from_euler("z", 25, degrees=True).as_matrix() @ r
+        yaw, tilt = level_target(
+            SimpleNamespace(frame=lambda target, tilt: turned), r, [0.2, 0.3, 1.0]
+        )
+        self.assertAlmostEqual(yaw, 115.0)
+        self.assertAlmostEqual(tilt, 60.0)
