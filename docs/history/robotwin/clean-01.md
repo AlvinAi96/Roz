@@ -1,6 +1,8 @@
+> 历史实验，仅对应当时版本。[当前 50 题结果](../../robotwin-clean-50.md)
+
 # RoboTwin 2.0 · Clean 第 1–10 题
 
-[双臂开发记录](dual-arm.md) · [编号清单](robotwin-tasks.md) · [原句、用量和校验值](dual-arm/clean-01/runs.json)
+[双臂开发记录](dual-arm.md) · [编号清单](../../robotwin-tasks.md) · [原句、用量和校验值](dual-arm/clean-01/runs.json)
 
 **Clean 第 1–10 题原生通过 3/10，失败 7 题，未判定 0 题。** 每题独立运行一次，平均 142.90 秒，累计 1429.03 秒。平均每题 539,286 Token。
 

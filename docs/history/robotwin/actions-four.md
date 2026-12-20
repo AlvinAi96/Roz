@@ -1,3 +1,5 @@
+> 历史实验，仅对应当时版本。[当前 50 题结果](../../robotwin-clean-50.md)
+
 # RoboTwin Clean · 四题独立复测
 
 2026-12-19 · 候选提交 `c8fbe89` · [上轮九题](review-nine.md) · [逐题数据及哈希](dual-arm/actions-four/runs.json)

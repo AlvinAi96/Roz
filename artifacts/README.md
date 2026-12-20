@@ -3,8 +3,9 @@
 | 想看什么 | 入口 |
 |---|---|
 | LIBERO-PRO 40 题 | [逐题成绩、前后对照图与复现步骤](acceptance/libero-pro-40.md) |
+| RoboTwin Clean 50 题 | [逐题成绩与视频](../docs/robotwin-clean-50.md) · [动作程序](acceptance/robotwin-clean-50/programs) · [统计与哈希](acceptance/robotwin-clean-50/results.json) |
 
-## 查看后台过程
+## LIBERO-PRO 后台过程
 
 在保存了完整封存批次的机器上，用一条命令打开批次首页。
 

@@ -1,3 +1,5 @@
+> 历史实验，仅对应当时版本。[当前 50 题结果](../../robotwin-clean-50.md)
+
 # RoboTwin 2.0 · V3 Clean 第 11–20 题
 
 [运行提交](https://github.com/AlvinAi96/Roz/commit/5ffd8c39b779b6f6058ad13e1034bb1b82270d30) · [第一批原版 V3 复测](v3-original.md) · [第二批逐题数据及哈希](dual-arm/clean-02-v3/runs.json)

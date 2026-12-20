@@ -196,3 +196,32 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(
             follow(a, dict(b, depth=np.zeros((100, 100))), [[50, 50]]), [None]
         )
+
+
+class InitialStateTests(unittest.TestCase):
+    def test_first_stable_only(self):
+        from unittest.mock import patch
+        from roz_dual.backend import UnstableSetup, first_stable
+
+        skipped = []
+        env = object()
+        with patch("roz_dual.backend.start", side_effect=[UnstableSetup("motion"), env]) as start:
+            self.assertEqual(first_stable("task", 8, skipped), (env, 9))
+            self.assertEqual([c.args for c in start.call_args_list], [("task", 8), ("task", 9)])
+        self.assertEqual(skipped, [{"seed": 8, "reason": "motion"}])
+
+    def test_stop_on_other_error_or_exhaustion(self):
+        from unittest.mock import patch
+        from roz_dual.backend import UnstableSetup, first_stable
+
+        for error, expected in [(RuntimeError("asset"), 1), (UnstableSetup("motion"), 50)]:
+            skipped = []
+            with (
+                patch("roz_dual.backend.start", side_effect=error) as start,
+                patch("gc.collect"),
+                patch("builtins.print"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    first_stable("task", 2, skipped)
+                self.assertEqual(start.call_count, expected)
+                self.assertEqual(len(skipped), 0 if expected == 1 else 50)

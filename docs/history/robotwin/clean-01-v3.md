@@ -1,3 +1,5 @@
+> 历史实验，仅对应当时版本。[当前 50 题结果](../../robotwin-clean-50.md)
+
 # RoboTwin 2.0 · Clean 第 1–10 题复测
 
 [双臂开发记录](dual-arm.md) · [V2 报告](clean-01-v2.md) · [运行代码](https://github.com/AlvinAi96/Roz/commit/5ffd8c39b779b6f6058ad13e1034bb1b82270d30) · [逐题数据和哈希](dual-arm/clean-01-v3/runs.json)
@@ -69,7 +71,7 @@
 
 ## 实验条件
 
-[双臂入口](../src/roz_dual/README.md) · [可见几何](../src/roz_manipulation/README.md)
+[双臂入口](../../../src/roz_dual/README.md) · [可见几何](../../../src/roz_manipulation/README.md)
 
 RoboTwin 1170211，Aloha-AgileX，demo_clean，种子 2，四路并发。每题单独启动 GPT-6.3 Astra medium，限制 32 次工具调用、480 秒在线时间。时间按环境初始化到客户端关闭逐题平均。Token 包括缓存输入。仅使用任务原句、头部 RGB-D 和机器人本体反馈，未提供特权信息和任务专用解法。结束后按原生评分统计，异常未判定保留在分母。
 

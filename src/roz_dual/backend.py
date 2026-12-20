@@ -1,5 +1,6 @@
 """Aloha 双臂试跑。只初始化 qpos 所需的时间参数化器，不调用专家规划。"""
 
+import gc
 import importlib
 import json
 import re
@@ -64,9 +65,27 @@ def joint_planners(robot, scene):
     robot.right_planner = robot.right_mplib_planner
 
 
+class UnstableSetup(RuntimeError):
+    """仅表示原生 setup_demo 拒绝初态，执行阶段不可重试。"""
+
+
+def first_stable(task, seed, skipped):
+    """按种子顺序选择首个有效初态，保留所有跳过原因。"""
+    for candidate in range(seed, seed + 50):
+        try:
+            return start(task, candidate), candidate
+        except UnstableSetup as error:
+            skipped.append({"seed": candidate, "reason": str(error)})
+            print(f"跳过不稳定初态 seed={candidate}: {error}", flush=True)
+        # 异常栈释放后回收场景和渲染资源。
+        gc.collect()
+    raise RuntimeError("连续 50 个初态不稳定，停止评测")
+
+
 def start(task, seed):
     validate_task(task)
     from envs.robot.robot import Robot
+    from envs.utils.create_actor import UnStableError
 
     config = yaml.safe_load(Path("env_cfg/task_config/demo_clean.yml").read_text())
     config["data_type"]["depth"] = True
@@ -95,7 +114,11 @@ def start(task, seed):
 
     env.setup_scene = setup_rt
     with patch.object(Robot, "set_planner", joint_planners):
-        env.setup_demo(**config)
+        try:
+            env.setup_demo(**config)
+        except UnStableError as error:
+            env.close_env()
+            raise UnstableSetup(str(error)) from error
     return env
 
 

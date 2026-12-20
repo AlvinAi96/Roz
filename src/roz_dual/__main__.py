@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 from roz.agent.provider import ProductClient
-from .backend import task_names, start, instruction, RobotPort
+from .backend import task_names, first_stable, instruction, RobotPort
 from .control import measure
 from .completion import REVIEW, Review, carry, deposit, alignment
 
@@ -367,7 +367,9 @@ def main():
     t0 = time.monotonic()
     summary = dict(
         task=args.task,
-        seed=args.seed,
+        requested_seed=args.seed,
+        seed=None,
+        skipped_seeds=[],
         instruction=instruction(args.task),
         native="UNKNOWN",
     )
@@ -375,7 +377,7 @@ def main():
         model_config={"model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
     )
     try:
-        env = start(args.task, args.seed)
+        env, summary["seed"] = first_stable(args.task, args.seed, summary["skipped_seeds"])
         episode = Episode(RobotPort(env), args.out)
         client.open()
         t1 = time.monotonic()
