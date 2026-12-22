@@ -6,10 +6,28 @@ import numpy as np
 from bridge import pixels, command
 from cap_harness.contracts import Pose
 from episode import Witness
+from single_env import SingleEnv
 from protocol import plan, compare, TASKS
 
 
 class Tests(unittest.TestCase):
+    def test_single_env(self):
+        task = Obj(object_scopes=[{"x": 1}])
+        native = Obj(
+            num_envs=1,
+            robots=[["robot"]],
+            task=task,
+            reset=lambda: ([{"rgb": 2}], {}),
+            step=lambda x: ([x], [0], [False], [True], [{}]),
+        )
+        one = SingleEnv(native)
+        self.assertEqual(one.task.object_scope, {"x": 1})
+        self.assertEqual(one.robots, ["robot"])
+        self.assertEqual(one.reset()[0], {"rgb": 2})
+        self.assertEqual(one.step(3), (3, 0, False, True, {}))
+        native.num_envs = 2
+        self.assertRaises(ValueError, SingleEnv, native)
+
     def test_two_tasks(self):
         cases = plan()["cases"]
         self.assertEqual(len(cases), 50)

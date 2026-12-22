@@ -10,7 +10,7 @@ import time
 
 import imageio_ffmpeg
 import numpy as np
-from cap_harness.behavior.adapter import BehaviorAdapter
+from single_env import Adapter as BehaviorAdapter
 from cap_harness.validation.evaluators.behavior_pickup import (
     BehaviorPickupWitness,
     _grasp_state_is_true,
@@ -174,6 +174,11 @@ def main(root, task, seed, mode):
     import warp
 
     warp.init()
+    # cuRobo 仍从旧命名空间查询设备。新 Warp 已将相同函数移至顶层。
+    if not hasattr(warp, "torch"):
+        from types import SimpleNamespace
+
+        warp.torch = SimpleNamespace(device_from_torch=warp.device_from_torch)
     rec = Recorder(root)
     robot = rec.robot = BehaviorAdapter(
         run_observer=rec,
@@ -181,7 +186,15 @@ def main(root, task, seed, mode):
         data_root=os.environ["OMNIGIBSON_DATA_PATH"],
     )
     try:
-        robot.reset(task, seed)
+        import faulthandler
+
+        print("reset begin", task, seed, flush=True)
+        faulthandler.dump_traceback_later(180, repeat=True)
+        try:
+            robot.reset(task, seed)
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+        print("reset complete", flush=True)
         rec.witness = Witness(task, robot.native_env, target_scope=robot.metadata.target_scope)
         (root / "commands.jsonl").touch(exist_ok=False)
         bridge = Bridge(robot, rec, root)
@@ -190,7 +203,16 @@ def main(root, task, seed, mode):
                 reply, data = bridge.handle("robot", dict(goal="check", program=json.dumps(op)))
                 if not reply["success"] or not data.get("accepted", True):
                     raise RuntimeError(data)
-            robot.planner()
+            print("planner warmup", flush=True)
+            robot.planner()._generator_for()
+            print("planner ready", flush=True)
+            base = list(robot.get_base_pose())
+            base[2] = float(base[2]) + 0.18
+            reply, data = bridge.handle(
+                "robot", dict(goal="check base", program=json.dumps({"base": base}))
+            )
+            if not reply["success"] or not data["accepted"] or not data["executed"]:
+                raise RuntimeError(data)
         else:
             policy(bridge)
         if rec.error:
