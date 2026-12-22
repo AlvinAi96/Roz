@@ -1,0 +1,274 @@
+[
+  {
+    "task": "arrange_largest_number",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "06dfa0a48654380ed14edd7fd926a151f6af85b1f348f5dc119c9a31ace47902"
+  },
+  {
+    "task": "fold_clothes",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "d6ea54c440ca3c046fca401e8e493d8f07bf3d048040cc30fc0a48477ffcf975"
+  },
+  {
+    "task": "hang_mugs",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "3017edea7eb1a51af90a112aaeb08c35932c3bac9b363cf0c0f40d2a191431d1"
+  },
+  {
+    "task": "make_toast",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "4a9b968763590b8faab28fd716b98dce6eff613050c5ee35e5f3f2ea460d1345"
+  },
+  {
+    "task": "pack_objects_into_box",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "a12f8221a01ce879d7fccbaa730805e36bdc235add00d0ef5157f7d263bce878"
+  },
+  {
+    "task": "pour_liquid_into_cup",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "84dceecfebbf76481fe55aeba7ee6c47217a4d950b83ac9f941f60a849ab7ec3"
+  },
+  {
+    "task": "push_T",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "99d1695de23e84b47c7d824752867c5fc2047c7636d21a0ade06ea6266981a3e"
+  },
+  {
+    "task": "sort_nesting_dolls_by_size",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "0731399a444083761ec47596bb06b70c1f8180092abe81590ae5fe008f0e6e9d"
+  },
+  {
+    "task": "stack_blocks",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "472b7861275a9a17a9ccad2aad7cfd68f1a98b767371ae22e68e9384a384d50f"
+  },
+  {
+    "task": "stack_bowls",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 1,
+    "sha256": "e9ff061c15b7d2038b261c2cd31cf8fc4b897cf19c27d40c007998256d9bb2b2"
+  },
+  {
+    "task": "store_laptop_and_headphones",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "0596dfe393ec6c3319aa8785c3892260cbce3e925602e29601942154d017f5e0"
+  },
+  {
+    "task": "sweep_blocks",
+    "category": "Generalization",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "e8c56632a8e3a99b5164dfa3c55542d9a81a4c51f3ca9d75cbb2bb0be4ca3818"
+  },
+  {
+    "task": "build_tower",
+    "category": "Precision",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "9a2d2ce833e8a2a35e52c130b4ced6f71fc46be6e2f101cb32029e8df2396124"
+  },
+  {
+    "task": "deposit_coin",
+    "category": "Precision",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "0c70bc88666d9b5461151b49b4fa27d9a872886b0b61fcbcdd3df67702300296"
+  },
+  {
+    "task": "fasten_screws",
+    "category": "Precision",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "b74f8cf36f9bdc07c46812114c56f732dff8632b00762997e937ca85362e6024"
+  },
+  {
+    "task": "insert_key",
+    "category": "Precision",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "ab78d9ede099c6a6d608eb2e93ef0301d1f03f8ba2f603c90b1ec180f3595b4e"
+  },
+  {
+    "task": "insert_tubes",
+    "category": "Precision",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "ffc3d46a33409acc8f3ccdd57f7dc158800b96f4933297e248c3200c207b9cb8"
+  },
+  {
+    "task": "play_Xylophone",
+    "category": "Precision",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "6e87abd33593995487bd5b671d7a8af8d9e1d03e47c5563bcdc7323ed96a4f97"
+  },
+  {
+    "task": "plug_in_charger",
+    "category": "Precision",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "e5ab2218dfbb593e5cd072c57e6eb79e513cc2774ba63d322764619f21e63e06"
+  },
+  {
+    "task": "pour_balls_into_vase",
+    "category": "Precision",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 2,
+    "sha256": "4f95d3f903a86978eb7f95614d971d53ed5eb1056bf5df1a5c68238ef58319ec"
+  },
+  {
+    "task": "classify_objects",
+    "category": "Long-Horizon",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "133d49edf3b11cd12525a2c4d27772209b1265cbc56dd3add339b6a1974a569c"
+  },
+  {
+    "task": "fill_egg_holder",
+    "category": "Long-Horizon",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "cff2d68d0de8392743ee882296ab8438d62c0c8b0984bfb847db465c3053634f"
+  },
+  {
+    "task": "fill_pen_holder",
+    "category": "Long-Horizon",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "eb24da1e9dab2eeb38ea861bc4fa3ce46a09bdf9796d381f4d2b98a41b09ca74"
+  },
+  {
+    "task": "make_kong",
+    "category": "Long-Horizon",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "0105b06a82be4db93fa4725583dd7ea658af31eaeb7aa7c6e99e3ede846c3ec9"
+  },
+  {
+    "task": "organize_table",
+    "category": "Long-Horizon",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "3d9ac8fa9ef59a0a713408d4dae41a543c6dd368819f6b2f13be6aa746094176"
+  },
+  {
+    "task": "play_stacking_toy",
+    "category": "Long-Horizon",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "6a75ed8d9bdfee72877e33740ac74b8132a827abe29df3443eba7ccf243e0799"
+  },
+  {
+    "task": "play_tic_tac_toe",
+    "category": "Long-Horizon",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "0e8b18d8f9a8ba37d211224ce58a701427cd77ca5daf59ef606e77977c5ff8fd"
+  },
+  {
+    "task": "put_bottles_into_dustbin",
+    "category": "Long-Horizon",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "29633e0365b31d351be8370da8cf835e790fb3da3a38639b211c71ade6cb29bd"
+  },
+  {
+    "task": "cover_blocks",
+    "category": "Memory",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "d9081ee6ddb9b7e2fc8fb533a32b7fbbdb239e6e547113bbba0342384ec0d5c0"
+  },
+  {
+    "task": "imitate_sorting_sequence",
+    "category": "Memory",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 3,
+    "sha256": "7624389ab314d9d425d3c28c6af6332fe668f0af85e34ec25fd4dd49441e1872"
+  },
+  {
+    "task": "match_and_pick_from_conveyor",
+    "category": "Memory",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 4,
+    "sha256": "9ef222be374e0d1d798641acc88ae066ea7403c8ab02e119ef9576ca66b0d870"
+  },
+  {
+    "task": "press_by_number",
+    "category": "Memory",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 4,
+    "sha256": "9cf6dc330a621dcb20c78b182fa846a7e1c020072fc473fbe6ba6fad24e92de7"
+  },
+  {
+    "task": "swap_T",
+    "category": "Memory",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 4,
+    "sha256": "7244c0cd19d2179e0819b8c4b4d8d3de7b7548be3d67baceaaa7b956c5e4f360"
+  },
+  {
+    "task": "swap_blocks",
+    "category": "Memory",
+    "seed": 0,
+    "episodes": 1,
+    "batch": 4,
+    "sha256": "2f864af8f0bde9666b25f69554ff3d9cb720033fb67c80dd37c39ccdb0a3919a"
+  }
+]

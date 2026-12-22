@@ -1,0 +1,68 @@
+# RoboDojo 34 题复现实验
+
+在解压目录或 Roz 根目录执行以下命令。只涉及仿真。先核对已有结果，再按需要运行新实验。
+
+## 1. 无 GPU 复核
+
+```bash
+python3 -B scripts/robodojo/run.py check
+```
+
+需要 Linux、Python 3.12 和 coreutils。预期输出为 30/34（88.24%），逐题平均分 90.00，102 个视频。脚本校验[报告和视频](../../artifacts/acceptance/robodojo-34/README.md)、指令和原策略源码。独立分享包另附 evidence，逐题核对原始判分、执行记录摘要与步数。复核不会启动模型。打开[回放页](../../artifacts/acceptance/robodojo-34/index.html)即可同步观看三路录像。
+
+## 2. 准备新实验
+
+原机为 Linux x86_64、RTX 4090、驱动 595.112.07、Python 3.12.3、Isaac Sim 6.0.0.1。使用兼容的 NVIDIA GPU 和驱动，准备 Git、GNU patch、taskset、uv、hf 和足够的磁盘空间。下列 Bash 示例假设在同一终端操作，选择全新的本地目录，支持软链接。仅数据就有 41.31 GB，另需仿真依赖、缓存及录像空间。先阅读并遵守上游项目、数据集和 NVIDIA 软件许可。
+
+```bash
+BASE="$HOME/roz34-local"
+mkdir -p "$BASE"
+export DOJO="$BASE/RoboDojo" ASSETS="$BASE/data/Assets" WORK="$BASE/trial-01"
+export SIM_PY="$BASE/sim/bin/python"
+PY="$BASE/protocol/bin/python"
+RUN=scripts/robodojo/run.py
+git clone https://github.com/RoboDojo-Benchmark/RoboDojo.git "$DOJO"
+git -C "$DOJO" checkout --detach d419d611ff7c5541be986c43e63420fa70e792c8
+git -C "$DOJO" submodule update --init
+hf download RoboDojo-Benchmark/RoboDojo --repo-type dataset \
+  --revision 7289160159f99f9a65d3dc56921b053e14676326 --include 'Assets/*' --local-dir "$BASE/data"
+python3 -B "$RUN" assets
+uv venv --python 3.12.3 "$BASE/protocol"
+uv venv --python 3.12.3 "$BASE/sim"
+uv pip install --python "$PY" --no-deps -r scripts/robodojo/protocol.txt
+uv pip install --python "$SIM_PY" --no-deps --extra-index-url https://pypi.nvidia.com \
+  -r scripts/robodojo/sim.txt
+uv pip check --python "$SIM_PY"
+"$PY" -B "$RUN" prepare
+```
+
+assets 读取 15,018 份资产，按 Git blob 和 LFS 摘要校验。两个 txt 是实测环境的包版本清单，未包含二进制、轮子摘要或账号。安装示例未在全新机器验收。遇到依赖缺失应先核对平台、软件源与锁定版本。prepare 检查 Python 3.12、两个环境合计 221 个包版本、 [四个 Git 版本](revisions.json)、布局和复制后的 1,352 份文件，在 WORK 中应用补丁，不改上游源码。保持解压目录和依赖路径不变。
+
+## 3. 先自检，再按需付费运行
+
+阅读并自行接受 Isaac Sim EULA 后方可在当前终端设置 `export OMNI_KIT_ACCEPT_EULA=YES`。默认设备为 GPU 0，CPU 为 0–15，可通过 ROZ_CPUS 指定允许的 CPU 列表。冷启动可能需要几分钟。
+
+```bash
+"$PY" -B "$RUN" smoke
+```
+
+smoke 使用 34 题之外的 align_blocks，仅观测和等待 4 步，不调用模型，不计分。检查 WORK/runs/align_blocks 下的日志及 WORK/eval_result 下的录像。
+
+正式实验需要接收者自己的 Codex CLI 登录、内置 OpenAI 提供方以及 gpt-6.3-astra 的 medium 权限。打包时本机 CLI 为 0.175.0。每题会先请求一次独立服务检查，失败有退避重试。正式运行会向模型服务发送指令和图像并产生用量。原有效轮次合计约 6 小时 38 分钟，等效估算 65.38 美元，未含中断及预检，实际计费请自行确认。
+
+```bash
+"$PY" -B "$RUN" run --task 1
+"$PY" -B "$RUN" run --all
+"$PY" -B "$RUN" summary
+```
+
+单题编号 1–34。全量命令按顺序执行，已核验题目会复核后跳过。每个 WORK 只允许一个执行进程。保留已启动但未完成的目录并停止，不自动补跑。查阅 runs/任务名 下的 host.log、policy.log、interrupted.json。服务预检失败且尚未启动时可重发原命令。需要重新实验时另设全新 WORK，从 prepare 开始，单独报告中断与重试。不要对外分发原始工作目录。
+
+summary 检查每题模型回执、动作与执行步、折衣物接触缓冲区、三路视频解码、原生 layout 和终局结果。缺题时不报整套成功率。逐题 verified.json 的 score 为 0–1，报告按百分制。执行记录见 execution.jsonl，原生结果见 eval_result 下的 _result.json。
+
+## 4. 实验边界与代码入口
+
+- [官方任务顺序](https://robodojo-benchmark.com/leaderboard/detail-description)排除 Open。原实验在观察开发轨迹后优化，按题等权，每题各取 seed 0、layout 0 的一个有效轮次。第 25、28 题有服务中断和补测，详见报告。单布局不能估计跨布局稳定性，也不代表官方榜单成绩。
+- [调度](run.py)调用 [策略服务](server.py) 和 [仿真宿主](host.sh)。[策略](joint/planner.py)每题新建会话，只接收当前指令、三路 RGB、机器人反馈、相机测量及剩余步数。[执行桥](joint/deploy.py)每段至多 20 步。[守卫](guard.py)拒绝额外布局和替补种子。
+- 冻结实际评测的 joint 源码。通用启动器由原批次脚本整理，移除机器绝对路径。RoboDojo 和 IsaacLab 补丁覆盖 7 和 14 个文件，涉及 Isaac Sim 6 API、流体、折衣物复位、关节规划配置、请求超时和宿主退出。cuRobo 模板运行时填入资产路径。官方 5.1 环境与这里的物理行为可能不同。
+- 模型服务版本、采样和 GPU 物理计算可能变化。跨机对比应同时报告逐题差异、失败及中断，不能保证再次得到相同动作或分数。第三方源码、数据和依赖适用各自许可。

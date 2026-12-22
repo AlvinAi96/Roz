@@ -1,0 +1,268 @@
+--- a/env/environment/base_env.py
++++ b/env/environment/base_env.py
+@@ -7,7 +7,7 @@
+ from isaaclab_tasks.utils import parse_env_cfg  # this need dynamic import
+ from isaacsim.core.utils.stage import get_current_stage
+ from omegaconf import DictConfig, OmegaConf
+-from omni.physx import acquire_physx_interface
++from omni.physx import get_physx_interface as acquire_physx_interface
+ 
+ from env.environment.isaac.isaac_rl_env import IsaacRLEnv
+ from env.seeding import seed_everywhere
+@@ -250,6 +250,12 @@
+ 
+     def _setup_scene(self, sim: IsaacRLEnv):
+         self.setup_physics(sim)
++        if __import__('os').environ.get("SURFACE_TEST")=="1":
++            from pxr import PhysxSchema,UsdPhysics
++            from isaacsim.core.utils.stage import get_current_stage
++            scene=next(p for p in get_current_stage().Traverse() if p.IsA(UsdPhysics.Scene))
++            assert PhysxSchema.PhysxSceneAPI.Apply(scene).CreateGpuMaxDeformableSurfaceContactsAttr().Set(4194304)
++            print("CLOTH_BUFFER",scene.GetPath())
+ 
+     def _reset_idx(self, env, env_ids=None):
+         pass
+--- a/env/robot_manager/robot_class/x5.py
++++ b/env/robot_manager/robot_class/x5.py
+@@ -21,7 +21,7 @@
+         self.robot_args = self.robot_cfg["robot_config"]
+         self.urdf_path = os.path.join(self.robot_file, self.robot_args.get("urdf_path"))
+         self.srdf_path = os.path.join(self.robot_file, self.robot_args.get("srdf_path", ""))
+-        self.curobo_yml_path = os.path.join(self.robot_file, "curobo.yml")
++        self.curobo_yml_path = os.environ['ROZ_CUROBO']
+         self.ee_joint_name = self.robot_args["ee_joints"]
+         self.ee_link_name = self.robot_args["ee_link"]
+         self.arm_joints_name = self.robot_args["arm_joints_name"]
+--- a/env/scene_manager/objects/fluid.py
++++ b/env/scene_manager/objects/fluid.py
+@@ -214,6 +214,9 @@
+         create_mdl_material(material_url, material_name, color_material_path)
+ 
+         inst_particle_material_cfg = self.physics_cfg.get("particle_material", {})
++        if any(inst_particle_material_cfg.get(k) is not None for k in ("drag","lift")):
++            raise ValueError("不支持非空 drag 或 lift")
++        print("FLUID_NULL_DRAG_LIFT_CONFIRMED")
+         particleUtils.add_pbd_particle_material(
+             stage=self.stage,
+             path=color_material_path,
+@@ -222,8 +225,6 @@
+             cohesion=inst_particle_material_cfg.get("cohesion"),
+             particle_adhesion_scale=inst_particle_material_cfg.get("particle_adhesion_scale"),
+             particle_friction_scale=inst_particle_material_cfg.get("particle_friction_scale"),
+-            drag=inst_particle_material_cfg.get("drag"),
+-            lift=inst_particle_material_cfg.get("lift"),
+             friction=inst_particle_material_cfg.get("friction"),
+             damping=inst_particle_material_cfg.get("damping"),
+             gravity_scale=inst_particle_material_cfg.get("gravity_scale", 1.0),
+--- a/env/scene_manager/objects/garment.py
++++ b/env/scene_manager/objects/garment.py
+@@ -1,6 +1,6 @@
+ from isaacsim.core.api.materials.particle_material import ParticleMaterial
+ from isaacsim.core.api.materials.preview_surface import PreviewSurface
+-from isaacsim.core.prims import SingleClothPrim, SingleParticleSystem
++from isaacsim.core.prims import SingleXFormPrim
+ from isaacsim.core.simulation_manager import SimulationManager
+ import isaacsim.core.utils.prims as prims_utils
+ from isaacsim.core.utils.prims import get_prim_at_path, is_prim_path_valid
+@@ -14,7 +14,7 @@
+ import torch
+ 
+ 
+-class GarmentObject(SingleClothPrim):
++class GarmentObject(SingleXFormPrim):
+     """
+     GarmentObject class that wraps the Isaac Sim SingleCloth prim functionality.
+     This class inherits from the Isaac Sim SingleClothPrim class and can be extended
+@@ -91,74 +91,38 @@
+             self.mesh_prim_path = self.usd_prim_path
+ 
+         # Setup particle system
+-        interaction_flag = self.instance_config.get("interaction_with_fluid", False)
+-        if interaction_flag:
+-            self.particle_system_path = f"/Particle_Attribute/{self.env_name}/particle_system"
+-        else:
+-            self.particle_system_path = f"/Particle_Attribute/{self.env_name}/garment_particle_system"
+-
+-        # Initialize or reuse particle system
+-        if is_prim_path_valid(self.particle_system_path):
+-            self.particle_system = SingleParticleSystem(prim_path=self.particle_system_path)
+-        else:
+-            self.particle_system = SingleParticleSystem(
+-                prim_path=self.particle_system_path,
+-                particle_system_enabled=self.inst_particle_system_cfg.get("particle_system_enabled", True),
+-                enable_ccd=self.inst_particle_system_cfg.get("enable_ccd", True),
+-                solver_position_iteration_count=self.inst_particle_system_cfg.get(
+-                    "solver_position_iteration_count", 16
+-                ),
+-                max_depenetration_velocity=self.inst_particle_system_cfg.get("max_depenetration_velocity", None),
+-                global_self_collision_enabled=self.inst_particle_system_cfg.get("global_self_collision_enabled", True),
+-                non_particle_collision_enabled=self.inst_particle_system_cfg.get(
+-                    "non_particle_collision_enabled", True
+-                ),
+-                contact_offset=self.inst_particle_system_cfg.get("contact_offset", 0.01),
+-                rest_offset=self.inst_particle_system_cfg.get("rest_offset", 0.0075),
+-                particle_contact_offset=self.inst_particle_system_cfg.get("particle_contact_offset", 0.01),
+-                fluid_rest_offset=self.inst_particle_system_cfg.get("fluid_rest_offset", 0.0075),
+-                solid_rest_offset=self.inst_particle_system_cfg.get("solid_rest_offset", 0.0075),
+-                wind=self.inst_particle_system_cfg.get("wind", None),
+-                max_neighborhood=self.inst_particle_system_cfg.get("max_neighborhood", None),
+-                max_velocity=self.inst_particle_system_cfg.get("max_velocity", None),
+-            )
+-
+-        # Setup particle material
+-        self.particle_material_path = find_unique_string_name(
+-            self.usd_prim_path + "/particle_material",
+-            is_unique_fn=lambda x: not is_prim_path_valid(x),
+-        )
+-        self.particle_material = ParticleMaterial(
+-            prim_path=self.particle_material_path,
+-            adhesion=self.inst_particle_material_cfg.get("adhesion", 0.1),
+-            adhesion_offset_scale=self.inst_particle_material_cfg.get("adhesion_offset_scale", 0.0),
+-            cohesion=self.inst_particle_material_cfg.get("cohesion", 0.0),
+-            particle_adhesion_scale=self.inst_particle_material_cfg.get("particle_adhesion_scale", 0.5),
+-            particle_friction_scale=self.inst_particle_material_cfg.get("particle_friction_scale", 0.5),
+-            drag=self.inst_particle_material_cfg.get("drag", 0.0),
+-            lift=self.inst_particle_material_cfg.get("lift", 0.0),
+-            friction=self.inst_particle_material_cfg.get("friction", 10.0),
+-            damping=self.inst_particle_material_cfg.get("damping", 0.0),
+-            gravity_scale=self.inst_particle_material_cfg.get("gravity_scale", 1.0),
+-            viscosity=self.inst_particle_material_cfg.get("viscosity", None),
+-            vorticity_confinement=self.inst_particle_material_cfg.get("vorticity_confinement", None),
+-            surface_tension=self.inst_particle_material_cfg.get("surface_tension", None),
+-        )
+-        super().__init__(
+-            name=self.usd_prim_path,
+-            scale=self.init_scale,
+-            prim_path=self.mesh_prim_path,
+-            particle_system=self.particle_system,
+-            particle_material=self.particle_material,
+-            particle_mass=float(self.inst_garment_cfg.get("particle_mass", 1e-2)),
+-            self_collision=self.inst_garment_cfg.get("self_collision", True),
+-            self_collision_filter=self.inst_garment_cfg.get("self_collision_filter", True),
+-            stretch_stiffness=float(self.inst_garment_cfg.get("stretch_stiffness", 1e8)),
+-            bend_stiffness=float(self.inst_garment_cfg.get("bend_stiffness", 1000.0)),
+-            shear_stiffness=float(self.inst_garment_cfg.get("shear_stiffness", 1000.0)),
+-            spring_damping=float(self.inst_garment_cfg.get("spring_damping", 10.0)),
+-        )
+-
++        # 仅用于 Sim 6 诊断。直接使用原三角网格，保留顶点索引。不同求解器不计入标准成绩。
++        from omni.physx.scripts import deformableUtils, physicsUtils
++        from pxr import UsdPhysics, PhysxSchema
++        super().__init__(prim_path=self.usd_prim_path, name=self.usd_prim_path, scale=self.init_scale,position=self.init_pos,orientation=self.init_ori)
++        if str(self._device) != "cpu":
++            raise RuntimeError("此适配仅支持 USD 同步观测")
++        p=self.stage.GetPrimAtPath(self.usd_prim_path)
++        sim=self.usd_prim_path+"/simMesh"
++        g=self.inst_garment_cfg
++        cfg=self.inst_particle_system_cfg
++        if not deformableUtils.create_auto_surface_deformable_hierarchy(self.stage,p.GetPath(),sim,self.mesh_prim_path,True,True):
++            raise RuntimeError("无法创建可变形三角网格")
++        assert p.ApplyAPI("PhysxSurfaceDeformableBodyAPI")
++        for k,v in dict(selfCollision=g.self_collision,enableSpeculativeCCD=cfg.enable_ccd,
++                        solverPositionIterationCount=cfg.solver_position_iteration_count,
++                        maxLinearVelocity=cfg.max_velocity).items():
++            assert p.GetAttribute("physxDeformableBody:"+k).Set(v)
++        c=PhysxSchema.PhysxCollisionAPI.Apply(self.stage.GetPrimAtPath(sim))
++        c.CreateContactOffsetAttr().Set(cfg.contact_offset)
++        c.CreateRestOffsetAttr().Set(cfg.rest_offset)
++        self.particle_material_path=self.usd_prim_path+"/surfaceMaterial"
++        assert deformableUtils.add_surface_deformable_material(self.stage,self.particle_material_path,
++            dynamic_friction=self.inst_particle_material_cfg.friction,
++            surface_thickness=cfg.rest_offset*2,
++            surface_stretch_stiffness=g.stretch_stiffness,
++            surface_shear_stiffness=g.shear_stiffness,
++            surface_bend_stiffness=g.bend_stiffness)
++        physicsUtils.add_physics_material_to_prim(self.stage,p,self.particle_material_path)
++        count=len(self.stage.GetPrimAtPath(self.mesh_prim_path).GetAttribute("points").Get())
++        UsdPhysics.MassAPI.Apply(p).CreateMassAttr().Set(count*g.particle_mass)
++        print("SURFACE_SIM6",count,self.mesh_prim_path)
++        self._samples=0
+         # --- Visual Material and Visibility Setup ---
+         # Set visibility based on config. self.prim is available from SingleClothPrim.
+         visible = self.visual_cfg.get("visible", True)
+@@ -238,7 +202,7 @@
+         """
+         # Reset particle positions first
+         if self._device == "cpu":
+-            self._prim.GetAttribute("points").Set(Vt.Vec3fArray.FromNumpy(self.initial_points_positions))
++            self.stage.GetPrimAtPath(self.mesh_prim_path).GetAttribute("points").Set(Vt.Vec3fArray.FromNumpy(self.initial_points_positions))
+         else:
+             if hasattr(self, "_cloth_prim_view") and self._cloth_prim_view:
+                 if isinstance(self.initial_points_positions, np.ndarray):
+@@ -347,6 +311,14 @@
+             pass
+         return None
+ 
++    def _get_points_pose(self):
++        pts=np.array(self.stage.GetPrimAtPath(self.mesh_prim_path).GetAttribute("points").Get(),dtype=np.float32)
++        if not np.isfinite(pts).all():raise ValueError("布料出现非有限坐标")
++        if self._samples<5 or self._samples%100==0:
++            print("SURFACE_CHECK",self._samples,len(pts),float(pts[:,2].min()),float(pts[:,2].max()))
++        self._samples+=1
++        return torch.from_numpy(pts)
++
+     def _get_initial_info(self):
+         """Capture initial particle positions for reset functionality."""
+         if self._device == "cpu":
+--- a/env/scene_manager/scene_manager.py
++++ b/env/scene_manager/scene_manager.py
+@@ -252,6 +252,12 @@
+         for _ in range(20):  # waiting for tables to settle down
+             self.sim.sim_step(render=False)
+ 
++        for name,i,*args in getattr(self,"_surface_pending",[]):
++            obj=self.create_scene_object(i,*args)
++            self.register_scene_object(name,i,obj)
++            obj.initialize()
++            print("SURFACE_APPLY_AT_RESET",i)
++        self._surface_pending=[]
+         for env_idx in env_idx_list:
+             for obj_dict in [
+                 self._rigid_and_dynamic_objects[env_idx],
+@@ -432,6 +438,11 @@
+                 self._refresh_saved_layout(existing, default_pos, default_ori, scale)
+                 continue
+ 
++            if obj_type == "garment" and __import__("os").environ.get("SURFACE_TEST")=="1":
++                # 新求解器不响应仅写回渲染网格的复位操作。待桌面回位后，按原始姿态创建仿真网格。
++                if not hasattr(self,"_surface_pending"):self._surface_pending=[]
++                self._surface_pending.append((inst_name,env_id,asset_to_spawn,prim_path,inst_cfg,default_pos,default_ori,scale))
++                continue
+             obj = self.create_scene_object(
+                 env_id,
+                 asset_to_spawn,
+--- a/src/eval_client/eval_env.py
++++ b/src/eval_client/eval_env.py
+@@ -215,6 +215,7 @@
+             trial_id = self.deploy_cfg.get("trial_id", f"{self.task_name}-{self.run_id}")
+             action_case_id = self.deploy_cfg.get("action_case_id", f"{self.task_name}_case")
+             self.model_client = WsModelClient(
++                request_timeout_s=390.0,
+                 url=policy_server_url,
+                 evaluation_id=evaluation_id,
+                 trial_id=trial_id,
+--- a/src/eval_client/main.py
++++ b/src/eval_client/main.py
+@@ -133,7 +133,7 @@
+ add_zero_delay_kit_args(args_cli)
+ 
+ # launch omniverse app
+-app_launcher = AppLauncher(args_cli)
++app_launcher = AppLauncher(args_cli, multi_gpu=False)
+ simulation_app = app_launcher.app
+ 
+ from omegaconf import OmegaConf
+@@ -492,11 +492,11 @@
+         env.close()
+ 
+     _close_model_client(env)
+-    env.close()
++    print("NATIVE_LOOP_DONE", flush=True)
+     _delete_resume_manifest(env)
+     if enable_monitor:
+         get_monitor().shutdown()
+-    simulation_app.close()
++    simulation_app.close(skip_cleanup=True)
+ 
+ 
+ if __name__ == "__main__":

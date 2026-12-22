@@ -1,0 +1,9 @@
+set -e
+export S="$WORK"
+export HOME=$S/home XDG_CACHE_HOME=$S/cache XDG_CONFIG_HOME=$S/home/.config XDG_DATA_HOME=$S/home/.local/share TMPDIR=$S/tmp
+export UV_CACHE_DIR=$S/cache/uv UV_PYTHON_INSTALL_DIR=$S/python UV_LINK_MODE=copy UV_HTTP_TIMEOUT=180 UV_CONCURRENT_DOWNLOADS=10
+export HF_HOME=$S/cache/hf PIP_CACHE_DIR=$S/cache/pip CUDA_CACHE_PATH=$S/cache/cuda TORCH_HOME=$S/cache/torch PYTHONPYCACHEPREFIX=$S/cache/pycache PYTHONNOUSERSITE=1
+export XAUTHORITY=${XAUTHORITY:-$ORIGINAL_HOME/.Xauthority}
+unset PYTHONPATH PYTHONHOME VIRTUAL_ENV
+mkdir -p "$HOME" "$TMPDIR" "$XDG_CACHE_HOME"
+ulimit -c 0
