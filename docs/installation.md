@@ -82,7 +82,7 @@ PYTHONPATH= PYTHONNOUSERSITE=1 MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa \
 
 回放分支的 JavaScript 测试另需 Node.js，在解压目录执行 `node --test tests/test_playback.cjs tests/test_timeline.cjs`。
 
-安装 wheel 可获得运行时、操作 Skill 和回放页面。浏览[公开观测图](../artifacts/acceptance/libero-pro-40.md)无需仿真。双相机视频需从本地完整封存另行[渲染](../README.md#3-看成绩和可视化回放)。
+安装 wheel 可获得运行时、操作 Skill 和回放页面。浏览[公开观测图](../artifacts/acceptance/libero-pro-40.md)无需仿真。已发布的[双视角视频](../artifacts/acceptance/libero-pro-40/replay/index.html)可直接在本地观看。新批次可从完整封存另行[渲染](../README.md#3-看成绩和可视化回放)。
 
 ## 语义分割与 VLA 权重
 

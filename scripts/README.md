@@ -4,7 +4,10 @@
 
 | 工作 | 入口 |
 |---|---|
+| 复核 LIBERO-PRO Astra 封存与回放 | [只读核验](../artifacts/acceptance/libero-pro-40/check_latest.py) · [逐请求计价](astra_cost.py) |
 | [RoboDojo 复核与重跑](robodojo/README.md) | `python3 scripts/robodojo/run.py check` |
+| 在 RoboTwin 环境离线执行一题并核对原生判定，可选导出 MP4 | [replay_robotwin.py](replay_robotwin.py) · [复现步骤](../docs/dual-arm.md#离线复现) |
+| 不启动仿真，检查双臂合成目标的可达性 | [check_dual_ik.py](check_dual_ik.py) · [运行说明](../docs/dual-arm.md) |
 | 检查下载权重大小和摘要 | `python scripts/verify_models.py 模型目录` |
 | 核对 LIBERO 初态清单 | `python scripts/audit_initial_states.py --help` |
 | 核对已有实验的发布包 | `python scripts/verify_public_checkpoint.py 导出目录` |

@@ -6,7 +6,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from check_latest import HERE, index, load
+from check_history import HERE, index, load
 from roz.eval.evidence import verify_results
 from roz.records.provenance import provenance
 
@@ -62,7 +62,7 @@ def main():
     if not args.plans:
         print("未提供原始计划，仅核对运行指纹")
         return
-    latest, tokens = index("latest.json"), index("tokens.json")
+    latest, tokens = index("history-c2.json"), index("history-tokens.json")
     cases = {x["case"]["id"]: x["case"] for x in load(HERE / "tasks.json")}
     require(set(cases) == set(latest) == set(tokens), "任务集不一致")
     pending = defaultdict(set)

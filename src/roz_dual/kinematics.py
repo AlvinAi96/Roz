@@ -1,0 +1,107 @@
+"""从 Aloha URDF 计算平行夹爪的双臂路点，不依赖场景物体。"""
+
+import xml.etree.ElementTree as ET
+import numpy as np
+from scipy.optimize import least_squares
+from scipy.spatial.transform import Rotation
+
+
+def vector(element, key):
+    return np.fromstring(element.get(key, "0 0 0"), sep=" ")
+
+
+class AlohaArm:
+    """平台专有参数仅放在 Aloha 适配层。"""
+
+    bounds_hint = "x [-0.55,0.55], y [-0.5,0.4], z [0.74,1.2] m"
+
+    @staticmethod
+    def in_workspace(point):
+        x, y, z = point
+        return -0.55 <= x <= 0.55 and -0.5 <= y <= 0.4 and 0.74 <= z <= 1.2
+
+    def __init__(self, robot, side):
+        pose = getattr(robot, side + "_entity_origion_pose")
+        self.origin = pose.to_transformation_matrix().astype(float)
+        root = ET.parse(getattr(robot, side + "_urdf_path"))
+        joints = {j.find("child").get("link"): j for j in root.findall("joint")}
+        name = getattr(robot, side + "_move_group")
+        self.chain = []
+        bounds = []
+        while name in joints:
+            j = joints[name]
+            origin = j.find("origin")
+            axis = None if j.get("type") == "fixed" else vector(j.find("axis"), "xyz")
+            if axis is not None:
+                limit = j.find("limit")
+                bounds.insert(0, [float(limit.get(k)) for k in ("lower", "upper")])
+            self.chain.insert(
+                0,
+                (
+                    vector(origin, "xyz"),
+                    Rotation.from_euler("xyz", vector(origin, "rpy")).as_matrix(),
+                    axis,
+                ),
+            )
+            name = j.find("parent").get("link")
+        self.lower, self.upper = np.asarray(bounds).T
+        self.bias = getattr(robot, side + "_gripper_bias")
+
+    def fk(self, q):
+        p, r = self.origin[:3, 3], self.origin[:3, :3]
+        angles = iter(q)
+        for xyz, rot, axis in self.chain:
+            p, r = p + r @ xyz, r @ rot
+            if axis is not None:
+                r = r @ Rotation.from_rotvec(axis * next(angles)).as_matrix()
+        return p + self.bias * r[:, 0], r
+
+    def frame(self, target, tilt):
+        """绕基座到目标的水平径向倾斜。夹爪开合轴在水平面上的投影保持指定方位。"""
+        x, y, _, yaw = target
+        base = self.origin[:3, 3] + self.origin[:3, :3] @ self.chain[0][0]
+        radial = np.array([x, y]) - base[:2]
+        radial /= max(1e-9, np.linalg.norm(radial))
+        a = np.deg2rad(yaw)
+        t = np.deg2rad(tilt)
+        axis = np.r_[np.tan(t) * radial, -1.0]
+        axis /= np.linalg.norm(axis)
+        finger = np.array([np.cos(a), np.sin(a), 0.0])
+        finger[2] = -np.dot(finger, axis) / axis[2]
+        finger /= np.linalg.norm(finger)
+        return np.column_stack((axis, finger, np.cross(axis, finger)))
+
+    def inverse(self, xyz, goal, current):
+        """解指定姿态。两指对称，允许绕工具轴半转，选关节变化小的解。"""
+
+        def residual(q):
+            p, r = self.fk(q)
+            return np.r_[p - xyz, self.bias * Rotation.from_matrix(r.T @ goal).as_rotvec()]
+
+        # Aloha 的第五轴折回近半圈时可能产生很大的跟踪偏差。
+        # 这是平台运动范围的保守限制，不根据任务或目标物体切换。
+        lo, hi = self.lower.copy(), self.upper.copy()
+        lo[4], hi[4] = max(lo[4], -np.pi / 2), min(hi[4], np.pi / 2)
+        candidates = []
+        for seed in (current, np.array([0.0, 1.6, 1.6, -1.0, 0.0, 0.0])):
+            sol = least_squares(residual, np.clip(seed, lo, hi), bounds=(lo, hi), max_nfev=40)
+            if np.linalg.norm(sol.fun) > 0.001:
+                continue
+            for flip in (0.0, np.pi):
+                q = sol.x.copy()
+                q[-1] += flip
+                q = current + (q - current + np.pi) % (2 * np.pi) - np.pi
+                if np.all((lo <= q) & (q <= hi)):
+                    candidates.append(q)
+            if candidates:
+                return min(candidates, key=lambda q: np.linalg.norm(q - current))
+        return None
+
+    def solve(self, target, current, tilt=None):
+        """自动模式先试竖直，再逐级放宽倾角。显式指定的角度不自动修改。"""
+        for angle in (0, 15, 30, 45, 60) if tilt is None else (tilt,):
+            goal = self.frame(target, angle)
+            q = self.inverse(np.asarray(target[:3]), goal, current)
+            if q is not None:
+                return q
+        raise ValueError("当前位置和姿态不可达，请调整目标或倾角")

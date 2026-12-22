@@ -1,0 +1,413 @@
+"""从独立的 RoboTwin 工作目录启动一次无专家轨迹的在线试跑。"""
+
+import argparse
+import base64
+import io
+import json
+import time
+from pathlib import Path
+
+from PIL import Image
+
+from roz.agent.provider import ProductClient
+from .backend import task_names, first_stable, instruction, RobotPort
+from .control import measure
+from .completion import REVIEW, Review, carry, deposit, alignment
+
+TOOL = {
+    "type": "function",
+    "name": "dual",
+    "description": "Observe, measure head-camera pixels, move two arms, or finish.",
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "op": {
+                "type": "string",
+                "enum": [
+                    "look",
+                    "measure",
+                    "preview",
+                    "move",
+                    "release",
+                    "open",
+                    "shift",
+                    "inspect",
+                    "compare",
+                    "place",
+                    "trial",
+                    "carry",
+                    "deposit",
+                    "alignment",
+                    "finish",
+                ],
+            },
+            "left": {"type": "array", "items": {"type": "number"}},
+            "right": {"type": "array", "items": {"type": "number"}},
+            "candidates": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        s: {"type": "array", "items": {"type": "number"}}
+                        for s in ("left", "right")
+                    },
+                    "additionalProperties": False,
+                },
+            },
+            "queries": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "label": {"type": "string"},
+                        "pixel": {"type": "array", "items": {"type": "integer"}},
+                    },
+                    "additionalProperties": False,
+                },
+            },
+            "item": {"type": "integer"},
+            "goal": {"type": "integer"},
+            "side": {"type": "string", "enum": ["left", "right", "both"]},
+            "point": {"type": "array", "items": {"type": "number"}},
+            "giver": {"type": "string", "enum": ["left", "right"]},
+            "pixels": {
+                "type": "array",
+                "items": {"type": "array", "items": {"type": "integer"}},
+            },
+        },
+        "required": ["op"],
+        "additionalProperties": False,
+    },
+}
+BASE = """Use only dual. Work from the current instruction, head image, pixel depth and proprioception.
+look before acting. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
+metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
+Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,
+CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from down (0 to 75
+degrees toward the target from the arm base). Otherwise vertical is preferred with automatic tilt.
+Inspect actual TCP and approach after each motion. A tracking stop cancels remaining waypoints.
+Observe before revising. Avoid collisions. No prior solutions, hidden state or other tools.
+On look, move, release, trial or inspect request queries=[{"label":"short object noun","pixel":[u,v]},...]
+(up to 4, pixel optional) for current visible surface center, spans along major/minor/Z axes, axis degrees,
+and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. If no mask, immediately inspect with a pixel, do not repeat identical queries. Use inspect with an interior
+pixel to disambiguate, or pixel alone for color patches if missing. Clipped estimates are partial. color_only is an unverified color patch, check box in image. Avoid repeating look. Act before budget runs out.
+earlier_plane_occluded is a flat surface seen earlier this episode and now occluded. Use only for
+stationary supports, not movable items. Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
+ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. If already holding and goal visible or stationary earlier plane, use place immediately without extra shifts. Use only if final yaw is unconstrained. Prefer this for centered
+placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
+estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
+a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.
+For a closed hand use shift side=left/right point=[x,y,z] for TCP translation while preserving
+upright orientation. Prefer shift over move when carrying or clearing an occluded goal. If target
+is hidden by arm, immediately shift toward free space while querying both objects; do not repeat look.
+Use preview candidates=[{left:...,right:...},...] for up to 4 reachability tests before difficult moves.
+On a move, optional pixels (up to 6 visible object features BEFORE moving) give approximate optical
+flow and XYZ displacement after. Null means lost. Compare against TCP motion and reobserve if unsure.
+Grip values are commands only. Close at contact, test lift a little, verify object follows, then lift
+well clear. For unspecified carry endpoints bring the load comfortably toward the body, centered in
+view with arm separation. For a verified free lift with no destination, prefer carry
+side=left/right/both once clear. Check the return path first. Only for independent
+loads, never a shared object. Keep coupled grasps synchronized. Move in short increments near contact.
+Unless instructed otherwise, preserve the initial stable support orientation. For tall upright
+objects prefer a lateral approach with horizontal closing axis, grasp above the base leaving
+another band free for transfer. Keep that approach consistent while carrying. If the footprint
+overhangs the destination, check orientation before opening. Budget calls for reaching the goal.
+For transfer keep giver holding until receiver encloses a free part and closes. Check visually,
+then use release giver=left or right to open the giver in place. Separate and independently lift
+with receiver, verify load follows. For ordinary placement use open side=left/right at rest once supported. Never use release for ordinary placement.
+Complete a free pickup by calling carry on the verified load after orienting it, even
+if it is already raised. A mid-workspace test lift alone does not complete retrieval.
+For relocation without a named receptacle, clear the work area by setting the object
+down on a clear stable surface toward the requested edge. Do not end mid-transport.
+Use deposit side=left/right point=[x,y,z] to translate at current height, lower
+and OPEN at the specified TCP. Verify clearance, grasp offset and support or open
+container first. Keep z near the observed pickup TCP height for same-level support.
+For multiple items plan the delivery route before pickup. Track remaining items.
+Use the arm that reaches the destination. If transferring across the workspace, set
+the load down stably within both arms' reach before regrasping. Save calls by
+moving both arms concurrently only with separate clear paths.
+For directed tools use alignment pixels=[[back],[working tip],[target]] with
+each pixel [u,v] on visible surfaces. Axis points back to tip. Positive gap
+means target ahead. tip_correction is the world translation perpendicular to axis
+to move tip toward alignment. Correct lateral and height error before closing the gap,
+recheck after movement. No blind sweeping or release of an active tool.
+At contact verify alignment and support before letting go. For tool use check the working
+end against the target from depth and image, then leave it safely supported unless asked to hold it.
+Inspect after release. Reserve calls for verification. A finish review may request one correction. Finish only on observed completion or when
+unable to progress. Report uncertainty. Limit 32 calls."""
+
+
+def save(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+class Episode:
+    def __init__(self, port, out):
+        self.port, self.out = port, out
+        self.control = port.control
+        self.closed = False
+        self.camera = None
+        self.count = 0
+        from .objects import Objects
+
+        self.objects = Objects()
+        self.review = Review(self.control)
+
+    def record(self, event):
+        with (self.out / "events.jsonl").open("a") as f:
+            print(json.dumps(event, ensure_ascii=False, allow_nan=False), file=f)
+
+    def handle(self, name, args):
+        self.count += 1
+        self.record({"call": self.count, "args": args})
+        op = args["op"]
+        info, images = {}, []
+        if (
+            not self.closed
+            and op == "finish"
+            and self.review.before_finish(self.control, 32 - self.count)
+        ):
+            info["review"] = REVIEW
+            op = "look"
+        if self.closed or op == "finish":
+            self.closed = True
+            info["message"] = "Session closed. End turn."
+        elif op in ("inspect", "compare"):
+            try:
+                if op == "inspect":
+                    info["objects"] = self.objects.inspect(
+                        self.camera, args.get("queries", [])
+                    )
+                else:
+                    info["relation"] = self.objects.compare(args)
+            except (KeyError, ValueError, TypeError) as exc:
+                info["error"] = str(exc)
+        elif op == "preview":
+            try:
+                info["paths"] = self.control.preview(args.get("candidates", []))
+            except ValueError as exc:
+                info["error"] = str(exc)
+        elif op == "alignment":
+            try:
+                info["alignment"] = alignment(self.camera, args.get("pixels", []))
+            except (ValueError, IndexError, TypeError) as exc:
+                info["error"] = str(exc)
+        elif op == "measure":
+            try:
+                if self.camera is None:
+                    raise ValueError("先 look")
+                info["xyz"] = measure(self.camera, args["pixels"][:64])
+            except (IndexError, ValueError, KeyError, TypeError) as exc:
+                info["error"] = str(exc)
+        else:
+            previous = self.camera
+            pixels = args.get("pixels", [])[:6]
+            if op in (
+                "move",
+                "release",
+                "open",
+                "place",
+                "trial",
+                "shift",
+                "carry",
+                "deposit",
+            ):
+                try:
+                    if op == "place":
+                        commands, info["placement"] = self.objects.place(
+                            self.control, args
+                        )
+                    elif op == "deposit":
+                        commands = deposit(
+                            self.control, args.get("side"), args.get("point", [])
+                        )
+                    elif op == "carry":
+                        commands = carry(
+                            self.control, self.review.home, args.get("side")
+                        )
+                    elif op == "trial":
+                        commands = self.control.trial(args.get("side"))
+                    elif op == "shift":
+                        from roz_manipulation.geometry import shift
+
+                        commands = shift(self.control, args["side"], args["point"])
+                    elif op == "open":
+                        commands = self.control.open_hand(args.get("side"))
+                    elif op == "release":
+                        commands = self.control.release(args.get("giver"))
+                    else:
+                        commands = self.control.plan(
+                            {s: args.get(s, []) for s in ("left", "right")}
+                        )
+                except (KeyError, ValueError, TypeError) as exc:
+                    info["rejected"] = str(exc)
+                    commands = []
+                if op == "shift" and commands:
+                    self.objects.remember(self.control, args["side"])
+                elif commands:
+                    self.objects.held.clear()
+                active_plan = info.get("placement", {})
+                release_index = len(commands)
+                # 普通放下后维持张爪一拍，让物体脱离。交接或另一手持物时不延长动作。
+                if commands and op in ("open", "deposit"):
+                    grips = self.control.grips()
+                    hand = args["side"]
+                    if grips[hand] < 0.5 and all(
+                        g >= 0.5 for s, g in grips.items() if s != hand
+                    ):
+                        commands.append(commands[-1].copy())
+                for index, command in enumerate(commands, 1):
+                    if op == "deposit" and index == release_index:
+                        from math import dist
+
+                        if (
+                            dist(self.control.state()[args["side"]], args["point"])
+                            > 0.015
+                        ):
+                            info["release_blocked"] = (
+                                "TCP missed release point; still holding. Reobserve."
+                            )
+                            break
+                    self.record({"action": command.tolist(), "before": self.port.steps})
+                    closed = self.port.submit(command)
+                    if op in ("open", "deposit") and index > release_index:
+                        info["settle_steps"] = 1
+                    feedback, stop = self.control.tracking(command)
+                    self.record({"tracking": feedback, "stop": stop})
+                    info["feedback"] = feedback
+                    if closed:
+                        self.closed = True
+                        info["message"] = "Session closed. End turn."
+                        break
+                    if stop:
+                        self.objects.held.clear()
+                        info["tracking_stop"] = True
+                        break
+                    if op == "place" and index == active_plan["hover_after"]:
+                        revised, obs = self.objects.reanchor(
+                            self.control, self.port.capture(), args, active_plan
+                        )
+                        info["support"] = obs
+                        self.record({"support": obs, "step": self.port.steps})
+                        if revised is not None:
+                            commands[index:] = revised
+                            active_plan = dict(
+                                obs["revised"],
+                                observe_after=index + obs["revised"]["observe_after"],
+                            )
+                    if op == "place" and index == active_plan["observe_after"]:
+                        fresh = self.port.capture()
+                        revised, correction = self.objects.refine(
+                            self.control, fresh, args, active_plan
+                        )
+                        info["correction"] = correction
+                        self.record({"alignment": correction, "step": self.port.steps})
+                        if revised is not None:
+                            commands[index:] = revised
+            self.objects.items.clear()
+            self.objects.labels.clear()
+            self.camera = self.port.capture()
+            self.objects.observe(self.camera)
+            if args.get("queries"):
+                try:
+                    info["objects"] = self.objects.inspect(self.camera, args["queries"])
+                except (TypeError, ValueError) as exc:
+                    info["vision_error"] = str(exc)
+            info["grip_commands"] = self.control.grips()
+            if previous is not None and pixels and op in ("move", "trial", "place"):
+                from .vision import follow
+
+                try:
+                    info["tracks"] = follow(previous, self.camera, pixels)
+                except (ValueError, IndexError, TypeError):
+                    info["tracks"] = [None] * len(pixels)
+            frame = Image.fromarray(self.camera["rgb"])
+            info.update(
+                tcp=self.control.state(),
+                size=frame.size,
+                step=self.port.steps,
+                image=f"{self.count:03}.png",
+            )
+            buf = io.BytesIO()
+            frame.save(buf, "PNG")
+            (self.out / info["image"]).write_bytes(buf.getvalue())
+            images.append(
+                {
+                    "type": "inputImage",
+                    "imageUrl": "data:image/png;base64,"
+                    + base64.b64encode(buf.getvalue()).decode(),
+                }
+            )
+        self.review.feedback(info)
+        self.record({"reply": info})
+        # 全量反馈保留在宿主记录，模型只需末端姿态和跟踪偏差。
+        brief = {**info, "remaining": max(0, 32 - self.count)}
+        if "feedback" in brief:
+            brief["feedback"] = {
+                s: {
+                    k: v
+                    for k, v in f.items()
+                    if k in ("approach", "error_mm", "error_deg")
+                }
+                for s, f in info["feedback"].items()
+            }
+        content = [
+            {"type": "inputText", "text": json.dumps(brief, separators=(",", ":"))}
+        ] + images
+        return {"success": True, "contentItems": content}, info
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("task", choices=task_names())
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--seed", type=int, default=0)
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=False)
+    t0 = time.monotonic()
+    summary = dict(
+        task=args.task,
+        requested_seed=args.seed,
+        seed=None,
+        skipped_seeds=[],
+        instruction=instruction(args.task),
+        native="UNKNOWN",
+    )
+    client = ProductClient(
+        model_config={"model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
+    )
+    try:
+        env, summary["seed"] = first_stable(args.task, args.seed, summary["skipped_seeds"])
+        episode = Episode(RobotPort(env), args.out)
+        client.open()
+        t1 = time.monotonic()
+        reply = client.run(
+            summary["instruction"],
+            BASE,
+            [TOOL],
+            episode.handle,
+            timeout=480,
+            max_tools=32,
+        )
+        episode.closed = True
+        save(args.out / "agent.json", reply)
+        summary.update(
+            status=reply["status"],
+            steps=env.take_action_cnt,
+            calls=episode.count,
+            model=reply["model"],
+            usage=reply["provider_usage"],
+            online_s=time.monotonic() - t1,
+        )
+        if reply["status"] == "completed" and env.take_action_cnt:
+            summary["native"] = "PASS" if env.eval_success else "FAIL"
+    finally:
+        client.close()
+        summary["elapsed_s"] = time.monotonic() - t0
+        save(args.out / "result.json", summary)
+        print(summary, flush=True)
+    return 0 if summary["native"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,8 +1,14 @@
 # Roz · 机器人仿真与分段编程
 
-给机械臂一个任务，先看画面，再写一段 Python 控制动作。每段结束后查看实际结果和剩余步数，再决定下一段。支持人工操作和 Coding Agent 在线规划。
+Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行并核对结果。以下为三套基准各自最近一次完整的本地评测，均使用 **GPT-6.3 Astra medium**，按各环境的原生判定统计。
 
-[Roz C 感知修订](https://github.com/AlvinAi96/Roz/commit/518db433da70645cecba8bff7644686f17c2274e) 于 2026-12-18 00:14（北京时间）提交，增加同帧多候选比较和换视角复核。
+| 基准 | 日期 | 原生成功率 | 任务与回放 | 程序 |
+|---|---|---:|---|---|
+| [RoboDojo Agent Track](artifacts/acceptance/robodojo-34/README.md) | 2026-12-22 | **30/34 · 88.24%** | [34 题三视角](artifacts/acceptance/robodojo-34/index.html) | [运行与复核](scripts/robodojo/README.md) |
+| [LIBERO-PRO](artifacts/acceptance/libero-pro-40.md) | 2026-12-20 | **37/40 · 92.50%** | [40 题双视角](artifacts/acceptance/libero-pro-40/replay/index.html) | [运行与复核](#实际跑-libero-pro-benchmark) |
+| [RoboTwin 2.0 Clean](docs/robotwin-clean-50.md) | 2026-12-20 | **40/50 · 80.00%** | [50 题回放](artifacts/acceptance/robotwin-clean-50/replay/index.html) | [运行与复核](docs/dual-arm.md) |
+
+每题计一个有效回合。三套任务、初态和计分标准不同，分别报告。所有失败录像均保留。下载仓库后本地打开对应的 `index.html`，保留同目录媒体文件，无需模型或仿真服务。
 
 ## RoboDojo · 34 题双臂操作
 
@@ -14,31 +20,48 @@
 
 ## LIBERO-PRO 40 题
 
-**LIBERO 原生判定成功率 37/40（92.5%）** · **人工复核后任务完成率 40/40（100%）**
+本批次由同一份 Astra 计划完成。与旧版跨批合并记录的原生总分相同，有 4 题判定变化。3 道原生失败集中在 Goal 和 Long。见[逐题对比与失败录像](artifacts/acceptance/libero-pro-40.md#如何解读)。
 
-平均每题 **371.70 秒**（约 6 分 12 秒） · 平均每题 **2,446,536 Token** · [查看三题复核依据与截图](artifacts/acceptance/libero-pro-40.md#三题人工复核)
+| 套件 | 原生通过 | 成功率 | 秒/题 | Token/题 | 缓存输入/题 | 非缓存输入/题 | 输出/题 | 估价/题 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Spatial | 10/10 | 100% | 144.54 | 453,626 | 422,714 | 29,711 | 1,201 | $0.45 |
+| Object | 10/10 | 100% | 156.32 | 533,290 | 501,196 | 30,808 | 1,286 | $0.50 |
+| Goal | 9/10 | 90% | 207.73 | 835,284 | 797,228 | 36,081 | 1,974 | $0.69 |
+| Long | 8/10 | 80% | 319.15 | 975,968 | 942,034 | 31,057 | 2,877 | $0.74 |
+| 总体 | 37/40 | 92.5% | 206.94 | 699,542 | 665,793 | 31,914 | 1,835 | $0.60 |
 
-| 套件 | 原&#8288;生&#8288;成&#8288;功&#8288;率 | 平&#8288;均&#8288;耗&#8288;时 | 平&#8288;均&nbsp;Token | 平&#8288;均&#8288;缓&#8288;存&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;非&#8288;缓&#8288;存&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;输&#8288;出&nbsp;Token | 估&#8288;价&#8288;/&#8288;题 |
+统计 1,084 次请求，合计 27,981,677 Token，等效估价 **$23.80**。每百万 Token 按缓存输入 $0.40、非缓存输入 $8、输出 $40 估算。单题时间含模型等待和动作执行，按各回合计时。
+
+[逐题结果](artifacts/acceptance/libero-pro-40/latest.json) · [用量](artifacts/acceptance/libero-pro-40/tokens.json) · [运行评测](#实际跑-libero-pro-benchmark) · [历史版本](artifacts/acceptance/libero-pro-40-history.md) · [离线核验](artifacts/README.md#离线核验)
+
+## RoboTwin 2.0 Clean 50 题
+
+**原生判定成功率 40/50（80%）** · 10 题失败 · 0 题未判定
+
+平均每题 **132.26 秒**（约 2 分 12 秒） · **552,578 Token** · 预估 **$0.50**
+
+| 题号 | 原&#8288;生&#8288;成&#8288;功&#8288;率 | 平&#8288;均&#8288;耗&#8288;时 | 平&#8288;均&nbsp;Token | 平&#8288;均&#8288;缓&#8288;存&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;非&#8288;缓&#8288;存&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;输&#8288;出&nbsp;Token | 估&#8288;价&#8288;/&#8288;题 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Spatial | 100% | 279.24&nbsp;s | 1,679,950 | 1,602,250 | 74,352 | 3,349 | $1.37 |
-| Object | 100% | 280.42&nbsp;s | 1,594,753 | 1,518,394 | 72,804 | 3,554 | $1.33 |
-| Goal | 100% | 390.19&nbsp;s | 2,770,385 | 2,679,972 | 84,640 | 5,772 | $1.98 |
-| Long | 70% | 536.94&nbsp;s | 3,741,056 | 3,644,028 | 87,737 | 9,291 | $2.53 |
-| 总体 | 92.5% | 371.70&nbsp;s | 2,446,536 | 2,361,161 | 79,884 | 5,492 | $1.80 |
+| 01–10 | 90% | 165.33&nbsp;s | 668,960 | 635,772 | 31,982 | 1,205 | $0.56 |
+| 11–20 | 80% | 159.71&nbsp;s | 884,115 | 841,849 | 40,928 | 1,338 | $0.72 |
+| 21–30 | 80% | 106.74&nbsp;s | 457,596 | 423,728 | 32,921 | 948 | $0.47 |
+| 31–40 | 70% | 108.31&nbsp;s | 382,472 | 354,249 | 27,310 | 913 | $0.40 |
+| 41–50 | 80% | 121.17&nbsp;s | 369,748 | 347,014 | 21,565 | 1,169 | $0.36 |
+| 总体 | 80% | 132.26&nbsp;s | 552,578 | 520,522 | 30,941 | 1,115 | $0.50 |
 
-[GPT-6.3 Astra medium · Standard 短上下文](https://developers.openai.com/api/docs/models/gpt-6.3-astra)（美元/百万 Token） · 缓存输入 0.40 · 非缓存输入 8 · 输出 40 · [实测用量](artifacts/acceptance/libero-pro-40/tokens.json)
+GPT-6.3 Astra medium · SAM 3 · Aloha-AgileX。每题只执行一个有效初态。49 题用 seed 2，第 30 题因初态不稳定顺延到 seed 5，原生判定失败。按 50 个完整回合分别计时，含失败。估价沿用上方单价。
 
-[实际跑评测](#实际跑-libero-pro-benchmark) · [看成绩和视频](#3-看成绩和可视化回放)
-
-成绩合并了不同修订的实测记录。详见[逐题成绩和版本时间线](artifacts/acceptance/libero-pro-40.md) · [感知示例](artifacts/acceptance/libero-pro-40.md#两道识别题的实测画面) · [回放指南](docs/replay.md) · [离线核验](artifacts/README.md#离线核验)
+[逐题结果](docs/robotwin-clean-50.md) · [按任务类型](docs/robotwin-clean-50.md#按任务类型) · [在线评测](docs/dual-arm.md#在线评测) · [离线复现](docs/dual-arm.md#离线复现) · [50 条 MP4](https://github.com/AlvinAi96/Roz/tree/media/robotwin-clean-50) · [实测用量](artifacts/acceptance/robotwin-clean-50/results.json)
 
 ## 实际跑 LIBERO-PRO Benchmark
+
+本次使用 `astra` 入口。历史命令中的 `current` 仍指向 GPT-6.2 Sol 配置，旧批次另见[历史报告](artifacts/acceptance/libero-pro-40-history.md)。
 
 从仓库根目录用 Bash 执行。建议先跑一题，确认能看到机械臂的观测和执行记录，再跑全套。每题从指定初态启动仿真，Codex 根据当次 RGB-D 画面在线编写并执行程序，结束后由 LIBERO 独立评分。**加上 `--run` 会调用在线模型并消耗额度。**
 
 ### 1. 准备环境
 
-按[安装说明](docs/installation.md)准备 Linux、Python 3.12、NVIDIA EGL、LIBERO-PRO、SAM 3 权重和 PyRoki。确认 Codex CLI 已登录并可用[评测配置](artifacts/acceptance/libero-pro-40/config.json)指定的模型。脚本会启动和关闭 SAM 3、PyRoki 服务，无需先运行示例程序或手动开服务。
+按[安装说明](docs/installation.md)准备 Linux、Python 3.12、NVIDIA EGL、LIBERO-PRO、SAM 3 权重和 PyRoki。确认 Codex CLI 已登录并可用[评测配置](artifacts/acceptance/libero-pro-40/astra.json)指定的模型。脚本会启动和关闭 SAM 3、PyRoki 服务，无需先运行示例程序或手动开服务。
 
 ```bash
 # 按本机安装位置填写三个绝对路径
@@ -62,25 +85,25 @@ mkdir -p "$DEV"
 ```bash
 JOB="$OUT/one"
 CASE=spatial-06-36
-"$PY" "$R/reproduce.py" current "$JOB" --development "$DEV" --single --case "$CASE"
-"$PY" "$R/reproduce.py" current "$JOB" --development "$DEV" --single --case "$CASE" --run
+"$PY" -I "$R/reproduce.py" astra "$JOB" --development "$DEV" --single --case "$CASE"
+"$PY" -I "$R/reproduce.py" astra "$JOB" --development "$DEV" --single --case "$CASE" --run
 ```
 
-**跑全套。** 可以直接从第 1 步跳到这里。省略 `--case` 会用当前 Roz C 对四个套件各跑 10 题，包括上面试跑的那一题。全套成绩独立计算，不沿用试跑或历史结果。
+**跑全套。** 可以直接从第 1 步跳到这里。省略 `--case` 会用 Roz C2 与 Astra medium 对四个套件各跑 10 题，包括上面试跑的那一题。全套成绩独立计算，不沿用试跑或历史结果。
 
 ```bash
 JOB="$OUT/full"
-"$PY" "$R/reproduce.py" current "$JOB" --development "$DEV" --single --run
+"$PY" -I "$R/reproduce.py" astra "$JOB" --development "$DEV" --single --run
 ```
 
-`--single` 表示在 GPU 0 上串行执行。使用四张卡时去掉该参数，渲染使用 GPU 0、1、2、3，分割使用 0、0、2、3。更换并发配置时另建目录。若 `execution-state.json` 显示 `waiting_for_quota`，额度恢复后用相同目录和原命令继续。已启动但未封存的任务需先检查日志。
+`--single` 表示在 GPU 0 上串行执行。复用本批次的四卡并行配置时去掉该参数，渲染使用 GPU 0、1、2、3，分割同样使用 0、1、2、3。更换并发配置时另建目录。若 `execution-state.json` 显示 `waiting_for_quota`，额度恢复后用相同目录和原命令继续。已启动但未封存的任务需先检查日志。
 
 ### 3. 看成绩和可视化回放
 
 保留上一步的 `JOB`。新开终端时回到仓库根目录，重新设置 `PY="$PWD/.venv/bin/python"` 和 `JOB`（保存的输出目录加上 `/one` 或 `/full`）。批次封存后执行以下命令。
 
 ```bash
-BATCH="$JOB/current/batch"
+BATCH="$JOB/astra/batch"
 PLAN="$BATCH/plan.json"
 "$PY" -m roz evaluate report --plan "$PLAN" --summary
 "$PY" -m roz view --plan "$PLAN" --port 0
@@ -90,7 +113,7 @@ PLAN="$BATCH/plan.json"
 
 | 想查什么 | 文件位置 |
 |---|---|
-| 批次成绩、进度与服务日志 | `$BATCH/report.json`、`$BATCH/execution-state.json`、`$JOB/current/sam0.log` 和 `ik0.log` |
+| 批次成绩、进度与服务日志 | `$BATCH/report.json`、`$BATCH/execution-state.json`、`$JOB/astra/sam0.log` 和 `ik0.log` |
 | 单题原生判定和耗时 | `$BATCH/cases/<任务编号>/result.json` 中的 `task_status` 与 `wall_s` |
 | 程序、观测和模型用量 | 单题目录下的 `run/artifacts/segments/`、`run/artifacts/sensing/` 和 `run/artifacts/model_calls/` |
 

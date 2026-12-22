@@ -1,0 +1,1 @@
+{"schema": 1, "case": "object-01-33", "plan_id": "90017aa7b30f498c721ce2d8e252a20a2184ab490afe0753b06611b697cc20fb", "result_hash": "ca9efd0452ac417e2203addd140c3a72a042965bb803e5502484519f72858b3d", "sha256": "c2ed978df160cab7b88d9062238992cd9b60fd1a59338cab8b4d05d0eeb60715", "fps": 20, "steps": 594, "native": "PASS", "max_state_error": 0.0}

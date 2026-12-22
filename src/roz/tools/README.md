@@ -52,7 +52,7 @@ result = transfer_visible(target_id, candidate_id, destination_id, "inside", max
 
 ## 同一帧测量多个目标
 
-[measurement.py](measurement.py) 通过 [sam3.py](sam3.py) 发送 RGB 图和文字。独立的 [sam3_service.py](sam3_service.py) 串行处理图像，请求不包含深度、仿真真值或资产标识。定位相似包装时，按[视觉复核示例](../../../artifacts/acceptance/libero-pro-40.md#两道识别题的实测画面)比较候选，避免按分数直接取第一项。
+[measurement.py](measurement.py) 通过 [sam3.py](sam3.py) 发送 RGB 图和文字。独立的 [sam3_service.py](sam3_service.py) 串行处理图像，请求不包含深度、仿真真值或资产标识。定位相似包装时，按[视觉复核示例](../../../artifacts/acceptance/libero-pro-40-history.md#两道识别题的实测画面)比较候选，避免按分数直接取第一项。
 
 宿主保留拍摄时的标定，用光轴深度将每个实例的像素中心反投影到基座坐标系。参考位置是可见点云的逐轴中位数。默认质量门槛为至少 16 个有效点且有效比例达到 50%。缺少深度、标定不可靠或深度不足时只返回二维掩码。
 

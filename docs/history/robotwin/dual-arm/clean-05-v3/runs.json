@@ -1,0 +1,542 @@
+{
+  "plan": {
+    "tasks": [
+      [
+        "41",
+        "place_bread_basket"
+      ],
+      [
+        "42",
+        "place_container_plate"
+      ],
+      [
+        "43",
+        "place_empty_cup"
+      ],
+      [
+        "44",
+        "place_fan"
+      ],
+      [
+        "45",
+        "place_mouse_pad"
+      ],
+      [
+        "46",
+        "place_object_scale"
+      ],
+      [
+        "47",
+        "place_object_stand"
+      ],
+      [
+        "48",
+        "place_phone_stand"
+      ],
+      [
+        "49",
+        "place_shoe"
+      ],
+      [
+        "50",
+        "put_bottles_dustbin"
+      ]
+    ],
+    "rev": "5ffd8c39b779b6f6058ad13e1034bb1b82270d30",
+    "seed": 2,
+    "workers": 4,
+    "mode": "demo_clean",
+    "start": 1797683426.236236,
+    "stage": "formal"
+  },
+  "elapsed_s": 409.9781422615051,
+  "episodes": [
+    {
+      "task": "place_bread_basket",
+      "seed": 2,
+      "instruction": "place every bread on the table into the basket, using the available arm or arms",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 59,
+      "calls": 18,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 557601,
+        "inputTokens": 556398,
+        "cachedInputTokens": 523887,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1203,
+        "reasoningOutputTokens": 77
+      },
+      "online_s": 140.24345033196732,
+      "elapsed_s": 147.99175267806277,
+      "number": 41,
+      "cn": "把桌上所有面包放入篮子",
+      "exit": 0,
+      "folder": "41-place_bread_basket-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "006.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "014.png",
+        "016.png",
+        "017.png",
+        "018.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "20b4177e21472d7fcc2c419ff1064decf85874c6732c93d365ed005ea7de5af8",
+        "events.jsonl": "e502522447fb83c6630e4f2df1484e231b7c9fc77a5d5cfb6c9f6358e1679792",
+        "result.json": "99615cefdf057cb529a025fe6019ac07408503f998909258c2f312caa7bb4b4d",
+        "41-start.png": "bc5ca591e80a29e1f7a168a467bc6c49cfe2ccfe30978a843b051ac5993e84d8",
+        "41-end.png": "5f3617059f69f9f51a018968f6efbd83d8f66a511479f887578e9d01a6b31519"
+      }
+    },
+    {
+      "task": "place_container_plate",
+      "seed": 2,
+      "instruction": "place the container onto the plate",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 31,
+      "calls": 12,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 413627,
+        "inputTokens": 412768,
+        "cachedInputTokens": 379359,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 859,
+        "reasoningOutputTokens": 93
+      },
+      "online_s": 79.9526800790336,
+      "elapsed_s": 87.97565898194443,
+      "number": 42,
+      "cn": "把容器放到盘子上",
+      "exit": 0,
+      "folder": "42-place_container_plate-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "005.png",
+        "008.png",
+        "009.png",
+        "011.png",
+        "012.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "d80b598feb643c5edbd3534f917f6cd73594ec465b4cd5376f3a964e7bd37839",
+        "events.jsonl": "635c86c33dfeed05b2b7946f7c22591daf2052112017b653c470b2d13df55728",
+        "result.json": "68e01299dc261dd0890e9d8b61b19df8316da7454d2df6df193c6cf268411da1",
+        "42-start.png": "50ab3b76a30332502251bc63ff7cccc15fd1536bbaa8f5838a37e2eac0577f54",
+        "42-end.png": "b3241ad2e6aff532091e04c7cd6a07f4b3d5c327b2b537e22ee8d88295d4a0a3"
+      }
+    },
+    {
+      "task": "place_empty_cup",
+      "seed": 2,
+      "instruction": "use an arm to place the empty cup on the coaster",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 29,
+      "calls": 11,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 262626,
+        "inputTokens": 261969,
+        "cachedInputTokens": 239645,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 657,
+        "reasoningOutputTokens": 16
+      },
+      "online_s": 66.1240874340292,
+      "elapsed_s": 74.33029890491161,
+      "number": 43,
+      "cn": "将空杯放到杯垫上",
+      "exit": 0,
+      "folder": "43-place_empty_cup-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "004.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "011.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "3a529978be7a435692a50774c5e7fde26ba844189961577bc92a99ce13d01bea",
+        "events.jsonl": "518bec9852a59a4e70658ce4c4a48a2d2265a6330d594ec116acadfb75ab9edd",
+        "result.json": "929971ab0ceae375572d62c99e8e62e380e7001c55a445d3bed5040d0971590e",
+        "43-start.png": "b056d8729fd9236e1c22dca9bca31321f9feaf369d33b5ff6329e659bd2cd4a4",
+        "43-end.png": "523ce6a0a14c26a363ad6dd08c68c9db49d44ca5f6b1a6dfb93716ecd6babaab"
+      }
+    },
+    {
+      "task": "place_fan",
+      "seed": 2,
+      "instruction": "grab the fan and place it on a colored mat, <make sure the fan is facing the robot!(THIS MUST BE REFERRED TO>",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 43,
+      "calls": 20,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 223196,
+        "inputTokens": 221874,
+        "cachedInputTokens": 208032,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1322,
+        "reasoningOutputTokens": 178
+      },
+      "online_s": 123.52311994798947,
+      "elapsed_s": 131.12753907800652,
+      "number": 44,
+      "cn": "把风扇放在彩垫上并朝向机器人",
+      "exit": 0,
+      "folder": "44-place_fan-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "014.png",
+        "015.png",
+        "017.png",
+        "019.png",
+        "020.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "80d541ed0dd1e53fdd30ac5f4d832e38374107173c0f87df4d55929f5e2d6425",
+        "events.jsonl": "f10d91835854299320f6b16580120fa712d3558a2f51a7744d0a84c30a21745a",
+        "result.json": "b38d2446fd2ead4ef8798c7472878f6d054a937f5614646b7efbbaac58a56f79",
+        "44-start.png": "87487aa158087138812b3d4806b3d2de1dbdda88bc0117b1b5281bea2da8853c",
+        "44-end.png": "3d072fc34688c4c5732b1b582b721c3d3e15f0b18a327be2fdbc5356d582f063"
+      }
+    },
+    {
+      "task": "place_mouse_pad",
+      "seed": 2,
+      "instruction": "grab the mouse and place it on a colored mat",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 34,
+      "calls": 14,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 519394,
+        "inputTokens": 518473,
+        "cachedInputTokens": 483429,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 921,
+        "reasoningOutputTokens": 29
+      },
+      "online_s": 89.6110098870704,
+      "elapsed_s": 97.10324441501871,
+      "number": 45,
+      "cn": "把鼠标放到彩垫上",
+      "exit": 0,
+      "folder": "45-place_mouse_pad-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "005.png",
+        "007.png",
+        "008.png",
+        "010.png",
+        "012.png",
+        "013.png",
+        "014.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "bcee36bcf920c4dc207df71b7ca5857a38e670142a6c54a6cce5d459a6a8b6c5",
+        "events.jsonl": "c91d9f279f7ccbf79a3b433b0cf74680df118bb222a1769c9fcf74b3c69a0a51",
+        "result.json": "632479e6455a0f36e9deada859ac011cc9be2328649f5fa823660c2285c38f8e",
+        "45-start.png": "59ffed972573b4577eab2e218d107232ff87f1c4304c48529613085e18862e8e",
+        "45-end.png": "3c8e86e472e2a8264989e8814b7b4114235c20148d3d8268f48154e6210926ea"
+      }
+    },
+    {
+      "task": "place_object_scale",
+      "seed": 2,
+      "instruction": "use one arm to grab the object and put it on the scale",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 32,
+      "calls": 19,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 1070160,
+        "inputTokens": 1069061,
+        "cachedInputTokens": 1002813,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1099,
+        "reasoningOutputTokens": 64
+      },
+      "online_s": 98.05213765706867,
+      "elapsed_s": 105.60747013799846,
+      "number": 46,
+      "cn": "把物体放到秤上",
+      "exit": 0,
+      "folder": "46-place_object_scale-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "004.png",
+        "005.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "013.png",
+        "015.png",
+        "016.png",
+        "017.png",
+        "018.png",
+        "019.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "c65b72da69c999bfed996b42fa98243e838a4ab301ad56967a1e44cf0e34957c",
+        "events.jsonl": "d39ee52afa6e28b86d345dd3fc2be92bf8cb4c8e79633dbdc55baf3382141573",
+        "result.json": "618c0ff04ee43dfd52264845658f9fe809481a4c31494eb7d0f4b8244263c6a1",
+        "46-start.png": "ab613211846cd6c80967d1f9d56b712e7ab1fd8d88f82f4c0f4c6d901b61854d",
+        "46-end.png": "70c6cf9b144fe50e1511fe89781e6571f62e113dfe1699750b983deec3b1ea81"
+      }
+    },
+    {
+      "task": "place_object_stand",
+      "seed": 2,
+      "instruction": "use appropriate arm to place the object on the stand",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 33,
+      "calls": 12,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 423444,
+        "inputTokens": 422641,
+        "cachedInputTokens": 380930,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 803,
+        "reasoningOutputTokens": 0
+      },
+      "online_s": 74.49678222101647,
+      "elapsed_s": 81.72651968209539,
+      "number": 47,
+      "cn": "把物体放到支架上",
+      "exit": 0,
+      "folder": "47-place_object_stand-s2",
+      "pics": [
+        "001.png",
+        "003.png",
+        "004.png",
+        "006.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "012.png"
+      ],
+      "rejected": 1,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "f972e6b2480eb400510fa0b3e529feeab8878d4b5b2f658c1d6f11ae2040fe50",
+        "events.jsonl": "ecd700dc4bdc89a30e2e834b21d2a2309a11d1f2a4a0bb0c99f8deb165a89415",
+        "result.json": "28deb77ee7783debd4a72f468478a90133b9bb448245d45c66f5988552292eef",
+        "47-start.png": "00d70b8ef9b9cef0e9df6821937b37f168bd13a281c8746df5b1b1fe39043f9f",
+        "47-end.png": "2ad517df3edb67f4f70f7a85495c8cf0343a3a390e51b249b01014037151d936"
+      }
+    },
+    {
+      "task": "place_phone_stand",
+      "seed": 2,
+      "instruction": "pick up the phone and put it on the phone stand",
+      "native": "PASS",
+      "status": "completed",
+      "steps": 52,
+      "calls": 30,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 854918,
+        "inputTokens": 853031,
+        "cachedInputTokens": 819834,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1887,
+        "reasoningOutputTokens": 458
+      },
+      "online_s": 165.81115522200707,
+      "elapsed_s": 173.29322761204094,
+      "number": 48,
+      "cn": "把手机放到手机架上",
+      "exit": 0,
+      "folder": "48-place_phone_stand-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "004.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "015.png",
+        "017.png",
+        "019.png",
+        "021.png",
+        "023.png",
+        "025.png",
+        "027.png",
+        "029.png",
+        "030.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "47612f9e27cc2345cced9955109bd7d634e3b9acd0059ef1a6f20b032d33c299",
+        "events.jsonl": "d2155ec0bc786139f19ce108fe3aacbc79a7856a7ba3e5c713ea6996d3592e23",
+        "result.json": "6d6aa65e52ab07bc7fae06c5de36b57590dd2d37d9c855dc5f8fd4ff6202052c",
+        "48-start.png": "0ec4fd18caffe3da21625d802b85452ea135bb9516abb9a1de1aac0869d71253",
+        "48-end.png": "5dcb13a3490fc5708f54a79f3e353b0cc29d7735afcbf21878c6be1656abe56d"
+      }
+    },
+    {
+      "task": "place_shoe",
+      "seed": 2,
+      "instruction": "use one arm to grab the shoe from the table and place it on the mat",
+      "native": "FAIL",
+      "status": "completed",
+      "steps": 55,
+      "calls": 16,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 182698,
+        "inputTokens": 181862,
+        "cachedInputTokens": 167244,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 836,
+        "reasoningOutputTokens": 16
+      },
+      "online_s": 98.48601145995781,
+      "elapsed_s": 106.35781699803192,
+      "number": 49,
+      "cn": "把鞋放到垫子上",
+      "exit": 1,
+      "folder": "49-place_shoe-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "004.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "011.png",
+        "012.png",
+        "013.png",
+        "014.png",
+        "015.png"
+      ],
+      "rejected": 0,
+      "stops": 0,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "b3138d1bee8195c24d3daf70de2f762609226e2d64cd199d14b744987d63bf4f",
+        "events.jsonl": "f264af4ce54b498f3136dc449a460b532ab75c0d2daf0fd20de55f6929ceee15",
+        "result.json": "0683fe7911d486623bf8700683e78b35d3892243a2b84624bb7ec33b002a39ac",
+        "49-start.png": "7b67550e6d5df9a565d3061584414967ce9201e7a4e2ea331560b5af0c7f7086",
+        "49-end.png": "943ac55b478ac991c607a644e1d923c0c7234217adb1f056e3d5716ca8d6851e"
+      }
+    },
+    {
+      "task": "put_bottles_dustbin",
+      "seed": 2,
+      "instruction": "use arms to grab the bottles and put them into the dustbin to the left of the table",
+      "native": "FAIL",
+      "status": "completed",
+      "steps": 158,
+      "calls": 32,
+      "model": "gpt-6.3-astra",
+      "usage": {
+        "totalTokens": 897342,
+        "inputTokens": 895660,
+        "cachedInputTokens": 862053,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 1682,
+        "reasoningOutputTokens": 143
+      },
+      "online_s": 199.57895247009583,
+      "elapsed_s": 208.0862524799304,
+      "number": 50,
+      "cn": "把桌上的瓶子放入左边的垃圾桶",
+      "exit": 1,
+      "folder": "50-put_bottles_dustbin-s2",
+      "pics": [
+        "001.png",
+        "002.png",
+        "004.png",
+        "007.png",
+        "008.png",
+        "009.png",
+        "010.png",
+        "011.png",
+        "012.png",
+        "014.png",
+        "016.png",
+        "017.png",
+        "018.png",
+        "019.png",
+        "020.png",
+        "021.png",
+        "022.png",
+        "024.png",
+        "025.png",
+        "027.png",
+        "028.png",
+        "029.png",
+        "030.png",
+        "031.png",
+        "032.png"
+      ],
+      "rejected": 2,
+      "stops": 1,
+      "effort": "medium",
+      "sha256": {
+        "agent.json": "2b208e662eb0f17e2d2cd490495094f6d2c8a5d9ae270a3c791c6d5b651a7c5c",
+        "events.jsonl": "82865e516d44d436d0335ab6c85c018e2ab6d23cba32da927fe5a42ccaa3d640",
+        "result.json": "887d5f3327832cc284cb45c359b97acbe5501710f708bde4dfc23b1cf9edb850",
+        "50-start.png": "996d51f4bf38e616692755b540de0309841b08c550aa0d5765655ef7f480ac17",
+        "50-end.png": "f71ab1fdcf9d73b961cf120b256b458bbf4674e04212a69dad5d9c6cacd771dc"
+      }
+    }
+  ]
+}

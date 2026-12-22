@@ -1,0 +1,49 @@
+{
+  "policy": {
+    "kind": "external_coding_agent",
+    "model_usage": "reported",
+    "model_versions": {
+      "codex-cli": "gpt-6.3-astra"
+    },
+    "codex_model_config": {
+      "model": "gpt-6.3-astra",
+      "model_reasoning_effort": "medium"
+    }
+  },
+  "information_access": {
+    "privileged": false,
+    "task_prior": false,
+    "trusted_code": false,
+    "sensors": "rgbd"
+  },
+  "quota_policy": {
+    "provider": "codex-cli",
+    "minimum_primary_remaining": 30,
+    "minimum_secondary_remaining": 1
+  },
+  "failure_checkpoints": true,
+  "device": {
+    "render": {
+      "backend": "egl",
+      "gpu": 0,
+      "egl_vendor": "/usr/share/glvnd/egl_vendor.d/10_nvidia.json"
+    },
+    "concurrency": 1,
+    "sam3_model": {
+      "model": "SAM 3",
+      "sha256": "9999e2341ceef5e136daa386eecb55cb414446a00ac2b55eb2dfd2f7c3cf8c9e",
+      "threshold": 0.5
+    }
+  },
+  "versions": {
+    "C2": {
+      "limits": {
+        "actions": 10000,
+        "reserve": 50,
+        "programs": 128,
+        "seconds": 5400
+      },
+      "runtime_sha256": "6b13fe74b65ea2e1f943d2c2a4d7cb8905b66ffddc35a4a4519a0b609387208b"
+    }
+  }
+}

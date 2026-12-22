@@ -1,8 +1,8 @@
 # 冻结、评测与成本
 
-## 在线评测 Roz C
+## 在线评测 Roz C · LIBERO-PRO Astra
 
-先按[首页步骤](../README.md#实际跑-libero-pro-benchmark)使用 `reproduce.py current`。选择 `--case` 可限定一题，`--single` 控制并发，`--run` 启动实际评测。冻结时核对运行指纹，封存后查看[结果与回放](../README.md#3-看成绩和可视化回放)。只核对已有成绩请看[离线核验](../artifacts/README.md#离线核验)。
+先按[首页步骤](../README.md#实际跑-libero-pro-benchmark)使用 `reproduce.py astra`。选择 `--case` 可限定一题，`--single` 控制并发，`--run` 启动实际评测。冻结时核对运行指纹，封存后查看[结果与回放](../README.md#3-看成绩和可视化回放)。只核对已有成绩请看[离线核验](../artifacts/README.md#离线核验)。
 
 ## 用自定义配置或固定程序调试
 

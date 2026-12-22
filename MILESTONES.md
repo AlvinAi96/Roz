@@ -5,6 +5,14 @@
 2026-12-22 · [复现程序](scripts/robodojo/README.md) · [本地实验报告](artifacts/acceptance/robodojo-34/README.md) · [离线回放](artifacts/acceptance/robodojo-34/index.html)。34 题均已取得有效结果，30 题成功，平均 90.00 分。已核验 102 段原片。第 25、28 题中断后补测，使用 Isaac Sim 6 兼容环境。每题一个布局，未进行官方验证。
 在原机独立目录还原仿真环境，使用 align_blocks 完成无模型四步自检和三视角录像。基于原生判分、模型用量、执行记录和视频离线复核 34 题。跨机安装与在线全量复跑待验证。
 
-## Roz C 多候选视觉复核
+## RoboTwin 2.0 Clean
 
-[Roz C 感知修订](https://github.com/AlvinAi96/Roz/commit/518db433da70645cecba8bff7644686f17c2274e) 于 2026-12-18 00:14（北京时间）提交，增加同帧多候选比较和换视角复核。LIBERO-PRO 40 题跨版本合并成绩为 37/40（92.5%），平均每题 371.70 秒。见[逐题结果与复现范围](artifacts/acceptance/libero-pro-40.md)。
+2026-12-20 · [50 题原生判定](docs/robotwin-clean-50.md) **40/50（80%）**。49 题使用 seed 2。第 30 题按初始化规则顺延至 seed 5，完成一轮后判定 FAIL。已保存全部动作和关节反馈。[复现与工程隔离](docs/dual-arm.md) · [历史版本与中断记录](docs/history/robotwin/README.md)
+
+## LIBERO-PRO Astra
+
+2026-12-20 · [单计划 40 题](artifacts/acceptance/libero-pro-40.md) **37/40（92.5%）**。四套件依次为 10、10、9、8 题通过。平均每题 206.94 秒、699,542 Token。使用 `reproduce.py astra` 对应的独立用量采集补丁。保留[完整双视角回放](artifacts/acceptance/libero-pro-40/replay/index.html)。本次主分支整合只核对已封存的实验数据、源码和视频文件，未重跑评测。
+
+## 历史记录 · Roz C 多候选视觉复核
+
+[Roz C 感知修订](https://github.com/AlvinAi96/Roz/commit/518db433da70645cecba8bff7644686f17c2274e) 于 2026-12-18 00:14（北京时间）提交，增加同帧多候选比较和换视角复核。LIBERO-PRO 40 题跨版本合并成绩为 37/40（92.5%），平均每题 371.70 秒。见[逐题结果与复现范围](artifacts/acceptance/libero-pro-40-history.md)。

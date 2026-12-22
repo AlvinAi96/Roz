@@ -1,0 +1,8 @@
+{
+  "mode": "settle",
+  "steps": 169,
+  "frames": 25,
+  "extra": 1,
+  "stop": false,
+  "native": true
+}

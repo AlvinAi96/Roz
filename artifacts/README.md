@@ -3,9 +3,10 @@
 | 想看什么 | 入口 |
 |---|---|
 | RoboDojo 34 题 | [本地实验报告](acceptance/robodojo-34/README.md) · [三视角回放](acceptance/robodojo-34/index.html) · [成绩 CSV](acceptance/robodojo-34/results.csv) |
-| LIBERO-PRO 40 题 | [逐题成绩、前后对照图与复现步骤](acceptance/libero-pro-40.md) |
+| LIBERO-PRO 40 题 | [Astra 最新报告](acceptance/libero-pro-40.md) · [双视角回放](acceptance/libero-pro-40/replay/index.html) · [历史对照](acceptance/libero-pro-40-history.md) |
+| RoboTwin Clean 50 题 | [逐题成绩](../docs/robotwin-clean-50.md) · [离线回放](acceptance/robotwin-clean-50/replay/index.html) · [动作程序](acceptance/robotwin-clean-50/programs) · [统计与哈希](acceptance/robotwin-clean-50/results.json) |
 
-## 查看后台过程
+## LIBERO-PRO 后台过程
 
 在保存了完整封存批次的机器上，用一条命令打开批次首页。
 
@@ -17,17 +18,27 @@ roz view --plan /path/to/batch/plan.json --port 0
 
 ## 离线核验
 
-在仓库根目录用安装了当前源码的虚拟环境执行。以下操作不调用在线模型，不启动仿真，也不写入历史批次。
+在仓库根目录执行。以下命令只核对现有文件。LIBERO-PRO 对照 40 份原生结果摘要、回放与请求表，RoboDojo 核对指令、程序和媒体清单，RoboTwin 核对 50 段录像。
+
+```bash
+python3 artifacts/acceptance/libero-pro-40/check_latest.py
+python3 scripts/robodojo/run.py check
+(cd artifacts/acceptance/robotwin-clean-50/replay && sha256sum -c SHA256SUMS)
+```
+
+## 历史 LIBERO-PRO 跨版本合并记录
+
+以下命令只适用于[旧版七份计划](acceptance/libero-pro-40-history.md)。使用安装了原运行依赖的虚拟环境，不调用在线模型或仿真。
 
 ```bash
 R=artifacts/acceptance/libero-pro-40
-python3 "$R/check_latest.py"
+python3 "$R/check_history.py"
 PYTHONPATH="$PWD/src" .venv/bin/python "$R/verify_archive.py"
 ```
 
 第一条命令核对公开任务、结果和 Token 表并重新计算统计。第二条按评测时相同的算法检查当前运行指纹，覆盖运行包的 Python、网页资源及通用操作 Skill。它不覆盖外部依赖、权重、驱动和模型服务。若指纹不符，请先核对代码差异，保留原有基准与摘要。
 
-持有原始封存时，将合并表引用的全部 `plan.json` 路径作为参数一次传入。当前表使用七份计划，包括中断后另行封存的批次。以各自的计划 ID 匹配，顺序不限。下例假设每份计划放在独立子目录，目录只包含这七个批次。
+持有原始封存时，将合并表引用的全部 `plan.json` 路径作为参数一次传入。旧表使用七份计划，包括中断后另行封存的批次。以各自的计划 ID 匹配，顺序不限。下例假设每份计划放在独立子目录，目录只包含这七个批次。
 
 ```bash
 PYTHONPATH="$PWD/src" .venv/bin/python "$R/verify_archive.py" /path/to/sealed/*/batch/plan.json

@@ -71,7 +71,7 @@ def services(devices, folder, version, jobs):
             CUDA_VISIBLE_DEVICES="",
             JAX_PLATFORMS="cpu",
         )
-        gpu = [0, 0, 2, 3][i] if version in ("C", "C2") else i
+        gpu = [0, 0, 2, 3][i] if version in ("C", "C2") and folder.name != "astra" else i
         start(
             f"sam{i}",
             [
@@ -103,16 +103,17 @@ def services(devices, folder, version, jobs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=["current", "review", "1A", "1B", "1C", "2", "3", "4", "5"])
+    parser.add_argument("group", choices=["astra", "current", "review", "1A", "1B", "1C", "2", "3", "4", "5"])
     parser.add_argument("output", type=Path)
     parser.add_argument("--development", type=Path, required=True)
-    parser.add_argument("--case", help="仅限 current，指定 tasks.json 中的一个任务编号")
+    parser.add_argument("--case", help="仅限 current 或 astra，指定 tasks.json 中的一个任务编号")
     parser.add_argument("--single", action="store_true", help="使用 GPU 0 串行执行所选任务")
     parser.add_argument("--run", action="store_true")
     args = parser.parse_args()
-    if args.case is not None and args.group != "current":
-        parser.error("--case 只能用于 current")
-    current = args.group == "current"
+    if args.case is not None and args.group not in ("current", "astra"):
+        parser.error("--case 只能用于 current 或 astra")
+    astra = args.group == "astra"
+    current = astra or args.group == "current"
     if current:
         cases = [
             row["case"] for row in load(HERE / "tasks.json")
@@ -127,6 +128,9 @@ def main():
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not src.exists():
         checkout(src, version)
+        if astra:
+            # 仅在独立副本记录逐请求回执，不改旧计划的运行指纹。
+            subprocess.run(["git", "apply", HERE / "astra-usage.patch"], cwd=src, check=True)
     os.chdir(src)
     os.environ.update(
         PYTHONPATH=str(src / "src"),
@@ -140,7 +144,7 @@ def main():
     from roz.eval.plan import freeze, verify_plan
     from roz.records.provenance import provenance
 
-    spec = load(HERE / "config.json")
+    spec = load(HERE / ("astra.json" if astra else "config.json"))
     runtime = spec.pop("versions")[version]
     digest = hashlib.sha256(json.dumps(provenance(), sort_keys=True).encode()).hexdigest()
     if digest != runtime["runtime_sha256"]:
