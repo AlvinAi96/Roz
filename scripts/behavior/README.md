@@ -19,7 +19,9 @@
 
 ## 独立环境
 
-在本机驱动 595.112.07 下，Isaac Sim 5.1 初始化 RTX 时崩溃，调用栈顶为 librtx.scenedb.plugin.so。保留系统驱动，改用上游适配分支进行兼容性验证。候选环境为 Python 3.12、Isaac Sim 6.2、torch 2.11、NumPy 2.3.1、CUDA 13.0。依赖 [OmniGibson 3.9.3 和 bddl3](https://github.com/StanfordVL/BEHAVIOR-1K/tree/cd28eb2f978d3120c9ef8fd6ec0d4e3b25741def)、[LeRobot 数据接口](https://github.com/wensi-ai/lerobot/tree/bcbfa2e33eba607279ebdf472c4181a2123bed34)、[cuRobo](https://github.com/StanfordVL/curobo/tree/78612f45cef52c3fa0298de243a54cd7ca614414)、[ASPIRE 仿真适配器与判分](https://github.com/NVlabs/ASPIRE/tree/fa00f0ef2bc1d91d594b9aa502c22133c9f538f7)、imageio-ffmpeg、Pillow 和已登录的 Codex CLI。依赖源码使用固定提交的独立检出。源码引用不包含数据、密钥或账号。
+在本机驱动 595.112.07 下，Isaac Sim 5.1 初始化 RTX 时崩溃，调用栈顶为 librtx.scenedb.plugin.so。保留系统驱动，改用上游适配分支进行兼容性验证。候选环境为 Python 3.12、Isaac Sim 6.2、torch 2.11、NumPy 2.3.1、CUDA 13.0。依赖 [OmniGibson 3.9.3 和 bddl3](https://github.com/StanfordVL/BEHAVIOR-1K/tree/cd28eb2f978d3120c9ef8fd6ec0d4e3b25741def)、[LeRobot 数据接口](https://github.com/wensi-ai/lerobot/tree/bcbfa2e33eba607279ebdf472c4181a2123bed34)、[cuRobo](https://github.com/StanfordVL/curobo/tree/78612f45cef52c3fa0298de243a54cd7ca614414)、[ASPIRE 仿真适配器与判分](https://github.com/NVlabs/ASPIRE/tree/fa00f0ef2bc1d91d594b9aa502c22133c9f538f7)、warp-lang 1.20.1、PyAV 15.1.0、imageio-ffmpeg、Pillow 和已登录的 Codex CLI。先初始化 Warp，再创建 Kit 应用，防止 Replicator 混入 Kit 内置的 Warp 1.17。若用稀疏检出，需保留 docs/assets/OmniGibson_logo.png。依赖源码使用固定提交的独立检出。源码引用不包含数据、密钥或账号。
+
+[环境版本](runtime-versions.txt) 记录本机实际版本，不能当作一条 pip 安装命令。先安装 Isaac Sim 的 all 与 extscache，再安装仿真依赖、PyAV、bddl3 和 cuRobo。用本机 CUDA 13.0 工具链构建 cuRobo。外部 LeRobot 的 src 加入 PYTHONPATH。按上游修复方法隔离独立环境内 Kit 自带的 packaging 及 websockets 副本。依赖检查仍有两项声明冲突，Isaac Sim 指定 cryptography 50.0.1 与 websockets 12–14，OmniGibson 使用 cffi 1.17.1 和 websockets 15 以上。本机使用 cryptography 46.0.0 和 websockets 17.4，空场景已启动。跨机兼容性尚未验证。
 
 在已挂载的非系统盘设置独立根目录 P。将 TMPDIR、HF_HOME、XDG_CACHE_HOME、OMNIGIBSON_APPDATA_PATH、OMNIGIBSON_DATA_PATH 分别设为该根目录下已创建的 tmp、cache/hf、cache、kit、data 目录。设置 OMNIGIBSON_HEADLESS=1 和 OMNIGIBSON_GPU_ID。按官方许可在 OmniGibson 安装 2026 实例、机器人 3.8.2 和场景 3.9.0。安装前比对官方压缩包 SHA-256 与 protocol.ASSETS，校验及安装均成功后在各数据目录的 .verified 中记录实际摘要。
 

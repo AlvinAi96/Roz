@@ -170,6 +170,10 @@ def main(root, task, seed, mode):
         or (case not in plan()["cases"] if mode == "formal" else seed != 26)
     ):
         raise ValueError("plan mismatch")
+    # 在 Kit 增加内置模块路径之前初始化同一版本的 Warp，避免混用两个版本的 APIC。
+    import warp
+
+    warp.init()
     rec = Recorder(root)
     robot = rec.robot = BehaviorAdapter(
         run_observer=rec,
