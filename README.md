@@ -4,6 +4,14 @@
 
 [Roz C 感知修订](https://github.com/AlvinAi96/Roz/commit/518db433da70645cecba8bff7644686f17c2274e) 于 2026-12-18 00:14（北京时间）提交，增加同帧多候选比较和换视角复核。
 
+## RoboDojo · 34 题双臂操作
+
+**30/34 成功（88.24%） · 逐题平均 90.00 分**。GPT-6.3 Astra Medium，单布局本地开发评测。含四道未成功任务与中断后补测说明。
+
+[实验报告与逐题视频](artifacts/acceptance/robodojo-34/README.md) · [离线交互回放](artifacts/acceptance/robodojo-34/index.html) · [成绩 CSV](artifacts/acceptance/robodojo-34/results.csv)
+
+本地打开 `artifacts/acceptance/robodojo-34/index.html`，可同步查看头部和双腕视频。复制时请保留整个文件夹。
+
 ## LIBERO-PRO 40 题
 
 **LIBERO 原生判定成功率 37/40（92.5%）** · **人工复核后任务完成率 40/40（100%）**

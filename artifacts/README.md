@@ -2,6 +2,7 @@
 
 | 想看什么 | 入口 |
 |---|---|
+| RoboDojo 34 题 | [本地实验报告](acceptance/robodojo-34/README.md) · [三视角回放](acceptance/robodojo-34/index.html) · [成绩 CSV](acceptance/robodojo-34/results.csv) |
 | LIBERO-PRO 40 题 | [逐题成绩、前后对照图与复现步骤](acceptance/libero-pro-40.md) |
 
 ## 查看后台过程

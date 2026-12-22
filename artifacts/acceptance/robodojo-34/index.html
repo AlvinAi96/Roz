@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roz · RoboDojo 34 题回放</title>
+<link rel="stylesheet" href="review.css">
+<header><nav><strong><svg width="31" height="31" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="9" fill="#4944c7"/><path d="M8 24V8h10a5 5 0 0 1 0 10h-2l7 6" stroke="white" stroke-width="3.6" stroke-linejoin="round"/><circle cx="12" cy="18" r="2.1" fill="#98ffcb"/></svg>Roz</strong><span class="trail">/　RoboDojo　/　Agent Track</span><div class="space"></div><span class="local">本地评测</span><a href="results.csv" download>↓ 导出 CSV</a></nav></header>
+<main>
+<section class="intro"><div><h1>双臂操作回放</h1><p>GPT-6.3 Astra Medium　·　ARX X5　·　2026.12.21 – 22</p></div>
+<div class="metrics"><div>原生成功率<b>88.24<small>%</small></b></div><div>成功任务<b>30<small> / 34</small></b></div><div>逐题平均分<b>90<small> / 100</small></b></div></div></section>
+<div class="workspace">
+<aside><div class="filters">
+<div class="line"><h2>任务列表</h2><span id="count"></span></div>
+<input type="search" id="query" placeholder="搜索序号、中文或英文名" aria-label="搜索任务">
+<div class="line"><select id="group" aria-label="任务类别"><option value="">全部类别</option><option>泛化</option><option>精细操作</option><option>长时程</option><option>记忆</option></select><select id="status" aria-label="判定"><option value="">全部结果</option><option>成功</option><option>未成功</option></select></div>
+</div><div id="list"></div></aside>
+<article>
+<div class="line title"><div><div class="line"><h2 id="name"></h2><span id="badge"></span></div><p id="key"></p></div><div class="line arrows"><button id="prev" aria-label="上一题">‹</button><button id="next" aria-label="下一题">›</button></div></div>
+<div id="stage">
+<div class="screens"></div>
+<div class="controls"><button id="play" aria-label="播放">▶</button><button id="back" title="上一帧" aria-label="上一帧">❮</button><input type="range" min="0" value="0" id="seek" aria-label="观测帧"><button id="forward" title="下一帧" aria-label="下一帧">❯</button><span id="frame"></span><select id="speed" aria-label="播放速度"><option value="0.125">0.125×</option><option value="0.25" selected>0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option></select><button id="full" aria-label="全屏" title="全屏">⛶</button></div>
+<div id="warn" role="alert"></div></div>
+<div class="line note"><span id="goal"></span><span id="step"></span></div>
+<div class="line options"><span>点击画面切换主视角</span><label><input id="auto" type="checkbox"> 连播筛选结果</label></div>
+<div id="info"></div>
+<details><summary>动作时间轴与原片下载</summary><p>每帧对应一段动作执行后的观测。文字是当时的动作目标，实际效果以画面为准。原片按 25 帧/秒编码，播放时长与仿真耗时不同。</p><div id="links"></div><div id="timeline"></div></details>
+</article></div>
+<section class="summary"><h2>四类任务表现</h2><div id="bars"></div>
+<p>每题取一个有效回合，seed 0，layout 0。四类等权后成功率为 89.58%，平均分为 90.83。第 25、28 题采用服务中断后重跑的有效结果。使用 Isaac Sim 6 兼容环境，属于本地开发评测，未进行官方榜单验证。</p>
+<p>有效回合累计 6 小时 37 分 45 秒 · 20,722 步 · 2,272 次请求 · 等效费用约 $65.38，未计入中断和服务检查。</p></section>
+<footer>Roz　/　RoboDojo 34　　<span>离线回放 · 102 段原始视频</span>　<a href="results.json" download>下载数据 JSON</a></footer>
+</main><script src="data.js"></script><script src="review.js"></script></html>
