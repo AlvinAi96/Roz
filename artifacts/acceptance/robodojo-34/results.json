@@ -25,9 +25,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "cf23e564ac2949b50cbb145e1f85493946664071b02ecde51fff219ad3cec0e8",
       "videos": [
-        "media/01-arrange_largest_number-head.mp4",
-        "media/01-arrange_largest_number-left_wrist.mp4",
-        "media/01-arrange_largest_number-right_wrist.mp4"
+        "media/01-arrange_largest_number.mp4"
       ],
       "timeline": [
         [
@@ -217,9 +215,7 @@
       "native_sha256": "99b780f4e1842dfa81b413ccd2e5302e5827cc349fea4edf978e1bd847986ed3",
       "execution_sha256": "38b0786945fc1352b2d4004e15384f8d3ae91e8032d89c9db251bb4b3328f498",
       "videos": [
-        "media/02-fold_clothes-head.mp4",
-        "media/02-fold_clothes-left_wrist.mp4",
-        "media/02-fold_clothes-right_wrist.mp4"
+        "media/02-fold_clothes.mp4"
       ],
       "timeline": [
         [
@@ -397,9 +393,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "8651de4f91fe989d62ec0d50d395045407d6f015022d4dbfac1b8d80dc6a1067",
       "videos": [
-        "media/03-hang_mugs-head.mp4",
-        "media/03-hang_mugs-left_wrist.mp4",
-        "media/03-hang_mugs-right_wrist.mp4"
+        "media/03-hang_mugs.mp4"
       ],
       "timeline": [
         [
@@ -673,9 +667,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "60de67afef74823a13cb238443e5afcc7581499c8f82d0f75586cb6828586078",
       "videos": [
-        "media/04-make_toast-head.mp4",
-        "media/04-make_toast-left_wrist.mp4",
-        "media/04-make_toast-right_wrist.mp4"
+        "media/04-make_toast.mp4"
       ],
       "timeline": [
         [
@@ -1045,9 +1037,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "841232b8f7bf33955556714d870c1cdbecc5bda29455ea44e51989cdb8dceee3",
       "videos": [
-        "media/05-pack_objects_into_box-head.mp4",
-        "media/05-pack_objects_into_box-left_wrist.mp4",
-        "media/05-pack_objects_into_box-right_wrist.mp4"
+        "media/05-pack_objects_into_box.mp4"
       ],
       "timeline": [
         [
@@ -1453,9 +1443,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "3a3b84177474121fae50356abfd0e05136442bb17bfb8fb39ca854eec09e33e9",
       "videos": [
-        "media/06-pour_liquid_into_cup-head.mp4",
-        "media/06-pour_liquid_into_cup-left_wrist.mp4",
-        "media/06-pour_liquid_into_cup-right_wrist.mp4"
+        "media/06-pour_liquid_into_cup.mp4"
       ],
       "timeline": [
         [
@@ -1621,9 +1609,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "8e24d8f0b991f70ecd1da8e74a729731d4607947b925a481874d3a2c7c96a66a",
       "videos": [
-        "media/07-push_T-head.mp4",
-        "media/07-push_T-left_wrist.mp4",
-        "media/07-push_T-right_wrist.mp4"
+        "media/07-push_T.mp4"
       ],
       "timeline": [
         [
@@ -2017,9 +2003,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "d329e71c54d4ce2d9ca046b91eae2b6fd73a8a274727e038288a950069cbc534",
       "videos": [
-        "media/08-sort_nesting_dolls_by_size-head.mp4",
-        "media/08-sort_nesting_dolls_by_size-left_wrist.mp4",
-        "media/08-sort_nesting_dolls_by_size-right_wrist.mp4"
+        "media/08-sort_nesting_dolls_by_size.mp4"
       ],
       "timeline": [
         [
@@ -2277,9 +2261,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "d4651b527ed8b811744e0d0768847dc62ececf9b3af73a0d599575de0fdb94b1",
       "videos": [
-        "media/09-stack_blocks-head.mp4",
-        "media/09-stack_blocks-left_wrist.mp4",
-        "media/09-stack_blocks-right_wrist.mp4"
+        "media/09-stack_blocks.mp4"
       ],
       "timeline": [
         [
@@ -2405,9 +2387,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "3235f9abad0a4e2ce9a75439e893dadb9487647c7c672d40e483df0af46e7eaa",
       "videos": [
-        "media/10-stack_bowls-head.mp4",
-        "media/10-stack_bowls-left_wrist.mp4",
-        "media/10-stack_bowls-right_wrist.mp4"
+        "media/10-stack_bowls.mp4"
       ],
       "timeline": [
         [
@@ -2645,9 +2625,7 @@
       "native_sha256": "da5b46c4a75a77939b186bae75e3d58c64440577457fde7e34181df0f46cae4f",
       "execution_sha256": "ffebb4c3e949985df5386b6a57ff86adf152952c7f80bf34889216fdc1cb918e",
       "videos": [
-        "media/11-store_laptop_and_headphones-head.mp4",
-        "media/11-store_laptop_and_headphones-left_wrist.mp4",
-        "media/11-store_laptop_and_headphones-right_wrist.mp4"
+        "media/11-store_laptop_and_headphones.mp4"
       ],
       "timeline": [
         [
@@ -2989,9 +2967,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "97ef451967da88f3b59160c506b1d36c520d52d6d7de6c3dd9e0708ad5055e3a",
       "videos": [
-        "media/12-sweep_blocks-head.mp4",
-        "media/12-sweep_blocks-left_wrist.mp4",
-        "media/12-sweep_blocks-right_wrist.mp4"
+        "media/12-sweep_blocks.mp4"
       ],
       "timeline": [
         [
@@ -3349,9 +3325,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "e2cd9741739cc464c25884d1d62f99d61bc9fd3182bc430d003db2695860e630",
       "videos": [
-        "media/13-build_tower-head.mp4",
-        "media/13-build_tower-left_wrist.mp4",
-        "media/13-build_tower-right_wrist.mp4"
+        "media/13-build_tower.mp4"
       ],
       "timeline": [
         [
@@ -3689,9 +3663,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "8dd78ab087c83b1ae463e51b69dc183bdff3498d3582b6e526b224c3247bee60",
       "videos": [
-        "media/14-deposit_coin-head.mp4",
-        "media/14-deposit_coin-left_wrist.mp4",
-        "media/14-deposit_coin-right_wrist.mp4"
+        "media/14-deposit_coin.mp4"
       ],
       "timeline": [
         [
@@ -3797,9 +3769,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "eb303436ae465659136f0596ed59c6584669832b992517c92b215cafdd5c867c",
       "videos": [
-        "media/15-fasten_screws-head.mp4",
-        "media/15-fasten_screws-left_wrist.mp4",
-        "media/15-fasten_screws-right_wrist.mp4"
+        "media/15-fasten_screws.mp4"
       ],
       "timeline": [
         [
@@ -4377,9 +4347,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "5a6652bfeed471fe74c1aec92e7dad6cf51eb7921783eb7a054716ed1e2fcd79",
       "videos": [
-        "media/16-insert_key-head.mp4",
-        "media/16-insert_key-left_wrist.mp4",
-        "media/16-insert_key-right_wrist.mp4"
+        "media/16-insert_key.mp4"
       ],
       "timeline": [
         [
@@ -4553,9 +4521,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "a8baa488e8480f2e84fc8f79814c6e1f11805d5013c30e7699d84f49eed89d1c",
       "videos": [
-        "media/17-insert_tubes-head.mp4",
-        "media/17-insert_tubes-left_wrist.mp4",
-        "media/17-insert_tubes-right_wrist.mp4"
+        "media/17-insert_tubes.mp4"
       ],
       "timeline": [
         [
@@ -4829,9 +4795,7 @@
       "native_sha256": "99b780f4e1842dfa81b413ccd2e5302e5827cc349fea4edf978e1bd847986ed3",
       "execution_sha256": "8e148662857395af1268e1bb5227f39f753e5b71925cd7d0cae6d7ff5703aa40",
       "videos": [
-        "media/18-play_Xylophone-head.mp4",
-        "media/18-play_Xylophone-left_wrist.mp4",
-        "media/18-play_Xylophone-right_wrist.mp4"
+        "media/18-play_Xylophone.mp4"
       ],
       "timeline": [
         [
@@ -5089,9 +5053,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "fef17b581dc43207cf2a90ced07e25eb7b3731d996fd4e7d7020f324ccc8e81d",
       "videos": [
-        "media/19-plug_in_charger-head.mp4",
-        "media/19-plug_in_charger-left_wrist.mp4",
-        "media/19-plug_in_charger-right_wrist.mp4"
+        "media/19-plug_in_charger.mp4"
       ],
       "timeline": [
         [
@@ -5261,9 +5223,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "1cd3b5f519a91b2159e28c09c7ee574f0f38443b7c8ce358c8edcd16ee1c732e",
       "videos": [
-        "media/20-pour_balls_into_vase-head.mp4",
-        "media/20-pour_balls_into_vase-left_wrist.mp4",
-        "media/20-pour_balls_into_vase-right_wrist.mp4"
+        "media/20-pour_balls_into_vase.mp4"
       ],
       "timeline": [
         [
@@ -5433,9 +5393,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "8470021a913ed5d83a7f5a933995660f0067c6c32071e7fea8d0750a75c3a5ae",
       "videos": [
-        "media/21-classify_objects-head.mp4",
-        "media/21-classify_objects-left_wrist.mp4",
-        "media/21-classify_objects-right_wrist.mp4"
+        "media/21-classify_objects.mp4"
       ],
       "timeline": [
         [
@@ -5825,9 +5783,7 @@
       "native_sha256": "99b780f4e1842dfa81b413ccd2e5302e5827cc349fea4edf978e1bd847986ed3",
       "execution_sha256": "a861c736bb8ec55bd9efc03a9d21f3fa472ea218291c0481ff3cf5479c181046",
       "videos": [
-        "media/22-fill_egg_holder-head.mp4",
-        "media/22-fill_egg_holder-left_wrist.mp4",
-        "media/22-fill_egg_holder-right_wrist.mp4"
+        "media/22-fill_egg_holder.mp4"
       ],
       "timeline": [
         [
@@ -6129,9 +6085,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "859c3fda476448c8e9735d28c37853e5c2edf81675424bb88befa184abcd2b22",
       "videos": [
-        "media/23-fill_pen_holder-head.mp4",
-        "media/23-fill_pen_holder-left_wrist.mp4",
-        "media/23-fill_pen_holder-right_wrist.mp4"
+        "media/23-fill_pen_holder.mp4"
       ],
       "timeline": [
         [
@@ -6501,9 +6455,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "9258ed4f221713a00bc84a4b5d9f7c8f10e7709b6b5df9ca7525d17f95139aa8",
       "videos": [
-        "media/24-make_kong-head.mp4",
-        "media/24-make_kong-left_wrist.mp4",
-        "media/24-make_kong-right_wrist.mp4"
+        "media/24-make_kong.mp4"
       ],
       "timeline": [
         [
@@ -6785,9 +6737,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "1c39f99d5bcf589fbf556e7e184a1a4a8633e9974435debd14aa920b4cdf380c",
       "videos": [
-        "media/25-organize_table-head.mp4",
-        "media/25-organize_table-left_wrist.mp4",
-        "media/25-organize_table-right_wrist.mp4"
+        "media/25-organize_table.mp4"
       ],
       "timeline": [
         [
@@ -7193,9 +7143,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "b28f55303dcd8982c9c93344b3a0c09de9b6794834ca900d1392cacad83746db",
       "videos": [
-        "media/26-play_stacking_toy-head.mp4",
-        "media/26-play_stacking_toy-left_wrist.mp4",
-        "media/26-play_stacking_toy-right_wrist.mp4"
+        "media/26-play_stacking_toy.mp4"
       ],
       "timeline": [
         [
@@ -7761,9 +7709,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "4e5658b6a88985e4a304ae12dee52ca088248de9bae384fd8cce9a692526f48a",
       "videos": [
-        "media/27-play_tic_tac_toe-head.mp4",
-        "media/27-play_tic_tac_toe-left_wrist.mp4",
-        "media/27-play_tic_tac_toe-right_wrist.mp4"
+        "media/27-play_tic_tac_toe.mp4"
       ],
       "timeline": [
         [
@@ -8129,9 +8075,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "a0b405127c568cea2c8017e34203fe17ffd32469b810f376011df6d98c3b298d",
       "videos": [
-        "media/28-put_bottles_into_dustbin-head.mp4",
-        "media/28-put_bottles_into_dustbin-left_wrist.mp4",
-        "media/28-put_bottles_into_dustbin-right_wrist.mp4"
+        "media/28-put_bottles_into_dustbin.mp4"
       ],
       "timeline": [
         [
@@ -8337,9 +8281,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "8b5e14a617048028bcd024da55334c172b29071a52bcf373812923d0baac7e3a",
       "videos": [
-        "media/29-cover_blocks-head.mp4",
-        "media/29-cover_blocks-left_wrist.mp4",
-        "media/29-cover_blocks-right_wrist.mp4"
+        "media/29-cover_blocks.mp4"
       ],
       "timeline": [
         [
@@ -8657,9 +8599,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "9db55b0c27618bcf4e9b41c2b14918a702977493ba249a9d6cc285e2b5be9d5f",
       "videos": [
-        "media/30-imitate_sorting_sequence-head.mp4",
-        "media/30-imitate_sorting_sequence-left_wrist.mp4",
-        "media/30-imitate_sorting_sequence-right_wrist.mp4"
+        "media/30-imitate_sorting_sequence.mp4"
       ],
       "timeline": [
         [
@@ -9101,9 +9041,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "002696025a8d529a614fc89a924be25568ec4919588b0b23315fca31816c0df6",
       "videos": [
-        "media/31-match_and_pick_from_conveyor-head.mp4",
-        "media/31-match_and_pick_from_conveyor-left_wrist.mp4",
-        "media/31-match_and_pick_from_conveyor-right_wrist.mp4"
+        "media/31-match_and_pick_from_conveyor.mp4"
       ],
       "timeline": [
         [
@@ -9257,9 +9195,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "6e0cff883335607ff806c3786b142e824cc111fba3460c1d5441a4ed727e12ce",
       "videos": [
-        "media/32-press_by_number-head.mp4",
-        "media/32-press_by_number-left_wrist.mp4",
-        "media/32-press_by_number-right_wrist.mp4"
+        "media/32-press_by_number.mp4"
       ],
       "timeline": [
         [
@@ -9673,9 +9609,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "f2646612d12a603fc500958ba6b592ecfffb91f60d60c07ebaeeb90a0201bc90",
       "videos": [
-        "media/33-swap_T-head.mp4",
-        "media/33-swap_T-left_wrist.mp4",
-        "media/33-swap_T-right_wrist.mp4"
+        "media/33-swap_T.mp4"
       ],
       "timeline": [
         [
@@ -9829,9 +9763,7 @@
       "native_sha256": "117b7aac5c033705b64fc53e97b00912e1fec4f50cff9869aee75b750b3529a6",
       "execution_sha256": "8a539ad05c3d48aba234df36a88ab6d7e79731400563d787edcdcc600e9f44ab",
       "videos": [
-        "media/34-swap_blocks-head.mp4",
-        "media/34-swap_blocks-left_wrist.mp4",
-        "media/34-swap_blocks-right_wrist.mp4"
+        "media/34-swap_blocks.mp4"
       ],
       "timeline": [
         [

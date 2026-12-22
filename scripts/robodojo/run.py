@@ -60,14 +60,15 @@ def check():
                 sum(len(json.loads(line)["steps"]) for line in trace.read_text().splitlines())
                 == t["steps"]
             )
-        assert len(t["videos"]) == 3
+        assert len(t["videos"]) == 1
         for v in t["videos"]:
             assert (REF / v).is_file()
             videos.add(v)
+    assert videos == {p.relative_to(REF).as_posix() for p in (REF / "media").glob("*.mp4")}
     wins = sum(t["success"] for t in tasks)
     avg = sum(t["score"] for t in tasks) / 34
-    assert wins == 30 and abs(avg - 90) < 1e-6 and len(videos) == 102
-    print(f"Reference OK: {wins}/34 ({wins / 34:.2%}), mean {avg:.2f}, 102 videos", flush=True)
+    assert wins == 30 and abs(avg - 90) < 1e-6 and len(videos) == 34
+    print(f"Reference OK: {wins}/34 ({wins / 34:.2%}), mean {avg:.2f}, 34 videos", flush=True)
 
 
 def assets():

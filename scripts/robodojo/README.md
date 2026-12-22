@@ -8,7 +8,7 @@
 python3 -B scripts/robodojo/run.py check
 ```
 
-需要 Linux、Python 3.12 和 coreutils。预期输出为 30/34（88.24%），逐题平均分 90.00，102 个视频。脚本校验[报告和视频](../../artifacts/acceptance/robodojo-34/README.md)、指令和原策略源码。独立分享包另附 evidence，逐题核对原始判分、执行记录摘要与步数。复核不会启动模型。打开[回放页](../../artifacts/acceptance/robodojo-34/index.html)即可同步观看三路录像。
+需要 Linux、Python 3.12 和 coreutils。预期输出为 30/34（88.24%），逐题平均分 90.00，34 个合成视频。脚本校验[报告和视频](../../artifacts/acceptance/robodojo-34/README.md)、指令和原策略源码。独立分享包另附 evidence，逐题核对原始判分、执行记录摘要与步数。复核不会启动模型。打开[回放页](../../artifacts/acceptance/robodojo-34/index.html)即可观看每题一份的三视角合成录像。
 
 ## 2. 准备新实验
 
@@ -58,7 +58,7 @@ smoke 使用 34 题之外的 align_blocks，仅观测和等待 4 步，不调用
 
 单题编号 1–34。全量命令按顺序执行，已核验题目会复核后跳过。每个 WORK 只允许一个执行进程。保留已启动但未完成的目录并停止，不自动补跑。查阅 runs/任务名 下的 host.log、policy.log、interrupted.json。服务预检失败且尚未启动时可重发原命令。需要重新实验时另设全新 WORK，从 prepare 开始，单独报告中断与重试。不要对外分发原始工作目录。
 
-summary 检查每题模型回执、动作与执行步、折衣物接触缓冲区、三路视频解码、原生 layout 和终局结果。缺题时不报整套成功率。逐题 verified.json 的 score 为 0–1，报告按百分制。执行记录见 execution.jsonl，原生结果见 eval_result 下的 _result.json。
+summary 检查每题模型回执、动作与执行步、折衣物接触缓冲区、仿真端的三路原始视频解码、原生 layout 和终局结果。缺题时不报整套成功率。逐题 verified.json 的 score 为 0–1，报告按百分制。执行记录见 execution.jsonl，原生结果见 eval_result 下的 _result.json。
 
 ## 4. 实验边界与代码入口
 

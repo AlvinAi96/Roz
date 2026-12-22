@@ -2,7 +2,7 @@
 
 ## RoboDojo Agent Track
 
-2026-12-22 · [复现程序](scripts/robodojo/README.md) · [本地实验报告](artifacts/acceptance/robodojo-34/README.md) · [离线回放](artifacts/acceptance/robodojo-34/index.html)。34 题均已取得有效结果，30 题成功，平均 90.00 分。已核验 102 段原片。第 25、28 题中断后补测，使用 Isaac Sim 6 兼容环境。每题一个布局，未进行官方验证。
+2026-12-22 · [复现程序](scripts/robodojo/README.md) · [本地实验报告](artifacts/acceptance/robodojo-34/README.md) · [离线回放](artifacts/acceptance/robodojo-34/index.html)。34 题均已取得有效结果，30 题成功，平均 90.00 分。发布 34 个三视角合成视频，每题一个。第 25、28 题中断后补测，使用 Isaac Sim 6 兼容环境。每题一个布局，未进行官方验证。
 在原机独立目录还原仿真环境，使用 align_blocks 完成无模型四步自检和三视角录像。基于原生判分、模型用量、执行记录和视频离线复核 34 题。跨机安装与在线全量复跑待验证。
 
 ## RoboTwin 2.0 Clean

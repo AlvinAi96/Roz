@@ -3,17 +3,29 @@ const el=id=>document.getElementById(id), all=REVIEW.tasks, labels=['头部','�
 const pad=n=>String(n).padStart(2,'0'), fps=25;
 let current, visible=[], playing=false, generation=0, primary=0;
 const screens=document.querySelector('.screens');
+// 一个解码器驱动三个画面，切换主视角时无需重新加载。
+const video=document.createElement('video');
+video.muted=true;
+video.playsInline=true;
+video.preload='auto';
+video.onerror=()=>{pause();el('warn').textContent='无法播放视频。请完整解压文件夹并使用支持 H.264 的浏览器。'};
 const views=labels.map((label,i)=>{
   const btn=document.createElement('button');
-  btn.innerHTML='<video muted playsinline preload="auto"></video><span>'+label+'</span>';
+  btn.innerHTML='<canvas width="640" height="480"></canvas><span>'+label+'</span>';
   btn.ariaLabel='切换到'+label;
   btn.onclick=()=>{if(primary===i)toggle();else focusCamera(i)};
   screens.append(btn);
-  const video=btn.firstChild;
-  video.muted=true;
-  video.onerror=()=>{pause();el('warn').textContent='无法播放'+label+'视频。请完整解压文件夹并使用支持 H.264 的浏览器。'};
-  return video;
+  return btn.firstChild;
 });
+function paint(){
+  if(video.readyState<2)return;
+  const w=video.videoWidth/3,h=video.videoHeight/2;
+  views.forEach((canvas,i)=>{
+    const x=i?2*w:0, y=i===2?h:0, scale=i?1:2;
+    canvas.getContext('2d').drawImage(video,x,y,w*scale,h*scale,0,0,640,480);
+  });
+}
+video.onloadeddata=video.onseeked=paint;
 function focusCamera(i){
   primary=i;
   views.forEach((v,j)=>v.parentElement.classList.toggle('big',j===i));
@@ -50,7 +62,7 @@ function updateList(){
   });
 }
 function pause(){
-  generation++;playing=false;views.forEach(v=>v.pause());
+  generation++;playing=false;video.pause();
   el('play').textContent='▶';el('play').ariaLabel='播放';
 }
 function display(k){
@@ -64,7 +76,7 @@ function display(k){
 function seek(k){
   pause();
   k=Math.min(current.timeline.length-1,Math.max(0,k));
-  views.forEach(v=>v.currentTime=(k+.1)/fps);
+  video.currentTime=(k+.1)/fps;
   display(k);
 }
 function select(t,autoplay=false){
@@ -77,11 +89,11 @@ function select(t,autoplay=false){
   el('badge').textContent=badge(t)+' · '+t.score+' 分';
   el('warn').textContent='';
   el('links').replaceChildren();
-  views.forEach((v,i)=>{
-    v.src=t.videos[i];v.load();
-    const a=document.createElement('a');a.download='';a.href=t.videos[i];a.textContent='↓ '+labels[i]+' MP4';
-    el('links').append(a);
-  });
+  views.forEach(c=>c.getContext('2d').clearRect(0,0,640,480));
+  video.src=t.videos[0];video.load();
+  const a=document.createElement('a');
+  a.download='';a.href=t.videos[0];a.textContent='↓ 三视角 MP4';
+  el('links').append(a);
   const secs=Math.round(t.seconds);
   el('info').innerHTML=[['回合耗时',Math.floor(secs/60)+' 分 '+secs%60+' 秒'],['仿真步数',t.steps],['模型请求',t.requests+' 次'],['估算费用','$'+Number(t.usd).toFixed(2)]].map(([a,b])=>'<span>'+a+'<b>'+b+'</b></span>').join('');
   el('timeline').replaceChildren();
@@ -99,18 +111,19 @@ function toggle(){
   if(+el('seek').value===current.timeline.length-1)seek(0);
   const id=++generation;
   playing=true;el('play').textContent='Ⅱ';el('play').ariaLabel='暂停';
-  Promise.all(views.map(v=>{v.playbackRate=+el('speed').value;return v.play()})).then(()=>{
+  video.playbackRate=+el('speed').value;
+  video.play().then(()=>{
     function tick(){
       if(!playing||id!==generation)return;
-      const pos=views[0].currentTime, k=Math.min(current.timeline.length-1,Math.floor(pos*fps));
+      const pos=video.currentTime, k=Math.min(current.timeline.length-1,Math.floor(pos*fps));
       if(+el('seek').value!==k)display(k);
-      for(const v of views.slice(1))if(!v.seeking&&Math.abs(v.currentTime-pos)>.045)v.currentTime=pos;
+      paint();
       requestAnimationFrame(tick);
     }
     tick();
-  }).catch(()=>{if(id===generation){pause();el('warn').textContent='播放未开始。请重试，或下载原片查看。'}});
+  }).catch(()=>{if(id===generation){pause();el('warn').textContent='播放未开始。请重试，或下载视频查看。'}});
 }
-views[0].onended=()=>{
+video.onended=()=>{
   if(!playing)return;
   const next=visible[visible.indexOf(current)+1];
   seek(current.timeline.length-1);
@@ -120,7 +133,7 @@ el('play').onclick=toggle;
 el('back').onclick=()=>seek(+el('seek').value-1);
 el('forward').onclick=()=>seek(+el('seek').value+1);
 el('seek').oninput=e=>seek(+e.target.value);
-el('speed').onchange=e=>views.forEach(v=>v.playbackRate=+e.target.value);
+el('speed').onchange=e=>video.playbackRate=+e.target.value;
 el('prev').onclick=()=>select(visible[visible.indexOf(current)-1]);
 el('next').onclick=()=>select(visible[visible.indexOf(current)+1]);
 el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():el('stage').requestFullscreen();

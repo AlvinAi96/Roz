@@ -4,7 +4,7 @@ Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行�
 
 | 基准 | 日期 | 原生成功率 | 任务与回放 | 程序 |
 |---|---|---:|---|---|
-| [RoboDojo Agent Track](artifacts/acceptance/robodojo-34/README.md) | 2026-12-22 | **30/34 · 88.24%** | [34 题三视角](artifacts/acceptance/robodojo-34/index.html) | [运行与复核](scripts/robodojo/README.md) |
+| [RoboDojo Agent Track](artifacts/acceptance/robodojo-34/README.md) | 2026-12-22 | **30/34 · 88.24%** | [34 个三视角视频](artifacts/acceptance/robodojo-34/index.html) | [运行与复核](scripts/robodojo/README.md) |
 | [LIBERO-PRO](artifacts/acceptance/libero-pro-40.md) | 2026-12-20 | **37/40 · 92.50%** | [40 题双视角](artifacts/acceptance/libero-pro-40/replay/index.html) | [运行与复核](#实际跑-libero-pro-benchmark) |
 | [RoboTwin 2.0 Clean](docs/robotwin-clean-50.md) | 2026-12-20 | **40/50 · 80.00%** | [50 题回放](artifacts/acceptance/robotwin-clean-50/replay/index.html) | [运行与复核](docs/dual-arm.md) |
 
@@ -16,7 +16,7 @@ Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行�
 
 [复现程序与环境](scripts/robodojo/README.md) · [实验报告与逐题视频](artifacts/acceptance/robodojo-34/README.md) · [离线交互回放](artifacts/acceptance/robodojo-34/index.html) · [成绩 CSV](artifacts/acceptance/robodojo-34/results.csv)
 
-本地打开 `artifacts/acceptance/robodojo-34/index.html`，可同步查看头部和双腕视频。复制时请保留整个文件夹。
+本地打开 `artifacts/acceptance/robodojo-34/index.html`，每题一个 MP4，同屏显示头部和双腕。复制时请保留整个文件夹。
 
 ## LIBERO-PRO 40 题
 
