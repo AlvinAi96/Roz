@@ -173,6 +173,16 @@ class Bridge:
         self.obs = self.robot.get_observation()
         data = self.state()
         data.update(executed=self.observer.count - before, accepted=res is None or bool(res.ok))
+        if res is not None and not res.ok:
+            # 仅宿主保留规划器原始错误。规划器可能在消息中附加场景实体名。
+            error = getattr(res, "error", None)
+            message = str(getattr(error, "message", ""))
+            with (self.root / "motion_errors.jsonl").open("a") as f:
+                print(json.dumps({"seq": self.calls, "error": str(error)}), file=f)
+            if "cuRobo raised" in message or "exception_type" in getattr(error, "details", {}):
+                self.observer.error = "planner exception"
+                raise RuntimeError(self.observer.error)
+            data["reason"] = "无可行路径或未到达目标，请检查当前位姿、方向、操作距离和关节范围。"
         images = []
         for cam in CAMERAS:
             buf = io.BytesIO()

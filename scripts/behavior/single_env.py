@@ -45,6 +45,23 @@ class SingleEnv:
         return only(obs), only(rewards), only(ends), only(cuts), only(infos)
 
 
+def world_scale(mesh):
+    """与 3.9.2 相同，用 USD 世界变换分解得到碰撞网格尺寸，保留父节点缩放。"""
+    from pxr import Gf, Usd, UsdGeom
+    import torch
+
+    world = UsdGeom.Xformable(mesh.prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+    transform = Gf.Transform()
+    transform.SetMatrix(world)
+    return torch.tensor(tuple(transform.GetScale()), device="cpu", dtype=torch.float32)
+
+
 class Adapter(BehaviorAdapter):
     def _create_native_environment(self, config):
-        return SingleEnv(super()._create_native_environment(config))
+        env = super()._create_native_environment(config)
+        # 3.9.3 的 cuRobo 仍调用 3.9.2 的网格尺度方法，仅在宿主进程补齐。
+        from omnigibson.prims.geom_prim import GeomPrim
+
+        if not hasattr(GeomPrim, "get_world_scale"):
+            GeomPrim.get_world_scale = world_scale
+        return SingleEnv(env)

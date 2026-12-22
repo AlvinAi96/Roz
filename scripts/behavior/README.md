@@ -13,7 +13,7 @@
 ## 阅读与复核
 
 - run.py 逐回合启动独立进程，禁止并发写入。protocol.py 固定模型、代码摘要、任务和种子。模型为 GPT-6.3 Astra medium，每回合至多 80 次工具调用、6000 步控制、策略时限 1800 秒。
-- single_env.py 将 3.9.3 的单场景观测列表、机器人列表和任务对象表适配为单实例，拒绝多个场景。episode.py 在进程内将 cuRobo 旧版 wp.torch.device_from_torch 调用转到 Warp 顶层同名函数。
+- single_env.py 将 3.9.3 的单场景观测列表、机器人列表和任务对象表适配为单实例，拒绝多个场景。上游 3.9.3 的 cuRobo 路径仍调用已删除的 GeomPrim.get_world_scale，宿主按 [3.9.2 的 USD 世界变换分解](https://github.com/StanfordVL/BEHAVIOR-1K/blob/b1979916ec1549b10a4e65e630bc6504a9af1b00/OmniGibson/omnigibson/prims/xform_prim.py#L385-L395) 补回接口。运动错误单独记录于 motion_errors.jsonl，不向策略传递实体名。episode.py 在进程内将 cuRobo 旧版 wp.torch.device_from_torch 调用转到 Warp 顶层同名函数。
 - bridge.py 将单条 JSON 程序转换为观测、像素反投影、导航、躯干或手臂动作。模型只看到三路 RGB、深度测量与本体反馈。仿真器内置规划器可使用场景碰撞信息。未接入外部项目的任务策略。
 - episode.py 在宿主侧独立记录判定。每回合保留 policy.json、commands.jsonl、steps.jsonl、witness.json、result.json 和一个三视角 rollout.mp4。视频仅本地审阅。费用估算依赖逐请求回执，缺项时不填零。
 - 启动失败、协议异常、模型中断、证据不完整会阻止继续。保留原目录进行核查。完整回合按摘要复核后跳过，未完成的回合不会自动覆盖。各题满 25 次才计算成功率，两题齐全才计算总差值。
@@ -39,4 +39,4 @@ python scripts/behavior/run.py formal
 python scripts/behavior/run.py report
 ```
 
-默认结果保存在 P/runs/v1 下，本机使用 --series v3，smoke 为无模型夹爪开合及底盘转向检查，dev 为在线开发，formal 为正式数据。comparison.json 中差值单位为百分点。变更代码后需另设 --series，不可混合不同版本的成绩。
+默认结果保存在 P/runs/v1 下，本机使用 --series v5，smoke 为无模型夹爪开合、底盘转向及双臂小幅移动检查，dev 为在线开发，formal 为正式数据。comparison.json 中差值单位为百分点。变更代码后需另设 --series，不可混合不同版本的成绩。

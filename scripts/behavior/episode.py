@@ -213,6 +213,15 @@ def main(root, task, seed, mode):
             )
             if not reply["success"] or not data["accepted"] or not data["executed"]:
                 raise RuntimeError(data)
+            # 在开发场景中验证末端小幅位移，防止规划器空转后误入正式批次。
+            for label in ["left", "right"]:
+                goal = bridge.state()[label]["eef"]
+                goal[0] += 0.055
+                reply, data = bridge.handle(
+                    "robot", dict(goal="check arm", program=json.dumps({label: goal}))
+                )
+                if not data.get("accepted") or not data.get("executed"):
+                    raise RuntimeError("arm test failed: " + label)
         else:
             policy(bridge)
         if rec.error:
