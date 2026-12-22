@@ -1,12 +1,14 @@
 # Roz · 机器人仿真与分段编程
 
-Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行并核对结果。以下为三套基准各自最近一次完整的本地评测，均使用 **GPT-6.3 Astra medium**，按各环境的原生判定统计。
+Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行并核对结果。下表列出三套完整的本地评测，均使用 **GPT-6.3 Astra medium**，按各环境的原生判定统计。
 
 | 基准 | 日期 | 原生成功率 | 任务与回放 | 程序 |
 |---|---|---:|---|---|
 | [RoboDojo Agent Track](artifacts/acceptance/robodojo-34/README.md) | 2026-12-22 | **30/34 · 88.24%** | [34 个三视角视频](artifacts/acceptance/robodojo-34/index.html) | [运行与复核](scripts/robodojo/README.md) |
 | [LIBERO-PRO](artifacts/acceptance/libero-pro-40.md) | 2026-12-20 | **37/40 · 92.50%** | [40 题双视角](artifacts/acceptance/libero-pro-40/replay/index.html) | [运行与复核](#实际跑-libero-pro-benchmark) |
 | [RoboTwin 2.0 Clean](docs/robotwin-clean-50.md) | 2026-12-20 | **40/50 · 80.00%** | [50 题回放](artifacts/acceptance/robotwin-clean-50/replay/index.html) | [运行与复核](docs/dual-arm.md) |
+
+另测 [BEHAVIOR 两项移动抓取子目标](artifacts/acceptance/behavior-pickup/README.md)，汽水罐 25/25，收音机 24/25，合计 **49/50（98%）**。该子集独立报告。
 
 每题计一个有效回合。三套任务、初态和计分标准不同，分别报告。所有失败录像均保留。下载仓库后本地打开对应的 `index.html`，保留同目录媒体文件，无需模型或仿真服务。
 

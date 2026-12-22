@@ -1,6 +1,6 @@
 # BEHAVIOR 两项抓取子任务
 
-本分支基于 Roz 的 ProductClient 接入 R1 Pro。只测拾取蓝色汽水罐、拾取红色收音机。收音机无需打开。下表为文献的任务成功率，尚无本地正式成绩。
+本分支基于 Roz 的 ProductClient 接入 R1 Pro。只测拾取蓝色汽水罐、拾取红色收音机。收音机无需打开。下表为文献的任务成功率，[本地正式成绩](../../artifacts/acceptance/behavior-pickup/README.md) 为 25/25 和 24/25。
 
 | 抓取 | [CaP-Agent0，表 3](https://arxiv.org/html/2603.22435v1) | [ASPIRE，表 7](https://autolab.berkeley.edu/assets/publications/media/2026-11-ASPIRE-Agentic-Skills.pdf#page=22) |
 |---|---:|---:|

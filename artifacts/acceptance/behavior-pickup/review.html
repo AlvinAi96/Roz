@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roz · BEHAVIOR 抓取回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:28px 4vw;max-width:1420px;background:#f5f5f2;color:#1a2a30;font:15px/1.6 system-ui,sans-serif}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #c7d2d1;padding-bottom:14px}b{letter-spacing:.08em}h1{font-size:clamp(22px,3vw,34px);margin:16px 0 4px}p{margin:6px 0 16px;color:#516065}main{display:grid;grid-template-columns:1.85fr 1fr;gap:24px}video{width:100%;background:#152329;border-radius:12px;display:block;aspect-ratio:3/2}section{min-width:0}aside{background:#fff;padding:20px;border-radius:12px}button,select{font:inherit;cursor:pointer;border:1px solid #d3dedd;background:white;border-radius:7px;padding:6px 10px}button:disabled{opacity:.45;cursor:default}button.active{outline:2px solid #172d37;outline-offset:1px}button.win{color:#145947;background:#e2f2ec}button.fail{background:#ffe6cd;color:#893c08}h2{font-size:17px;margin:22px 0 10px}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.grid button{padding:5px 0;font-variant-numeric:tabular-nums}footer{padding:14px 0}a{color:#135e61}small{color:#53666c}#metrics{font-variant-numeric:tabular-nums;margin-top:12px}strong{color:#145947} @media(max-width:850px){main{display:block}body{padding:16px}aside{margin-top:14px}}
+</style>
+<header><b>ROZ　/　BEHAVIOR</b><span>GPT-6.3 Astra · medium　/　R1 Pro</span><a href="audit.csv">复核明细 CSV</a></header>
+<h1>两项移动抓取 · 正式回合</h1><p id="summary"></p>
+<main><section>
+<video controls playsinline preload="metadata" id="player"></video>
+<footer><button id="prev">← 上一条</button><span id="label"></span><button id="next">下一条 →</button></footer>
+<div id="metrics"></div><p>左侧为头部画面，右侧从上到下为左腕、右腕。每 6 个控制步采一帧，视频不含等待模型的时间。</p>
+<a id="evidence">抓取判定</a>　<a id="mp4">直接打开视频</a>
+</section><aside><nav><b>选择种子</b><select id="filter"><option value="all">全部回合</option><option value="failed">仅失败</option></select></nav><div id="lists"></div><p>✓ 成功　× 失败</p><small>同一步夹住指定物体并抬升至少 5 毫米即判定成功。这里只评抓取子目标。视频仅供本地研究复核。</small></aside></main>
+<script>
+const rows=/*RECORDS*/[],get=id=>document.getElementById(id),names={picking_up_trash:"蓝色汽水罐",turning_on_radio:"红色收音机"},pad=n=>String(n).padStart(2,"0");
+let selected=-1,visible=[];
+function show(i){
+ if(!rows[i])return;
+ const r=rows[i],path=r.task+"-"+pad(r.seed)+"/";
+ selected=i;
+ get("label").textContent=names[r.task]+" · "+pad(r.seed)+(r.success?"　✓ 成功":"　× 失败");
+ get("player").src=get("mp4").href=path+"rollout.mp4";
+ get("evidence").href=path+"witness.json";
+ get("metrics").textContent=(r.step?"首次成功在第 "+r.step+" 步":"未达到抓取标准")+"　/　共 "+r.steps+" 步　/　"+r.calls+" 次工具调用　/　耗时 "+(r.wall_s/60).toFixed(1)+" 分钟";
+ document.querySelectorAll(".grid button").forEach(b=>b.classList.toggle("active",Number(b.dataset.i)===i));
+ get("prev").disabled=visible.indexOf(i)<=0;get("next").disabled=visible.indexOf(i)===visible.length-1;
+}
+function render(){
+ visible=[];get("lists").replaceChildren();
+ for(const [task,name] of Object.entries(names)){
+ const part=rows.filter(r=>r.task===task),h=document.createElement("h2"),grid=document.createElement("div");
+ h.textContent=name+"　"+part.filter(r=>r.success).length+"/"+part.length;grid.className="grid";get("lists").append(h,grid);
+ rows.forEach((r,i)=>{if(r.task!==task||get("filter").value==="failed"&&r.success)return;
+ visible.push(i);const b=document.createElement("button");b.dataset.i=i;b.className=r.success?"win":"fail";b.textContent=pad(r.seed)+(r.success?" ✓":" ×");b.onclick=()=>show(i);grid.append(b);});
+ }
+ show(visible.includes(selected)?selected:visible[0]);
+}
+get("prev").onclick=()=>show(visible[visible.indexOf(selected)-1]);get("next").onclick=()=>show(visible[visible.indexOf(selected)+1]);get("filter").onchange=render;
+get("summary").textContent=rows.filter(r=>r.success).length+" / "+rows.length+" 成功　·　每题 25 个独立实例　·　不含开发回合";render();
+</script></html>
