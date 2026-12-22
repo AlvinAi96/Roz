@@ -1,5 +1,9 @@
 # Roz 开发进度
 
+## BEHAVIOR 两项抓取子任务
+
+2026-12-22 · [独立评测入口](scripts/behavior/README.md)。已核对两项任务的实例 1–26，完成离线判分、动作参数与深度投影测试。仿真、在线策略和正式成绩待验证。此前三套基准保持原样。
+
 ## RoboDojo Agent Track
 
 2026-12-22 · [复现程序](scripts/robodojo/README.md) · [本地实验报告](artifacts/acceptance/robodojo-34/README.md) · [离线回放](artifacts/acceptance/robodojo-34/index.html)。34 题均已取得有效结果，30 题成功，平均 90.00 分。发布 34 个三视角合成视频，每题一个。第 25、28 题中断后补测，使用 Isaac Sim 6 兼容环境。每题一个布局，未进行官方验证。
