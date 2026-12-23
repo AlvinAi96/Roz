@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "task_name": "picking_up_trash",
+  "rule": {
+    "lift_threshold_m": 0.005,
+    "debounce_steps": 0,
+    "baseline": "instance-start height, captured after the task instance was loaded"
+  },
+  "checks": {
+    "held": true,
+    "lifted": true,
+    "held_and_lifted": true
+  },
+  "first_held_step": 504,
+  "first_lifted_step": 535,
+  "success_step": 535,
+  "holding_arm": "right",
+  "max_clearance_m": 0.2680094987154007,
+  "steps_observed": 579,
+  "final_native_success": null,
+  "protocol_success": true
+}

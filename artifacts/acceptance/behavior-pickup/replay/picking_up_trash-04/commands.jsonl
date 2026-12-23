@@ -1,0 +1,13 @@
+{"seq": 1, "goal": "Locate blue soda can", "program": {}, "start": 0}
+{"seq": 2, "goal": "Observe surroundings", "program": {}, "start": 0}
+{"seq": 3, "goal": "Search dining area", "program": {"base": [0, 0, 1.35]}, "start": 0}
+{"seq": 4, "goal": "Check kitchen counters for the blue can", "program": {"base": [0, 0, 2.93]}, "start": 152}
+{"seq": 5, "goal": "Inspect the remaining wall and floor", "program": {"base": [0, 0, -1.62]}, "start": 330}
+{"seq": 6, "goal": "Locate blue cylinder beside sofa", "program": {"base": [0, 0, 0.25]}, "start": 525}
+{"seq": 7, "goal": "Pass the bin on its clear side and face sofa", "program": {"base": [2.1, -0.65, 0.76]}, "start": 734}
+{"seq": 8, "goal": "Approach the blue can with left arm clearance", "program": {"base": [3.84, 1.13, 0.23]}, "start": 953}
+{"seq": 9, "goal": "Align open left gripper above the lid", "program": {"left": [4.548, 1.506, 0.235, 0, -0.115, 0.99336, 0]}, "start": 1236}
+{"seq": 10, "goal": "Bring fingers down around the upper rim", "program": {"left": [4.557, 1.5, 0.137, 0, -0.115, 0.99336, 0]}, "start": 1337}
+{"seq": 11, "goal": "Lower pads to grasp the can below its rim", "program": {"left": [4.554, 1.5, 0.078, 0, -0.115, 0.99336, 0]}, "start": 1366}
+{"seq": 12, "goal": "Close the left gripper and verify contact", "program": {"left": 0}, "start": 1395}
+{"seq": 13, "goal": "Lift the blue soda can upright and verify it stays held", "program": {"left": [4.554, 1.5, 0.32, 0, -0.115, 0.99336, 0]}, "start": 1435}

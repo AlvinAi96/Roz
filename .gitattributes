@@ -1,3 +1,4 @@
 # 在代码审查中默认折叠逐步动作和历史实验数据。
 artifacts/acceptance/robotwin-clean-50/programs/*.json linguist-generated=true
 docs/history/robotwin/dual-arm/** linguist-generated=true
+artifacts/acceptance/behavior-pickup/replay/** linguist-generated=true

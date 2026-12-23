@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "task_name": "turning_on_radio",
+  "rule": {
+    "lift_threshold_m": 0.005,
+    "debounce_steps": 0,
+    "baseline": "instance-start height, captured after the task instance was loaded"
+  },
+  "checks": {
+    "held": true,
+    "lifted": true,
+    "held_and_lifted": true
+  },
+  "first_held_step": 1091,
+  "first_lifted_step": 1121,
+  "success_step": 1121,
+  "holding_arm": "right",
+  "max_clearance_m": 0.17597103118896484,
+  "steps_observed": 1162,
+  "final_native_success": null,
+  "protocol_success": true
+}

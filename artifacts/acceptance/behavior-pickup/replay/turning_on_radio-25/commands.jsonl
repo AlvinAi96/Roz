@@ -1,0 +1,12 @@
+{"seq": 1, "goal": "Observe scene", "program": {}, "start": 0}
+{"seq": 2, "goal": "Locate radio", "program": {}, "start": 0}
+{"seq": 3, "goal": "Find red radio", "program": {}, "start": 0}
+{"seq": 4, "goal": "Find red radio", "program": {"base": [0, 0, 1.55]}, "start": 0}
+{"seq": 5, "goal": "Search beside fireplace", "program": {"base": [0, 0, 3.13]}, "start": 177}
+{"seq": 6, "goal": "Face radio at table edge", "program": {"base": [-0.267, -0.32, -2.49]}, "start": 355}
+{"seq": 7, "goal": "Align open left gripper over handle", "program": {"left": [-1.038, -1.062, 0.86, 0, 0.434, -0.901, 0]}, "start": 437}
+{"seq": 8, "goal": "Orient jaws across narrow handle and approach", "program": {"left": [-1.048, -1.053, 0.726, 0, 0.944, 0.33, 0]}, "start": 576}
+{"seq": 9, "goal": "Check finger rotation relative to handle", "program": {"left": [-1.043, -1.049, 0.719, 0, 0.905, -0.425, 0]}, "start": 784}
+{"seq": 10, "goal": "Lower fingers on either side of red handle", "program": {"left": [-1.039, -1.049, 0.634, 0, 0.905, -0.425, 0]}, "start": 934}
+{"seq": 11, "goal": "Grip radio handle", "program": {"left": 0}, "start": 963}
+{"seq": 12, "goal": "Lift and verify radio stays held", "program": {"left": [-1.039, -1.049, 0.803, 0, 0.905, -0.425, 0]}, "start": 1003}

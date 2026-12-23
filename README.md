@@ -8,7 +8,7 @@ Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行�
 | [LIBERO-PRO](artifacts/acceptance/libero-pro-40.md) | 2026-12-20 | **37/40 · 92.50%** | [40 题双视角](artifacts/acceptance/libero-pro-40/replay/index.html) | [运行与复核](#实际跑-libero-pro-benchmark) |
 | [RoboTwin 2.0 Clean](docs/robotwin-clean-50.md) | 2026-12-20 | **40/50 · 80.00%** | [50 题回放](artifacts/acceptance/robotwin-clean-50/replay/index.html) | [运行与复核](docs/dual-arm.md) |
 
-另测 [BEHAVIOR 两项移动抓取子目标](artifacts/acceptance/behavior-pickup/README.md)，汽水罐 25/25，收音机 24/25，合计 **49/50（98%）**。该子集独立报告。
+另测 [BEHAVIOR 两项移动抓取子目标](artifacts/acceptance/behavior-pickup/README.md)，汽水罐 25/25，收音机 24/25，合计 **49/50（98%）**。[50 个正式回放](artifacts/acceptance/behavior-pickup/replay/index.html) · [复核与重跑](scripts/behavior/reproduce/README.md)。
 
 每题计一个有效回合。三套任务、初态和计分标准不同，分别报告。所有失败录像均保留。下载仓库后本地打开对应的 `index.html`，保留同目录媒体文件，无需模型或仿真服务。
 

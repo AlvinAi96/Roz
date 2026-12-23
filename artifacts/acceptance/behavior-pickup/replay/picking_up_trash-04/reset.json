@@ -1,0 +1,26 @@
+{
+  "activity_name": "picking_up_trash",
+  "arms": [
+    "primary",
+    "secondary"
+  ],
+  "camera_names": [
+    "head",
+    "left_wrist",
+    "right_wrist"
+  ],
+  "family": "behavior",
+  "instance_mode": "train",
+  "language": "pick up the blue can of soda",
+  "robots": [
+    "r1pro"
+  ],
+  "scene_model": "house_double_floor_lower",
+  "suite_name": "picking_up_trash",
+  "support_prompt": "floor",
+  "target_prompt": "blue can of soda",
+  "task_id": 0,
+  "task_name": "picking_up_trash",
+  "task_ref": "picking_up_trash:0",
+  "instance_id": 4
+}

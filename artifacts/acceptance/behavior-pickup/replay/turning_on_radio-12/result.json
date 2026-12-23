@@ -1,0 +1,23 @@
+{
+  "case": {
+    "task": "turning_on_radio",
+    "seed": 12
+  },
+  "plan": "cc8fcc2b8342bf94023e82a16f9b4d775e5daa168515821d22cbc4c6426c54a4",
+  "status": "completed",
+  "model": {
+    "model": "gpt-6.3-astra",
+    "model_reasoning_effort": "medium"
+  },
+  "steps": 575,
+  "success": true,
+  "wall_s": 369.1398943751119,
+  "files": {
+    "reset.json": "f44282e1d9ee0665c953c0c123f380725305aa86691d5c6468b3a138666d1dc8",
+    "rollout.mp4": "88f18b0c8c1b91a28f97f749a255b35babcb4cfc222b1519059e62bff70b3a0f",
+    "witness.json": "ea1e6dfece4e3145e72571362e31ea439153bfa30564f1c134b734b6652cc8a2",
+    "commands.jsonl": "1ae036c8de5cbc4b816ce245fe6fe5148131d898a69dcde89bf78b339baa1ddb",
+    "steps.jsonl": "1aab5991e3f247fd1dd4638c2c8b39a9e89771890c49171657e73279b738f4ab",
+    "policy.json": "6d2cdc0552b20cbc90eb631c603be9e8e8bfccf433cf2c2b780f4c8f8e901616"
+  }
+}

@@ -20,10 +20,50 @@
 
 - [执行计划与源码摘要](plan.json) · [逐回合审计表](audit.csv) · [汇总](comparison.json) · [评测程序](../../../scripts/behavior/README.md)
 - 运行提交 a1110fe。2026-12-23 00:58 至 07:17（北京时间），正式批次墙钟时间约 6 小时 19 分钟，不含安装和开发检查。累计 39,281 个控制步。推理和仿真逐回合串行，仿真主卡为 GPU 0。
-- 复核覆盖 50 个单独的模型会话、重置实例、控制步序列、抓取证据、文件摘要和视频解码。50 个视频的 SHA-256 互不重复。视频每条合并头部与双腕视角，仅在本地数据盘保存。仓库不携带场景、密钥、账号或完整运行目录。
-- 在已配置的评测环境中运行以下命令。复核不会调用模型或启动仿真。它会在正式批次目录生成 index.html 和 audit.csv。打开 index.html 可以按任务和种子选择视频，也可以筛出失败回合。
+- 复核覆盖 50 个单独的模型会话、重置实例、控制步序列、抓取证据、文件摘要和视频解码。50 个视频的 SHA-256 互不重复。每段视频合并头部与双腕视角，保留失败回合。仓库不携带场景、密钥、账号或完整运行目录。
+
+## 无需 GPU 的复核
+
+[打开离线回放页](replay/index.html) · [唯一失败录像](replay/turning_on_radio-14/rollout.mp4) · [复现指南](../../../scripts/behavior/reproduce/README.md)
+
+下载分支后在本地浏览器打开回放页。在仓库根目录执行下列命令可重算结果并检查文件一致性。
 
 ```bash
-python scripts/behavior/run.py report --series v5
-python artifacts/acceptance/behavior-pickup/review.py "$P/runs/v5/formal"
+python3 -B artifacts/acceptance/behavior-pickup/verify.py
 ```
+
+每个正式回合包含原始 MP4、重置元数据、动作程序、压缩的控制步、抓取判定和结果摘要。steps.jsonl.gz 按解压后的原始字节核验。完整 policy.json 含会话标识，留在原机，仅保留其摘要。audit.csv 中的调用数由原机模型记录统计。离线检查覆盖已发布文件，完整模型回执及视频解码由原机 review.py 核查。
+
+仅收录本次实验生成的研究回放，按 [BEHAVIOR 数据许可](https://github.com/StanfordVL/BEHAVIOR-1K/blob/cd28eb2f978d3120c9ef8fd6ec0d4e3b25741def/OmniGibson/omnigibson/utils/asset_utils.py#L483-L495) 使用。请勿提取或转发场景资源与密钥。
+
+## 逐回合视频
+
+点击结果打开对应 MP4。GitHub 未提供预览时可下载播放。
+
+| 实例 | 蓝色汽水罐 | 红色收音机 |
+|---:|---|---|
+| 1 | [成功 · 1067 步](replay/picking_up_trash-01/rollout.mp4) | [成功 · 470 步](replay/turning_on_radio-01/rollout.mp4) |
+| 2 | [成功 · 562 步](replay/picking_up_trash-02/rollout.mp4) | [成功 · 723 步](replay/turning_on_radio-02/rollout.mp4) |
+| 3 | [成功 · 1125 步](replay/picking_up_trash-03/rollout.mp4) | [成功 · 432 步](replay/turning_on_radio-03/rollout.mp4) |
+| 4 | [成功 · 1479 步](replay/picking_up_trash-04/rollout.mp4) | [成功 · 791 步](replay/turning_on_radio-04/rollout.mp4) |
+| 5 | [成功 · 813 步](replay/picking_up_trash-05/rollout.mp4) | [成功 · 558 步](replay/turning_on_radio-05/rollout.mp4) |
+| 6 | [成功 · 545 步](replay/picking_up_trash-06/rollout.mp4) | [成功 · 766 步](replay/turning_on_radio-06/rollout.mp4) |
+| 7 | [成功 · 977 步](replay/picking_up_trash-07/rollout.mp4) | [成功 · 452 步](replay/turning_on_radio-07/rollout.mp4) |
+| 8 | [成功 · 961 步](replay/picking_up_trash-08/rollout.mp4) | [成功 · 410 步](replay/turning_on_radio-08/rollout.mp4) |
+| 9 | [成功 · 1045 步](replay/picking_up_trash-09/rollout.mp4) | [成功 · 428 步](replay/turning_on_radio-09/rollout.mp4) |
+| 10 | [成功 · 985 步](replay/picking_up_trash-10/rollout.mp4) | [成功 · 560 步](replay/turning_on_radio-10/rollout.mp4) |
+| 11 | [成功 · 369 步](replay/picking_up_trash-11/rollout.mp4) | [成功 · 796 步](replay/turning_on_radio-11/rollout.mp4) |
+| 12 | [成功 · 922 步](replay/picking_up_trash-12/rollout.mp4) | [成功 · 575 步](replay/turning_on_radio-12/rollout.mp4) |
+| 13 | [成功 · 618 步](replay/picking_up_trash-13/rollout.mp4) | [成功 · 725 步](replay/turning_on_radio-13/rollout.mp4) |
+| 14 | [成功 · 1309 步](replay/picking_up_trash-14/rollout.mp4) | [失败 · 629 步](replay/turning_on_radio-14/rollout.mp4) |
+| 15 | [成功 · 786 步](replay/picking_up_trash-15/rollout.mp4) | [成功 · 411 步](replay/turning_on_radio-15/rollout.mp4) |
+| 16 | [成功 · 579 步](replay/picking_up_trash-16/rollout.mp4) | [成功 · 776 步](replay/turning_on_radio-16/rollout.mp4) |
+| 17 | [成功 · 996 步](replay/picking_up_trash-17/rollout.mp4) | [成功 · 645 步](replay/turning_on_radio-17/rollout.mp4) |
+| 18 | [成功 · 428 步](replay/picking_up_trash-18/rollout.mp4) | [成功 · 277 步](replay/turning_on_radio-18/rollout.mp4) |
+| 19 | [成功 · 950 步](replay/picking_up_trash-19/rollout.mp4) | [成功 · 861 步](replay/turning_on_radio-19/rollout.mp4) |
+| 20 | [成功 · 1278 步](replay/picking_up_trash-20/rollout.mp4) | [成功 · 623 步](replay/turning_on_radio-20/rollout.mp4) |
+| 21 | [成功 · 672 步](replay/picking_up_trash-21/rollout.mp4) | [成功 · 533 步](replay/turning_on_radio-21/rollout.mp4) |
+| 22 | [成功 · 1285 步](replay/picking_up_trash-22/rollout.mp4) | [成功 · 1162 步](replay/turning_on_radio-22/rollout.mp4) |
+| 23 | [成功 · 1271 步](replay/picking_up_trash-23/rollout.mp4) | [成功 · 505 步](replay/turning_on_radio-23/rollout.mp4) |
+| 24 | [成功 · 861 步](replay/picking_up_trash-24/rollout.mp4) | [成功 · 671 步](replay/turning_on_radio-24/rollout.mp4) |
+| 25 | [成功 · 1575 步](replay/picking_up_trash-25/rollout.mp4) | [成功 · 1044 步](replay/turning_on_radio-25/rollout.mp4) |

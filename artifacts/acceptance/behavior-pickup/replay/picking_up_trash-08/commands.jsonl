@@ -1,0 +1,10 @@
+{"seq": 1, "goal": "Observe surroundings", "program": {}, "start": 0}
+{"seq": 2, "goal": "Locate blue soda can", "program": {}, "start": 0}
+{"seq": 3, "goal": "Search kitchen counter to left", "program": {"base": [0, 0, 1.25]}, "start": 0}
+{"seq": 4, "goal": "Inspect surface behind robot for soda", "program": {"base": [0, 0, 2.76]}, "start": 142}
+{"seq": 5, "goal": "Check floor and approach path for other cans", "program": {"base": [0, 0, -2.24]}, "start": 313}
+{"seq": 6, "goal": "Approach blue can through open floor space", "program": {"base": [-2.13, -1.24, -2.55]}, "start": 459}
+{"seq": 7, "goal": "Align open right gripper above blue lid", "program": {"right": [-2.901, -1.439, 0.225, 0, -0.95657, -0.2915, 0]}, "start": 739}
+{"seq": 8, "goal": "Lower fingers around upper sides of can", "program": {"right": [-2.9, -1.435, 0.081, 0, 0.95657, 0.2915, 0]}, "start": 845}
+{"seq": 9, "goal": "Close right fingers around blue soda can", "program": {"right": 0}, "start": 874}
+{"seq": 10, "goal": "Lift grasped can vertically and verify hold", "program": {"right": [-2.9, -1.435, 0.34, 0, -0.95657, -0.2915, 0]}, "start": 914}

@@ -1,0 +1,10 @@
+{"seq": 1, "goal": "Observe scene", "program": {}, "start": 0}
+{"seq": 2, "goal": "Inspect surroundings", "program": {}, "start": 0}
+{"seq": 3, "goal": "Search the table for the blue can", "program": {"base": [0, 0, -1.45]}, "start": 0}
+{"seq": 4, "goal": "Inspect nearby counter and living area", "program": {"base": [0, 0, -2.88]}, "start": 163}
+{"seq": 5, "goal": "Approach blue can on floor with clearance around partition", "program": {"base": [-1.86, -2.04, -3.05]}, "start": 323}
+{"seq": 6, "goal": "Position can ahead of left arm for downward grasp", "program": {"base": [-2.83, -2.02, -3.14159]}, "start": 654}
+{"seq": 7, "goal": "Align open left gripper above blue can", "program": {"left": [-3.425, -2.277, 0.235, 0, -1, 0, 0]}, "start": 768}
+{"seq": 8, "goal": "Lower fingers around both sides of the can", "program": {"left": [-3.427, -2.28, 0.066, 0, -1, 0, 0]}, "start": 862}
+{"seq": 9, "goal": "Grip the blue soda can and check finger spacing", "program": {"left": 0}, "start": 891}
+{"seq": 10, "goal": "Lift the can vertically and verify it remains held", "program": {"left": [-3.427, -2.28, 0.31, 0, -1, 0, 0]}, "start": 931}

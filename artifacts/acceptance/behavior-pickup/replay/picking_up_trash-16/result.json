@@ -1,0 +1,23 @@
+{
+  "case": {
+    "task": "picking_up_trash",
+    "seed": 16
+  },
+  "plan": "cc8fcc2b8342bf94023e82a16f9b4d775e5daa168515821d22cbc4c6426c54a4",
+  "status": "completed",
+  "model": {
+    "model": "gpt-6.3-astra",
+    "model_reasoning_effort": "medium"
+  },
+  "steps": 579,
+  "success": true,
+  "wall_s": 424.6800147949252,
+  "files": {
+    "reset.json": "58ae2e652a167d771ec4d3e91967812e33411a50ebaac1d2529f7b6377adf74f",
+    "rollout.mp4": "c3ceccff7c7a3536bbd091d1c4910f9270628f7091d2b5460aa3d1002188e2a6",
+    "witness.json": "6c47e64bf45b3e012ed9341827f00fe11e8836cbf2c95c5c3dd57b7f74107b24",
+    "commands.jsonl": "1ac611a40a2435bf58bff108d5fa76216455173ff294c443589326581a703c4e",
+    "steps.jsonl": "27d796225cd70a43cf9b8448ed53193461809c22b5a48689baf4e7fc207df541",
+    "policy.json": "2226ec8f1fc91de5dbe7654bb05281a11295b0f15ecca2f081ee6b15667981a8"
+  }
+}

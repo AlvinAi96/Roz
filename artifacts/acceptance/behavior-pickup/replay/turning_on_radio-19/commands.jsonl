@@ -1,0 +1,10 @@
+{"seq": 1, "goal": "Observe", "program": {}, "start": 0}
+{"seq": 2, "goal": "Locate red radio", "program": {}, "start": 0}
+{"seq": 3, "goal": "Search along cabinet", "program": {"base": [0, 0, 1.55]}, "start": 0}
+{"seq": 4, "goal": "Scan next wall for radio", "program": {"base": [0, 0, 3.14]}, "start": 174}
+{"seq": 5, "goal": "Inspect sofa and coffee table", "program": {"base": [0, 0, -1.63]}, "start": 353}
+{"seq": 6, "goal": "Position right arm near radio", "program": {"base": [-0.32, -0.88, -1.571]}, "start": 523}
+{"seq": 7, "goal": "Align open fingers above red handle", "program": {"right": [-0.596, -1.52, 0.765, 0, 1, 0, 0]}, "start": 626}
+{"seq": 8, "goal": "Lower fingers around handle above casing", "program": {"right": [-0.598, -1.514, 0.638, 0, 1, 0, 0]}, "start": 730}
+{"seq": 9, "goal": "Grip radio handle", "program": {"right": 0}, "start": 773}
+{"seq": 10, "goal": "Lift and hold radio clear of table", "program": {"right": [-0.598, -1.514, 0.815, 0, 1, 0, 0]}, "start": 813}

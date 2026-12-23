@@ -1,0 +1,10 @@
+{"seq": 1, "goal": "观察周围", "program": {}, "start": 0}
+{"seq": 2, "goal": "查看初始画面", "program": {}, "start": 0}
+{"seq": 3, "goal": "右转寻找汽水罐", "program": {"base": [0, 0, -1.45]}, "start": 0}
+{"seq": 4, "goal": "继续转向客厅搜索", "program": {"base": [0, 0, -2.85]}, "start": 163}
+{"seq": 5, "goal": "绕开柜子靠近蓝罐", "program": {"base": [-1.23, -1.38, -3.14]}, "start": 318}
+{"seq": 6, "goal": "让蓝罐位于右臂前方", "program": {"base": [-2.02, -1.345, -3.14159]}, "start": 516}
+{"seq": 7, "goal": "右爪垂直对准罐顶上方", "program": {"right": [-2.678, -1.06, 0.205, 0, 1, 0, 0]}, "start": 605}
+{"seq": 8, "goal": "下移使夹指包围罐身中部", "program": {"right": [-2.681, -1.057, 0.061, 0, 1, 0, 0]}, "start": 690}
+{"seq": 9, "goal": "闭合右爪夹紧蓝罐", "program": {"right": 0}, "start": 719}
+{"seq": 10, "goal": "保持夹紧并提起蓝罐", "program": {"right": [-2.681, -1.057, 0.32, 0, 1, 0, 0]}, "start": 759}

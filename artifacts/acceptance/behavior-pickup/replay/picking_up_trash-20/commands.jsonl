@@ -1,0 +1,12 @@
+{"seq": 1, "goal": "Observe surroundings", "program": {}, "start": 0}
+{"seq": 2, "goal": "Inspect views", "program": {}, "start": 0}
+{"seq": 3, "goal": "Scan counter to right", "program": {"base": [0, 0, -1.25]}, "start": 0}
+{"seq": 4, "goal": "Search past stove for soda", "program": {"base": [0, 0, -2.65]}, "start": 139}
+{"seq": 5, "goal": "Check dining area", "program": {"base": [0, 0, 2.15]}, "start": 295}
+{"seq": 6, "goal": "Navigate around dining chairs toward open floor", "program": {"base": [0.23, 3.57, 1.57]}, "start": 461}
+{"seq": 7, "goal": "Line up south of can while clearing orange can", "program": {"base": [-1.43, 3.67, 1.571]}, "start": 835}
+{"seq": 8, "goal": "Move into right arm reach", "program": {"base": [-1.49, 4.45, 1.571]}, "start": 995}
+{"seq": 9, "goal": "Position open right gripper above lid pointing down", "program": {"right": [-1.24, 5.101, 0.235, 0, 0.7071, -0.7071, 0]}, "start": 1078}
+{"seq": 10, "goal": "Lower fingers around upper half of blue can", "program": {"right": [-1.2385, 5.1, 0.081, 0, 0.7071, -0.7071, 0]}, "start": 1164}
+{"seq": 11, "goal": "Grip the blue soda can", "program": {"right": 0}, "start": 1193}
+{"seq": 12, "goal": "Lift can clear of floor and verify hold", "program": {"right": [-1.238, 5.1, 0.33, 0, 0.7071, -0.7071, 0]}, "start": 1233}
