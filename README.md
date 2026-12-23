@@ -1,16 +1,17 @@
 # Roz · 机器人仿真与分段编程
 
-Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行并核对结果。下表列出三套完整的本地评测，均使用 **GPT-6.3 Astra medium**，按各环境的原生判定统计。
+Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行并核对结果。下表按日期列出使用 **GPT-6.3 Astra medium** 的本地评测结果。
 
-| 基准 | 日期 | 原生成功率 | 任务与回放 | 程序 |
+| 基准 | 日期 | 成功率 | 任务与回放 | 程序 |
 |---|---|---:|---|---|
+| [BEHAVIOR · 两项移动抓取子目标](artifacts/acceptance/behavior-pickup/README.md) | 2026-12-23 | **49/50 · 98.00%** | [50 个正式回放](artifacts/acceptance/behavior-pickup/README.md#逐回合视频) | [运行与复核](scripts/behavior/reproduce/README.md) |
 | [RoboDojo Agent Track](artifacts/acceptance/robodojo-34/README.md) | 2026-12-22 | **30/34 · 88.24%** | [34 个三视角视频](artifacts/acceptance/robodojo-34/index.html) | [运行与复核](scripts/robodojo/README.md) |
 | [LIBERO-PRO](artifacts/acceptance/libero-pro-40.md) | 2026-12-20 | **37/40 · 92.50%** | [40 题双视角](artifacts/acceptance/libero-pro-40/replay/index.html) | [运行与复核](#实际跑-libero-pro-benchmark) |
 | [RoboTwin 2.0 Clean](docs/robotwin-clean-50.md) | 2026-12-20 | **40/50 · 80.00%** | [50 题回放](artifacts/acceptance/robotwin-clean-50/replay/index.html) | [运行与复核](docs/dual-arm.md) |
 
-另测 [BEHAVIOR 两项移动抓取子目标](artifacts/acceptance/behavior-pickup/README.md)，汽水罐 25/25，收音机 24/25，合计 **49/50（98%）**。[50 个正式回放](artifacts/acceptance/behavior-pickup/replay/index.html) · [复核与重跑](scripts/behavior/reproduce/README.md)。
+BEHAVIOR 仅评测两个抓取子目标，每项 25 个实例。汽水罐 25/25，收音机 24/25。98% 仅代表这两项的成功率。[本地交互回放](artifacts/acceptance/behavior-pickup/replay/index.html)
 
-每题计一个有效回合。三套任务、初态和计分标准不同，分别报告。所有失败录像均保留。下载仓库后本地打开对应的 `index.html`，保留同目录媒体文件，无需模型或仿真服务。
+其余三套评测每题计一个有效回合，采用各环境的原生判定。各套任务、初态和计分标准不同，分别报告。所有失败录像均保留。下载仓库后本地打开对应的 `index.html`，保留同目录媒体文件，无需模型或仿真服务。
 
 ## RoboDojo · 34 题双臂操作
 
