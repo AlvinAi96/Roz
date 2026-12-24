@@ -1,5 +1,11 @@
 # Roz 开发进度
 
+## 2026-12-24 · 收紧评测信息权限
+
+RoboTwin 在结束后判分。LIBERO-Pro 正式评测默认禁用特权信息和任务先验。RoboDojo 共享规划器移除固定桌面，重测全部 34 题。BEHAVIOR 改用无场景地图的规划和物理夹爪，重测两项各 25 次。下方历史分数仅对应旧协议。
+
+验证记录：374 项单元测试中 351 项通过，23 项跳过。RoboDojo 无模型检查通过，第 1 题在首次动作前多次断流并触发 360 秒等待超时，单列为中断。BEHAVIOR 汽水罐 26 号实例完成 140 步开发检查，不计入成功率。
+
 ## 2026-12-23 · BEHAVIOR 两项抓取子任务 · 49/50（98%）
 
 [实验报告及 50 个视频](artifacts/acceptance/behavior-pickup/README.md) · [复核与重跑](scripts/behavior/reproduce/README.md)

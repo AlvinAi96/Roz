@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 from roz.agent.provider import ProductClient
-from .backend import task_names, first_stable, instruction, RobotPort
+from .backend import task_names, first_stable, instruction, RobotPort, score_final
 from .control import measure
 from .completion import REVIEW, Review, carry, deposit, alignment
 
@@ -146,6 +146,7 @@ class Episode:
         self.port, self.out = port, out
         self.control = port.control
         self.closed = False
+        self.end_reason = None
         self.camera = None
         self.count = 0
         from .objects import Objects
@@ -169,6 +170,8 @@ class Episode:
         ):
             info["review"] = REVIEW
             op = "look"
+        if op == "finish" and not self.closed:
+            self.end_reason = "model_finish"
         if self.closed or op == "finish":
             self.closed = True
             info["message"] = "Session closed. End turn."
@@ -276,6 +279,7 @@ class Episode:
                     self.record({"tracking": feedback, "stop": stop})
                     info["feedback"] = feedback
                     if closed:
+                        self.end_reason = "step_limit"
                         self.closed = True
                         info["message"] = "Session closed. End turn."
                         break
@@ -400,7 +404,8 @@ def main():
             online_s=time.monotonic() - t1,
         )
         if reply["status"] == "completed" and env.take_action_cnt:
-            summary["native"] = "PASS" if env.eval_success else "FAIL"
+            summary["end_reason"] = episode.end_reason or "model_return"
+            summary["native"] = score_final(env, summary["end_reason"])
     finally:
         client.close()
         summary["elapsed_s"] = time.monotonic() - t0

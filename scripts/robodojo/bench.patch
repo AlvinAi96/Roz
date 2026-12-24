@@ -266,3 +266,68 @@
  
  
  if __name__ == "__main__":
+--- a/env/planner_manager/curobo_planner.py
++++ b/env/planner_manager/curobo_planner.py
+@@ -32,7 +32,6 @@
+         all_joints,
+         dt=None,
+         yml_path=None,
+-        table_height=0.74,
+     ):
+         if yml_path is not None:
+             self.yml_path = yml_path
+@@ -47,7 +46,7 @@
+             yml_data = yaml.safe_load(f)
+         self.frame_bias = yml_data["planner"]["frame_bias"]
+ 
+-        self.robot_cfg, self.scene_model = self._build_robot_and_scene_cfg(yml_data, table_height)
++        self.robot_cfg, self.scene_model = self._build_robot_and_scene_cfg(yml_data)
+         cspace_cfg = self.robot_cfg["robot_cfg"]["kinematics"].get("cspace", {})
+         self.cspace_joint_names = list(cspace_cfg.get("joint_names", list(self.active_joints_name)))
+         retract_config = cspace_cfg.get("default_joint_position", None)
+@@ -424,7 +423,7 @@
+         result_q = t3d.quaternions.mat2quat(wRb.T @ wRt)
+         return result_p, result_q
+ 
+-    def _build_robot_and_scene_cfg(self, yml_data, table_height):
++    def _build_robot_and_scene_cfg(self, yml_data):
+         """Translate a Maniverse-style yml into v2 robot_cfg + scene_model."""
+         kinematics = deepcopy(yml_data.get("robot_cfg", {}).get("kinematics", {}))
+         # Older exported Curobo files contain absolute paths from the machine
+@@ -498,24 +497,8 @@
+             "load_dynamics": bool(yml_data.get("load_dynamics", False)),
+         }
+ 
+-        # Default: 5cm-thick table; pose[2] is the cuboid centre, so the *top*
+-        # surface sits at table_height when centre = table_height - 0.025.
+-        scene_model = {
+-            "cuboid": {
+-                "table": {
+-                    "dims": [3.0, 3.0, 0.05],
+-                    "pose": [
+-                        0.0,
+-                        0.0,
+-                        float(table_height) - 0.025,
+-                        1.0,
+-                        0.0,
+-                        0.0,
+-                        0.0,
+-                    ],
+-                },
+-            }
+-        }
++        # 仅启用机器人自碰撞；不注入桌面或场景。
++        scene_model = None
+         return robot_cfg_v2, scene_model
+ 
+     def _build_motion_planner_cfg(self, max_batch_size):
+--- a/env/robot_manager/robot_manager.py
++++ b/env/robot_manager/robot_manager.py
+@@ -545,7 +545,6 @@
+                 all_joints=robot.arm_joints_name,
+                 dt=self.dt,
+                 yml_path=robot.curobo_yml_path,
+-                table_height=0.74 - root_pose[2],
+             )
+             self.ik_solver[robot.robot_name] = self.planner[robot.robot_name]
+ 

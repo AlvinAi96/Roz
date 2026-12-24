@@ -153,6 +153,14 @@ class RobotPort:
         return {k: camera[k] for k in ("rgb", "depth", "intrinsic_cv", "extrinsic_cv")}
 
     def submit(self, action):
-        self._env.take_action(action, action_type="qpos")
-        # 仅宿主处理原生终止，不向策略提供分数或终止原因。
-        return self._env.eval_success or self.steps >= self._env.step_lim
+        # 上游在每个物理步检查成功并提前返回。执行期间禁用该分支。
+        with patch.object(self._env, "check_success", new=lambda: False):
+            self._env.take_action(action, action_type="qpos")
+        return self.steps >= self._env.step_lim
+
+
+def score_final(env, decision):
+    """模型结束后才读原生终态。预算耗尽由宿主明确记录。"""
+    if decision not in ("model_finish", "model_return", "step_limit"):
+        raise ValueError("模型尚未结束")
+    return "PASS" if env.check_success() else "FAIL"

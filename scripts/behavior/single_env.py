@@ -45,23 +45,50 @@ class SingleEnv:
         return only(obs), only(rewards), only(ends), only(cuts), only(infos)
 
 
-def world_scale(mesh):
-    """与 3.9.2 相同，用 USD 世界变换分解得到碰撞网格尺寸，保留父节点缩放。"""
-    from pxr import Gf, Usd, UsdGeom
-    import torch
-
-    world = UsdGeom.Xformable(mesh.prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
-    transform = Gf.Transform()
-    transform.SetMatrix(world)
-    return torch.tensor(tuple(transform.GetScale()), device="cpu", dtype=torch.float32)
-
-
 class Adapter(BehaviorAdapter):
-    def _create_native_environment(self, config):
-        env = super()._create_native_environment(config)
-        # 3.9.3 的 cuRobo 仍调用 3.9.2 的网格尺度方法，仅在宿主进程补齐。
-        from omnigibson.prims.geom_prim import GeomPrim
+    """用本体控制底盘和手臂。障碍物、抓持物体和通行地图不进入规划。"""
 
-        if not hasattr(GeomPrim, "get_world_scale"):
-            GeomPrim.get_world_scale = world_scale
-        return SingleEnv(env)
+    def _create_native_environment(self, config):
+        only(config["robots"])["grasping_mode"] = "physical"
+        env = SingleEnv(super()._create_native_environment(config))
+        if only(env.robots).grasping_mode != "physical":
+            raise RuntimeError("必须使用物理夹爪")
+        return env
+
+    def navigate_to_pose(self, x, y, yaw):
+        # 只按里程计闭环跟踪，限制受阻时的持续控制时间。
+        return super().navigate_to_pose(x, y, yaw, planner="servo", max_steps=360)
+
+    def _base_fall_error(self):
+        # 不使用仿真根节点的世界高度推断地面支撑。
+        return None
+
+    def planner(self):
+        if self._planner is None:
+            from cap_harness.behavior.planning import OmniGibsonCuroboPlanner
+
+            class ArmPlanner(OmniGibsonCuroboPlanner):
+                def _plan_exclusions(self, native_arms, goal_points):
+                    return []
+
+                def _held_objects(self):
+                    return []
+
+                def _attached_object(self, native_arm):
+                    return None
+
+                def plan_base(self, *args, **kwargs):
+                    raise RuntimeError("禁用地图导航")
+
+                def _generator_for(self):
+                    generator, embodiment = super()._generator_for()
+                    # 此固定版本的生成器以空世界构造。每次求解都禁止加载场景。
+                    generator.update_obstacles = no_scene
+                    return generator, embodiment
+
+            def no_scene(ignore_objects=None):
+                if ignore_objects:
+                    raise RuntimeError("禁止读取场景物体")
+
+            self._planner = ArmPlanner(self)
+        return self._planner

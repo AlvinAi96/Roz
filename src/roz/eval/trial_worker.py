@@ -11,9 +11,8 @@ from pathlib import Path
 
 from roz.contracts import Limits
 from roz.envs import create_backend
-from roz.eval.plan import verify_plan
+from roz.eval.plan import verify_plan, evaluation_access
 from roz.records.store import atomic_json
-from roz.runtime.access import AccessPolicy
 from roz.runtime.processes import adopt_descendants, wait_owned
 from roz.runtime.session import Runtime
 from roz.runtime.transport import make_server, start_thread
@@ -63,9 +62,7 @@ def main():
                 plan_path.parent / entry["path"] for entry in plan.get("learned_policies", [])
             ],
             sensor_noise=DepthNoise(**plan.get("depth_noise", {})),
-            access=AccessPolicy(
-                **plan.get("information_access", {"privileged": True, "task_prior": True})
-            ),
+            access=evaluation_access(plan),
         )
         from roz.records.provenance import provenance
 

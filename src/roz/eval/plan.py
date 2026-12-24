@@ -268,6 +268,17 @@ def split_check(cases, ledger, experience_documents, require_task_disjoint=False
     }
 
 
+def evaluation_access(spec):
+    """正式评测拒绝特权与跨题经验；显式离线脚本对照单列。"""
+    access = AccessPolicy(**spec.get("information_access", {}))
+    reference = spec.get("policy", {}).get("kind") == "scripted_reference"
+    cases = spec.get("cases") or []
+    fixture = bool(cases) and all(isinstance(c, dict) and c.get("backend") == "tabletop" for c in cases)
+    if not (reference or fixture) and (access.privileged or access.task_prior or access.trusted_code):
+        raise ValueError("正式评测禁止 privileged、task_prior 和 trusted_code")
+    return access
+
+
 def freeze(spec_path, output):
     spec_path = Path(spec_path).resolve()
     from roz.eval.schedule import deployment
@@ -280,7 +291,7 @@ def freeze(spec_path, output):
     )
     if not isinstance(spec, dict):
         raise ValueError("评测配置需要键值映射")
-    access = AccessPolicy(**spec.get("information_access", {}))
+    access = evaluation_access(spec)
     failure_checkpoints = spec.get("failure_checkpoints", False)
     if type(failure_checkpoints) is not bool:
         raise ValueError("failure_checkpoints 需要布尔值")

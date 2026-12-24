@@ -11,9 +11,6 @@
     }
   },
   "information_access": {
-    "privileged": false,
-    "task_prior": false,
-    "trusted_code": false,
     "sensors": "rgbd"
   },
   "quota_policy": {
