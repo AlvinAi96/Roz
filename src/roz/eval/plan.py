@@ -21,6 +21,7 @@ from roz.records.store import atomic_json, digest, dumps
 from roz.runtime.access import AccessPolicy
 
 ENV_KEYS = {
+    "ROZ_POLICY_MODE",
     "__EGL_VENDOR_LIBRARY_FILENAMES",
     "MUJOCO_GL",
     "PYOPENGL_PLATFORM",
@@ -388,8 +389,12 @@ def freeze(spec_path, output):
         or set(environment) - ENV_KEYS
         or any(not isinstance(v, str) for v in environment.values())
     ):
-        raise ValueError("only declared renderer/resource environment variables are supported")
+        raise ValueError("only declared policy/renderer/resource environment variables are supported")
     enforced = {key: environment.get(key, os.environ.get(key)) for key in sorted(ENV_KEYS)}
+    from roz.runtime.policy import validate_mode
+
+    selected = enforced["ROZ_POLICY_MODE"]
+    enforced["ROZ_POLICY_MODE"] = validate_mode("hybrid" if selected is None else selected)
     backends = sorted({case["backend"] for case in normalized})
     learned_sources = spec.get("learned_policies", [])
     if not isinstance(learned_sources, list) or not all(

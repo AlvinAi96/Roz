@@ -96,9 +96,11 @@ class SensorBoundaryTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / "scripts/robodojo"
         with patch.object(sys, "path", [str(root), *sys.path]):
             from joint.geometry import locate
-            from joint.planner import BASE
+            from joint.planner import INTERFACE
+            from roz.runtime.policy import Policy
+            instructions = Policy(INTERFACE, None, root).instructions
         for prior in ("0.765", "0.773", "桌面z"):
-            self.assertNotIn(prior, BASE)
+            self.assertNotIn(prior, instructions)
         cal = {"cam_head": [np.diag([200, 200, 1]), np.eye(4)]}
         with self.assertRaises(ValueError):
             locate(cal, [[0, 120, 140], 0.765])

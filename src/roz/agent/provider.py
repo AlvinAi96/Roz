@@ -302,6 +302,7 @@ class ProductClient:
         turn_id = ((started or {}).get("turn") or {}).get("id")
         transcript = []
         usage = None
+        usage_events = []
         text = []
         calls = 0
         status = "unknown"
@@ -388,7 +389,14 @@ class ProductClient:
                     if method == "item/completed" and item.get("type") == "agentMessage":
                         text.append(item.get("text", ""))
                 elif method == "thread/tokenUsage/updated":
-                    usage = params.get("tokenUsage", {}).get("total")
+                    snapshot = params.get("tokenUsage") or {}
+                    usage = snapshot.get("total")
+                    # 逐请求回执仅用于离线成本审计，累计用量不重复计价。
+                    usage_events.append({
+                        "elapsed_s": time.monotonic() - start,
+                        "last": snapshot.get("last"),
+                        "total": usage,
+                    })
                 elif method == "turn/completed":
                     turn = params.get("turn", {})
                     terminal_received = True
@@ -443,6 +451,7 @@ class ProductClient:
             "visible_messages": text,
             "tool_transcript": transcript,
             "provider_usage": usage,
+            "usage_events": usage_events,
             "provider_usage_scope": (
                 "last cumulative receipt at observed turn completion; billing not attested"
                 if status == "completed"

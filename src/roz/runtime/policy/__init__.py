@@ -16,7 +16,10 @@ from .program import ProgramError, run
 
 
 def mode():
-    value = os.environ.get("ROZ_POLICY_MODE", "hybrid")
+    return validate_mode(os.environ.get("ROZ_POLICY_MODE", "hybrid"))
+
+
+def validate_mode(value):
     if value not in ("hybrid", "tool_only", "code_only"):
         raise ValueError("未知策略模式")
     return value
@@ -61,8 +64,7 @@ class Interface:
             raise ValueError("批量查询必须属于本基准的只读集合")
 
     def describe(self, selected):
-        if selected not in ("hybrid", "code_only", "tool_only"):
-            raise ValueError("无效策略模式")
+        validate_mode(selected)
         commands = ["observe", "plan", "finish"]
         notes = [
             '只用 robot(command,payload)。observe 和 finish 传 {}。先 observe。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'

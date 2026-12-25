@@ -123,17 +123,8 @@ class Recorder:
             )
 
 
-class Meter(ProductClient):
-    def read(self, deadline):
-        event = super().read(deadline)
-        if event.get("method") == "thread/tokenUsage/updated":
-            self.events.append(event["params"]["tokenUsage"])
-        return event
-
-
 def policy(bridge):
-    client = Meter(model_config=MODEL)
-    client.events = []
+    client = ProductClient(model_config=MODEL)
     # 临时账号配置只放在用户私有运行目录。
     old = tempfile.tempdir
     try:
@@ -146,7 +137,6 @@ def policy(bridge):
             timeout=1800, max_tools=INTERFACE.limit
         )
         info["policy_mode"] = session.mode
-        info["usage_events"] = client.events
         save(bridge.root / "policy.json", info)
         if (
             info["status"] != "completed"

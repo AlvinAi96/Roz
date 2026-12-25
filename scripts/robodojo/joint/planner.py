@@ -31,7 +31,6 @@ class MeteredClient(ProductClient):
             print("provider",describe_turn_error(params.get("error")),"retry",params.get("willRetry"),flush=True)
         if event.get("method") == "thread/tokenUsage/updated":
             usage = event["params"]["tokenUsage"]
-            self.events.append(usage)
             with self.log.open("a") as f:
                 print(json.dumps(usage), file=f)
         return event
@@ -93,7 +92,6 @@ class Planner:
         session = Policy(INTERFACE, self._handle, self.root)
         client = MeteredClient(model_config=MODEL)
         client.cancel_event = self.cancel
-        client.events = []
         client.log = self.root / "usage.jsonl"
         result = {"status":"interrupted"}
         try:
@@ -109,7 +107,6 @@ class Planner:
             if self.cancel.is_set():
                 result["status"] = "interrupted"
             result["policy_mode"] = session.mode
-            result["usage_events"] = client.events
             (self.root / "receipt.json").write_text(json.dumps(result, ensure_ascii=False))
             client.close()
 

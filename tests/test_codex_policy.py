@@ -169,6 +169,8 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         self.assertGreaterEqual(timing["host_handling_s"], 0)
         self.assertGreaterEqual(timing["reply_send_s"], 0)
         self.assertEqual(result["provider_usage"]["inputTokens"], 17)
+        self.assertEqual(result["usage_events"][0]["total"], result["provider_usage"])
+        self.assertIsNone(result["usage_events"][0]["last"])
         self.assertNotIn("MUST_NOT_RECORD", json.dumps(result))
 
     def test_terminal_failure_keeps_known_code_and_omits_provider_text(self):
