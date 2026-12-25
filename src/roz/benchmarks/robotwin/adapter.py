@@ -1,3 +1,4 @@
+from .checks.tracking import RULE
 from roz.benchmarks import load
 
 SUPPORTED = (
@@ -17,7 +18,14 @@ SUPPORTED = (
     "alignment",
     "finish",
 )
-PROFILE = load(__file__, arms=("left", "right"), capabilities=("dual_arm",), supported=SUPPORTED)
+PROFILE = load(
+    __file__,
+    arms=("left", "right"),
+    capabilities=("dual_arm",),
+    supported=SUPPORTED,
+    private=(RULE,),
+    sources=("steps", "remaining", "reserve", "arm", "error_mm", "error_deg", "executed_steps"),
+)
 TOOL = {
     "type": "function",
     "name": "dual",

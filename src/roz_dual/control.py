@@ -4,6 +4,7 @@ import numpy as np
 
 from scipy.spatial.transform import Rotation, Slerp
 
+from roz.benchmarks.robotwin.checks.tracking import tracking
 from roz.tools.perception.common.depth import measure as measure
 from roz.tools.planning.multi.preview import preview
 
@@ -72,7 +73,7 @@ class Control:
     def preview(self, candidates):
         return preview(self, candidates)
 
-    def tracking(self, command):
+    def tracking(self, command, executed_steps=1):
         """根据实测关节计算误差，返回实际姿态和中断条件。"""
         report = {}
         stop = False
@@ -92,7 +93,10 @@ class Control:
                 joints=q.round(5).tolist(),
                 grip_command=float(target[-1]),
             )
-            stop |= err > 0.035 or angle > 20
+            if event := tracking(s, 1000 * err, angle, executed_steps):
+                report[s]["incident"] = event.host()
+                report[s]["receipt"] = event.public()
+                stop = True
         return report, stop
 
     def plan(self, targets, *, initial=None):

@@ -121,6 +121,7 @@ class FeedbackTests(unittest.TestCase):
         port = SimpleNamespace(
             control=self.control,
             steps=0,
+            remaining_steps=1000,
             capture=lambda: dict(rgb=np.zeros((8, 8, 3), dtype=np.uint8)),
             submit=lambda x: sent.append(x),
         )
@@ -130,6 +131,13 @@ class FeedbackTests(unittest.TestCase):
                 "dual", {"op": "move", "left": [0.45, 0, 0.5, 0, 0]}
             )
             self.assertTrue(info["tracking_stop"])
+            self.assertEqual(len(sent), 2)
+            self.assertEqual(info["incident"]["code"], "TRACKING_ERROR")
+            self.assertEqual(info["incident"]["executed_steps"], len(sent))
+            self.assertNotIn("limits", info["incident"])
+            port.remaining_steps = 1
+            _, info = episode.handle("dual", {"op": "move", "left": [0.45, 0, 0.5, 0, 0]})
+            self.assertEqual(info["incident"]["code"], "REQUEST_TOO_LONG")
             self.assertEqual(len(sent), 2)
             self.assertNotIn("native", info)
 

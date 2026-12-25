@@ -10,6 +10,8 @@ from pathlib import Path
 from PIL import Image
 
 from roz.agent.provider import ProductClient
+from roz.checks.common.access import Denied
+from roz.checks.common.budget import check_steps, guard_deadline
 from roz.benchmarks.robotwin.adapter import BASE, TOOL, validate
 from .backend import task_names, first_stable, instruction, RobotPort, score_final
 from .control import measure
@@ -42,9 +44,9 @@ class Episode:
         try:
             op = validate(name, args)
             self.record({"call": self.count, "args": args})
-        except ValueError:
-            error = {"error": "invalid dual operation"}
-            self.record({"call": self.count, "rejected": True})
+        except ValueError as exc:
+            error = exc.event.public() if isinstance(exc, Denied) else {"error": "invalid dual operation"}
+            self.record({"call": self.count, "rejected": True, "reply": error})
             return {"success": False, "contentItems": [{"type": "inputText", "text": json.dumps(error)}]}, error
         info, images = {}, []
         if (
@@ -144,6 +146,13 @@ class Episode:
                     ):
                         commands.append(commands[-1].copy())
                 for index, command in enumerate(commands, 1):
+                    # 放置时可能重规划后缀。首次和替换后均检查完整剩余路径。
+                    remaining = self.port.remaining_steps
+                    if event := check_steps(len(commands) - index + 1, remaining):
+                        info["incident"] = event.public()
+                        info["executed_steps"] = index - 1
+                        self.record({"call": self.count, "incident": event.host()})
+                        break
                     if op == "deposit" and index == release_index:
                         from math import dist
 
@@ -155,12 +164,15 @@ class Episode:
                                 "TCP missed release point; still holding. Reobserve."
                             )
                             break
+                    guard_deadline()
                     self.record({"action": command.tolist(), "before": self.port.steps})
                     closed = self.port.submit(command)
                     if op in ("open", "deposit") and index > release_index:
                         info["settle_steps"] = 1
-                    feedback, stop = self.control.tracking(command)
-                    self.record({"tracking": feedback, "stop": stop})
+                    feedback, stop = self.control.tracking(command, executed_steps=index)
+                    self.record({"call": self.count, "tracking": feedback, "stop": stop})
+                    if stop:
+                        info["incident"] = next(f["receipt"] for f in feedback.values() if "receipt" in f)
                     info["feedback"] = feedback
                     if closed:
                         self.end_reason = "step_limit"

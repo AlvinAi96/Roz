@@ -15,7 +15,7 @@ class ReviewTests(unittest.TestCase):
 
         self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.port = Mock(steps=0)
+        self.port = Mock(steps=0, remaining_steps=1000)
         self.port.capture.return_value = dict(rgb=np.zeros((8, 8, 3), dtype=np.uint8))
         self.control = self.port.control
         self.control.grips.return_value = dict(left=0.0, right=1.0)

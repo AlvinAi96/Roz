@@ -66,5 +66,13 @@
     "gripper",
     "grasp_visible",
     "place_visible"
+  ],
+  "checks": [
+    "ACCESS_DENIED",
+    "ACCESS_CONFIG_CONFLICT",
+    "REQUEST_TOO_LONG",
+    "DEADLINE_REACHED",
+    "STREAM_LOST",
+    "NOT_CHECKED"
   ]
 }

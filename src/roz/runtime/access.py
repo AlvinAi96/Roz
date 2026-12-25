@@ -4,6 +4,7 @@ import copy
 import math
 from dataclasses import asdict, dataclass
 
+from roz.checks.common.access import AccessConflict
 from roz.contracts import Check, Verdict, finite_vector
 
 
@@ -24,7 +25,7 @@ class AccessPolicy:
             or self.trusted_code
             and not (self.privileged and self.task_prior)
         ):
-            raise ValueError(
+            raise AccessConflict(
                 "trusted legacy Python requires both privileged=true and task_prior=true"
             )
 

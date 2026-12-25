@@ -274,7 +274,9 @@ def evaluation_access(spec):
     cases = spec.get("cases") or []
     fixture = bool(cases) and all(isinstance(c, dict) and c.get("backend") == "tabletop" for c in cases)
     if not fixture and (access.privileged or access.task_prior or access.trusted_code):
-        raise ValueError("正式评测禁止 privileged、task_prior 和 trusted_code")
+        from roz.checks.common.access import AccessConflict
+
+        raise AccessConflict("正式评测禁止 privileged、task_prior 和 trusted_code")
     return access
 
 

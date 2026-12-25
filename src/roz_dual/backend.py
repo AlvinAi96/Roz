@@ -156,6 +156,10 @@ class RobotPort:
     def steps(self):
         return self._env.take_action_cnt
 
+    @property
+    def remaining_steps(self):
+        return max(0, int(self._env.step_lim - self.steps))
+
     def capture(self):
         camera = self._env.get_obs()["observation"]["head_camera"]
         import numpy as np

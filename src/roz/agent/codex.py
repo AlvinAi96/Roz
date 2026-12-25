@@ -14,7 +14,10 @@ from roz.benchmarks.libero_pro.adapter import BASE, SDK as SDK, TOOL, direct_too
 from roz.records.accounting import redact
 from roz.records.store import atomic_json, dumps
 from roz.runtime.access import public_artifact
-from roz.runtime.client import MAX_REQUEST, command
+from roz.runtime.client import MAX_REQUEST, SessionError, command
+from roz.checks.common.access import denied
+from roz.checks.common.budget import DEADLINE, TOO_LONG, guard_deadline
+from roz.checks.schema import Paused
 
 
 
@@ -53,14 +56,15 @@ class RobotBroker:
         operation = arguments.get("command")
         payload = arguments.get("payload", {})
         permitted = direct_tools(self.access)
-        if operation not in TOOL["inputSchema"]["properties"]["command"]["enum"]:
-            return rejected_robot_request("命令未声明，请使用 robot 接口支持的命令")
+        commands = TOOL["inputSchema"]["properties"]["command"]["enum"]
+        if event := denied(operation, commands):
+            return rejected_robot_request("命令未声明，请使用 robot 接口支持的命令", event)
         if not isinstance(payload, dict):
             return rejected_robot_request("payload 必须是对象")
         if operation == "tool":
             tool = payload.get("name")
-            if not isinstance(tool, str) or tool not in permitted:
-                return rejected_robot_request("工具未开放。动作工具需在受限程序内调用")
+            if event := denied(tool, permitted):
+                return rejected_robot_request("工具未开放。动作工具需在受限程序内调用", event)
         # 命令名由宿主最后填写，禁止用模型传入的同名字段覆盖。
         try:
             if operation == "compare_candidates":
@@ -85,6 +89,7 @@ class RobotBroker:
             if operation == "execute" and visual and isinstance(payload.get("segment"), dict):
                 segment = {"preconditions": [], "postconditions": [], **payload["segment"]}
                 payload = {**payload, "segment": {**segment, "visual_execution": True}}
+            guard_deadline()
             result = command(self.root, {**payload, "command": operation})
             if operation == "finish":
                 self.finished = True
@@ -109,7 +114,16 @@ class RobotBroker:
                 items.append(item)
                 record["inline_image"] = {"artifact": relative, "sha256": sha}
             return {"success": True, "contentItems": items}, record
+        except Paused:
+            raise
         except (ValueError, KeyError, TypeError, RuntimeError, OSError) as failure:
+            if isinstance(failure, SessionError) and isinstance(failure.incident, dict):
+                incident = failure.incident
+                if incident.get("code") == DEADLINE.code:
+                    raise Paused(DEADLINE.event(call_id=failure.call_id, seconds_remaining=0)) from failure
+                available = incident.get("available_steps")
+                if incident.get("code") == TOO_LONG.code and type(available) is int:
+                    return rejected_robot_request(TOO_LONG.hint, TOO_LONG.event(available_steps=available))
             result = {
                 "status": "UNKNOWN",
                 "error": type(failure).__name__,
@@ -121,9 +135,11 @@ class RobotBroker:
             }, result
 
 
-def rejected_robot_request(reason):
+def rejected_robot_request(reason, event=None):
     """拒绝请求并保留诊断，允许 Agent 在当前预算内修正调用。"""
     result = {"status": "UNKNOWN", "error": "INVALID_ARGUMENT", "reason": reason}
+    if event:
+        result["incident"] = event.public()
     return {
         "success": False,
         "contentItems": [{"type": "inputText", "text": json.dumps(result, ensure_ascii=False)}],

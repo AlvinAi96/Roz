@@ -90,6 +90,7 @@ class SessionServer(socketserver.ThreadingUnixStreamServer):
             self.seen.add(call_id)
         session = self.runtime
         session.call.call_id = call_id
+        incident = None
         session.event("call_started", tool=name)
         try:
             if "segment_token" in request:
@@ -121,14 +122,19 @@ class SessionServer(socketserver.ThreadingUnixStreamServer):
                 str(error) if session.access.privileged else "请检查工具名、参数、分支与运行模式"
             )
         except BudgetExceeded as error:
+            incident = error.event
             code, message = "BUDGET_EXCEEDED", str(error)
         except Exception as error:
             code = "TOOL_FAILED"
             message = str(error) if session.access.privileged else "运行失败，请先检查当前状态"
         finally:
             del session.call.call_id
-        session.event("call_failed", tool=name, call_id=call_id, code=code)
-        return failure(call_id, code, message)
+        extra = {"incident": incident.host()} if incident else {}
+        session.event("call_failed", tool=name, call_id=call_id, code=code, **extra)
+        response = failure(call_id, code, message)
+        if incident:
+            response["error"]["incident"] = incident.public() or {"code": incident.rule.code}
+        return response
 
     def dispatch(self, name, args):
         """外层命令持有命令锁，等待组合脚本期间仍可处理带脚本令牌的工具。"""

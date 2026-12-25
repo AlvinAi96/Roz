@@ -3,7 +3,7 @@
 import unittest
 from types import SimpleNamespace as Obj
 import numpy as np
-from bridge import pixels, command
+from bridge import Bridge, pixels, command
 from cap_harness.contracts import Pose
 from episode import Witness
 from single_env import SingleEnv
@@ -11,6 +11,14 @@ from protocol import plan, compare, TASKS
 
 
 class Tests(unittest.TestCase):
+    def test_observe_before_action(self):
+        bridge = Bridge(None, Obj(error=None), None)
+        for op, code in [('{"base":[1,0,0]}', "OBSERVE_FIRST"), ('{"hidden":1}', "ACCESS_DENIED")]:
+            reply, data = bridge.handle("robot", dict(program=op, goal="测试"))
+            self.assertFalse(reply["success"])
+            self.assertEqual(data["code"], code)
+            self.assertEqual(bridge.calls, 0)
+
     def test_single_env(self):
         task = Obj(object_scopes=[{"x": 1}])
         native = Obj(

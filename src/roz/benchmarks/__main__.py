@@ -19,6 +19,9 @@ def describe(name):
         "enabled": {
             category: [op for op in ops if op in enabled] for category, ops in profile.groups
         },
+        "checks": [rule.code for rule in profile.checks.active(enabled)],
+        "optional_diagnostics": sorted(profile.checks.diagnostics & enabled),
+        "missing_diagnostics": sorted(profile.checks.unavailable),
         "disabled_by_default": sorted(profile.operations - enabled),
     }
 

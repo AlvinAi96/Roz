@@ -1,8 +1,17 @@
+from .checks.coverage import RULE, DIAGNOSTICS
 from roz.benchmarks import load
 from roz.runtime.catalog import CATALOG
 
 SUPPORTED = {item["name"] for item in CATALOG} | {"run_vla"}
-PROFILE = load(__file__, arms=("panda",), capabilities=("joint_control",), supported=SUPPORTED)
+PROFILE = load(
+    __file__,
+    arms=("panda",),
+    capabilities=("joint_control",),
+    supported=SUPPORTED,
+    private=(RULE,),
+    sources=("steps", "remaining", "reserve", "visual_execution"),
+    diagnostics=DIAGNOSTICS,
+)
 BASE = """你是仿真任务中的在线编程策略。只可调用 robot 工具。其他内置工具一律不可使用，
 包括命令行、文件、网页、图像工具、资源查询、时钟、补丁、目标管理和子代理。
 仅使用本次任务的指令、当前传感器、通用机器人硬件标定和当前回合反馈。
@@ -226,7 +235,7 @@ def instructions(enabled):
         "run_vla",
         "execute_learned_policy",
     }
-    if not required <= enabled:
+    if PROFILE.checks.unavailable or not required <= enabled:
         from roz.agent.skill import robot_skill
 
         return (

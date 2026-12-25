@@ -16,6 +16,11 @@
 
 先看 [MILESTONES.md](MILESTONES.md) 确认里程碑、缺口和验证顺序。用户的[需求说明书](https://my.feishu.cn/docx/VMw1dbOuwo9nMxxcIKwcRse6nep)和[独立开发方案](https://my.feishu.cn/docx/Wm4XdCjSsoZ8Brxe5OFcamNynjf)分别描述目标与实现约定。旧版实验只证明当时的结果。
 
+## 自动检查与异常处置
+
+- 先查[检查清单](src/roz/checks/README.md)和[编写规范](docs/check-standard.md)。公共判据放在 `src/roz/checks/common/`，专属判据放在对应基准的 `checks/`。模型可选诊断继续沿用工具层。
+- 新增或修改检查时，同步适配器的输入源、profile.json、实际调用点、目录说明和测试。执行 `PYTHONPATH=src python -m roz.checks --write`。检查模型实际可见字段和动作下发次数，回合处置不能代替终局判分。
+
 ## 修改前后
 
 1. 说明修改入口、输入输出、错误处理、验收用例和可见结果。涉及需求、跨模块接口或评测口径变化，说明影响并由负责人决定取舍。

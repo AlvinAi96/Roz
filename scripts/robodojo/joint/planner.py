@@ -11,7 +11,9 @@ from PIL import Image
 
 from roz.agent.provider import ProductClient
 from .base import CAMERAS, public_observation
-from .motion import parse
+from .motion import CAP, parse
+from roz.checks.common.access import Denied
+from roz.checks.common.budget import check_steps, guard_deadline
 from .geometry import measure,flange,shift
 
 MODEL = dict(model="gpt-6.3-astra", model_reasoning_effort="medium")
@@ -99,10 +101,16 @@ class Planner:
             if program != []:
                 if isinstance(program,dict) and set(program)=={"measure"}:
                     return reply(dict(frame=self.index,measurements=measure(self.cal,program["measure"])))
+                if set(program) == {"hold"} and type(program["hold"]) is int:
+                    if event := check_steps(program["hold"], min(CAP, self.remaining)):
+                        return reply(event.public(), ok=False)
                 actions = flange(parse(program))
                 with (self.root / "segments.jsonl").open("a") as f:
                     print(json.dumps(dict(frame=self.index, goal=args["goal"], actions=actions)), file=f)
+                guard_deadline()
                 self.actions.put(actions)
+        except Denied as error:
+            return reply(error.event.public(), ok=False)
         except (ValueError, TypeError, KeyError, OverflowError):
             return reply({"error":"程序校验失败，未执行"}, ok=False)
         if not self.index or program != []:

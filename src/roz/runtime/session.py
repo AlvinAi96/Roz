@@ -39,6 +39,7 @@ class Runtime:
         frozen_skills=None,
         failure_checkpoints=False,
     ):
+        from roz.checks.common.access import AccessConflict
         from roz.runtime.access import AccessPolicy
 
         self.access = access or AccessPolicy()
@@ -48,11 +49,11 @@ class Runtime:
             or self.access.privileged
             or self.access.trusted_code
         ):
-            raise ValueError("冻结技能清单需用于非特权的评测会话")
+            raise AccessConflict("冻结技能清单需用于非特权的评测会话")
         if skill_library and (
             not self.access.task_prior or (phase == "evaluation" and not frozen_skills)
         ):
-            raise ValueError("读取技能库需启用任务先验，评测会话还须提供冻结清单")
+            raise AccessConflict("读取技能库需启用任务先验，评测会话还须提供冻结清单")
         self.records = Records(root)
         if phase not in ("development", "evaluation"):
             raise ValueError("phase must be development or evaluation")
@@ -60,7 +61,7 @@ class Runtime:
         configure = getattr(backend, "set_observation_access", None)
         if callable(configure):
             if phase == "evaluation" and (self.access.privileged or self.access.task_prior):
-                raise ValueError("正式评测禁止特权信息和任务先验")
+                raise AccessConflict("正式评测禁止特权信息和任务先验")
             configure(self.access.privileged)
         self.limits = limits or Limits()
         self.usage = Budget(self.limits, time.monotonic() if started is None else started)
@@ -469,7 +470,8 @@ class Runtime:
                     if self.access.privileged
                     else "tool failed; private diagnostics retained",
                 )
-                if self.access.privileged:
+                # 仅带结构化判据的预算错误允许跨进程传递，其他工具错误继续脱敏。
+                if self.access.privileged or (isinstance(error, BudgetExceeded) and error.event):
                     raise
                 import traceback
 

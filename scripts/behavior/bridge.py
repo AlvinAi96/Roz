@@ -1,6 +1,9 @@
 """Roz 的 R1 Pro 工具。策略只接收 RGB-D 的测量结果、图像与本体状态。"""
 
 from roz.benchmarks.behavior.adapter import BASE, TOOL, parse_program
+from roz.benchmarks.behavior.checks.protocol import first_observation
+from roz.checks.common.access import Denied
+from roz.checks.common.budget import guard_deadline
 import base64
 import io
 import json
@@ -93,6 +96,7 @@ def command(robot, key, value):
 
     def move():
         plan = robot.planner().plan_to_pose(robot.get_robot_state(), pose, arm=arm)
+        guard_deadline()
         return robot.execute_trajectory(plan.trajectory) if plan.ok else plan
 
     return move
@@ -140,12 +144,16 @@ class Bridge:
 
         try:
             op = parse_program(name, args)
-            if not isinstance(op, dict) or len(op) > 1 or (self.obs is None and op):
+            if event := first_observation(self.obs is not None, op):
+                return reply(event.public(), ok=False)
+            if len(op) > 1:
                 raise ValueError("首先观察，每轮最多一个操作")
             key, value = next(iter(op.items()), ("observe", None))
             if key in ("pixels", "box"):
                 return reply(measure(self.obs, key, value))
             action = command(self.robot, key, value) if op else None
+        except Denied as error:
+            return reply(error.event.public(), ok=False)
         except (KeyError, TypeError, ValueError, OverflowError):
             return reply(
                 {"error": "参数无效，未执行。检查坐标、关节、动作格式和首次观测。"}, ok=False
@@ -155,6 +163,7 @@ class Bridge:
         request = dict(seq=self.calls, goal=args["goal"], program=op, start=before)
         with (self.root / "commands.jsonl").open("a") as f:
             print(json.dumps(request, ensure_ascii=False), file=f, flush=True)
+        guard_deadline()
         res = action() if action else None
         self.obs = self.robot.get_observation()
         data = self.state()

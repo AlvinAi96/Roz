@@ -41,6 +41,8 @@ def plan():
     sources = [
         *sorted(Path(__file__).parent.glob("*.py")),
         ROOT / "src/roz/agent/provider.py",
+        *sorted((ROOT / "src/roz/checks").rglob("*.py")),
+        *sorted((ROOT / "src/roz/benchmarks/behavior/checks").rglob("*.py")),
         ROOT / "src/roz/agent/skill.py",
         ROOT / ".agents/skills/robot-use/SKILL.md",
         ROOT / "src/roz/benchmarks/__init__.py",

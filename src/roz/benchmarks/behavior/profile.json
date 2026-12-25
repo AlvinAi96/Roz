@@ -30,5 +30,12 @@
     "right",
     "base",
     "torso"
+  ],
+  "checks": [
+    "ACCESS_DENIED",
+    "ACCESS_CONFIG_CONFLICT",
+    "DEADLINE_REACHED",
+    "STREAM_LOST",
+    "OBSERVE_FIRST"
   ]
 }

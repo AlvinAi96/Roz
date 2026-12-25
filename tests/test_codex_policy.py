@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from roz.agent.codex import TOOL, RobotBroker
 from roz.agent.provider import ProductClient, clean_profile, empty_resource_discovery
@@ -94,6 +94,29 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         client.sent = []
         client.send = lambda value: client.sent.append(value)
         return client
+
+    def test_lost_stream_records_receipt_without_replay(self):
+        call = {"id": 7, "method": "item/tool/call", "params": {"tool": "robot"}}
+        client = self.client([call])
+        client.read = Mock(side_effect=ConnectionError("offline"))
+        handler = Mock(return_value=({"success": True}, {"executed": 1}))
+        result = client.run("", "", [TOOL], handler)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["incident"]["code"], "STREAM_LOST")
+        self.assertEqual(result["incident"]["evidence"], dict(call_id=7, receipt=True, replay=False))
+        handler.assert_called_once()
+        result = self.client([call]).run("", "", [TOOL], Mock(side_effect=ConnectionError()))
+        self.assertNotIn("incident", result)
+
+    def test_expired_pending_call_never_reaches_handler(self):
+        from roz.checks.common.budget import deadline
+        handler = Mock()
+        client = self.client([{"id": 1, "method": "item/tool/call", "params": {"tool": "robot"}}])
+        result = client.run("", "", [TOOL], handler, timeout=0)
+        self.assertEqual(result["incident"]["code"], "DEADLINE_REACHED")
+        self.assertEqual(result["status"], "failed")
+        handler.assert_not_called()
+        self.assertIsNone(deadline.get())
 
     def test_generated_tool_requests_and_actual_usage_have_auditable_transcript(self):
         events = [

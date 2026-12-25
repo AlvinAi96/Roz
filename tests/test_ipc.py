@@ -49,6 +49,20 @@ class SessionProtocolTests(unittest.TestCase):
         action = next(e for e in events if e["kind"] == "action")
         self.assertEqual((action["call_id"], action["env_step"]), ("step-01", 1))
 
+    def test_step_budget_rejects_before_submission(self):
+        runtime, client = self.start("budget")
+        with self.assertRaises(SessionError) as caught:
+            client.call("step", action=[0, 0, 0, -1], repeat=1000)
+        self.assertEqual(caught.exception.code, "BUDGET_EXCEEDED")
+        self.assertEqual(caught.exception.incident["code"], "REQUEST_TOO_LONG")
+        self.assertEqual(caught.exception.incident["available_steps"], 950)
+        self.assertEqual(runtime.actions, 0)
+        runtime.usage.started -= 6000
+        with self.assertRaises(SessionError) as expired:
+            client.call("step", action=[0, 0, 0, -1])
+        self.assertEqual(expired.exception.incident, {"code": "DEADLINE_REACHED"})
+        self.assertEqual(runtime.actions, 0)
+
     def test_cli_and_python_share_session(self):
         session, client = self.start("cli")
         client.call("step", action=[0, 0, 0, -1])

@@ -4,10 +4,15 @@ import time
 from dataclasses import dataclass
 
 from roz.contracts import Limits
+from roz.checks.common.budget import check_steps, check_time
 
 
 class BudgetExceeded(RuntimeError):
     """硬上限或任务生命周期阻止继续执行。"""
+
+    def __init__(self, message, *, event=None):
+        self.event = event
+        super().__init__(message)
 
 
 @dataclass
@@ -36,11 +41,11 @@ class Budget:
     def require(self, steps=0, reserve=True):
         """整段先估算，发出每一步前再次检查。"""
         budget = self.snapshot()
-        if budget["seconds_remaining"] <= 0:
-            raise BudgetExceeded("wall-clock budget exhausted")
-        available = budget["actions_remaining"] - (self.limits.reserve if reserve else 0)
-        if steps > 0 and steps > available:
-            raise BudgetExceeded(f"need {steps} actions; available {available} after reserve")
+        if event := check_time(budget["seconds_remaining"]):
+            raise BudgetExceeded("wall-clock budget exhausted", event=event)
+        if event := check_steps(steps, budget["actions_remaining"], self.limits.reserve if reserve else 0):
+            available = event.evidence["available_steps"]
+            raise BudgetExceeded(f"need {steps} actions; available {available} after reserve", event=event)
 
     def debit_action(self, *, use_reserve=False):
         """派发前先计费。原生调用失败时无法排除环境已推进。"""

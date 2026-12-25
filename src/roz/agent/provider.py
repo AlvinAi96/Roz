@@ -239,7 +239,7 @@ class ProductClient:
             if self.process.stdout in readable:
                 chunk = os.read(self.process.stdout.fileno(), 65536)
                 if not chunk:
-                    raise RuntimeError("product app-server closed")
+                    raise ConnectionError("product app-server closed")
                 self.buffer += chunk
 
     def request(self, method, params, timeout=45):
@@ -256,6 +256,10 @@ class ProductClient:
             self.pending.append(value)
 
     def run(self, prompt, base_instructions, tools, handler, timeout=600, max_tools=250):
+        from roz.checks.common import budget
+        from roz.checks.common.model_stream import disconnected
+        from roz.checks.schema import Paused
+
         start = time.monotonic()
         deadline = start + timeout
         pinned = {"model": self.model_config["model"]} if self.model_config is not None else {}
@@ -298,12 +302,16 @@ class ProductClient:
         seen_types = set()
         last_tool_reply = None
         declared = {tool["name"] for tool in tools}
+        token = budget.deadline.set(deadline)
+        incident = call_id = None
+        receipt = handling = False
         try:
             while True:
                 value = self.pending.pop(0) if self.pending else self.read(deadline)
                 method = value.get("method")
                 params = value.get("params", {})
                 if method == "item/tool/call" and "id" in value:
+                    budget.guard_deadline()
                     calls += 1
                     if calls > max_tools:
                         raise RuntimeError("product tool-call cap exceeded")
@@ -313,7 +321,9 @@ class ProductClient:
                     if isinstance(arguments, str):
                         arguments = json.loads(arguments)
                     received_at = time.monotonic()
+                    call_id, receipt, handling = value["id"], False, True
                     reply, record = handler(params["tool"], arguments)
+                    receipt, handling = True, False
                     handled_at = time.monotonic()
                     timing = {
                         "received_offset_s": received_at - start,
@@ -386,9 +396,19 @@ class ProductClient:
                         }
                     )
         except Exception as failure:
+            # 工具内部的连接异常不等同于模型断流。回执只表示宿主已返回。
+            if isinstance(failure, Paused):
+                incident = failure.event
+            elif not handling and isinstance(failure, (ConnectionError, EOFError)):
+                incident = disconnected(terminal_received, call_id, receipt)
+            elif not handling and isinstance(failure, TimeoutError):
+                incident = budget.check_time(deadline - time.monotonic())
+            if incident and incident.rule == budget.DEADLINE:
+                incident = budget.DEADLINE.event(**incident.evidence, last_call_id=call_id, receipt=receipt)
             status = "failed"
             error = type(failure).__name__ + ": " + str(failure)
         finally:
+            budget.deadline.reset(token)
             if turn_id and not terminal_received:
                 try:
                     self.send(
@@ -408,6 +428,7 @@ class ProductClient:
             "status": status,
             "error": error,
             "provider_error": provider_error,
+            **({"incident": incident.host()} if incident else {}),
             "visible_messages": text,
             "tool_transcript": transcript,
             "provider_usage": usage,

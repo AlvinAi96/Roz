@@ -37,7 +37,8 @@ def cleanup_socket(root):
 class SessionError(RuntimeError):
     """保留调用编号，使调用方可以在断线后追查原请求。"""
 
-    def __init__(self, code, message, call_id):
+    def __init__(self, code, message, call_id, *, incident=None):
+        self.incident = incident
         self.code, self.message, self.call_id = code, message, call_id
         super().__init__(f"{code} ({call_id}): {message}")
 
@@ -102,7 +103,7 @@ class Client:
                 isinstance(failure.get(k), str) for k in ("code", "message")
             ):
                 raise ValueError("错误格式不匹配")
-            raise SessionError(failure["code"], failure["message"], call_id)
+            raise SessionError(failure["code"], failure["message"], call_id, incident=failure.get("incident"))
         except (OSError, ValueError) as error:
             if sent:
                 raise SessionError(

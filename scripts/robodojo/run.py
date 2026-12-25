@@ -46,6 +46,9 @@ def check():
         "../../src/roz/benchmarks/__init__.py", "../../src/roz/benchmarks/robodojo/__init__.py",
         "../../src/roz/benchmarks/robodojo/adapter.py", "../../src/roz/benchmarks/robodojo/profile.json",
         "../../src/roz/benchmarks/robodojo/SKILL.md",
+        "guard.py",
+        *("../../" + str(p.relative_to(ROOT)) for folder in ("checks", "benchmarks/robodojo/checks")
+          for p in (ROOT / "src/roz" / folder).rglob("*.py")),
     }
     for k, h in policy.items():
         assert sha(CODE / k) == h, k

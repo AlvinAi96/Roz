@@ -65,6 +65,8 @@ class RegistryTests(unittest.TestCase):
                         arms=dojo.PROFILE.arms,
                         supported=dojo.SUPPORTED,
                         capabilities={"dual_arm"},
+                        private=(dojo.RULE,),
+                        sources=(*dojo.RULE.inputs, "steps", "remaining", "reserve"),
                     )
 
     def test_programs_do_not_share_permissions(self):
