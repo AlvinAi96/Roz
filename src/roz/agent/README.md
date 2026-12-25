@@ -80,7 +80,7 @@ python -m unittest discover -s tests -p 'test_codex_policy.py' -v
 ## 启动前的检查
 
 [skill.py](skill.py) 从项目或安装包读取通用[操作说明](../../../.agents/skills/robot-use/SKILL.md)。
-模型只收到该说明、工具签名、任务原句和当前上下文。对照说明和本机其他技能不在输入中。
+首轮输入组合主说明、当前基准适用的补充策略、获准的操作清单、接口用法、任务原句和当前上下文。对照说明和本机其他技能不在输入中。
 `run.json` 的 source_manifest 含操作说明摘要。查看[配置示例](../../../configs/README.md)了解如何区分手动与在线模式。
 
 ### 包装相似时对照候选
