@@ -24,5 +24,6 @@
   "../../src/roz/checks/common/model_stream.py": "2268152784fd6984867c4aa94d5099c56d51b18dac846a5a3675d02e16a4096d",
   "../../src/roz/checks/registry.py": "4f439c8e670e9d239e051b61f7f456261c441d721f32aff630ecb205fdc4c108",
   "../../src/roz/checks/schema.py": "bf10e0759f75f81e599e9ea6c52436c144735e02aae566e2d1c8af62d6723697",
-  "../../src/roz/benchmarks/robodojo/checks/scene.py": "bb54a1a9a08f648b123f1ab53edf4b4d3c09811749578df8ba02dfaa97e7d6b1"
+  "../../src/roz/benchmarks/robodojo/checks/scene.py": "bb54a1a9a08f648b123f1ab53edf4b4d3c09811749578df8ba02dfaa97e7d6b1",
+  "../../src/roz/benchmarks/robodojo/checks/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 }
