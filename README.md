@@ -202,4 +202,8 @@ roz report --run runs/can-local
 | `runs/`、`artifacts/` | 本地生成的运行目录、验收图片和证据索引 |
 | `docs/` | 安装、技术接口、评测和来源说明 |
 
+## 贡献者
+
+[贡献记录](CONTRIBUTORS.md) · **codex** 参与了工具与技能重构、信息接入检查和回归测试。
+
 [开发约定](AGENTS.md) · [来源与依赖](docs/provenance.md) · [MIT 许可](LICENSE)

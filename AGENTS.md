@@ -1,5 +1,11 @@
 # Roz 开发约定
 
+## Codex 提交身份
+
+- 由 Codex 创建的新提交，作者和提交者名称都使用全小写 `codex`。本仓库沿用 `codex@openai.com`，不要使用 `codex@localhost`。保留其他贡献者的原始署名。
+- 提交前用 `git var GIT_AUTHOR_IDENT` 和 `git var GIT_COMMITTER_IDENT` 核对。新工作树未配置时使用 `git -c user.name=codex -c user.email=codex@openai.com commit`，避免改变其他工作树或全局身份。提交后用 `git log -1 --format='%an <%ae> / %cn <%ce>'` 复核。
+- [项目贡献者](CONTRIBUTORS.md)记录实际贡献。GitHub 的[贡献者图表](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/viewing-a-projects-contributors)另依赖账号关联邮箱和默认分支。不得为调整署名自行重写历史或授予仓库权限。
+
 ## 扩展工具、函数、Skill 或 benchmark 前必读
 
 修改在线策略、观测、规划、控制或评分前，逐项执行[信息接入检查](docs/information-access.md)，交付时说明验证范围和未覆盖路径。
