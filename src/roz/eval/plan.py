@@ -297,7 +297,7 @@ def freeze(spec_path, output):
     from roz.eval.quota import validate_policy
 
     quota_policy = validate_policy(spec.get("quota_policy"))
-    from roz.tools.sensor_profile import DepthNoise
+    from roz.tools.perception.common.sensor_profile import DepthNoise
 
     depth_noise = DepthNoise(**spec.get("depth_noise", {}))
     base = spec_path.parent
@@ -394,7 +394,7 @@ def freeze(spec_path, output):
         isinstance(path, str) for path in learned_sources
     ):
         raise ValueError("learned_policies must list model JSON paths")
-    from roz.tools.learned import load as load_learned
+    from roz.tools.action.single.learned import load as load_learned
 
     learned = []
     model_ids = set()
@@ -572,7 +572,7 @@ def verify_plan(path):
         from roz.eval.skill_snapshot import verify_snapshot
 
         verify_snapshot(path.parent, snapshot)
-    from roz.tools.learned import load as load_learned
+    from roz.tools.action.single.learned import load as load_learned
 
     for entry in plan.get("learned_policies", []):
         target = path.parent / entry["path"]

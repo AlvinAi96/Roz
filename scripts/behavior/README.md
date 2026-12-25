@@ -1,5 +1,7 @@
 # BEHAVIOR 两项抓取子任务
 
+[本基准注册与技能](../../src/roz/benchmarks/behavior/README.md) · [信息接入检查](../../docs/information-access.md)
+
 **扩展入口**　在 [bridge.py](bridge.py) 核对 TOOL、BASE、Bridge.handle 和 command。首次观察的 program 是字符串 `{}`。新增底盘或躯干动作时说明坐标系，验证移动后重新测量，并同步本页和 [test_behavior.py](test_behavior.py)。 见[扩展规范](../../docs/extension-guide.md)。
 
 本分支基于 Roz 的 ProductClient 接入 R1 Pro。只测拾取蓝色汽水罐、拾取红色收音机。收音机无需打开。下表为文献的任务成功率，[本地正式成绩](../../artifacts/acceptance/behavior-pickup/README.md) 为 25/25 和 24/25。

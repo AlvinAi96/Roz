@@ -10,7 +10,7 @@ class Objects:
     def __init__(self):
         self.segmenter = None
         if os.getenv("ROZ_DUAL_SAM3"):
-            from roz.tools.sam3 import Sam3
+            from roz.tools.perception.common.sam3 import Sam3
 
             self.segmenter = Sam3(os.environ["ROZ_DUAL_SAM3"], timeout=12)
         self.items = {}

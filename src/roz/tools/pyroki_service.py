@@ -12,7 +12,7 @@ from pathlib import Path
 @lru_cache(maxsize=4)
 def compiled(spec):
     """相同标定共用编译结果。缓存不含观测、关节状态或任务目标。"""
-    from roz.tools.pyroki_solver import build_solver
+    from roz.tools.planning.single.pyroki_solver import build_solver
 
     return build_solver(json.loads(spec))
 

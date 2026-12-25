@@ -24,7 +24,7 @@ roz = "roz.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-roz = ["web/templates/*.html", "web/templates/*.css", "web/templates/*.js"]
+roz = ["benchmarks/*/profile.json", "benchmarks/*/SKILL.md", "web/templates/*.html", "web/templates/*.css", "web/templates/*.js"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["README.md"]

@@ -1,0 +1,70 @@
+{
+  "arms": [
+    "panda"
+  ],
+  "requires": [
+    "joint_control"
+  ],
+  "allow": {
+    "perception/common": [
+      "observe",
+      "capture",
+      "measure",
+      "measure_color",
+      "measure_region",
+      "triangulate",
+      "inspect_candidate",
+      "select_target",
+      "basket_opening",
+      "propose_contact_alignment"
+    ],
+    "planning/single": [
+      "solve_ik",
+      "plan_motion",
+      "plan_candidates",
+      "plan_joint_path",
+      "prepare_grasp",
+      "grasp_candidates",
+      "propose_grasps",
+      "placement_candidates",
+      "propose_relative_placement"
+    ],
+    "verification/common": [
+      "check",
+      "verify_target",
+      "check_grasp",
+      "check_place",
+      "check_collision"
+    ],
+    "action/single": [
+      "step",
+      "gripper",
+      "execute_joint_path",
+      "grasp_visible",
+      "place_visible",
+      "transfer_visible",
+      "adjust_view",
+      "translate_visible",
+      "go_home",
+      "execute_learned_policy",
+      "run_vla"
+    ],
+    "session/common": [
+      "task_context",
+      "remember",
+      "stop_action",
+      "search_experience",
+      "save_experience",
+      "record_model_call"
+    ]
+  },
+  "skill_requires": [
+    "observe",
+    "capture",
+    "measure",
+    "plan_motion",
+    "gripper",
+    "grasp_visible",
+    "place_visible"
+  ]
+}

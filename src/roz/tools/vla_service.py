@@ -7,7 +7,7 @@ import os
 import socketserver
 from pathlib import Path
 
-from roz.tools.vla_protocol import (
+from roz.tools.action.single.vla_protocol import (
     CHUNK,
     MODEL,
     NORMALIZATION,

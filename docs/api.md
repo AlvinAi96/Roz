@@ -50,7 +50,7 @@ print(client.call("context")["budget"])
 | 记忆 | `remember` 需要本次运行的证据编号，运动后位置事实过期。跨任务经验默认关闭 |
 | 学习控制器 | [已登记的策略](learned-policies.md)按其输入范围和步数上限执行 |
 
-详见[工具分发](../src/roz/runtime/robot_api.py)和[条件检查](../src/roz/tools/checks.py)。开发模式中可用 `client.call("checkpoint", label="接触前")` 存档，再用 `client.call("restore", checkpoint=编号, reflection="说明失败原因")` 恢复。新分支重新取图，所有开销保留。
+详见[工具分发](../src/roz/runtime/robot_api.py)和[条件检查](../src/roz/tools/verification/common/checks.py)。开发模式中可用 `client.call("checkpoint", label="接触前")` 存档，再用 `client.call("restore", checkpoint=编号, reflection="说明失败原因")` 恢复。新分支重新取图，所有开销保留。
 
 ## 断线与停止
 

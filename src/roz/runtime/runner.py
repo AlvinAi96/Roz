@@ -91,8 +91,13 @@ def execute(runtime, segment):
         (folder / "program.py").write_text(segment["code"])
         runtime.segment_token = secrets.token_urlsafe(32)
         runtime.visual_execution = visual
+        from roz.benchmarks.libero_pro.adapter import session_tools
+
+        allowed = session_tools(runtime.access.json(), vla=runtime.vla_socket, learned=runtime.learning.models)
+
         env = {
             **os.environ,
+            "ROZ_PROGRAM_TOOLS": ",".join(sorted(allowed)),
             "ROZ_SESSION": runtime.session_path,
             "ROZ_SEGMENT_TOKEN": runtime.segment_token,
             "ROZ_RESTRICTED": "0" if runtime.access.trusted_code else "1",

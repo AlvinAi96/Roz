@@ -40,7 +40,13 @@ def check():
     ref = read(REF / "results.json")
     # 旧成绩仍由归档摘要校验，当前策略单独校验。
     policy = read(CODE / "sensor_policy.json")
-    assert set(policy) == {"joint/" + k for k in ref["policy_sha256"]} | {"../../src/roz/hardware_fk.py", "host.sh"}
+    assert set(policy) == {"joint/" + k for k in ref["policy_sha256"]} | {
+        "../../src/roz/hardware_fk.py", "host.sh", "../../src/roz/agent/provider.py",
+        "../../src/roz/agent/skill.py", "../../.agents/skills/robot-use/SKILL.md",
+        "../../src/roz/benchmarks/__init__.py", "../../src/roz/benchmarks/robodojo/__init__.py",
+        "../../src/roz/benchmarks/robodojo/adapter.py", "../../src/roz/benchmarks/robodojo/profile.json",
+        "../../src/roz/benchmarks/robodojo/SKILL.md",
+    }
     for k, h in policy.items():
         assert sha(CODE / k) == h, k
     tasks = ref["tasks"]

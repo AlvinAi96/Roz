@@ -15,7 +15,7 @@ from roz.records.store import Records
 from roz.runtime.budget import Budget, BudgetExceeded
 from roz.runtime.checkpoint import Checkpoints
 from roz.runtime.robot_api import InvalidArguments, dispatch
-from roz.tools.checks import evaluate
+from roz.tools.verification.common.checks import evaluate
 
 
 class Runtime:
@@ -75,16 +75,16 @@ class Runtime:
         self.branch = "main"
         self.scene_revision = 0
         self.sim_step = 0
-        from roz.tools.sensing import Sensing
+        from roz.tools.perception.common.sensing import Sensing
 
         self.sensing = Sensing(self, sensor_noise)
-        from roz.tools.measurement import Measurements
+        from roz.tools.perception.common.measurement import Measurements
 
         self.measurements = Measurements(self, segmenter)
-        from roz.tools.motion import Motion
+        from roz.tools.planning.single.motion import Motion
 
         self.motion = Motion(self)
-        from roz.tools.control import SensorMotion
+        from roz.tools.planning.single.control import SensorMotion
 
         self.sensor_motion = SensorMotion(self, pyroki_socket)
         self.vla_socket = vla_socket
@@ -140,7 +140,7 @@ class Runtime:
             if self.access.task_prior
             else DisabledExperience(self)
         )
-        from roz.tools.learned import LearnedPolicies
+        from roz.tools.action.single.learned import LearnedPolicies
 
         self.learning = LearnedPolicies(self, learned_paths or ())
         self.records.artifact("run.json", self.meta)

@@ -1,0 +1,28 @@
+{
+  "arms": [
+    "left",
+    "right"
+  ],
+  "requires": [
+    "dual_arm"
+  ],
+  "allow": {
+    "perception/common": [
+      "observe",
+      "measure"
+    ],
+    "action/multi": [
+      "left",
+      "right",
+      "left_grip",
+      "right_grip",
+      "hold"
+    ]
+  },
+  "skill_requires": [
+    "observe",
+    "measure",
+    "left",
+    "right"
+  ]
+}

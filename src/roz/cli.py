@@ -342,7 +342,7 @@ def main():
         elif args.operation == "backends":
             print(dumps({"backends": catalog()}))
         elif args.operation == "policy":
-            from roz.tools.learned import fit, load
+            from roz.tools.action.single.learned import fit, load
 
             result = (
                 fit(args.dataset, args.out, args.id, args.backend)

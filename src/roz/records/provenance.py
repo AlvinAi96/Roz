@@ -9,7 +9,7 @@ def provenance():
     manifest = {
         str(p.relative_to(base)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(base.rglob("*"))
-        if p.suffix in (".py", ".html", ".css", ".js")
+        if p.suffix in (".py", ".html", ".css", ".js") or p.name in {"profile.json", "SKILL.md"}
     }
     from roz.agent.skill import robot_skill
 

@@ -4,7 +4,15 @@
   "joint/deploy.py": "1b35ddd465a1656b40f69cb2d73f08f0981c36613cdeac9e2d4198b2c5df3665",
   "joint/geometry.py": "43d39f2ab6341ba46737e99d99bf3c6a398157a5d58a9f059a3426bbcdceee05",
   "joint/motion.py": "63a8715d91c2549ed5a78ecf25c130bd500a7b7145dcf24c8adf5ff89236ffbe",
-  "joint/planner.py": "692e67ab20cdd5a387cffa7e113d887cf3ae9237a03b497a951470b1272b3aab",
+  "joint/planner.py": "2a365f03198504751c98265b32d8756aa6e0eaafb06e36d82923833e9ee136cb",
   "../../src/roz/hardware_fk.py": "5f938c23a7c11599992222a89ba8213a322c398594b258ee6b6ff1a0b36256ca",
-  "host.sh": "3bb5c9982b0132f4a015c85944858ddba47892770c980dea7bb84bbcc67e3fce"
+  "host.sh": "3bb5c9982b0132f4a015c85944858ddba47892770c980dea7bb84bbcc67e3fce",
+  "../../src/roz/agent/provider.py": "53137e19f6c68b4f9d43f40fdc5bc4937eb59f158362704664989e314ddb5256",
+  "../../src/roz/agent/skill.py": "cb9c5292e2557056da4518a2f7ec32305781d95a3a4c775b2cd56c94f447862f",
+  "../../.agents/skills/robot-use/SKILL.md": "489983220dbe4f450120bacf87f97f8554442fb999575f5df1372575f81243c6",
+  "../../src/roz/benchmarks/__init__.py": "83a99f85a640339564073c1935c6ce627afcffb036d835347451a7d9aec1eb0f",
+  "../../src/roz/benchmarks/robodojo/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "../../src/roz/benchmarks/robodojo/adapter.py": "6b9830141245d6a0241dc3ff322ee3777a54a337ef6dfc34469eeb6c04802544",
+  "../../src/roz/benchmarks/robodojo/profile.json": "7daa71c7d16cf6d1ac3bd653a0554d6ba14b0c869116768d996f270f33973388",
+  "../../src/roz/benchmarks/robodojo/SKILL.md": "20c66275eab7c8e92f1d93348bebea231ce11900ec3d889a769b93742c7fc0f5"
 }

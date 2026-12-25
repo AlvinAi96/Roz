@@ -10,131 +10,10 @@ from pathlib import Path
 from PIL import Image
 
 from roz.agent.provider import ProductClient
+from roz.benchmarks.robotwin.adapter import BASE, TOOL, validate
 from .backend import task_names, first_stable, instruction, RobotPort, score_final
 from .control import measure
 from .completion import REVIEW, Review, carry, deposit, alignment
-
-TOOL = {
-    "type": "function",
-    "name": "dual",
-    "description": "Observe, measure head-camera pixels, move two arms, or finish.",
-    "inputSchema": {
-        "type": "object",
-        "properties": {
-            "op": {
-                "type": "string",
-                "enum": [
-                    "look",
-                    "measure",
-                    "preview",
-                    "move",
-                    "release",
-                    "open",
-                    "shift",
-                    "inspect",
-                    "compare",
-                    "place",
-                    "trial",
-                    "carry",
-                    "deposit",
-                    "alignment",
-                    "finish",
-                ],
-            },
-            "left": {"type": "array", "items": {"type": "number"}},
-            "right": {"type": "array", "items": {"type": "number"}},
-            "candidates": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        s: {"type": "array", "items": {"type": "number"}}
-                        for s in ("left", "right")
-                    },
-                    "additionalProperties": False,
-                },
-            },
-            "queries": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "label": {"type": "string"},
-                        "pixel": {"type": "array", "items": {"type": "integer"}},
-                    },
-                    "additionalProperties": False,
-                },
-            },
-            "item": {"type": "integer"},
-            "goal": {"type": "integer"},
-            "side": {"type": "string", "enum": ["left", "right", "both"]},
-            "point": {"type": "array", "items": {"type": "number"}},
-            "giver": {"type": "string", "enum": ["left", "right"]},
-            "pixels": {
-                "type": "array",
-                "items": {"type": "array", "items": {"type": "integer"}},
-            },
-        },
-        "required": ["op"],
-        "additionalProperties": False,
-    },
-}
-BASE = """Use only dual. Work from the current instruction, head image, pixel depth and proprioception.
-look before acting. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
-metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
-Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,
-CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from down (0 to 75
-degrees toward the target from the arm base). Otherwise vertical is preferred with automatic tilt.
-Inspect actual TCP and approach after each motion. A tracking stop cancels remaining waypoints.
-Observe before revising. Avoid collisions. No prior solutions, hidden state or other tools.
-On look, move, release, trial or inspect request queries=[{"label":"short object noun","pixel":[u,v]},...]
-(up to 4, pixel optional) for current visible surface center, spans along major/minor/Z axes, axis degrees,
-and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. If no mask, immediately inspect with a pixel, do not repeat identical queries. Use inspect with an interior
-pixel to disambiguate, or pixel alone for color patches if missing. Clipped estimates are partial. color_only is an unverified color patch, check box in image. Avoid repeating look. Act before budget runs out.
-earlier_plane_occluded is a flat surface seen earlier this episode and now occluded. Use only for
-stationary supports, not movable items. Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
-ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. If already holding and goal visible or stationary earlier plane, use place immediately without extra shifts. Use only if final yaw is unconstrained. Prefer this for centered
-placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
-estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
-a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.
-For a closed hand use shift side=left/right point=[x,y,z] for TCP translation while preserving
-upright orientation. Prefer shift over move when carrying or clearing an occluded goal. If target
-is hidden by arm, immediately shift toward free space while querying both objects; do not repeat look.
-Use preview candidates=[{left:...,right:...},...] for up to 4 reachability tests before difficult moves.
-On a move, optional pixels (up to 6 visible object features BEFORE moving) give approximate optical
-flow and XYZ displacement after. Null means lost. Compare against TCP motion and reobserve if unsure.
-Grip values are commands only. Close at contact, test lift a little, verify object follows, then lift
-well clear. For unspecified carry endpoints bring the load comfortably toward the body, centered in
-view with arm separation. For a verified free lift with no destination, prefer carry
-side=left/right/both once clear. Check the return path first. Only for independent
-loads, never a shared object. Keep coupled grasps synchronized. Move in short increments near contact.
-Unless instructed otherwise, preserve the initial stable support orientation. For tall upright
-objects prefer a lateral approach with horizontal closing axis, grasp above the base leaving
-another band free for transfer. Keep that approach consistent while carrying. If the footprint
-overhangs the destination, check orientation before opening. Budget calls for reaching the goal.
-For transfer keep giver holding until receiver encloses a free part and closes. Check visually,
-then use release giver=left or right to open the giver in place. Separate and independently lift
-with receiver, verify load follows. For ordinary placement use open side=left/right at rest once supported. Never use release for ordinary placement.
-Complete a free pickup by calling carry on the verified load after orienting it, even
-if it is already raised. A mid-workspace test lift alone does not complete retrieval.
-For relocation without a named receptacle, clear the work area by setting the object
-down on a clear stable surface toward the requested edge. Do not end mid-transport.
-Use deposit side=left/right point=[x,y,z] to translate at current height, lower
-and OPEN at the specified TCP. Verify clearance, grasp offset and support or open
-container first. Keep z near the observed pickup TCP height for same-level support.
-For multiple items plan the delivery route before pickup. Track remaining items.
-Use the arm that reaches the destination. If transferring across the workspace, set
-the load down stably within both arms' reach before regrasping. Save calls by
-moving both arms concurrently only with separate clear paths.
-For directed tools use alignment pixels=[[back],[working tip],[target]] with
-each pixel [u,v] on visible surfaces. Axis points back to tip. Positive gap
-means target ahead. tip_correction is the world translation perpendicular to axis
-to move tip toward alignment. Correct lateral and height error before closing the gap,
-recheck after movement. No blind sweeping or release of an active tool.
-At contact verify alignment and support before letting go. For tool use check the working
-end against the target from depth and image, then leave it safely supported unless asked to hold it.
-Inspect after release. Reserve calls for verification. A finish review may request one correction. Finish only on observed completion or when
-unable to progress. Report uncertainty. Limit 32 calls."""
 
 
 def save(path, data):
@@ -160,8 +39,13 @@ class Episode:
 
     def handle(self, name, args):
         self.count += 1
-        self.record({"call": self.count, "args": args})
-        op = args["op"]
+        try:
+            op = validate(name, args)
+            self.record({"call": self.count, "args": args})
+        except ValueError:
+            error = {"error": "invalid dual operation"}
+            self.record({"call": self.count, "rejected": True})
+            return {"success": False, "contentItems": [{"type": "inputText", "text": json.dumps(error)}]}, error
         info, images = {}, []
         if (
             not self.closed
@@ -369,7 +253,9 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     t0 = time.monotonic()
+    import hashlib
     summary = dict(
+        policy_sha256=hashlib.sha256(json.dumps([BASE, TOOL], sort_keys=True).encode()).hexdigest(),
         task=args.task,
         requested_seed=args.seed,
         seed=None,

@@ -12,8 +12,8 @@ from roz.runtime.checkpoint import close
 from roz.runtime.client import Client
 from roz.runtime.ipc import SessionServer
 from roz.runtime.session import Runtime
-from roz.tools.sam3 import Sam3
-from roz.tools.sensor_profile import DepthNoise
+from roz.tools.perception.common.sam3 import Sam3
+from roz.tools.perception.common.sensor_profile import DepthNoise
 
 
 def load(path):

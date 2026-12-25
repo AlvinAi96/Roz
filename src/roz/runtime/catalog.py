@@ -1,6 +1,8 @@
 """按授权条件公开可用工具及其证据边界。"""
 
 CATALOG = [
+    dict(name="triangulate", category="perception_measurement",
+         description="Two agent-selected matching RGB pixels plus declared calibration; no rendered depth; baseline/reprojection/staleness gates"),
     dict(name="propose_contact_alignment", category="perception_measurement",
          description="用同帧可见细长部件与相邻平面的选区生成候选夹爪朝向和外法向"),
     dict(name="select_target", category="perception_measurement",
@@ -14,7 +16,7 @@ CATALOG = [
     ),
     dict(
         name="check_place",
-        category="perception_measurement",
+        category="state_result_check",
         description="核对松爪后物体稳定性、位于支撑面上或进入测得的容器开口",
     ),
     dict(name="propose_relative_placement", category="planning",
@@ -23,7 +25,7 @@ CATALOG = [
          description="按物体可见足迹及实测支撑面或容器开口，寻找有余量的放置参考点"),
     dict(
         name="check_grasp",
-        category="perception_measurement",
+        category="state_result_check",
         description="比较闭合后和抬升后的观测，区分随动、空抓、掉落与证据不足",
     ),
     dict(
@@ -63,7 +65,7 @@ CATALOG = [
     },
     {
         "name": "stop_action",
-        "category": "execution_control",
+        "category": "session_control",
         "description": "Request cooperative stop and revoke queued program requests; cannot preempt a hung native step",
     },
     {
@@ -194,24 +196,14 @@ def tool_catalog(access):
         "check_collision": "Whole moving robot CAD vs current observed occupied cells, plus TCP free-ray samples; unseen space and hidden payload UNKNOWN",
         "plan_joint_path": "Sampled joint path in an observed collision model; stale captures rejected, hidden geometry UNKNOWN",
     }
+    from roz.benchmarks.libero_pro.adapter import enabled_tools
+
+    enabled = enabled_tools(access)
     for tool in CATALOG:
-        if tool["name"] in ("search_experience", "save_experience") and not access.get(
-            "task_prior"
-        ):
-            continue
-        if tool["name"] == "record_model_call" and not access.get("trusted_code"):
-            continue
-        if tool["name"] in {"translate_visible", "adjust_view", "propose_relative_placement"} and (access.get("privileged") or access.get("sensors") != "rgbd"):
+        if tool["name"] not in enabled:
             continue
         item = dict(tool)
         if not access.get("privileged") and item["name"] in descriptions:
             item["description"] = descriptions[item["name"]]
         result.append(item)
-    result.append(
-        {
-            "name": "triangulate",
-            "category": "perception_measurement",
-            "description": "Two agent-selected matching RGB pixels plus declared calibration; no rendered depth; baseline/reprojection/staleness gates",
-        }
-    )
     return result

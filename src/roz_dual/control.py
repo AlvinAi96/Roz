@@ -4,24 +4,10 @@ import numpy as np
 
 from scipy.spatial.transform import Rotation, Slerp
 
+from roz.tools.perception.common.depth import measure as measure
+from roz.tools.planning.multi.preview import preview
+
 SIDES = ("left", "right")
-
-
-def measure(camera, points):
-    """按相机内外参把可见表面深度还原到世界坐标。"""
-    depth = camera["depth"].squeeze()
-    ext = camera["extrinsic_cv"]
-    result = []
-    for u, v in points:
-        if not (0 <= v < depth.shape[0] and 0 <= u < depth.shape[1]):
-            raise ValueError("像素超出画面")
-        z = float(depth[v, u]) / 1000
-        if not np.isfinite(z) or z <= 0:
-            result.append(None)
-            continue
-        xyz = np.linalg.solve(camera["intrinsic_cv"], [u, v, 1]) * z
-        result.append((ext[:3, :3].T @ (xyz - ext[:3, 3])).round(4).tolist())
-    return result
 
 
 class Control:
@@ -84,17 +70,7 @@ class Control:
         return [np.concatenate(list(arms.values()))]
 
     def preview(self, candidates):
-        """仅做双臂路径预检，不执行动作，也不把可达当作无碰撞。"""
-        if not 1 <= len(candidates) <= 4:
-            raise ValueError("提供一至四组候选")
-        results = []
-        for pair in candidates:
-            try:
-                path = self.plan({s: pair.get(s, []) for s in SIDES})
-                results.append({"waypoints": len(path)})
-            except ValueError as exc:
-                results.append({"rejected": str(exc)})
-        return results
+        return preview(self, candidates)
 
     def tracking(self, command):
         """根据实测关节计算误差，返回实际姿态和中断条件。"""

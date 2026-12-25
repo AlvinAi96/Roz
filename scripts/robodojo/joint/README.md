@@ -1,5 +1,7 @@
 # RoboDojo 双臂控制程序
 
+[本基准注册与技能](../../../src/roz/benchmarks/robodojo/README.md) · [信息接入检查](../../../docs/information-access.md)
+
 [复现入口](../README.md) · [扩展规范](../../../docs/extension-guide.md)
 
 从 [planner.py](planner.py) 的 TOOL、BASE 和 Planner._handle 开始。像素测量看 [geometry.py](geometry.py)，动作解析与执行看 [motion.py](motion.py)。只在本协议内增加字段。双臂共享算法先核对位姿、夹爪和反馈含义。

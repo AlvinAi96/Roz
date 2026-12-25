@@ -25,8 +25,8 @@ def create(args):
     backend = create_backend(args.backend, args.seed, args.actions)
     try:
         from roz.runtime.access import AccessPolicy
-        from roz.tools.sam3 import Sam3
-        from roz.tools.sensor_profile import DepthNoise
+        from roz.tools.perception.common.sam3 import Sam3
+        from roz.tools.perception.common.sensor_profile import DepthNoise
 
         address = getattr(args, "sam3_socket", None)
         runtime = Runtime(

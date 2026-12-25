@@ -6,7 +6,8 @@
 
 | 内容 | 存放位置 | 加载方式 |
 |---|---|---|
-| 通用操作技能 | [robot-use](../.agents/skills/robot-use/SKILL.md) | 当前 LIBERO-PRO 在线入口加载。其他基准各自维护 BASE，统一加载尚待迁移 |
+| 通用操作技能 | [robot-use](../.agents/skills/robot-use/SKILL.md) | 四个在线入口共用，加载顺序见[基准索引](../src/roz/benchmarks/README.md) |
+| 基准补充 | src/roz/benchmarks/对应基准/SKILL.md | 只加载当前基准。单臂能力受限时仅给主规则、协议和可用清单 |
 | 工具指南 | [工具操作指南](tool-guides.md) 和工具模块 README | 供维护者阅读。Agent 通过 SDK 和会话工具目录获得接口、条件与错误边界 |
 | 经验及已验证技能 | [版本化技能](../skills/README.md) 和独立经验库 | 显式开启任务先验后，按会话条件和发布版本检索。默认评测不加载 |
 

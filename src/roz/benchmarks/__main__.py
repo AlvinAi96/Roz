@@ -1,0 +1,36 @@
+"""离线检查默认配置。只读静态声明，不启动模型或仿真。"""
+
+import argparse
+import importlib
+import json
+from pathlib import Path
+
+
+def describe(name):
+    adapter = importlib.import_module(f"roz.benchmarks.{name}.adapter")
+    profile = adapter.PROFILE
+    enabled = profile.operations
+    if name == "libero_pro":
+        enabled = adapter.session_tools({}, vla=False, learned=False)
+    return {
+        "benchmark": name,
+        "arms": profile.arms,
+        "entry": adapter.TOOL["name"],
+        "enabled": {
+            category: [op for op in ops if op in enabled] for category, ops in profile.groups
+        },
+        "disabled_by_default": sorted(profile.operations - enabled),
+    }
+
+
+def main():
+    installed = sorted(p.parent.name for p in Path(__file__).parent.glob("*/profile.json"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("name", nargs="?", choices=installed)
+    args = parser.parse_args()
+    names = [args.name] if args.name else installed
+    print(json.dumps([describe(name) for name in names], indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,44 @@
+{
+  "arms": [
+    "left",
+    "right"
+  ],
+  "requires": [
+    "dual_arm"
+  ],
+  "allow": {
+    "perception/common": [
+      "look",
+      "measure",
+      "inspect"
+    ],
+    "planning/multi": [
+      "preview"
+    ],
+    "action/multi": [
+      "move",
+      "release",
+      "open",
+      "shift",
+      "place",
+      "trial",
+      "carry",
+      "deposit"
+    ],
+    "verification/common": [
+      "compare",
+      "alignment"
+    ],
+    "session/common": [
+      "finish"
+    ]
+  },
+  "skill_requires": [
+    "look",
+    "measure",
+    "move",
+    "finish",
+    "preview",
+    "inspect"
+  ]
+}

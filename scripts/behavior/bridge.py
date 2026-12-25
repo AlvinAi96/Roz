@@ -1,5 +1,6 @@
 """Roz 的 R1 Pro 工具。策略只接收 RGB-D 的测量结果、图像与本体状态。"""
 
+from roz.benchmarks.behavior.adapter import BASE, TOOL, parse_program
 import base64
 import io
 import json
@@ -10,21 +11,6 @@ from cap_harness.geometry import pose_to_matrix
 
 CAMERAS = ("head", "left_wrist", "right_wrist")
 ARMS = {"left": "primary", "right": "secondary"}
-BASE = """只用 robot 工具完成当前移动抓取任务。每次提供简短 goal 和一个 JSON 字符串 program，第一步必须为 {}。
-图像依次为头、左腕、右腕，512×512 像素。使用 {"pixels":[[相机序号,u,v],...]} 以深度反投影指定可见点，最多 32 个，序号从 0 开始。可用 {"box":[序号,u1,v1,u2,v2]} 统计矩形内点云的分位数，注意背景污染。
-odom 右手坐标系，米和弧度，底盘位姿仅按已发指令推算，受阻和打滑会引入误差，请用图像复核。初始底盘中心为原点，+x 前方，+y 左方，+z 向上。仅物理夹持，无辅助吸附。没有场景避障或导航地图，先观察通道，分段短移并核对实际位移。底盘绝对导航 {"base":[x,y,yaw]}，旋转时保留 x,y。{"torso":[四个关节目标]} 或 {"torso":"reset"}。先观察，根据画面转向搜索，在目标附近留出操作空间，移动后重新测量。
-{"left":[x,y,z,qw,qx,qy,qz]} 或 {"right":[...]} 规划执行左或右臂末端链节的绝对位姿，规划器可能联动躯干。{"left":1} 张开左夹爪，{"left":0} 闭合，右臂同理。根据测量和手腕画面先对准、靠近再闭合，确认夹持后抬升，保持物体。失败后重新观察，避免重复相同命令。只根据实际反馈判断是否完成，最后回复简短结论。"""
-TOOL = dict(
-    name="robot",
-    type="function",
-    description="测量当前画面或执行单个移动操作并返回观测。",
-    inputSchema=dict(
-        type="object",
-        properties={"goal": {"type": "string"}, "program": {"type": "string"}},
-        required=["goal", "program"],
-        additionalProperties=False,
-    ),
-)
 
 
 def vector(value, n):
@@ -153,7 +139,7 @@ class Bridge:
             ), data
 
         try:
-            op = json.loads(args["program"])
+            op = parse_program(name, args)
             if not isinstance(op, dict) or len(op) > 1 or (self.obs is None and op):
                 raise ValueError("首先观察，每轮最多一个操作")
             key, value = next(iter(op.items()), ("observe", None))

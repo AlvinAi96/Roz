@@ -8,6 +8,16 @@
 
 [LIBERO-PRO 在线评测](../README.md#实际跑-libero-pro-benchmark)需要显式启动。单元测试不会自动触发该批次。修改前后可按[离线核验](../artifacts/README.md#离线核验)检查运行指纹及历史证据。网页回放和时间线的测试使用 `node --test tests/test_playback.cjs tests/test_timeline.cjs`。
 
+## 注册与权限
+
+在仓库根目录使用当前源码。以下命令只测协议、默认权限和工具路由。更新权限时也要逐项复核[信息接入检查](../docs/information-access.md)。R1 Pro 另在配好 harness 与 URDF 的环境中运行 test_behavior_fk.py 和 scripts/behavior/test_behavior.py。
+
+```bash
+PYTHONPATH=src python -m roz.benchmarks
+PYTHONPATH=src python -m unittest discover -s tests -p test_profiles_registry.py -v
+PYTHONPATH=src python -m unittest discover -s tests -p test_evaluation_boundary.py -v
+```
+
 ## 复查与正式评测一致的渲染路径
 
 在 Linux 上使用与评测相同的 NVIDIA EGL 配置，先按[安装说明](../docs/installation.md)准备原生环境、SAM 3 和 PyRoki。以下示例假定两个服务已就绪，按本机修改套接字。命令只影响当前测试进程。

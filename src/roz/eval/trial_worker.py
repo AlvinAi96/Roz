@@ -16,7 +16,7 @@ from roz.records.store import atomic_json
 from roz.runtime.processes import adopt_descendants, wait_owned
 from roz.runtime.session import Runtime
 from roz.runtime.transport import make_server, start_thread
-from roz.tools.sensor_profile import DepthNoise
+from roz.tools.perception.common.sensor_profile import DepthNoise
 
 
 def main():
@@ -37,7 +37,7 @@ def main():
         adopt_descendants()
         from roz.eval.schedule import slot_for
         from roz.eval.skill_snapshot import version_hashes
-        from roz.tools.sam3 import Sam3
+        from roz.tools.perception.common.sam3 import Sam3
 
         index, slot = slot_for(plan, case)
         skills = plan.get("frozen_skills")

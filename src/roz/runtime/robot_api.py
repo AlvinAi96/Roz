@@ -7,29 +7,31 @@ class InvalidArguments(RuntimeError):
 
 def dispatch(session, name, arguments):
     """按会话权限选择规划器，传感器模式禁止访问仿真场景碰撞信息。"""
+    from roz.benchmarks.libero_pro.adapter import PROFILE
+    PROFILE.require(name)
     if session.visual_execution and name in {"check", "check_collision", "check_grasp", "check_place"}:
         return {"status": "NOT_CHECKED", "reason": "请在程序结束后按画面需要单独调用诊断"}
     if name == "record_model_call" and not session.access.trusted_code:
         raise ValueError("model accounting is a host-only operation for restricted policies")
     from functools import partial
 
-    from roz.tools.basket import basket_opening
-    from roz.tools.candidate_image import inspect_candidate
-    from roz.tools.closed_grasp import grasp_visible
-    from roz.tools.relative_placement import propose_relative_placement
-    from roz.tools.prepare import prepare_grasp
-    from roz.tools.closed_place import place_visible
-    from roz.tools.closed_transfer import transfer_visible
-    from roz.tools.contact_alignment import propose_contact_alignment
-    from roz.tools.contact_translation import translate_visible
-    from roz.tools.cylinder import grasp_candidates
-    from roz.tools.grasp_check import check_grasp
-    from roz.tools.gripper import gripper
-    from roz.tools.place_check import check_place
-    from roz.tools.placement_geometry import placement_candidates
-    from roz.tools.target_identity import select_target, verify_target
-    from roz.tools.view_adjustment import adjust_view
-    from roz.tools.vla import run_vla
+    from roz.tools.perception.common.basket import basket_opening
+    from roz.tools.perception.common.candidate_image import inspect_candidate
+    from roz.tools.action.single.closed_grasp import grasp_visible
+    from roz.tools.planning.common.relative_placement import propose_relative_placement
+    from roz.tools.planning.single.prepare import prepare_grasp
+    from roz.tools.action.single.closed_place import place_visible
+    from roz.tools.action.single.closed_transfer import transfer_visible
+    from roz.tools.perception.common.contact_alignment import propose_contact_alignment
+    from roz.tools.action.single.contact_translation import translate_visible
+    from roz.tools.planning.single.cylinder import grasp_candidates
+    from roz.tools.verification.common.grasp_check import check_grasp
+    from roz.tools.action.single.gripper import gripper
+    from roz.tools.verification.common.place_check import check_place
+    from roz.tools.planning.common.placement_geometry import placement_candidates
+    from roz.tools.perception.common.target_identity import select_target, verify_target
+    from roz.tools.action.single.view_adjustment import adjust_view
+    from roz.tools.action.single.vla import run_vla
 
     planner = session.motion if session.access.privileged else session.sensor_motion
     methods = {

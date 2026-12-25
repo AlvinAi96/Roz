@@ -76,6 +76,9 @@ def main():
         "grasp_candidates": lambda candidate_id, geometry="auto": call(
             "grasp_candidates", candidate_id=candidate_id, geometry=geometry
         ),
+        "prepare_grasp": lambda obs_id, target, pixel_xy=None: call(
+            "prepare_grasp", obs_id=obs_id, target=target, pixel_xy=pixel_xy
+        ),
         "measure": lambda obs_id, target: call("measure", obs_id=obs_id, target=target),
         "inspect_candidate": lambda candidate_id: call(
             "inspect_candidate", candidate_id=candidate_id
@@ -187,11 +190,13 @@ def main():
         enforce_worker_limits()
         from roz.runtime.restricted import Interpreter
 
+        allowed = set(os.environ["ROZ_PROGRAM_TOOLS"].split(","))
+        aliases = {"execute": "execute_joint_path"}
         result = Interpreter(
             {
                 k: v
                 for k, v in namespace.items()
-                if not k.startswith("_") and k != "record_model_call"
+                if aliases.get(k, k) in allowed and k != "record_model_call"
             }
         ).run(source)
         namespace["result"] = result

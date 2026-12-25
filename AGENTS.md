@@ -32,5 +32,7 @@ CLI 组装任务。Agent 只通过任务接口访问会话。运行层统一控�
 
 ## 目录索引
 
+[基准注册](src/roz/benchmarks/README.md) · [内部函数](src/roz/functions/README.md) · [技能规范](docs/skill-standard.md)
+
 - [编程策略](src/roz/agent/README.md) → [运行与分支](src/roz/runtime/README.md) → [工具](src/roz/tools/README.md) → [环境](src/roz/envs/README.md)
 - [任务记忆](src/roz/memory/README.md) · [运行记录](src/roz/records/README.md) · [评测](src/roz/eval/README.md) · [回放](src/roz/web/README.md)

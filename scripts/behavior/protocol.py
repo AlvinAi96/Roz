@@ -41,6 +41,13 @@ def plan():
     sources = [
         *sorted(Path(__file__).parent.glob("*.py")),
         ROOT / "src/roz/agent/provider.py",
+        ROOT / "src/roz/agent/skill.py",
+        ROOT / ".agents/skills/robot-use/SKILL.md",
+        ROOT / "src/roz/benchmarks/__init__.py",
+        ROOT / "src/roz/benchmarks/behavior/__init__.py",
+        ROOT / "src/roz/benchmarks/behavior/adapter.py",
+        ROOT / "src/roz/benchmarks/behavior/profile.json",
+        ROOT / "src/roz/benchmarks/behavior/SKILL.md",
         ROOT / "src/roz/hardware_fk.py",
         ROOT / "scripts/astra_cost.py",
     ]

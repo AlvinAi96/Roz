@@ -1,0 +1,34 @@
+{
+  "arms": [
+    "left",
+    "right"
+  ],
+  "requires": [
+    "dual_arm",
+    "mobile_base",
+    "torso"
+  ],
+  "allow": {
+    "perception/common": [
+      "observe",
+      "pixels",
+      "box"
+    ],
+    "action/multi": [
+      "left",
+      "right"
+    ],
+    "action/common": [
+      "base",
+      "torso"
+    ]
+  },
+  "skill_requires": [
+    "observe",
+    "pixels",
+    "left",
+    "right",
+    "base",
+    "torso"
+  ]
+}
