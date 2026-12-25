@@ -59,13 +59,31 @@ class CylinderTests(unittest.TestCase):
         session = Runtime(
             Path(tmp.name) / "run", env, segmenter=Sam3(os.environ["ROZ_SAM3_SOCKET"])
         )
+        from roz.functions.geometry.view_projection import project_target_box
+        from roz.tools.perception.common.measurement import read_points
+        from roz.tools.planning.single.prepare import choose
+
         centers = []
+        reference = None
         for camera, target in [("agentview", "blue can"), ("robot0_eye_in_hand", "can")]:
             obs = session.tool("capture", dict(camera=camera, resolution=512))
             result = session.tool("measure", dict(obs_id=obs["obs_id"], target=target))
             self.assertEqual(result["status"], "PASS", result)
-            self.assertEqual(len(result["candidates"]), 1)
-            args = dict(candidate_id=result["candidates"][0]["candidate_id"])
+            # 主视角用颜色消歧。广义的腕部查询可能命中多个物体，
+            # 只用主视角测得的点云与标定选区，不能用待验证的罐顶拟合误差选答案。
+            items = result["candidates"]
+            if reference is None:
+                self.assertEqual(len(items), 1)
+                reference = read_points(session, items[0])
+                cid = items[0]["candidate_id"]
+            else:
+                calibration = session.measurements.current(obs["obs_id"])["metadata"]["calibration"]
+                box = project_target_box(reference, calibration)
+                self.assertIsNotNone(box)
+                pixel = [int(box[i] * calibration[k]) for i, k in enumerate(("width", "height"))]
+                cid = choose(items, pixel)
+                self.assertIsNotNone(cid, "腕部画面的投影选区没有唯一有效候选")
+            args = dict(candidate_id=cid)
             proposal = session.tool("grasp_candidates", args)
             self.assertEqual(proposal["status"], "PASS", proposal)
             self.assertEqual(len(proposal["candidates"]), 4)
