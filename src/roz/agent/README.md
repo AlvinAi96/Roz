@@ -1,5 +1,7 @@
 # Coding Agent 接口
 
+**扩展入口**　改模型可见能力先对照 [codex.py](codex.py) 的 TOOL、SDK 与 RobotBroker.handle。策略加载看 [skill.py](skill.py)。同步检查首轮示例和运行层实际可调范围，避免只改提示词。 见[扩展规范](../../../docs/extension-guide.md)。
+
 组织可见上下文，向在线模型提供受控的机器人命令。
 
 ## 相对位置指令

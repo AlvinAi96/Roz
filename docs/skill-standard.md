@@ -1,10 +1,12 @@
 # 技能写作与加载规范
 
+新增或调整 Skill 前先查[扩展规范](extension-guide.md)和[主 Skill 维护](../.agents/skills/robot-use/README.md)。下表中的加载方式按实际接入范围理解。
+
 ## 按使用位置写作
 
 | 内容 | 存放位置 | 加载方式 |
 |---|---|---|
-| 通用操作技能 | [robot-use](../.agents/skills/robot-use/SKILL.md) | 每次在线 Agent 初始化时加载同一份正文 |
+| 通用操作技能 | [robot-use](../.agents/skills/robot-use/SKILL.md) | 当前 LIBERO-PRO 在线入口加载。其他基准各自维护 BASE，统一加载尚待迁移 |
 | 工具指南 | [工具操作指南](tool-guides.md) 和工具模块 README | 供维护者阅读。Agent 通过 SDK 和会话工具目录获得接口、条件与错误边界 |
 | 经验及已验证技能 | [版本化技能](../skills/README.md) 和独立经验库 | 显式开启任务先验后，按会话条件和发布版本检索。默认评测不加载 |
 

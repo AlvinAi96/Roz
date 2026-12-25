@@ -1,5 +1,7 @@
 # RoboTwin 双臂开发入口
 
+**扩展入口**　在 [__main__.py](__main__.py) 一起查 dual 的 op、BASE 和 Episode.handle。测量看 [objects.py](objects.py)，控制看 [control.py](control.py)。改动作须测省略一臂、双臂联动和中断后反馈，更新本页参数示例。 见[扩展规范](../../docs/extension-guide.md)。
+
 动作执行期间禁止裁判提前停机。按铃、按闹钟和按订书机的裁判独立记录瞬时接触，模型看不到记录。模型结束或耗尽步数后，宿主按原生条件判分。头部相机只使用固定标定，运动目标按 URDF 逆解和关节限位判断可达性。用 `tests/test_evaluation_boundary.py` 检查瞬时接触、终态和异常恢复。
 
 在独立 RoboTwin 根目录执行 `python -m roz_dual pick_dual_bottles /tmp/roz-dual-01 --seed 2`。每次指定全新目录。此命令只控制仿真，会调用在线模型并消耗额度。安装和实验边界见[运行指南](../../docs/dual-arm.md)。

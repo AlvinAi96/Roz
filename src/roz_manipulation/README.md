@@ -1,5 +1,7 @@
 # 公开观测下的物体几何
 
+**扩展入口**　图像处理看 [perception.py](perception.py)，几何推算看 [geometry.py](geometry.py)。新增函数记录输入来源、坐标系、单位和缺失观测时的返回值。变更共享约定时同步本页及调用方测试，模型注册由调用方负责。 见[扩展规范](../../docs/extension-guide.md)。
+
 本包由 [双臂适配器](../roz_dual/objects.py) 调用，依赖 NumPy、SciPy 和 OpenCV。不读环境实例、任务名、物体真值或历史程序。分割服务只接收 RGB。机器人接口提供运动学、当前关节读数与路径预检。
 
 ## 数据流

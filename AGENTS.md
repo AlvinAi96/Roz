@@ -1,5 +1,13 @@
 # Roz 开发约定
 
+## 扩展工具、函数、Skill 或 benchmark 前必读
+
+修改在线策略、观测、规划、控制或评分前，逐项执行[信息接入检查](docs/information-access.md)，交付时说明验证范围和未覆盖路径。
+
+先读[扩展规范](docs/extension-guide.md)和目标目录 README，沿当前入口核对模型声明、权限和实现。先说明本次属于哪一层、哪个基准、哪类工具和哪种臂型。计划中的目录不能当作已接入的接口。
+
+新增核心目录时按规范创建 README.md，更新上级索引和规范入口表。新增、改名、删除能力时按规范的文档清单同步修改，在交付时列明更新的文档、隔离验证和未测项。
+
 先看 [MILESTONES.md](MILESTONES.md) 确认里程碑、缺口和验证顺序。用户的[需求说明书](https://my.feishu.cn/docx/VMw1dbOuwo9nMxxcIKwcRse6nep)和[独立开发方案](https://my.feishu.cn/docx/Wm4XdCjSsoZ8Brxe5OFcamNynjf)分别描述目标与实现约定。旧版实验只证明当时的结果。
 
 ## 修改前后
