@@ -11,6 +11,8 @@ from pathlib import Path
 from roz.agent.provider import ProductClient
 from roz.agent.queries import PLAN_TOOLS, compare_candidates, query_batch, result_for_model
 from roz.benchmarks.libero_pro.adapter import BASE, SDK as SDK, TOOL, direct_tools, session_tools, instructions
+from roz.benchmarks.libero_pro.adapter import model_tool, enabled_tools
+from roz.runtime.policy import mode
 from roz.records.accounting import redact
 from roz.records.store import atomic_json, dumps
 from roz.runtime.access import public_artifact
@@ -26,6 +28,8 @@ class RobotBroker:
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.finished = False
+        self.mode = mode()
+        self.tool = model_tool(self.mode)
         self.access = json.loads((self.root / "run.json").read_text()).get("information_access", {})
         if self.access.get("trusted_code"):
             raise ValueError(
@@ -56,7 +60,9 @@ class RobotBroker:
         operation = arguments.get("command")
         payload = arguments.get("payload", {})
         permitted = direct_tools(self.access)
-        commands = TOOL["inputSchema"]["properties"]["command"]["enum"]
+        if self.finished:
+            return rejected_robot_request("已封存")
+        commands = self.tool["inputSchema"]["properties"]["command"]["enum"]
         if event := denied(operation, commands):
             return rejected_robot_request("命令未声明，请使用 robot 接口支持的命令", event)
         if not isinstance(payload, dict):
@@ -86,6 +92,33 @@ class RobotBroker:
                 if visual:
                     tool_arguments["check_collisions"] = False
                 payload = {**payload, "arguments": tool_arguments}
+            if operation == "execute" and self.mode == "tool_only":
+                # 单工具对照仍经程序令牌、估步和预算入口，模型不能提交源码。
+                segment = payload.get("segment")
+                if not isinstance(segment, dict) or set(segment) != {
+                    "id",
+                    "estimated_actions",
+                    "operation",
+                }:
+                    return rejected_robot_request("请在阶段内指定单个操作")
+                item = segment["operation"]
+                if not isinstance(item, dict) or set(item) != {"name", "arguments"}:
+                    return rejected_robot_request("单次操作需提供名称和参数")
+                tool, params = item["name"], item["arguments"]
+                if not isinstance(tool, str) or tool not in enabled_tools(self.access):
+                    return rejected_robot_request("操作未开放")
+                if not isinstance(params, dict) or not all(
+                    isinstance(k, str) and k.isidentifier() for k in params
+                ):
+                    return rejected_robot_request("参数名无效")
+                args = ", ".join(f"{k}={v!r}" for k, v in params.items())
+                payload = {
+                    "segment": dict(
+                        id=segment["id"],
+                        estimated_actions=segment["estimated_actions"],
+                        code=f"result = {tool}({args})",
+                    )
+                }
             if operation == "execute" and visual and isinstance(payload.get("segment"), dict):
                 segment = {"preconditions": [], "postconditions": [], **payload["segment"]}
                 payload = {**payload, "segment": {**segment, "visual_execution": True}}
@@ -165,13 +198,18 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
         prompt += "\n复杂接触可在受限程序内调用 run_vla(instruction, max_steps=15)。用当前任务或局部动作指令，查看实际步数与新观测后继续。"
     if {"search_experience", "save_experience"} <= enabled:
         prompt += '\n操作者显式启用了 task_prior. search_experience(query,context=null,limit=5) 和 save_experience(summary,conditions,evidence_events,approach="",possible_cause="",caveats="",scope="backend") 可用。通用条目需要匹配硬件，历史结果不能代替当前验证。'
+    if broker.mode=="tool_only":
+        prompt += '\n本次仅单工具与批量查询。execute 禁传源码，改传 {"segment":{"id":"阶段编号","estimated_actions":预计步数,"operation":{"name":"工具名","arguments":{}}}}，由宿主仅调用一次。'
+    elif broker.mode=="code_only":
+        prompt += "\n本次用受限程序完成查询和动作。外层保留观察、上下文、计划和会话控制。"
     client = ProductClient(codex=codex, model_config=model_config)
     result = None
     started = time.monotonic()
     try:
         client.open()
-        result = client.run(prompt, BASE, [TOOL], broker.handle, timeout=max(1, seconds - 10))
+        result = client.run(prompt, BASE, [broker.tool], broker.handle, timeout=max(1, seconds - 10))
         result["agent_finished"] = broker.finished
+        result["policy_mode"] = broker.mode
     finally:
         client.close()
     model = result.get("model") or client.inherited.get("model") or "unknown"
@@ -179,7 +217,7 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
     request = {
         "base_instructions": BASE,
         "prompt": prompt,
-        "dynamic_tools": [TOOL],
+        "dynamic_tools": [broker.tool],
         "isolation": result["isolation"],
     }
     response = {

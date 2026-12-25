@@ -1,3 +1,4 @@
+from roz.runtime.policy import Interface, json_operation
 from .checks.scene import RULE
 from roz.benchmarks import load, program_tool
 
@@ -16,3 +17,14 @@ BASE = PROFILE.instructions()
 
 def parse_program(name, args):
     return PROFILE.program(name, args, initial=[])
+
+
+def stop(data):
+    feedback = data.get("feedback")
+    return bool(feedback and feedback.get("status") != "complete")
+
+
+QUERIES = frozenset({"measure"})
+INTERFACE = Interface(
+    PROFILE, json_operation(PROFILE, [], QUERIES, simultaneous=True), [], QUERIES, stop, 250
+)

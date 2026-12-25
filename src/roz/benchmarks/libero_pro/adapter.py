@@ -1,5 +1,6 @@
 from .checks.coverage import RULE, DIAGNOSTICS
 from roz.benchmarks import load
+from roz.runtime.policy import declaration
 from roz.runtime.catalog import CATALOG
 
 SUPPORTED = {item["name"] for item in CATALOG} | {"run_vla"}
@@ -141,34 +142,16 @@ reference_id 来自上一轮已通过的候选。报告实际画面是否支持�
 受限程序内可用 execute(plan_id,max_steps=300) 跟踪关节轨迹并保持当前夹爪指令，gripper("open" 或 "close",max_steps=16) 单独开合。
 可见范围不足以确认完整包含。execute_joint_path、go_home 仅限在已批准的程序内调用。
 """
-TOOL = {
-    "type": "function",
-    "name": "robot",
-    "description": "使用已声明的传感器、控制工具和受限 Python 程序操作仿真。",
-    "inputSchema": {
-        "type": "object",
-        "properties": {
-            "command": {
-                "type": "string",
-                "enum": [
-                    "observe",
-                    "context",
-                    "tool",
-                    "batch",
-                    "compare_candidates",
-                    "plan",
-                    "execute",
-                    "checkpoint",
-                    "restore",
-                    "finish",
-                ],
-            },
-            "payload": {"type": "object"},
-        },
-        "required": ["command", "payload"],
-        "additionalProperties": False,
-    },
-}
+
+
+def model_tool(selected):
+    commands = ["observe", "context", "plan", "execute", "checkpoint", "restore", "finish"]
+    if selected != "code_only":
+        commands += ["tool", "batch", "compare_candidates"]
+    return declaration(commands, "使用已声明的传感器、控制工具和受限 Python 程序操作仿真。")
+
+
+TOOL = model_tool("hybrid")
 
 
 def enabled_tools(access):

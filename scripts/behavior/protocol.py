@@ -41,6 +41,9 @@ def plan():
     sources = [
         *sorted(Path(__file__).parent.glob("*.py")),
         ROOT / "src/roz/agent/provider.py",
+        *sorted((ROOT / "src/roz/runtime/policy").glob("*.py")),
+        ROOT / "src/roz/runtime/restricted.py",
+        ROOT / "src/roz/runtime/worker.py",
         *sorted((ROOT / "src/roz/checks").rglob("*.py")),
         *sorted((ROOT / "src/roz/benchmarks/behavior/checks").rglob("*.py")),
         ROOT / "src/roz/agent/skill.py",
@@ -53,7 +56,9 @@ def plan():
         ROOT / "src/roz/hardware_fk.py",
         ROOT / "scripts/astra_cost.py",
     ]
+    from roz.runtime.policy import mode
     return dict(
+        policy_mode=mode(),
         assets=ASSETS,
         model=MODEL,
         steps=STEPS,

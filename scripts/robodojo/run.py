@@ -47,7 +47,8 @@ def check():
         "../../src/roz/benchmarks/robodojo/adapter.py", "../../src/roz/benchmarks/robodojo/profile.json",
         "../../src/roz/benchmarks/robodojo/SKILL.md",
         "guard.py", "server.py", "incident.py",
-        *("../../" + str(p.relative_to(ROOT)) for folder in ("checks", "benchmarks/robodojo/checks")
+        "../../src/roz/runtime/restricted.py", "../../src/roz/runtime/worker.py",
+        *("../../" + str(p.relative_to(ROOT)) for folder in ("checks", "benchmarks/robodojo/checks", "runtime/policy")
           for p in (ROOT / "src/roz" / folder).rglob("*.py")),
     }
     for k, h in policy.items():

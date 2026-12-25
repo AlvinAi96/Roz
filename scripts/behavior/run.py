@@ -84,7 +84,10 @@ def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("mode", choices=["plan", "check", "smoke", "dev", "formal", "report"])
     args.add_argument("--series", default="v1")
+    args.add_argument("--task", choices=TASKS, help="只运行一个开发或自检场景")
     opt = args.parse_args()
+    if opt.task and opt.mode not in ("dev","smoke"):
+        args.error("--task 仅适用于 dev 或 smoke")
     if not opt.series.isascii() or not opt.series.isalnum():
         args.error("series")
     spec = plan()
@@ -119,6 +122,8 @@ def main():
         rows = []
         cases = spec["cases"] if formal else [dict(task=t, seed=26) for t in TASKS]
         for case in cases:
+            if opt.task and case["task"] != opt.task:
+                continue
             root = batch / f"{case['task']}-{case['seed']:02}"
             if not root.exists():
                 if opt.mode == "report":

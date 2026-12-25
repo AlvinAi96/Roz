@@ -1,3 +1,4 @@
+from roz.runtime.policy import Interface
 from .checks.tracking import RULE
 from roz.benchmarks import load
 
@@ -99,3 +100,22 @@ def validate(name, args):
         ):
             raise ValueError("候选或测量参数无效")
     return op
+
+
+def prepare(op, goal, command):
+    key = validate("dual", op)
+    if key == "finish" and command != "finish":
+        raise ValueError
+    if command == "batch" and key not in QUERIES:
+        raise ValueError
+    return "dual", op
+
+
+def stop(data):
+    return any(
+        key in data for key in ("incident", "rejected", "release_blocked", "error", "tracking_stop")
+    )
+
+
+QUERIES = frozenset({"measure", "preview", "inspect", "compare", "alignment"})
+INTERFACE = Interface(PROFILE, prepare, {"op": "look"}, QUERIES, stop, 32, {"op": "finish"})

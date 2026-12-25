@@ -10,7 +10,7 @@ Use the calibrated head camera and current arm feedback.
 
 ## 输入与输出
 
-Use only dual. Work from the current instruction, head image, pixel depth and proprioception.
+Use robot. First command observe with empty payload. Each operation is a dictionary with op, e.g. {"op":"measure","pixels":[[100,100]]} or {"op":"move","left":[x,y,z,yaw_deg,grip]}. For multi-step code use call(operation) and result. Reserve finish for the outer command. Work from the current instruction, head image, pixel depth and proprioception.
 look before acting. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
 metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
 Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,

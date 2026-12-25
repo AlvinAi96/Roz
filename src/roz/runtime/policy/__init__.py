@@ -1,0 +1,279 @@
+"""统一模型请求。适配器仍负责真实的动作、观测、预算与终局。"""
+
+from dataclasses import dataclass
+from typing import Callable
+from roz.benchmarks import Profile
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import time
+
+from roz.checks.common.access import Denied
+from roz.checks.common.budget import guard_deadline
+from .program import ProgramError, run
+
+
+def mode():
+    value = os.environ.get("ROZ_POLICY_MODE", "hybrid")
+    if value not in ("hybrid", "tool_only", "code_only"):
+        raise ValueError("未知策略模式")
+    return value
+
+
+def declaration(commands, description):
+    return dict(
+        type="function",
+        name="robot",
+        description=description,
+        inputSchema=dict(
+            type="object",
+            properties=dict(
+                command=dict(type="string", enum=list(commands)), payload=dict(type="object")
+            ),
+            required=["command", "payload"],
+            additionalProperties=False,
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class Interface:
+    """prepare 只校验、转换参数。stop 仅使用模型可见的回执。"""
+
+    profile: Profile
+    prepare: Callable[[dict | list, str, str], tuple[str, dict]]
+    observe: dict | list
+    batch: frozenset[str]
+    stop: Callable[[dict], bool]
+    limit: int
+    finish: dict | None = None
+
+    def __post_init__(self):
+        queries = {
+            name
+            for group, names in self.profile.groups
+            if group.split("/")[0] in ("perception", "planning", "verification")
+            for name in names
+        }
+        if not self.batch <= queries:
+            raise ValueError("批量查询必须属于本基准的只读集合")
+
+    def describe(self, selected):
+        if selected not in ("hybrid", "code_only", "tool_only"):
+            raise ValueError("无效策略模式")
+        commands = ["observe", "plan", "finish"]
+        notes = [
+            '只用 robot(command,payload)。observe 和 finish 传 {}。先 observe。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
+        ]
+        if selected != "code_only":
+            commands.append("tool")
+            notes.append("tool 的 payload 直接传一个本基准操作对象。")
+            if self.batch:
+                commands.append("batch")
+                notes.append(
+                    'batch 传 {"calls":[操作对象,...]}，最多 6 项，只允许 '
+                    + ", ".join(sorted(self.batch))
+                    + "。"
+                )
+        if selected != "tool_only":
+            commands.append("execute")
+            notes.append(
+                'execute 传 {"goal":"本段目标","code":"result=call({...})"}。受限 Python，call 接收一个操作字典，返回公开字典。支持赋值、下标、if、for、range，无导入和属性访问。每段最多 6 次调用，最后赋给 result。动作失败或部分完成立即退出。只附最近一次有图的回执。'
+            )
+        notes.append(
+            f"每个实际操作都消耗调用预算，共 {self.limit} 次。需要看图判断时先返回。结束后用 finish，按提示结束本轮。"
+        )
+        return declaration(commands, "用本轮获准的工具观察、规划和操作仿真。"), "\n".join(notes)
+
+
+class _Stop(Exception):
+    """截断当前程序，不关闭模型回合。"""
+
+
+def reply(data, images=(), ok=True):
+    item = dict(type="inputText", text=json.dumps(data, ensure_ascii=False, allow_nan=False))
+    return dict(success=ok, contentItems=[item, *images]), data
+
+
+class Policy:
+    def __init__(self, interface, handler, root, selected=None):
+        self.spec = interface
+        self.handler = handler
+        self.root = Path(root)
+        self.mode = mode() if selected is None else selected
+        self.tool, notes = interface.describe(self.mode)
+        self.instructions = interface.profile.instructions() + "\n" + notes
+        self.commands = self.tool["inputSchema"]["properties"]["command"]["enum"]
+        self.closed = False
+        self.observed = False
+        self.used = self.requests = 0
+
+    def record(self, **event):
+        # 请求与回执分开写入，断线后能区分已提交和已确认。文件只供宿主离线复核。
+        row = dict(
+            benchmark=self.spec.profile.benchmark,
+            request=self.requests,
+            mode=self.mode,
+            operation=self.used,
+            **event,
+        )
+        with (self.root / "policy-events.jsonl").open("a", encoding="utf-8") as f:
+            print(json.dumps(row, ensure_ascii=False, allow_nan=False), file=f)
+
+    def handle(self, name, args):
+        self.requests += 1
+        if self.closed:
+            return reply({"closed": True})
+        if (
+            name != "robot"
+            or not isinstance(args, dict)
+            or set(args) != {"command", "payload"}
+            or args["command"] not in self.commands
+            or not isinstance(args["payload"], dict)
+        ):
+            return reply({"error": "请求不符合当前策略接口"}, ok=False)
+        command, payload = args["command"], args["payload"]
+        guard_deadline()
+        try:
+            if len(json.dumps(payload, allow_nan=False)) > 128000:
+                raise ValueError
+        except (ValueError, TypeError, RecursionError):
+            return reply({"error": "请求过大或数值不合规"}, ok=False)
+        if command in ("observe", "finish") and payload:
+            return reply({"error": "observe、finish 仅接受空对象"}, ok=False)
+        self.record(command=command, payload=payload)
+        if command == "plan":
+            stages = payload.get("stages")
+            if (
+                not isinstance(stages, list)
+                or not stages
+                or len(stages) > 32
+                or not all(
+                    isinstance(s, dict)
+                    and all(isinstance(s.get(k), str) and s[k].strip() for k in ("id", "goal"))
+                    for s in stages
+                )
+                or len({s["id"] for s in stages}) != len(stages)
+            ):
+                return reply({"error": "计划需要唯一阶段 id 和 goal"}, ok=False)
+            return reply({"stages": [s["id"] for s in stages]})
+        if not self.observed and command != "observe":
+            for rule in self.spec.profile.checks.rules:
+                if rule.code == "OBSERVE_FIRST":
+                    return reply(rule.event().public(), ok=False)
+            return reply({"error": "先用 observe 获取首帧"}, ok=False)
+        if command == "finish" and self.spec.finish is None:
+            self.closed = True
+            return reply({"closed": True})
+        if command == "observe":
+            operation = self.spec.observe
+        elif command == "finish":
+            operation = self.spec.finish
+        else:
+            operation = payload
+        return self.dispatch(command, operation)
+
+    def dispatch(self, command, payload):
+        last = {}
+        images = []
+        count = 0
+        goal = payload.get("goal", "") if isinstance(payload, dict) else ""
+
+        def prepare(op):
+            try:
+                return self.spec.prepare(op, goal if isinstance(goal, str) else "", command)
+            except Denied:
+                raise
+            except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as exc:
+                raise ProgramError("操作名或参数未获允许") from exc
+
+        def invoke(op):
+            nonlocal last, count
+            if self.closed or count >= 6 or self.used >= self.spec.limit:
+                raise ProgramError("操作预算不足，停止本段")
+            entry, arguments = prepare(op)
+            guard_deadline()
+            self.used += 1
+            count += 1
+            self.record(submitted=op)
+            start = time.monotonic()
+            response, _private = self.handler(entry, arguments)
+            items = response["contentItems"]
+            # 只解析发给模型的 JSON，绝不把控制器私有日志交给解释器。
+            last = json.loads(items[0]["text"])
+            frames = [item for item in items if item["type"] == "inputImage"]
+            files = []
+            if frames:
+                images[:] = frames
+                self.observed = True
+                folder = self.root / "policy-frames"
+                folder.mkdir(exist_ok=True)
+                for frame in frames:
+                    raw = base64.b64decode(frame["imageUrl"].split(",", 1)[1], validate=True)
+                    path = folder / (hashlib.sha256(raw).hexdigest() + ".png")
+                    if not path.exists():
+                        path.write_bytes(raw)
+                    files.append(path.name)
+            self.record(
+                receipt=last, ok=response["success"], seconds=time.monotonic() - start, images=files
+            )
+            if last.get("closed") or last.get("message") == "Session closed. End turn.":
+                self.closed = True
+            if self.closed or not response["success"] or self.spec.stop(last):
+                raise _Stop(response["success"])
+            return last
+
+        try:
+            if command == "batch":
+                calls = payload.get("calls")
+                if (
+                    set(payload) != {"calls"}
+                    or not isinstance(calls, list)
+                    or not 1 <= len(calls) <= min(6, self.spec.limit - self.used)
+                ):
+                    raise ProgramError("需要 1 到 6 项可用查询")
+                for op in calls:
+                    prepare(op)
+                return reply({"results": [invoke(op) for op in calls]}, images)
+            if command == "execute":
+                if set(payload) - {"goal", "code"} or not isinstance(goal, str):
+                    raise ProgramError("程序只接受 goal 和 code")
+                result = run(payload.get("code"), invoke)
+                guard_deadline()
+                data = dict(result=result, calls=count)
+                if last and last != result:
+                    data["last"] = last
+                return reply(data, images)
+            return reply(invoke(payload), images)
+        except _Stop as stopped:
+            if command in ("execute", "batch"):
+                return reply(dict(stopped=True, last=last, calls=count), images, ok=False)
+            return reply(last, images, ok=stopped.args[0])
+        except Denied as exc:
+            return reply(
+                dict(incident=exc.event.public(), calls=count, last=last), images, ok=False
+            )
+        except ProgramError as exc:
+            return reply(dict(error=str(exc), calls=count, last=last), images, ok=False)
+
+
+def json_operation(profile, initial, queries, *, simultaneous=False):
+    """复用原生 JSON 协议。多臂同步目标仅在适配器显式允许时可用。"""
+
+    def prepare(op, goal, command):
+        if command != "observe":
+            if not isinstance(op, dict) or not op or "observe" in op:
+                raise ValueError
+            for key in op:
+                profile.require(key)
+            if command == "batch" and not op.keys() <= queries:
+                raise ValueError
+            if len(op) > 1 and (not simultaneous or op.keys() & (queries | {"hold"})):
+                raise ValueError
+        elif op != initial:
+            raise ValueError
+        return "robot", dict(goal=goal, program=json.dumps(op, allow_nan=False))
+
+    return prepare

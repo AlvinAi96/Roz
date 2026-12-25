@@ -17,7 +17,9 @@ from cap_harness.validation.evaluators.behavior_pickup import (
 )
 from roz.agent.provider import ProductClient
 from astra_cost import costs
-from bridge import BASE, TOOL, CAMERAS, Bridge
+from bridge import CAMERAS, Bridge
+from roz.runtime.policy import Policy
+from roz.benchmarks.behavior.adapter import INTERFACE
 from protocol import MODEL, STEPS, TASKS, plan, read, save, sha
 
 
@@ -138,9 +140,12 @@ def policy(bridge):
         tempfile.tempdir = os.environ["XDG_RUNTIME_DIR"]
         client.open()
         tempfile.tempdir = old
+        session = Policy(INTERFACE, bridge.handle, bridge.root)
         info = client.run(
-            bridge.robot.metadata.language, BASE, [TOOL], bridge.handle, timeout=1800, max_tools=80
+            bridge.robot.metadata.language, session.instructions, [session.tool], session.handle,
+            timeout=1800, max_tools=INTERFACE.limit
         )
+        info["policy_mode"] = session.mode
         info["usage_events"] = client.events
         save(bridge.root / "policy.json", info)
         if (

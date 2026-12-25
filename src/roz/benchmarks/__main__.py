@@ -12,10 +12,20 @@ def describe(name):
     enabled = profile.operations
     if name == "libero_pro":
         enabled = adapter.session_tools({}, vla=False, learned=False)
+    from roz.runtime.policy import mode
+
+    selected = mode()
+    tool = (
+        adapter.model_tool(selected)
+        if name == "libero_pro"
+        else adapter.INTERFACE.describe(selected)[0]
+    )
     return {
         "benchmark": name,
+        "mode": selected,
+        "commands": tool["inputSchema"]["properties"]["command"]["enum"],
         "arms": profile.arms,
-        "entry": adapter.TOOL["name"],
+        "entry": tool["name"],
         "enabled": {
             category: [op for op in ops if op in enabled] for category, ops in profile.groups
         },

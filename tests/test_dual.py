@@ -141,6 +141,22 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(len(sent), 2)
             self.assertNotIn("native", info)
 
+            # 用同一个控制器走策略入口，验证中断时后一条指令没有下发。
+            from roz.runtime.policy import Policy
+            from roz.benchmarks.robotwin.adapter import INTERFACE
+
+            port.remaining_steps = 1000
+            policy = Policy(INTERFACE, episode.handle, Path(d), "hybrid")
+            policy.handle("robot", dict(command="observe", payload={}))
+            move = "call({'op':'move','left':[0.45,0,0.5,0,0]})"
+            _, output = policy.handle(
+                "robot", dict(command="execute", payload={"code": move + "\n" + move})
+            )
+            self.assertTrue(output["stopped"])
+            self.assertEqual(output["calls"], 1)
+            self.assertEqual(output["last"]["incident"]["code"], "TRACKING_ERROR")
+            self.assertEqual(len(sent), 4)
+
     def test_handover_guard(self):
         with self.assertRaises(ValueError):
             self.control.release("right")

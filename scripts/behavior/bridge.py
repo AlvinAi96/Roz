@@ -1,6 +1,6 @@
 """Roz 的 R1 Pro 工具。策略只接收 RGB-D 的测量结果、图像与本体状态。"""
 
-from roz.benchmarks.behavior.adapter import BASE, TOOL, parse_program
+from roz.benchmarks.behavior.adapter import parse_program
 from roz.benchmarks.behavior.checks.protocol import first_observation
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import guard_deadline

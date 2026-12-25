@@ -1,0 +1,9 @@
+# 在线策略执行
+
+[接口与验证规范](../../../../docs/policy-standard.md) · [适配器](../../benchmarks/README.md) · [上级](../README.md)
+
+从各基准创建 Policy 的地方读起。[入口](__init__.py)按会话模式声明 robot，检查请求，逐次扣减原生操作预算。Interface 由适配器提供，prepare 只验证和转换，stop 只读公开回执。批量限于已登记的查询。控制器继续负责参数范围、动作步数与停止条件。LIBERO-PRO 沿用 [RobotBroker](../../agent/codex.py) 和原有程序令牌。
+
+[program.py](program.py) 用独立进程运行共享的受限 AST 解释器。只将 call 绑定到当前会话，父进程逐次校验。段间不保留变量，拒绝后不继续执行后续动作。不可把控制器日志、环境对象或评分回传给子进程。
+
+[replay.py](replay.py) 只接受本地回执。示例 `python -m roz.runtime.policy.replay RUN 3`，数字取自 policy-events.jsonl 中 execute 行的 request。改程序时可以加 `--code proposed.py`。验证用 `python -m unittest discover -s tests -p test_hybrid.py`，涉及控制器时再跑对应原生测试和全套。

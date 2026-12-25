@@ -12,7 +12,8 @@ from PIL import Image
 from roz.agent.provider import ProductClient
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import check_steps, guard_deadline
-from roz.benchmarks.robotwin.adapter import BASE, TOOL, validate
+from roz.benchmarks.robotwin.adapter import INTERFACE, validate
+from roz.runtime.policy import Policy, mode
 from .backend import task_names, first_stable, instruction, RobotPort, score_final
 from .control import measure
 from .completion import REVIEW, Review, carry, deposit, alignment
@@ -266,8 +267,14 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     t0 = time.monotonic()
     import hashlib
+
+    selected = mode()
+    tool, notes = INTERFACE.describe(selected)
     summary = dict(
-        policy_sha256=hashlib.sha256(json.dumps([BASE, TOOL], sort_keys=True).encode()).hexdigest(),
+        policy_mode=selected,
+        policy_sha256=hashlib.sha256(
+            json.dumps([INTERFACE.profile.instructions(), notes, tool], sort_keys=True).encode()
+        ).hexdigest(),
         task=args.task,
         requested_seed=args.seed,
         seed=None,
@@ -281,15 +288,16 @@ def main():
     try:
         env, summary["seed"] = first_stable(args.task, args.seed, summary["skipped_seeds"])
         episode = Episode(RobotPort(env), args.out)
+        policy = Policy(INTERFACE, episode.handle, args.out, selected)
         client.open()
         t1 = time.monotonic()
         reply = client.run(
             summary["instruction"],
-            BASE,
-            [TOOL],
-            episode.handle,
+            policy.instructions,
+            [policy.tool],
+            policy.handle,
             timeout=480,
-            max_tools=32,
+            max_tools=INTERFACE.limit,
         )
         episode.closed = True
         save(args.out / "agent.json", reply)

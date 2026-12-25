@@ -1,5 +1,6 @@
 """单题在线策略。独立模型会话与仿真通过逐段请求和观测同步。"""
-from roz.benchmarks.robodojo.adapter import BASE, TOOL, parse_program
+from roz.benchmarks.robodojo.adapter import INTERFACE, parse_program
+from roz.runtime.policy import Policy
 import base64
 import json
 import queue
@@ -89,6 +90,7 @@ class Planner:
                 raise TimeoutError("策略未封存")
 
     def _run(self):
+        session = Policy(INTERFACE, self._handle, self.root)
         client = MeteredClient(model_config=MODEL)
         client.cancel_event = self.cancel
         client.events = []
@@ -96,7 +98,8 @@ class Planner:
         result = {"status":"interrupted"}
         try:
             client.open()
-            result = client.run(self.instruction, BASE, [TOOL], self._handle, timeout=1800)
+            result = client.run(self.instruction, session.instructions, [session.tool], session.handle,
+                                timeout=1800, max_tools=INTERFACE.limit)
         finally:
             # 只有已执行过动作且模型正常收尾时，才允许宿主执行终局检查。
             normal = (result.get("status") == "completed" and not result.get("protocol_violation")
@@ -105,6 +108,7 @@ class Planner:
             self.actions.put({"finish": True} if normal else None)
             if self.cancel.is_set():
                 result["status"] = "interrupted"
+            result["policy_mode"] = session.mode
             result["usage_events"] = client.events
             (self.root / "receipt.json").write_text(json.dumps(result, ensure_ascii=False))
             client.close()

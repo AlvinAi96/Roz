@@ -10,7 +10,7 @@ RULE = Rule(
     "没有观测时请求非空操作",
     "REJECT_REQUEST",
     Disposition.CONTINUE,
-    "先发送空对象 {} 观察当前画面",
+    "先用 observe 获取当前画面",
 )
 
 
