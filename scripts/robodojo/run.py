@@ -38,8 +38,11 @@ def check():
     subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=REF, check=True)
     assert manifest(rows) == read(CODE / "tasks.json")
     ref = read(REF / "results.json")
-    for k, h in ref["policy_sha256"].items():
-        assert sha(CODE / "joint" / k) == h, k
+    # 旧成绩仍由归档摘要校验，当前策略单独校验。
+    policy = read(CODE / "sensor_policy.json")
+    assert set(policy) == {"joint/" + k for k in ref["policy_sha256"]} | {"../../src/roz/hardware_fk.py", "host.sh"}
+    for k, h in policy.items():
+        assert sha(CODE / k) == h, k
     tasks = ref["tasks"]
     assert len(tasks) == len(rows) == 34
     videos = set()

@@ -1,6 +1,6 @@
 # RoboDojo 34 题复现实验
 
-当前 bench.patch 移除了共享 cuRobo 规划器的固定桌面碰撞体。保留机器人自碰撞检查。所有任务都使用同一规划入口，因此使用新目录重跑 34 题。旧归档的分数与视频对应旧版补丁，复核旧版请使用提交 38441c0。
+当前 bench.patch 移除了共享 cuRobo 规划器的固定桌面碰撞体。保留机器人自碰撞检查。提示词不含固定桌高或抓取高度，像素定位只接受两台相机的对应点。宿主根据 URDF、关节编码器和安装标定计算末端与相机位姿。动作期间只按步数限制停止，模型结束后由原生裁判结算。所有任务都使用同一规划入口，因此使用新目录重跑 34 题。旧归档的分数与视频对应旧版补丁，复核旧版请使用提交 38441c0。
 
 在解压目录或 Roz 根目录执行以下命令。只涉及仿真。先核对已有结果，再按需要运行新实验。
 
@@ -10,7 +10,7 @@
 python3 -B scripts/robodojo/run.py check
 ```
 
-需要 Linux、Python 3.12 和 coreutils。预期输出为 30/34（88.24%），逐题平均分 90.00，34 个合成视频。脚本校验[报告和视频](../../artifacts/acceptance/robodojo-34/README.md)、指令和原策略源码。独立分享包另附 evidence，逐题核对原始判分、执行记录摘要与步数。复核不会启动模型。打开[回放页](../../artifacts/acceptance/robodojo-34/index.html)即可观看每题一份的三视角合成录像。
+需要 Linux、Python 3.12 和 coreutils。预期输出为 30/34（88.24%），逐题平均分 90.00，34 个合成视频。脚本校验[报告和视频](../../artifacts/acceptance/robodojo-34/README.md)和指令。当前策略、共用正运动学模块和宿主启动脚本按 sensor_policy.json 独立核验。独立分享包另附 evidence，逐题核对原始判分、执行记录摘要与步数。复核不会启动模型。打开[回放页](../../artifacts/acceptance/robodojo-34/index.html)即可观看每题一份的三视角合成录像。
 
 ## 2. 准备新实验
 
@@ -21,6 +21,8 @@ BASE="$HOME/roz34-local"
 mkdir -p "$BASE"
 export DOJO="$BASE/RoboDojo" ASSETS="$BASE/data/Assets" WORK="$BASE/trial-01"
 export SIM_PY="$BASE/sim/bin/python"
+# 物理 GPU 编号须与渲染设备一致。进程内使用映射后的 cuda:0。
+export CUDA_VISIBLE_DEVICES=0 ROZ_RENDER_GPU=0
 PY="$BASE/protocol/bin/python"
 RUN=scripts/robodojo/run.py
 git clone https://github.com/RoboDojo-Benchmark/RoboDojo.git "$DOJO"

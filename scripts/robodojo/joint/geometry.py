@@ -2,11 +2,22 @@
 import numpy as np
 from .base import CAMERAS
 
-def calibration(env):
-    c=env.camera_manager
-    names=list(c.camera_names[0])
-    return {name:[c.get_camera_intrinsics(names.index(name),0).tolist(),
-                  c.get_camera_extrinsics(names.index(name),0).tolist()] for name in CAMERAS}
+def calibration(env, motion):
+    """固定机位使用安装参数，腕部相机叠加编码器正运动学。"""
+    from scipy.spatial.transform import Rotation
+    from roz.hardware_fk import transform
+    c = env.camera_manager
+    names = list(c.camera_names[0])
+    result = {}
+    for name in CAMERAS:
+        cfg = c.camera_config[name].camera
+        ori = list(cfg.ori)
+        rot = Rotation.from_euler("XYZ", ori, degrees=True) if len(ori)==3 else Rotation.from_quat(np.roll(ori,-1))
+        pose = transform(list(cfg.pos), rot)
+        if name != "cam_head":
+            pose = motion.link(name.split("_")[1], "camera") @ pose
+        result[name] = [c.get_camera_intrinsics(names.index(name),0).tolist(), pose.tolist()]
+    return result
 
 def ray(cal,p):
     if not isinstance(p,list) or len(p)!=3 or type(p[0])!=int or not 0<=p[0]<=2:raise ValueError('camera index')
@@ -20,12 +31,8 @@ def ray(cal,p):
 def locate(cal,query):
     if not isinstance(query,list) or len(query)!=2:raise ValueError('pair required')
     a,d=ray(cal,query[0])
-    if type(query[1]) in [int,float]:
-        z=query[1]
-        if not .5<=z<=1.6 or abs(d[2])<.08:raise ValueError('height or ray invalid')
-        t=(z-a[2])/d[2]
-        if not 0<t<3:raise ValueError('behind camera')
-        return dict(xyz=(a+d*t).round(4).tolist(),assumed_z=z)
+    if not isinstance(query[1],list) or not query[1] or query[0][0]==query[1][0]:
+        raise ValueError("two distinct cameras required")
     b,e=ray(cal,query[1])
     if abs(d@e)>.985:raise ValueError('insufficient parallax')
     s,t=np.linalg.lstsq(np.stack((d,-e),axis=1),b-a,rcond=None)[0]

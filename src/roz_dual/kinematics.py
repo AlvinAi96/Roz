@@ -13,12 +13,10 @@ def vector(element, key):
 class AlohaArm:
     """平台专有参数仅放在 Aloha 适配层。"""
 
-    bounds_hint = "x [-0.55,0.55], y [-0.5,0.4], z [0.74,1.2] m"
-
     @staticmethod
     def in_workspace(point):
-        x, y, z = point
-        return -0.55 <= x <= 0.55 and -0.5 <= y <= 0.4 and 0.74 <= z <= 1.2
+        # 场景高度不参与筛选。可达性由后续 URDF 逆解和关节限位决定。
+        return np.shape(point) == (3,) and np.isfinite(point).all()
 
     def __init__(self, robot, side):
         pose = getattr(robot, side + "_entity_origion_pose")

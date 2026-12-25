@@ -59,7 +59,14 @@ class Motion:
         self.grip=None
 
     def feedback(self):
-        return {s:np.asarray(self.rm.get_real_endpose(r)[0]).tolist() for s,r in self.robots.items()}
+        from roz.hardware_fk import as_pose
+        return {s:as_pose(self.link(s,r.ee_link_name)) for s,r in self.robots.items()}
+
+    def link(self, side, name):
+        from roz.hardware_fk import fk, from_pose
+        r = self.robots[side]
+        q = dict(zip(r.arm_joints_name, self.rm.get_joint(r)[0], strict=True))
+        return from_pose(r.entity_origin_pose) @ fk(r.urdf_path, r.base_link, name, q)
 
     def fingers(self):
         return {s:np.asarray(self.rm.get_end_effector_real_val(r)[0]).tolist() for s,r in self.robots.items()}

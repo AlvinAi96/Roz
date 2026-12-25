@@ -75,13 +75,29 @@ class RobosuiteManipulation:
             "scope": "box-like object with accessible horizontal top; hidden geometry unknown; explicit model priors",
         }
 
+    _include_scene = False
+
+    def set_observation_access(self, privileged):
+        """仅显式开发对照收集场景字段，正式评测不组装这些数据。"""
+        self._include_scene = privileged is True
+
+    def _encoder_fk(self):
+        """只在独立机器人模型内做正运动学。缓存模型，不缓存位姿。"""
+        from .robot_kinematics import RobotKinematics
+
+        if not hasattr(self, "_hardware"):
+            self._hardware = RobotKinematics(self.robot_description())
+        else:
+            self._hardware.read_encoders(self.robot_joint_positions())
+            self._hardware._set(self._hardware.current_q)
+        return self._hardware
+
     def observe(self):
         raw = self.raw
         low, high = self.env.action_spec
+        hardware = self._encoder_fk()
         quaternion = self.np.empty(4)
-        self.mj.mju_mat2Quat(
-            quaternion, self.env.sim.data.site_xmat[self.env.robots[0].eef_site_id].ravel()
-        )
+        self.mj.mju_mat2Quat(quaternion, hardware.data.site_xmat[hardware.site].ravel())
         objects = {
             name: {
                 "position": self.env.sim.data.body_xpos[body].tolist(),
@@ -90,10 +106,11 @@ class RobosuiteManipulation:
                 "source": "privileged simulator object state",
             }
             for name, (_, body) in self.manipulation_objects.items()
+            if self._include_scene
         }
         result = {
             "backend": self.name,
-            "eef": raw["robot0_eef_pos"].tolist(),
+            "eef": hardware.data.site_xpos[hardware.site].tolist(),
             "eef_quaternion_wxyz": quaternion.tolist(),
             "objects": objects,
             "robot": self.robot_name,
@@ -135,7 +152,10 @@ class RobosuiteManipulation:
             else "xyz metres then rotation-vector radians",
             "gripper_action": "-1 opens, +1 closes; this is a command, not grasp evidence",
         }
-        if self.task_name == "Lift":
+        if not self._include_scene:
+            result.pop("objects")
+            result.pop("measurement")
+        elif self.task_name == "Lift":
             result["cube"] = objects["cube"]["position"]
         return result
 
@@ -197,23 +217,31 @@ class RobosuiteManipulation:
         cid = env.sim.model.camera_name2id(camera)
         fovy = float(env.sim.model.cam_fovy[cid])
         focal = height / 2 / math.tan(math.radians(fovy) / 2)
-        # 固定机位和手眼相机均在拍摄瞬间取外参。只用相机和机器人基座标定。
-        base_name = env.robots[0].robot_model.root_body
-        base_id = env.sim.model.body_name2id(base_name)
-        base_R_world = np.asarray(env.sim.data.body_xmat[base_id]).reshape(3, 3).T
-        camera_R = np.asarray(env.sim.data.cam_xmat[cid]).reshape(3, 3)
+        # 固定机位只取静态标定。手眼相机跟随独立的机器人模型。
+        hardware = self._encoder_fk()
+        if camera == "agentview" and env.sim.model.cam_bodyid[cid] == 0:
+            if env.sim.model.cam_mode[cid] != 0:
+                raise ValueError("不支持动态跟踪相机")
+            position = np.asarray(env.sim.model.cam_pos[cid])
+            rotation = np.empty(9)
+            self.mj.mju_quat2Mat(rotation, env.sim.model.cam_quat[cid])
+            camera_R = rotation.reshape(3, 3)
+        else:
+            index = hardware.model.camera(camera).id
+            position = hardware.data.cam_xpos[index]
+            camera_R = hardware.data.cam_xmat[index].reshape(3, 3)
+        base = hardware.data.body(env.robots[0].robot_model.root_body)
+        base_R_world = base.xmat.reshape(3, 3).T
         transform = np.eye(4)
         transform[:3, :3] = base_R_world @ camera_R @ np.diag([1.0, -1.0, -1.0])
-        transform[:3, 3] = base_R_world @ (
-            env.sim.data.cam_xpos[cid] - env.sim.data.body_xpos[base_id]
-        )
+        transform[:3, 3] = base_R_world @ (position - base.xpos)
         return {
             "T_base_from_camera": transform.tolist(),
             "width": width,
             "height": height,
             "intrinsics": [[focal, 0, width / 2], [0, focal, height / 2], [0, 0, 1]],
-            "world_position": env.sim.data.cam_xpos[cid].tolist(),
-            "world_rotation": np.asarray(env.sim.data.cam_xmat[cid]).reshape(3, 3).tolist(),
+            "world_position": position.tolist(),
+            "world_rotation": camera_R.tolist(),
             "camera_convention": "mujoco_opengl",
             "image_origin": "top_left",
             "convention": "MuJoCo camera looks along local -Z, +Y up; PNG vertically flipped",
@@ -251,6 +279,8 @@ class RobosuiteManipulation:
         if self.np.any(action < low) or self.np.any(action > high):
             raise ValueError("action exceeds backend bounds")
         self.raw, reward, done, _ = self.env.step(self.np.asarray(action))
+        if not self._include_scene:
+            return self.observe()
         return {**self.observe(), "reward": float(reward), "terminated": bool(done)}
 
     def snapshot(self):
@@ -380,7 +410,10 @@ class RobosuiteManipulation:
             tolerance = float(predicate.get("tolerance", 0.02))
             if not math.isfinite(tolerance) or tolerance <= 0:
                 raise ValueError("tolerance must be positive and finite")
-            ok = bool(self.np.linalg.norm(self.raw["robot0_eef_pos"] - target) <= tolerance)
+            ok = bool(
+                self.np.linalg.norm(self._encoder_fk().data.site_xpos[self._hardware.site] - target)
+                <= tolerance
+            )
         else:
             return Check(Verdict.UNKNOWN, "unsupported predicate", {"predicate": predicate})
         return Check(

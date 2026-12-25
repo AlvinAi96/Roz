@@ -1,5 +1,6 @@
 """Aloha 双臂试跑。只初始化 qpos 所需的时间参数化器，不调用专家规划。"""
 
+import copy
 import gc
 import importlib
 import json
@@ -119,6 +120,13 @@ def start(task, seed):
         except UnStableError as error:
             env.close_env()
             raise UnstableSetup(str(error)) from error
+    env._roz_head = next(
+        c
+        for c in config["left_embodiment_config"]["static_camera_list"]
+        if c["name"] == "head_camera"
+    )
+    if getattr(env, "random_head_camera_dis", 0):
+        raise ValueError("头部相机必须完成固定标定")
     return env
 
 
@@ -150,11 +158,38 @@ class RobotPort:
 
     def capture(self):
         camera = self._env.get_obs()["observation"]["head_camera"]
-        return {k: camera[k] for k in ("rgb", "depth", "intrinsic_cv", "extrinsic_cv")}
+        import numpy as np
+
+        mount = self._env._roz_head
+        forward, left = [np.asarray(mount[k], float) for k in ("forward", "left")]
+        forward /= np.linalg.norm(forward)
+        left /= np.linalg.norm(left)
+        rot = np.stack((-left, -np.cross(forward, left), forward))
+        ext = np.column_stack((rot, -rot @ mount["position"]))
+        return dict(
+            rgb=camera["rgb"],
+            depth=camera["depth"],
+            intrinsic_cv=camera["intrinsic_cv"],
+            extrinsic_cv=ext,
+        )
 
     def submit(self, action):
         # 上游在每个物理步检查成功并提前返回。执行期间禁用该分支。
-        with patch.object(self._env, "check_success", new=lambda: False):
+        env = self._env
+        # 官方触碰类裁判在接触瞬间锁存结果。用独立副本记录，不改变环境停止标志。
+        judge = (
+            copy.copy(env)
+            if type(env).__name__ in ("click_bell", "click_alarmclock", "press_stapler")
+            else None
+        )
+
+        def record_only():
+            if judge is not None and not getattr(env, "_roz_contact_record", False):
+                if judge.check_success():
+                    env._roz_contact_record = True
+            return False
+
+        with patch.object(env, "check_success", new=record_only):
             self._env.take_action(action, action_type="qpos")
         return self.steps >= self._env.step_lim
 
@@ -163,4 +198,4 @@ def score_final(env, decision):
     """模型结束后才读原生终态。预算耗尽由宿主明确记录。"""
     if decision not in ("model_finish", "model_return", "step_limit"):
         raise ValueError("模型尚未结束")
-    return "PASS" if env.check_success() else "FAIL"
+    return "PASS" if env.check_success() or getattr(env, "_roz_contact_record", False) else "FAIL"

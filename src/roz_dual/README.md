@@ -1,6 +1,6 @@
 # RoboTwin 双臂开发入口
 
-执行动作时屏蔽原生提前成功判断。模型调用 finish 或自行结束回合后，宿主调用一次 check_success 判定终态。耗尽步数单列为 step_limit。控制过程没有成功信号。用 tests/test_evaluation_boundary.py 检查中途达标、终态未达标及异常恢复。
+动作执行期间禁止裁判提前停机。按铃、按闹钟和按订书机的裁判独立记录瞬时接触，模型看不到记录。模型结束或耗尽步数后，宿主按原生条件判分。头部相机只使用固定标定，运动目标按 URDF 逆解和关节限位判断可达性。用 `tests/test_evaluation_boundary.py` 检查瞬时接触、终态和异常恢复。
 
 在独立 RoboTwin 根目录执行 `python -m roz_dual pick_dual_bottles /tmp/roz-dual-01 --seed 2`。每次指定全新目录。此命令只控制仿真，会调用在线模型并消耗额度。安装和实验边界见[运行指南](../../docs/dual-arm.md)。
 

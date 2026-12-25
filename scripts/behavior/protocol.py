@@ -41,6 +41,7 @@ def plan():
     sources = [
         *sorted(Path(__file__).parent.glob("*.py")),
         ROOT / "src/roz/agent/provider.py",
+        ROOT / "src/roz/hardware_fk.py",
         ROOT / "scripts/astra_cost.py",
     ]
     return dict(

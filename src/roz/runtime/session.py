@@ -57,6 +57,11 @@ class Runtime:
         if phase not in ("development", "evaluation"):
             raise ValueError("phase must be development or evaluation")
         self.backend = backend
+        configure = getattr(backend, "set_observation_access", None)
+        if callable(configure):
+            if phase == "evaluation" and (self.access.privileged or self.access.task_prior):
+                raise ValueError("正式评测禁止特权信息和任务先验")
+            configure(self.access.privileged)
         self.limits = limits or Limits()
         self.usage = Budget(self.limits, time.monotonic() if started is None else started)
         self.checkpoints = Checkpoints(self)

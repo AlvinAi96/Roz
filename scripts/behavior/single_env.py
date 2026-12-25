@@ -1,6 +1,15 @@
 """将 OmniGibson 3.9.3 的单场景批量接口转换为适配器需要的单实例接口。"""
 
-from cap_harness.behavior.adapter import BehaviorAdapter
+import os
+from pathlib import Path
+
+import numpy as np
+
+from cap_harness.behavior.adapter import (
+    BehaviorAdapter, CAMERA_LINKS, GL_TO_CV, _planar_pose_of, _planar_transform,
+    _to_numpy, matrix_to_pose, RobotState, CameraObservation,
+)
+from roz.hardware_fk import fk, from_pose
 
 
 def only(batch):
@@ -55,8 +64,71 @@ class Adapter(BehaviorAdapter):
             raise RuntimeError("必须使用物理夹爪")
         return env
 
+    def _capture_frames(self):
+        # 仅执行器需要初始伺服零点。相对位移由发出的控制目标估算，不读仿真底盘位姿。
+        self._servo_origin = _planar_transform(*self._q_target[self.layout.base_xy_yaw])
+        self._urdf = Path(os.environ["OMNIGIBSON_DATA_PATH"]) / (
+            "omnigibson-robot-assets/models/r1pro/urdf/r1pro.urdf"
+        )
+
+    def _odometry(self):
+        target = _planar_transform(*self._q_target[self.layout.base_xy_yaw])
+        return np.linalg.inv(self._servo_origin) @ target
+
+    def base_pose_odom(self):
+        return _planar_pose_of(self._odometry())
+
+    def root_from_odom_planar(self, x, y, yaw):
+        return _planar_pose_of(self._servo_origin @ _planar_transform(x, y, yaw))
+
+    @property
+    def world_from_odom(self):
+        # 本地规划坐标系固定在当前底盘，虚拟平移与转向关节在规划时归零。
+        return np.linalg.inv(self._odometry())
+
+    def _link(self, name, q):
+        joints = {f"torso_joint{i}": q[j] for i,j in enumerate(self.layout.trunk,1)}
+        for arm, indices in self.layout.arms.items():
+            joints.update({f"{arm}_arm_joint{i}": q[j] for i,j in enumerate(indices,1)})
+        return self._odometry() @ fk(self._urdf, "base_link", name, joints)
+
+    def get_robot_state(self):
+        q = _to_numpy(self.robot.get_joint_positions())
+        qd = _to_numpy(self.robot.get_joint_velocities())
+        codec = self._require_codec()
+        positions, velocities, poses, grippers, names = {}, {}, {}, {}, {}
+        for arm in self.ARMS:
+            side = codec.native_arm(arm)
+            idx = self.layout.arms[side]
+            positions[arm], velocities[arm] = q[idx].copy(), qd[idx].copy()
+            # R1 Pro 夹爪固定工具变换，取自硬件描述中的固定关节。
+            tip = self._link(side+"_gripper_link", q) @ from_pose([0,0,-0.06,0,0,1,0])
+            poses[arm] = matrix_to_pose(tip, frame=self.BASE_FRAME)
+            grippers[arm] = codec.gripper_position(q, arm)
+            names[arm] = tuple(str(n) for n in self.robot.arm_joint_names[side])
+        return RobotState(joint_positions=positions, joint_velocities=velocities,
+                          end_effector_poses=poses, gripper_positions=grippers,
+                          base_frame=self.BASE_FRAME, joint_names=names,
+                          timestamp_s=self.current_time_s, embodiment=self.embodiment)
+
+    def _camera_observation(self, name):
+        frame = self._raw_observation[self.robot.name][self._sensor_names[name]]
+        rgb = np.ascontiguousarray(_to_numpy(frame["rgb"])[..., :3].astype(np.uint8))
+        depth = _to_numpy(frame["depth_linear"]).astype(float)
+        if depth.ndim == 3:
+            depth = depth[..., 0]
+        depth = np.where(np.isfinite(depth) & (depth > 0), depth, 0.)
+        # 三台相机相对于各自安装链节的固定标定，顺序为 xyz 和 wxyz。
+        mount = [0.06,0,0.01,0,-1,0,0] if name=="head" else [0,0,0,0,1,-1,0]
+        link = self._link(CAMERA_LINKS[name], _to_numpy(self.robot.get_joint_positions()))
+        pose = matrix_to_pose(link @ from_pose(mount) @ GL_TO_CV, frame=self.BASE_FRAME)
+        return CameraObservation(rgb=rgb, depth_m=np.ascontiguousarray(depth),
+                                 intrinsics=self._intrinsics[name].copy(),
+                                 frame=f"camera/{name}", camera_pose=pose,
+                                 timestamp_s=self.current_time_s)
+
     def navigate_to_pose(self, x, y, yaw):
-        # 只按里程计闭环跟踪，限制受阻时的持续控制时间。
+        # 按控制指令推算行程，限制受阻时的持续控制时间。
         return super().navigate_to_pose(x, y, yaw, planner="servo", max_steps=360)
 
     def _base_fall_error(self):
@@ -83,6 +155,17 @@ class Adapter(BehaviorAdapter):
                 def _generator_for(self):
                     generator, embodiment = super()._generator_for()
                     # 此固定版本的生成器以空世界构造。每次求解都禁止加载场景。
+                    if not getattr(generator, "_roz_local", False):
+                        compute = generator.compute_trajectories
+                        def local_plan(**kw):
+                            if kw.get("attached_obj") or not kw.get("skip_obstacle_update"):
+                                raise RuntimeError("仅允许机器人本体规划")
+                            q = self._adapter.robot.get_joint_positions().clone()
+                            q[self._adapter.layout.base.tolist()] = 0
+                            kw.update(is_local=True, initial_joint_pos=q)
+                            return compute(**kw)
+                        generator.compute_trajectories = local_plan
+                        generator._roz_local = True
                     generator.update_obstacles = no_scene
                     return generator, embodiment
 

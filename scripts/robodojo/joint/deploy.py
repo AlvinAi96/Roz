@@ -6,6 +6,17 @@ from .motion import Motion
 from .geometry import calibration
 
 def eval_one_episode(TASK_ENV,model_client):
+    # 上游在 take_action 内部也调用此方法。保留步数限制，结束后交回原生裁判。
+    from unittest.mock import patch
+    def exhausted():
+        return TASK_ENV.take_action_cnt[0] >= TASK_ENV.step_lim
+    if TASK_ENV.num_envs != 1:
+        raise ValueError("仅支持单环境")
+    with patch.object(TASK_ENV, "is_episode_end", new=exhausted):
+        return _run(TASK_ENV, model_client)
+
+
+def _run(TASK_ENV,model_client):
     d=Path(os.environ["ROZ_DOJO_EPISODE_DIR"])
     claim_episode(d)
     TASK_ENV.action_type="joint"
@@ -18,9 +29,13 @@ def eval_one_episode(TASK_ENV,model_client):
     with (d/"execution.jsonl").open("x") as out:
         while not TASK_ENV.is_episode_end():
             if obs is None or info["executed"]:
-                obs=public_observation(TASK_ENV.get_obs())
+                raw=TASK_ENV.get_obs()
+                state=dict(raw["state"])
+                for arm,pose in m.feedback().items():
+                    state[arm+"_ee_pose"]=pose
+                obs=public_observation(dict(vision=raw["vision"],state=state))
             frame+=1
-            model_client.call(func_name="update_obs",obs=dict(**obs,feedback=info,fingers=m.fingers(),cal=calibration(TASK_ENV),remaining=int(TASK_ENV.step_lim-executed)))
+            model_client.call(func_name="update_obs",obs=dict(**obs,feedback=info,fingers=m.fingers(),cal=calibration(TASK_ENV,m),remaining=int(TASK_ENV.step_lim-executed)))
             cmd=model_client.call(func_name="get_action")
             if cmd == {"finish": True}:
                 if not executed:

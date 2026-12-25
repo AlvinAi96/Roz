@@ -162,7 +162,7 @@ def public_artifact(relative, access):
         relative = relative.removeprefix("artifacts/")
         if "/" not in relative:
             return False
-    if not access.get("privileged", True):
+    if not access.get("privileged", False):
         return relative.split("/")[0] in (
             "frames",
             "segments",

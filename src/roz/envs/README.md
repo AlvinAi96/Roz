@@ -1,5 +1,11 @@
 # 仿真环境
 
+## 传感器与标定
+
+LIBERO-PRO 在独立的机器人 MJCF 模型中写入关节编码器读数，用正运动学计算末端和腕部相机位姿。固定相机读取安装标定。默认观测不组装物体坐标、目标区域、奖励或成功信号。私有裁判在封存后读取场景。可用 `ROZ_TEST_LIBERO=1 python -m unittest discover -s tests -p test_camera_fk.py` 对照移动前后的相机与末端。测试中的原生位姿只用于校验。
+
+R1 Pro 和 X5 使用 [hardware_fk.py](../hardware_fk.py) 解析 URDF，依赖 NumPy 和 SciPy。缺少编码器、关节轴或安装信息时停止，不回退到场景位姿。
+
 将不同任务转换为统一观测、动作、状态保存与原生检查接口。
 
 ## 设计思路

@@ -242,6 +242,8 @@ class LiberoManipulation(RobosuiteManipulation):
     def observe(self):
         result = super().observe()
         result["task"] = self.wrapper.language_instruction
+        if not self._include_scene:
+            return result
         result["benchmark"] = copy.deepcopy(self.scenario_info)
         for obj in result["objects"].values():
             obj.pop("color", None)

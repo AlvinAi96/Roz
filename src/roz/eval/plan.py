@@ -269,12 +269,11 @@ def split_check(cases, ledger, experience_documents, require_task_disjoint=False
 
 
 def evaluation_access(spec):
-    """正式评测拒绝特权与跨题经验；显式离线脚本对照单列。"""
+    """正式评测拒绝特权与跨题经验；仅本地桌面测试用例例外。"""
     access = AccessPolicy(**spec.get("information_access", {}))
-    reference = spec.get("policy", {}).get("kind") == "scripted_reference"
     cases = spec.get("cases") or []
     fixture = bool(cases) and all(isinstance(c, dict) and c.get("backend") == "tabletop" for c in cases)
-    if not (reference or fixture) and (access.privileged or access.task_prior or access.trusted_code):
+    if not fixture and (access.privileged or access.task_prior or access.trusted_code):
         raise ValueError("正式评测禁止 privileged、task_prior 和 trusted_code")
     return access
 
