@@ -1,6 +1,6 @@
 # LIBERO-PRO · Panda 单臂
 
-[基准索引](../README.md) · [实际执行入口](../../agent/README.md) · [开发规范](../../../../docs/extension-guide.md)
+[基准索引](../README.md) · [自动检查与样例](checks/README.md) · [实际执行入口](../../agent/README.md) · [开发规范](../../../../docs/extension-guide.md)
 
 按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。observe 传空对象，返回本轮观测。直接请求 gripper 应被拒绝。动作要经受限程序和动作预算。
 

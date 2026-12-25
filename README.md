@@ -1,6 +1,6 @@
 # Roz · 机器人仿真与分段编程
 
-开发入口 · [roz1.1 验收记录](docs/roz1.1-review.md) · [开发约定](AGENTS.md) · [如何新增工具、函数、Skill 或 benchmark](docs/extension-guide.md)
+开发入口 · [roz1.1 验收记录](docs/roz1.1-review.md) · [自动检查清单](src/roz/checks/README.md) · [检查编写规范](docs/check-standard.md) · [开发约定](AGENTS.md) · [如何新增工具、函数、Skill 或 benchmark](docs/extension-guide.md)
 
 Roz 依据相机画面和机器人反馈分段规划动作，在仿真中执行并核对结果。下表按日期列出使用 **GPT-6.3 Astra medium** 的本地评测结果。
 

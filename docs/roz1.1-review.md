@@ -2,6 +2,19 @@
 
 2026-12-25。开发分支从 feature/sensor-only 的 c2ed19a 建立。未合并其他会话的未提交更改。开发文档见 58df491，运行代码见 e7f4792，双视角测试修订见 970029f。后续合并先比较 RoboDojo 的 planner、策略摘要和启动脚本，保留另一会话的运行故障处理逻辑。
 
+## 追加验收 · 异常检查
+
+在 328da70 基础上追加 2946730 与 ff6bb1f。先看[自动清单](../src/roz/checks/README.md)，再看[编写规范](check-standard.md)。以下验证单独记录，原工具重构的历史测试数字保留在下文。
+
+| 检查 | 实际结果 |
+|---|---|
+| 默认 Python 测试 | 403 项，378 通过，25 跳过。独立环境补测其中 1 项 BEHAVIOR 坐标隔离通过。余下 24 项本轮未补测 |
+| 其他测试 | BEHAVIOR 独立用例 6 项通过，网页回放与时间线 4 项通过 |
+| 请求、回执与暂停 | 离线 Tabletop 经 RobotBroker 与实际会话套接字，估计 951 步、可用 950 步时返回 REQUEST_TOO_LONG，动作数保持零。时限耗尽后由宿主接收 DEADLINE_REACHED |
+| 打包与来源 | 隔离安装 wheel 后生成页与源码逐字一致。RoboDojo 旧归档和当前摘要通过校验，未产生新分数 |
+
+本轮未接入 feature/sensor-only 的后续恢复改动，未启动在线模型或原生 benchmark。断流测试使用模拟连接。后续整合时还需比较 agent/provider.py 的超时、终态和回执记录，不能在状态不明时重放动作。
+
 ## 从哪里开始看
 
 [开发约定](../AGENTS.md) · [增量开发](extension-guide.md) · [信息接入检查](information-access.md) · [四套配置](../src/roz/benchmarks/README.md) · [工具](../src/roz/tools/README.md) · [内部函数](../src/roz/functions/README.md)

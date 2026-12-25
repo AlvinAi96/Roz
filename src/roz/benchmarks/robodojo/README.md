@@ -1,6 +1,6 @@
 # RoboDojo · X5 双臂
 
-[基准索引](../README.md) · [实际执行入口](../../../../scripts/robodojo/joint/README.md) · [开发规范](../../../../docs/extension-guide.md)
+[基准索引](../README.md) · [自动检查与样例](checks/README.md) · [实际执行入口](../../../../scripts/robodojo/joint/README.md) · [开发规范](../../../../docs/extension-guide.md)
 
 按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(goal, program)`。首次传字符串 []，接收三路图像。传入 base 或重复字段须拒绝。
 

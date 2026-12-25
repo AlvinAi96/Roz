@@ -1,5 +1,7 @@
 # RoboTwin 双臂开发入口
 
+[自动检查](../roz/benchmarks/robotwin/checks/README.md)　跟踪超差时取消剩余路点，按实测位姿重新规划。
+
 [本基准注册与技能](../roz/benchmarks/robotwin/README.md) · [信息接入检查](../../docs/information-access.md)
 
 **扩展入口**　在 [__main__.py](__main__.py) 一起查 dual 的 op、BASE 和 Episode.handle。测量看 [objects.py](objects.py)，控制看 [control.py](control.py)。改动作须测省略一臂、双臂联动和中断后反馈，更新本页参数示例。 见[扩展规范](../../docs/extension-guide.md)。

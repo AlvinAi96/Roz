@@ -1,5 +1,7 @@
 # 冻结与评测
 
+[自动检查](../checks/common/README.md)　启动时检查权限配置。异常处置与原生判分独立。
+
 正式模型评测在冻结配置和启动回合时都检查权限。省略 information_access 时只开 RGB-D，显式开启 privileged、task_prior 或 trusted_code 会报错。仅本地 tabletop 测试可单列权限，脚本标签不能绕过正式评测限制。
 
 固定任务和依赖版本，分进程执行已声明的用例，保留失败和未启动项。

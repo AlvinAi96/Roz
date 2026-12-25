@@ -1,5 +1,7 @@
 # 验证入口
 
+[自动检查](../src/roz/checks/README.md)　test_checks.py 校验声明、生成页、阈值和可见字段。test_ipc.py、test_codex_policy.py、test_dual.py 和独立的 scripts/behavior/test_behavior.py 验证实际调用。
+
 **扩展入口**　按变更入口添加正例、非法输入与跨基准隔离测试。若新增依赖、环境开关或独立测试命令，同步更新本页及对应模块 README。 见[扩展规范](../docs/extension-guide.md)。
 
 在仓库根目录使用 Roz 的虚拟环境运行 `python -m unittest discover -s tests -v`。测试按模块命名，可用 `python -m unittest tests.test_vla -v` 等命令单独复核。

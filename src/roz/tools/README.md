@@ -1,5 +1,7 @@
 # 感知、规划和控制
 
+[自动检查](../checks/README.md)　自动检查由执行点调用。可选诊断继续通过工具注册。
+
 **扩展入口**　先按感知、规划、操作、检查确定归属，再核对臂型。按需使用 common、single、multi 子目录。新增公开操作时补本页示例和[工具指南](../../../docs/tool-guides.md)，同时检查[运行层](../runtime/README.md)的登记与拒绝路径。 见[扩展规范](../../../docs/extension-guide.md)。
 
 Roz C 的在线评测从[评测入口](../../../README.md#实际跑-libero-pro-benchmark)启动。每个会话独立保存图像、标定、候选编号和动作回执。这里介绍一次抓放如何经过工具层。具体几何、阈值和失败恢复见[抓放实现参考](../../../docs/manipulation.md)。

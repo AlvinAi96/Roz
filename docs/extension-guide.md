@@ -1,4 +1,4 @@
-# 工具、函数与 Skill 扩展规范
+# 工具、函数、Skill 与自动检查扩展规范
 
 从 [AGENTS.md](../AGENTS.md) 进入。先用下表找到现有实现，读对应 README，再沿一次请求查到实际处理函数和测试。提交前回到本文核对文档清单。这里维护开发规则，模型实际收到的内容由各基准的加载入口决定。
 
@@ -10,6 +10,7 @@
 | RoboTwin 双臂 | [双臂适配](../src/roz_dual/README.md) | __main__.py 的 TOOL、BASE、Episode.handle → objects.py 或 control.py |
 | RoboDojo 双臂 | [控制程序](../scripts/robodojo/joint/README.md) | planner.py 的 Planner._handle → geometry.py 或 motion.py |
 | BEHAVIOR 移动双臂 | [移动抓取](../scripts/behavior/README.md) | bridge.py 的 Bridge.handle → measure 或 command |
+| 自动检查 | [编写规范](check-standard.md) · [生成清单](../src/roz/checks/README.md) | 公共或基准专属判据 → adapter.py 和 profile.json → 宿主现场执行 → 模型可见字段、证据与测试 |
 | 内部计算 | [物体几何](../src/roz_manipulation/README.md) 或调用方所在目录 | 先找实际调用点，核对输入来源、单位和返回值 |
 | 策略或经验 | [主 Skill 维护](../.agents/skills/robot-use/README.md) · [技能规范](skill-standard.md) · [版本化经验](../skills/README.md) | 先查加载器和首轮输入，确认谁会读到、在什么条件下启用 |
 

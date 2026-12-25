@@ -1,5 +1,7 @@
 # BEHAVIOR 两项抓取子任务
 
+[自动检查](../../src/roz/benchmarks/behavior/checks/README.md)　首次观察前的操作由桥接器拒绝。
+
 [本基准注册与技能](../../src/roz/benchmarks/behavior/README.md) · [信息接入检查](../../docs/information-access.md)
 
 **扩展入口**　在 [bridge.py](bridge.py) 核对 TOOL、BASE、Bridge.handle 和 command。首次观察的 program 是字符串 `{}`。新增底盘或躯干动作时说明坐标系，验证移动后重新测量，并同步本页和 [test_behavior.py](test_behavior.py)。 见[扩展规范](../../docs/extension-guide.md)。

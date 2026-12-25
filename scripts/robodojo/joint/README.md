@@ -1,5 +1,7 @@
 # RoboDojo 双臂控制程序
 
+[自动检查](../../../src/roz/benchmarks/robodojo/checks/README.md)　hold 请求在入队前核对剩余步数。
+
 [本基准注册与技能](../../../src/roz/benchmarks/robodojo/README.md) · [信息接入检查](../../../docs/information-access.md)
 
 [复现入口](../README.md) · [扩展规范](../../../docs/extension-guide.md)
