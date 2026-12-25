@@ -14,7 +14,7 @@
 python3 -B scripts/robodojo/run.py check
 ```
 
-需要 Linux、Python 3.12 和 coreutils。预期输出为 30/34（88.24%），逐题平均分 90.00，34 个合成视频。脚本校验[报告和视频](../../artifacts/acceptance/robodojo-34/README.md)和指令。当前策略、共用正运动学模块和宿主启动脚本按 sensor_policy.json 独立核验。独立分享包另附 evidence，逐题核对原始判分、执行记录摘要与步数。复核不会启动模型。打开[回放页](../../artifacts/acceptance/robodojo-34/index.html)即可观看每题一份的三视角合成录像。
+需要 Linux、Python 3.12 和 coreutils。预期输出为 30/34（88.24%），逐题平均分 90.00，34 个合成视频。脚本校验[报告和视频](../../artifacts/acceptance/robodojo-34/README.md)和指令。当前策略、配置、公共检查、运动学模块、守卫、策略服务、中断诊断和宿主启动脚本按 sensor_policy.json 独立核验。独立分享包另附 evidence，逐题核对原始判分、执行记录摘要与步数。复核不会启动模型。打开[回放页](../../artifacts/acceptance/robodojo-34/index.html)即可观看每题一份的三视角合成录像。
 
 ## 2. 准备新实验
 
@@ -81,7 +81,7 @@ summary 检查每题模型回执、动作与执行步、折衣物接触缓冲区
 
 等待动作 360 秒、等待观测 180 秒、模型会话 1800 秒的上限不变。动作或观测超时会通知客户端停止等待。宿主异常退出时服务唤醒等待中的策略，正常终局仍允许封存。新版兼容补丁保留 SIGTERM 的正常关闭路径，不再把 SIGSEGV 和 SIGABRT 引入 Python 关闭回调。宿主启用 faulthandler 以尽量记录故障现场。旧目录校验值不同，不能原地替换补丁。
 
-只读复核中断可执行 `python scripts/robodojo/incident.py "$WORK/runs/任务名"`。先看宿主退出码，再看动作、观测超时和模型回执。断流次数只作诊断。未能归因时保留 unclassified，所有中断均不产生有效成绩。新记录写入 interrupted.json。离线回归用 `PYTHONPATH=src python -m unittest discover -s tests -p test_robodojo_interruptions.py -v`。
+只读复核中断可执行 `python scripts/robodojo/incident.py "$WORK/runs/任务名"`。先看宿主退出码，再看动作、观测超时和模型回执。旧日志保留文本兼容。新回执按 DEADLINE_REACHED 和 STREAM_LOST 区分模型时限与终态前断开。断流次数只作诊断。未能归因时保留 unclassified，所有中断均不产生有效成绩。新记录写入 interrupted.json。离线回归用 `PYTHONPATH=src python -m unittest discover -s tests -p test_robodojo_interruptions.py -v`。
 
 ## 6. 相机同步和渲染耗时
 
@@ -91,4 +91,4 @@ summary 检查每题模型回执、动作与执行步、折衣物接触缓冲区
 
 [deploy.py](joint/deploy.py) 同步等待一次动作请求，等待期间不渲染。首次观测和实际执行动作后获取三路新图，零步沿用原观测。保留原生相机交付检查。host.log 的 `ROZ_CAPTURE` 记录配置已核验，`ROZ_GET_OBS` 记录已执行段数和取图秒数。旧版 `ROZ_IDLE` 只用于历史对照，不与模型等待相加。
 
-离线测试可运行 `PYTHONPATH=src python -m unittest discover -s tests -p 'test_robodojo*.py' -v`。原生对照需固定种子、动作和等待序列，核对每段执行反馈、步数、全部相机输出与长尾耗时。目前只在 push_T 固定轨迹核验。其他任务尤其涉及不同碰撞几何的场景，需要单独对照；新版运行应与历史协议分开报告。
+离线测试可运行 `PYTHONPATH=src python -m unittest discover -s tests -p 'test_robodojo*.py' -v`。原生对照需固定种子、动作和等待序列，核对每段执行反馈、步数、全部相机输出与长尾耗时。来源分支的对照只覆盖 push_T 固定轨迹。融合后的原生表现尚未验证。其他任务尤其涉及不同碰撞几何的场景，需要单独对照。新版运行应与历史协议分开报告。

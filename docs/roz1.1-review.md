@@ -1,6 +1,20 @@
 # roz1.1 开发与验收记录
 
-2026-12-25。开发分支从 feature/sensor-only 的 c2ed19a 建立。未合并其他会话的未提交更改。开发文档见 58df491，运行代码见 e7f4792，双视角测试修订见 970029f。后续合并先比较 RoboDojo 的 planner、策略摘要和启动脚本，保留另一会话的运行故障处理逻辑。
+2026-12-25。开发分支从 feature/sensor-only 的 c2ed19a 建立。首轮重构未包含其他会话的未提交更改。开发文档见 58df491，运行代码见 e7f4792，双视角测试修订见 970029f。下文按最近一次变更在前的顺序记录各次验收。
+
+## 追加验收 · sensor-only 运行优化
+
+87b0391 以 f423a34 为基线，移植 feature/sensor-only 在 c2ed19a 之上的工作区差异。保留当前分支的 profile、Skill、场景守卫和预算判据，按融合后的源码更新策略摘要。另一工作区的测试与运行目录保持原样。对应的[混合策略提案](https://my.feishu.cn/docx/Wm4XdCjSsoZ8Brxe5OFcamNynjf#doxcnHk2eqPw58Ndue4IruxQV0R)单独讨论后续架构，本次未改变各基准的编程接口。
+
+| 项目 | 验证与范围 |
+|---|---|
+| [RoboDojo 入口](../scripts/robodojo/README.md) | 移除额外模型探针和退避等待，保留本地准备、工作目录互斥和不覆盖历史回合。check 通过，新 WORK 的 prepare 校验 13 个协议包、208 个仿真包、源码版本、布局和补丁文件。 |
+| [相机与控制](../scripts/robodojo/joint/README.md) | 仅在当前仿真子进程关闭 UJITSO。首次及执行动作后取图，零步复用旧帧。取图前检查同步设置。原生故障不再回调 Python 递归关闭。配置项和耗时仅在宿主使用。 |
+| [会话取消](../src/roz/agent/README.md) | 显式开启的 respect_system_proxy 可继承，其他插件和数据权限仍隔离。取消时唤醒等待者，拒绝已排队的模型请求和解析中途取消的动作。保留正常终局路径，禁止自动重发。 |
+| [只读中断复核](../scripts/robodojo/incident.py) | 两份既有 push_T 日志分别识别为 action_timeout 和 model_timeout，期间有 5 次和 2 次断流提示。断流次数不单独决定终止原因。 |
+| 回归 | 默认 414 项中 389 项通过，25 项跳过。R1 Pro 独立环境补测其中 1 项坐标隔离通过，另有 6 项 BEHAVIOR 独立用例、4 项网页测试通过。剩余 24 项本轮未补测。 |
+
+首次移植的观测超时测试缺少 goal，实际命中请求校验。修正夹具后已覆盖等待超时。取图与取消测试使用模拟客户端，本次没有启动原生仿真、在线模型或计分评测。UJITSO 改动也可能影响材质、纹理和物理计算。源工作区的 push_T 验证不能用作本分支的成绩。
 
 ## 追加验收 · 异常检查
 
@@ -13,7 +27,7 @@
 | 请求、回执与暂停 | 离线 Tabletop 经 RobotBroker 与实际会话套接字，估计 951 步、可用 950 步时返回 REQUEST_TOO_LONG，动作数保持零。时限耗尽后由宿主接收 DEADLINE_REACHED |
 | 打包与来源 | 隔离安装 wheel 后生成页与源码逐字一致。RoboDojo 旧归档和当前摘要通过校验，未产生新分数 |
 
-本轮未接入 feature/sensor-only 的后续恢复改动，未启动在线模型或原生 benchmark。断流测试使用模拟连接。后续整合时还需比较 agent/provider.py 的超时、终态和回执记录，不能在状态不明时重放动作。
+ff6bb1f 阶段未接入 feature/sensor-only 的后续改动，未启动在线模型或原生 benchmark。断流测试使用模拟连接。后续取消与回执整合见上节。
 
 ## 从哪里开始看
 
