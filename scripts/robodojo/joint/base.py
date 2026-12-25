@@ -35,3 +35,17 @@ def claim_episode(directory):
         stream.write("started\n")
 
 
+def verify_capture(settings):
+    """检查实际渲染路径，不能只检查宿主启动参数。"""
+    required = {
+        "/UJITSO/enabled": False,
+        "/rtx-transient/hydra/geometrystreaming/active": False,
+        "/rtx/hydra/materialSyncLoads": True,
+        "/rtx/materialDb/syncLoads": True,
+        "/omni.kit.plugin/syncUsdLoads": True,
+        "/app/renderer/waitIdle": True,
+        "/app/hydraEngine/waitIdle": True,
+    }
+    for key, expected in required.items():
+        if settings.get(key) is not expected:
+            raise RuntimeError(f"渲染配置异常 {key}，期望 {expected}")

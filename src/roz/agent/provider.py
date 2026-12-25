@@ -144,6 +144,9 @@ def clean_profile(path, original, model_config=None):
         "project_doc_max_bytes = 0",
         "[features]",
     ]
+    # 只继承系统代理开关，不引入用户的工具、插件或其他功能设置。
+    if config.get("features", {}).get("respect_system_proxy") is True:
+        lines.append("respect_system_proxy = true")
     lines += [key + " = false" for key in DISABLED_FEATURES]
     lines += [
         "[tools.update_plan]",
@@ -222,8 +225,15 @@ class ProductClient:
         self.process.stdin.write((json.dumps(value, ensure_ascii=False) + "\n").encode())
         self.process.stdin.flush()
 
+    def check_cancelled(self):
+        # 可选取消信号由评测宿主设置，仍由当前线程回收会话并封存用量。
+        cancel = getattr(self, "cancel_event", None)
+        if cancel is not None and cancel.is_set():
+            raise InterruptedError("宿主已停止等待模型")
+
     def read(self, deadline):
         while True:
+            self.check_cancelled()
             if b"\n" in self.buffer:
                 line, self.buffer = self.buffer.split(b"\n", 1)
                 return json.loads(line)
@@ -307,6 +317,7 @@ class ProductClient:
         receipt = handling = False
         try:
             while True:
+                self.check_cancelled()
                 value = self.pending.pop(0) if self.pending else self.read(deadline)
                 method = value.get("method")
                 params = value.get("params", {})

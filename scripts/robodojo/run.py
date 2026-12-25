@@ -14,7 +14,7 @@ from pathlib import Path
 
 from astra_cost import costs
 from catalog import manifest
-from preflight import wait_for_service
+from incident import diagnose
 
 CODE = Path(__file__).resolve().parent
 ROOT = CODE.parents[1]
@@ -46,7 +46,7 @@ def check():
         "../../src/roz/benchmarks/__init__.py", "../../src/roz/benchmarks/robodojo/__init__.py",
         "../../src/roz/benchmarks/robodojo/adapter.py", "../../src/roz/benchmarks/robodojo/profile.json",
         "../../src/roz/benchmarks/robodojo/SKILL.md",
-        "guard.py",
+        "guard.py", "server.py", "incident.py",
         *("../../" + str(p.relative_to(ROOT)) for folder in ("checks", "benchmarks/robodojo/checks")
           for p in (ROOT / "src/roz" / folder).rglob("*.py")),
     }
@@ -133,7 +133,7 @@ def setup(create):
         ).strip()
     )
     if create:
-        for k in ["runs", "checks", "bin", "eval_result", "bench/XPolicyLab/policy"]:
+        for k in ["runs", "bin", "eval_result", "bench/XPolicyLab/policy"]:
             (D / k).mkdir(parents=True)
         for p in [x, x / "policy"]:
             (p / "__init__.py").touch()
@@ -187,7 +187,8 @@ def audit(d):
     folder = D / "eval_result/RoboDojo" / task / "RozJoint/arx_x5/0_roz6" / ("roz34_" + task)
     result = json.loads((folder / "_result.json").read_text())
     assert result["eval_time"] == 1 and result["details"]["0"]["layout_id"] == 0
-    assert not result["details"]["0"].get("error")
+    if result["details"]["0"].get("error"):
+        raise RuntimeError("原生裁判报告执行异常，详见 _result.json")
     videos = verify_videos(folder)
     assert a["status"] == "completed" and not a.get("error") and not a.get("provider_error")
     seg = list(map(json.loads, (d / "segments.jsonl").read_text().splitlines()))
@@ -255,7 +256,8 @@ def run(n, task, d):
             except subprocess.TimeoutExpired:
                 srv.terminate()
                 srv.wait(15)
-        assert rc == 0 and srv.returncode == 0
+        if rc != 0 or srv.returncode != 0:
+            raise RuntimeError(f"宿主退出码 {rc}，策略服务退出码 {srv.returncode}")
     if n == 0:
         native = (
             D
@@ -349,15 +351,15 @@ def main():
             continue
         if d.exists():
             raise RuntimeError("Prior attempt, no overwrite: " + task)
-        if n:
-            wait_for_service(n)
         d.mkdir()
         print(time.ctime(), n, task, flush=True)
         try:
             run(n, task, d)
         except Exception as exc:
             dump(
-                d / "interrupted.json", dict(task=task, status="interrupted", reason=str(exc)[:160])
+                d / "interrupted.json",
+                dict(task=task, status="interrupted", reason=type(exc).__name__ + ": " + str(exc)[:160],
+                     **diagnose(d)),
             )
             raise
 

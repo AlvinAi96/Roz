@@ -26,6 +26,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             self.assertTrue((profile / "auth.json").is_symlink())
             content = (profile / "config.toml").read_text()
             self.assertNotIn("NEVER_INHERIT_THIS", content)
+            self.assertNotIn("respect_system_proxy", content)
             self.assertIn("shell_tool = false", content)
             self.assertIn("project_doc_max_bytes = 0", content)
             self.assertIn('sandbox_mode = "read-only"', content)
@@ -36,12 +37,16 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             original.mkdir()
             (original / "auth.json").write_text("fixture")
             (original / "config.toml").write_text(
-                'model="personal"\nmodel_reasoning_effort="low"\n'
+                'model="personal"\nmodel_reasoning_effort="low"\n[features]\nrespect_system_proxy=true\nplugins=true\n'
             )
             pinned = {"model": "fixture-pinned", "model_reasoning_effort": "high"}
             profile = Path(tmp) / "profile"
             self.assertEqual(clean_profile(profile, original, pinned), pinned)
-            self.assertNotIn("personal", (profile / "config.toml").read_text())
+            content = (profile / "config.toml").read_text()
+            self.assertNotIn("personal", content)
+            self.assertIn("respect_system_proxy = true", content)
+            self.assertIn("plugins = false", content)
+            self.assertNotIn("plugins = true", content)
 
     def test_provider_model_mismatch_stops_before_starting_billable_turn(self):
         client = self.client([])
@@ -106,6 +111,16 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         self.assertEqual(result["incident"]["evidence"], dict(call_id=7, receipt=True, replay=False))
         handler.assert_called_once()
         result = self.client([call]).run("", "", [TOOL], Mock(side_effect=ConnectionError()))
+        self.assertNotIn("incident", result)
+
+    def test_cancelled_pending_call_never_reaches_handler(self):
+        handler = Mock()
+        client = self.client([{"id": 1, "method": "item/tool/call", "params": {"tool": "robot"}}])
+        client.cancel_event = Mock()
+        client.cancel_event.is_set.return_value = True
+        result = client.run("", "", [TOOL], handler)
+        handler.assert_not_called()
+        self.assertIn("InterruptedError", result["error"])
         self.assertNotIn("incident", result)
 
     def test_expired_pending_call_never_reaches_handler(self):

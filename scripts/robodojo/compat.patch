@@ -171,3 +171,17 @@
      has_particle_system = prim.IsA(PhysxSchema.PhysxParticleSystem)
      if not (has_physics_scene_api or has_collider or has_deformable_body or has_particle_system):
          logger.debug(
+--- a/source/isaaclab/isaaclab/app/app_launcher.py
++++ b/source/isaaclab/isaaclab/app/app_launcher.py
+@@ -158,9 +158,8 @@
+         # Set up signal handlers for graceful shutdown
+         # -- during explicit `kill` commands
+         signal.signal(signal.SIGTERM, self._abort_signal_handle_callback)
+-        # -- during segfaults
+-        signal.signal(signal.SIGABRT, self._abort_signal_handle_callback)
+-        signal.signal(signal.SIGSEGV, self._abort_signal_handle_callback)
++        # Native faults must not re-enter Python or recursively close Kit.
++        # Keep the native handlers already installed by the runtime.
+ 
+     """
+     Properties.

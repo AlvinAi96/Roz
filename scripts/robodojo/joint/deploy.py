@@ -1,7 +1,7 @@
 """双臂策略桥。只传感知、机器人反馈和当前指令的执行情况。"""
-import json,os
+import json,os,time
 from pathlib import Path
-from .base import claim_episode,public_observation
+from .base import claim_episode,public_observation,verify_capture
 from .motion import Motion
 from .geometry import calibration
 
@@ -18,6 +18,10 @@ def eval_one_episode(TASK_ENV,model_client):
 
 def _run(TASK_ENV,model_client):
     d=Path(os.environ["ROZ_DOJO_EPISODE_DIR"])
+    import carb
+    settings=carb.settings.get_settings()
+    verify_capture(settings)
+    print("ROZ_CAPTURE geometry_streaming=off material_sync=on camera_wait=on",flush=True)
     claim_episode(d)
     TASK_ENV.action_type="joint"
     model_client.call(func_name="reset")
@@ -29,7 +33,10 @@ def _run(TASK_ENV,model_client):
     with (d/"execution.jsonl").open("x") as out:
         while not TASK_ENV.is_episode_end():
             if obs is None or info["executed"]:
+                verify_capture(settings)
+                start=time.monotonic()
                 raw=TASK_ENV.get_obs()
+                print(f"ROZ_GET_OBS {frame} {time.monotonic()-start:.6f}",flush=True)
                 state=dict(raw["state"])
                 for arm,pose in m.feedback().items():
                     state[arm+"_ee_pose"]=pose

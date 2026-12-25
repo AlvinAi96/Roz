@@ -90,3 +90,9 @@ python -m unittest discover -s tests -p 'test_codex_policy.py' -v
 在同一帧用中性类别词调用 `measure`，再提交 `robot(command="compare_candidates", payload={"candidate_ids":["候选 A","候选 B"]})`。这是 Agent 侧的只读快捷命令。它按顺序复用已有的 `inspect_candidate`，每次接受 2 到 6 个不同编号。单项失败时保留该项回执，仅有图的条目带从 1 开始的 `inline_image_index`。调用方应检查各项的观测编号与相机再比较。
 
 模型结合全景和局部图判断包装、文字和形状，在 `select_target` 的 `basis` 中说明依据。图像模糊时可重新取证。分割分数只表示检测置信度。命令不代选、不执行动作，也不要求清晰的单一目标增加一次调用。见 `tests/test_codex_policy.py` 中的缺图与编号测试。
+
+### 评测宿主取消等待
+
+RoboDojo 的策略线程可给 ProductClient 设置 cancel_event。read 在读取消息前检查该事件，阻塞轮询间隔至多 0.5 秒。取消后由原线程发出中断并保留已接收的用量。其他未设置此事件的客户端沿用原有时限。取消本身不代表模型服务已确认停止。
+
+策略会话由 `provider.clean_profile` 生成独立配置。用户在 Codex 的 `[features]` 中显式启用 `respect_system_proxy = true` 时，新会话也启用该开关，包括固定模型的评测。其他功能开关仍按隔离规则处理。实际网络路径需另行验证。

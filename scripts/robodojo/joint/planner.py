@@ -43,6 +43,8 @@ class Planner:
         self.frames, self.actions = queue.Queue(), queue.Queue()
         self.thread = None
         self.closed = threading.Event()
+        self.cancel = threading.Event()
+        self.dispatch_lock = threading.Lock()
         self.index = 0
 
     def reset(self):
@@ -56,14 +58,31 @@ class Planner:
             self.thread.start()
 
     def get_action(self):
-        actions = self.actions.get(timeout=360)
-        if not actions:
+        try:
+            actions = self.actions.get(timeout=360)
+        except queue.Empty as exc:
+            # 宿主不会再取动作。立即中止等待并保留回执，禁止迟到动作入队。
+            self.abort()
+            (self.root / "action.timeout").touch()
+            raise TimeoutError("等待模型动作超过 360 秒") from exc
+        if self.cancel.is_set() or not actions:
             raise RuntimeError("策略已停止，无可执行动作")
         return actions
 
+    def abort(self):
+        """仅异常退出使用。正常结束仍允许模型收到 closed 并封存。"""
+        with self.dispatch_lock:
+            if self.cancel.is_set():
+                return
+            self.closed.set()
+            self.cancel.set()
+            self.frames.put(None)
+            self.actions.put(None)
+
     def on_trial_end(self, _):
-        self.closed.set()
-        self.frames.put(None)
+        with self.dispatch_lock:
+            self.closed.set()
+            self.frames.put(None)
         if self.thread:
             self.thread.join(timeout=90)
             if self.thread.is_alive():
@@ -71,6 +90,7 @@ class Planner:
 
     def _run(self):
         client = MeteredClient(model_config=MODEL)
+        client.cancel_event = self.cancel
         client.events = []
         client.log = self.root / "usage.jsonl"
         result = {"status":"interrupted"}
@@ -83,6 +103,8 @@ class Planner:
                       and not result.get("error") and not result.get("provider_error")
                       and self.index >= 2 and not self.closed.is_set())
             self.actions.put({"finish": True} if normal else None)
+            if self.cancel.is_set():
+                result["status"] = "interrupted"
             result["usage_events"] = client.events
             (self.root / "receipt.json").write_text(json.dumps(result, ensure_ascii=False))
             client.close()
@@ -105,16 +127,25 @@ class Planner:
                     if event := check_steps(program["hold"], min(CAP, self.remaining)):
                         return reply(event.public(), ok=False)
                 actions = flange(parse(program))
-                with (self.root / "segments.jsonl").open("a") as f:
-                    print(json.dumps(dict(frame=self.index, goal=args["goal"], actions=actions)), file=f)
-                guard_deadline()
-                self.actions.put(actions)
+                # 解析期间也可能收到取消。把最后一次复核、记账和入队与关闭互斥。
+                with self.dispatch_lock:
+                    if self.closed.is_set():
+                        return reply({"closed": True})
+                    guard_deadline()
+                    with (self.root / "segments.jsonl").open("a") as f:
+                        print(json.dumps(dict(frame=self.index, goal=args["goal"], actions=actions)), file=f)
+                    self.actions.put(actions)
         except Denied as error:
             return reply(error.event.public(), ok=False)
         except (ValueError, TypeError, KeyError, OverflowError):
             return reply({"error":"程序校验失败，未执行"}, ok=False)
         if not self.index or program != []:
-            obs = self.frames.get(timeout=180)
+            try:
+                obs = self.frames.get(timeout=180)
+            except queue.Empty as exc:
+                self.abort()
+                (self.root / "frame.timeout").touch()
+                raise TimeoutError("等待仿真观测超过 180 秒") from exc
             if obs is None:
                 return reply({"closed":True})
             self.index += 1

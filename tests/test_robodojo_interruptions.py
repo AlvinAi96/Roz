@@ -1,0 +1,104 @@
+"""只用模拟超时与临时日志，不启动模型或仿真。"""
+
+import importlib.util
+import os
+import sys
+import json
+from pathlib import Path
+import queue
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from scripts.robodojo.incident import diagnose
+from scripts.robodojo.joint.planner import Planner, MeteredClient
+
+
+class Interruptions(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.d = Path(temp.name)
+
+    def test_terminal_event_wins_over_retry(self):
+        (self.d / "policy.log").write_text("responseStreamDisconnected retry True")
+        self.assertEqual(diagnose(self.d)["kind"], "unclassified")
+        (self.d / "receipt.json").write_text(
+            json.dumps({"error": "TimeoutError: model-policy deadline"})
+        )
+        self.assertEqual(diagnose(self.d)["kind"], "model_timeout")
+        (self.d / "host.json").write_text('{"rc": -11}')
+        self.assertEqual(diagnose(self.d)["kind"], "host_segfault")
+        self.assertEqual(diagnose(self.d)["disconnects"], 1)
+
+    def test_timeout_cancels_wait_and_blocks_late_action(self):
+        p = Planner("", self.d)
+        p.actions.get = Mock(side_effect=queue.Empty)
+        with self.assertRaises(TimeoutError):
+            p.get_action()
+        self.assertEqual(diagnose(self.d)["kind"], "action_timeout")
+        client = MeteredClient()
+        client.cancel_event = p.cancel
+        with self.assertRaises(InterruptedError):
+            client.read(0)
+        self.assertEqual(p._handle("robot", {"goal": "等待", "program": '{"hold":1}'})[1], {"closed": True})
+        self.assertFalse((self.d / "segments.jsonl").exists())
+
+    def test_abort_during_request_never_dispatches(self):
+        p = Planner("", self.d)
+        p.index, p.remaining = 1, 8
+
+        def cancel_after_parse(cmd):
+            p.abort()
+            return cmd
+
+        with patch("scripts.robodojo.joint.planner.flange", side_effect=cancel_after_parse):
+            _, result = p._handle("robot", {"goal": "等待", "program": '{"hold":1}'})
+        self.assertEqual(result, {"closed": True})
+        self.assertFalse((self.d / "segments.jsonl").exists())
+        with self.assertRaises(RuntimeError):
+            p.get_action()
+
+    def test_structured_incident_survives_cancellation(self):
+        for code, kind in [("DEADLINE_REACHED", "model_timeout"), ("STREAM_LOST", "stream_lost")]:
+            (self.d / "receipt.json").write_text(
+                json.dumps({"status": "failed", "incident": {"code": code}})
+            )
+            self.assertEqual(diagnose(self.d)["kind"], kind)
+
+    def test_shutdown_wakes_waiter(self):
+        p = Planner("", self.d)
+        p.abort()
+        self.assertIsNone(p.frames.get_nowait())
+        self.assertTrue(p.cancel.is_set())
+
+    def test_frame_timeout(self):
+        p = Planner("", self.d)
+        p.frames.get = Mock(side_effect=queue.Empty)
+        with self.assertRaises(TimeoutError):
+            p._handle("robot", {"goal": "观察", "program": "[]"})
+        self.assertEqual(diagnose(self.d)["kind"], "frame_timeout")
+
+    def test_single_task_starts_without_model_probe(self):
+        code = Path(__file__).resolve().parents[1] / "scripts" / "robodojo"
+        spec = importlib.util.spec_from_file_location("dojo_run", code / "run.py")
+        runner = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", [str(code), *sys.path]):
+            spec.loader.exec_module(runner)
+        (self.d / "runs").mkdir()
+        env = dict.fromkeys(("WORK", "DOJO", "ASSETS", "SIM_PY"), str(self.d))
+        env["OMNI_KIT_ACCEPT_EULA"] = "YES"
+        with (
+            patch.dict(os.environ, env),
+            patch.object(sys, "argv", ["run.py", "run", "--task", "7"]),
+            patch.object(runner, "check"),
+            patch.object(runner, "setup"),
+            (self.d / "batch.lock").open("a") as lock,
+            patch.object(Path, "open", return_value=lock),
+            patch.object(runner, "run") as run,
+            patch.object(runner.subprocess, "run", side_effect=AssertionError),
+            patch.object(runner.time, "sleep", side_effect=AssertionError),
+        ):
+            runner.main()
+        run.assert_called_once_with(7, "push_T", self.d / "runs" / "push_T")
+        self.assertFalse((self.d / "waiting.txt").exists())

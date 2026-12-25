@@ -34,6 +34,7 @@ async def main():
         while not (root / "host.exited").exists():
             await asyncio.sleep(0.5)
         if model.thread and model.thread.is_alive():
+            model.abort()
             await asyncio.to_thread(model.on_trial_end, {})
     finally:
         await server.stop()
