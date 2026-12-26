@@ -1,8 +1,10 @@
 # RoboTwin · Aloha 双臂
 
+[混合策略与验证](../../../../docs/policy-standard.md)　先检查当前模式允许的命令，再查本基准的操作白名单。
+
 [基准索引](../README.md) · [自动检查与样例](checks/README.md) · [实际执行入口](../../../roz_dual/README.md) · [开发规范](../../../../docs/extension-guide.md)
 
-按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `dual(op, …)`。look 返回头部图像，preview 只检查可达性。用 panda 作为 side 应在下发前拒绝。
+按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。observe 返回头部图像，preview 只检查可达性。用 panda 作为 side 应在下发前拒绝。
 
 核对 Episode.handle 的处理分支，确认没有命中错误的动作分支。末端位置以米计，偏航角以度计。复核同一物体的交接与省略一臂时保持。
 

@@ -1,10 +1,12 @@
 # Coding Agent 接口
 
+[模式和回放](../../../docs/policy-standard.md)　ProductClient 统一记录逐次用量与最终累计快照。中断快照单列。
+
 [自动检查](../checks/common/README.md)　模型断流和超时仅在宿主留证，禁止自动重放。越权请求只返回当前可用操作。
 
 [本基准注册与技能](../benchmarks/libero_pro/README.md) · [信息接入检查](../../../docs/information-access.md)
 
-**扩展入口**　改模型可见能力先对照 [codex.py](codex.py) 的 TOOL、SDK 与 RobotBroker.handle。策略加载看 [skill.py](skill.py)。同步检查首轮示例和运行层实际可调范围，避免只改提示词。 见[扩展规范](../../../docs/extension-guide.md)。
+**扩展入口**　改模型可见能力先对照 [codex.py](codex.py) 的 RobotBroker.handle 和单臂适配器的 model_tool、SDK。策略加载看 [skill.py](skill.py)。同步检查首轮示例和运行层实际可调范围，避免只改提示词。 见[扩展规范](../../../docs/extension-guide.md)。
 
 组织可见上下文，向在线模型提供受控的机器人命令。
 

@@ -6,10 +6,11 @@
 
 | 想改什么 | 先读哪里 | 沿哪条路径查 |
 |---|---|---|
-| LIBERO-PRO 单臂 | [Agent](../src/roz/agent/README.md) → [运行层](../src/roz/runtime/README.md) → [工具](../src/roz/tools/README.md) | codex.py 的 TOOL、SDK 与 RobotBroker.handle → 会话命令或受限程序 → catalog.py、robot_api.dispatch 与具体工具 |
-| RoboTwin 双臂 | [双臂适配](../src/roz_dual/README.md) | __main__.py 的 TOOL、BASE、Episode.handle → objects.py 或 control.py |
-| RoboDojo 双臂 | [控制程序](../scripts/robodojo/joint/README.md) | planner.py 的 Planner._handle → geometry.py 或 motion.py |
-| BEHAVIOR 移动双臂 | [移动抓取](../scripts/behavior/README.md) | bridge.py 的 Bridge.handle → measure 或 command |
+| 模型调用粒度和回放 | [混合策略规范](policy-standard.md) · [运行层](../src/roz/runtime/policy/README.md) | 模式和声明 → 原生操作校验 → 公开回执 → 中断与回放测试 |
+| LIBERO-PRO 单臂 | [Agent](../src/roz/agent/README.md) → [运行层](../src/roz/runtime/README.md) → [工具](../src/roz/tools/README.md) | adapter.py 的 model_tool、SDK 与 RobotBroker.handle → 会话命令或受限程序 → catalog.py、robot_api.dispatch 与具体工具 |
+| RoboTwin 双臂 | [双臂适配](../src/roz_dual/README.md) | adapter.py 的 INTERFACE → Policy → Episode.handle → objects.py 或 control.py |
+| RoboDojo 双臂 | [控制程序](../scripts/robodojo/joint/README.md) | INTERFACE → Policy → planner.py 的 Planner._handle → geometry.py 或 motion.py |
+| BEHAVIOR 移动双臂 | [移动抓取](../scripts/behavior/README.md) | INTERFACE → Policy → bridge.py 的 Bridge.handle → measure 或 command |
 | 自动检查 | [编写规范](check-standard.md) · [生成清单](../src/roz/checks/README.md) | 公共或基准专属判据 → adapter.py 和 profile.json → 宿主现场执行 → 模型可见字段、证据与测试 |
 | 内部计算 | [物体几何](../src/roz_manipulation/README.md) 或调用方所在目录 | 先找实际调用点，核对输入来源、单位和返回值 |
 | 策略或经验 | [主 Skill 维护](../.agents/skills/robot-use/README.md) · [技能规范](skill-standard.md) · [版本化经验](../skills/README.md) | 先查加载器和首轮输入，确认谁会读到、在什么条件下启用 |

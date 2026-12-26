@@ -1,5 +1,7 @@
 # 验证入口
 
+[混合策略验收](../docs/policy-standard.md)　[test_hybrid.py](test_hybrid.py) 检查模式隔离、只读批量、反馈分支、中止与回放。配合 [test_dual.py](test_dual.py) 核对轨迹实际下发次数。
+
 **RoboDojo 运行优化**　在根目录运行 `PYTHONPATH=src:. python -m unittest discover -s tests -p 'test_robodojo*.py' -v`。interruptions 覆盖取消、超时、迟到动作、直接启动与诊断。render_wait 覆盖同步配置、零步复用和超时不重试。test_codex_policy.py 验证代理开关和已排队的模型请求。按[复现说明](../scripts/robodojo/README.md)在全新 WORK 校验补丁，历史结果保持只读。
 
 [自动检查](../src/roz/checks/README.md)　test_checks.py 校验声明、生成页、阈值和可见字段。test_ipc.py、test_codex_policy.py、test_dual.py 和独立的 scripts/behavior/test_behavior.py 验证实际调用。

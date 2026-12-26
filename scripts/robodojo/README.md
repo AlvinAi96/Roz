@@ -1,5 +1,7 @@
 # RoboDojo 34 题复现实验
 
+[混合策略](../../docs/policy-standard.md)　模型首次调用 observe。变更执行层、适配器或操作说明后，复查 sensor_policy.json 与 run.py 的校验范围，执行 `python scripts/robodojo/run.py check`。
+
 [自动检查](../../src/roz/benchmarks/robodojo/checks/README.md)　单次启动时核对种子和布局。
 
 **扩展入口**　模型接口与执行路径见[双臂控制程序](joint/README.md)。改动 program 字段时同步子目录的示例和本页受影响的部署、验证步骤。 见[扩展规范](../../docs/extension-guide.md)。

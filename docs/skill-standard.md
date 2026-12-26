@@ -1,5 +1,7 @@
 # 技能写作与加载规范
 
+[混合策略](policy-standard.md)　主 Skill 解释何时合并查询、编写短程序和重新看图。专属 Skill 只补充当前平台参数与中止条件。命令列表由会话模式生成。
+
 [自动检查](../src/roz/checks/README.md)　Profile.listing 在运行时按操作追加检查提示。不要在手写 Skill 中重复维护阈值或宿主证据。
 
 新增或调整 Skill 前先查[扩展规范](extension-guide.md)和[主 Skill 维护](../.agents/skills/robot-use/README.md)。下表中的加载方式按实际接入范围理解。

@@ -11,7 +11,7 @@ Use the calibrated head camera and current arm feedback.
 ## 输入与输出
 
 Use robot. First command observe with empty payload. Each operation is a dictionary with op, e.g. {"op":"measure","pixels":[[100,100]]} or {"op":"move","left":[x,y,z,yaw_deg,grip]}. For multi-step code use call(operation) and result. Reserve finish for the outer command. Work from the current instruction, head image, pixel depth and proprioception.
-look before acting. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
+The first observe already supplies the head image. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
 metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
 Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,
 CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from down (0 to 75
@@ -23,8 +23,7 @@ Observe before revising. Avoid collisions. No prior solutions, hidden state or o
 
 On look, move, release, trial or inspect request queries=[{"label":"short object noun","pixel":[u,v]},...]
 (up to 4, pixel optional) for current visible surface center, spans along major/minor/Z axes, axis degrees,
-and grasp_hints [x,y,z,yaw] to refine via depth. Use look with labels first. If no mask, immediately inspect with a pixel, do not repeat identical queries. Use inspect with an interior
-pixel to disambiguate, or pixel alone for color patches if missing. Clipped estimates are partial. color_only is an unverified color patch, check box in image. Avoid repeating look. Act before budget runs out.
+and grasp_hints [x,y,z,yaw] to refine via depth. Use inspect on the current frame with labels and interior pixels together. Independent measurements can share a batch. If no mask, use a pixel alone for color patches. Reuse the current image until motion or new visual evidence is needed. Clipped estimates are partial. color_only is an unverified color patch, check box in image. Avoid repeating look. Act before budget runs out.
 earlier_plane_occluded is a flat surface seen earlier this episode and now occluded. Use only for
 stationary supports, not movable items. Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
 ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. If already holding and goal visible or stationary earlier plane, use place immediately without extra shifts. Use only if final yaw is unconstrained. Prefer this for centered

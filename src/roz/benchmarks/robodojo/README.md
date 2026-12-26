@@ -1,8 +1,10 @@
 # RoboDojo · X5 双臂
 
+[混合策略与验证](../../../../docs/policy-standard.md)　先检查当前模式允许的命令，再查本基准的操作白名单。
+
 [基准索引](../README.md) · [自动检查与样例](checks/README.md) · [实际执行入口](../../../../scripts/robodojo/joint/README.md) · [开发规范](../../../../docs/extension-guide.md)
 
-按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(goal, program)`。首次传字符串 []，接收三路图像。传入 base 或重复字段须拒绝。
+按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。首次 observe 传空对象，接收三路图像。传入 base 或重复字段须拒绝。
 
 核对 Planner._handle 和 motion.parse。位姿使用米和单位四元数。更新策略摘要前逐项检查 scripts/robodojo/sensor_policy.json 的差异，执行 python scripts/robodojo/run.py check。勿改历史成绩。
 

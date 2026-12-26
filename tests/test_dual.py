@@ -148,6 +148,20 @@ class FeedbackTests(unittest.TestCase):
             port.remaining_steps = 1000
             policy = Policy(INTERFACE, episode.handle, Path(d), "hybrid")
             policy.handle("robot", dict(command="observe", payload={}))
+            # 读同一帧做批量检查，不再抓图或发运动指令。
+            from unittest.mock import Mock
+
+            episode.objects.inspect = Mock(return_value=[])
+            camera = episode.camera
+            before = len(sent)
+            query = {"op": "inspect", "queries": [{"pixel": [2, 3]}]}
+            response, output = policy.handle(
+                "robot", dict(command="batch", payload={"calls": [query, query]})
+            )
+            self.assertEqual(len(output["results"]), 2)
+            self.assertEqual(len(response["contentItems"]), 1)
+            self.assertIs(episode.camera, camera)
+            self.assertEqual(len(sent), before)
             move = "call({'op':'move','left':[0.45,0,0.5,0,0]})"
             _, output = policy.handle(
                 "robot", dict(command="execute", payload={"code": move + "\n" + move})

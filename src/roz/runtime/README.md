@@ -1,5 +1,7 @@
 # 运行与分支
 
+[混合策略入口](policy/README.md)　声明命令、运行受限程序，按公开回执截断或离线回放。单臂继续使用原有宿主与程序令牌。
+
 [自动检查](../checks/common/README.md)　预算先核对时间，再扣除预留步数。IPC 保留结构化预算事件。
 
 **扩展入口**　新增公开操作先核对 [catalog.py](catalog.py) 和 [robot_api.py](robot_api.py) 的分发与模式限制。经受限程序、批量或直接调用时分别验证权限和计数。更新本页与[工具指南](../../../docs/tool-guides.md)。 见[扩展规范](../../../docs/extension-guide.md)。

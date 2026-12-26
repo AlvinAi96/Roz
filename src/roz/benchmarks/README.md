@@ -1,13 +1,15 @@
 # 按基准选择工具和技能
 
+[混合策略与验证](../../../docs/policy-standard.md)　先检查当前模式允许的命令，再查本基准的操作白名单。
+
 从根目录运行 `PYTHONPATH=src python -m roz.benchmarks`。仅列默认配置，实际可用性还受运行时传感器和服务状态限制。命令不启动评测。
 
 | 配置 | 外层接口 | 首次调用与边界 |
 |---|---|---|
 | [LIBERO-PRO · Panda 单臂](libero_pro/README.md) | `robot(command, payload)` | observe 传空对象，返回本轮观测。直接请求 gripper 应被拒绝。动作要经受限程序和动作预算。 |
-| [RoboTwin · Aloha 双臂](robotwin/README.md) | `dual(op, …)` | look 返回头部图像，preview 只检查可达性。用 panda 作为 side 应在下发前拒绝。 |
-| [RoboDojo · X5 双臂](robodojo/README.md) | `robot(goal, program)` | 首次传字符串 []，接收三路图像。传入 base 或重复字段须拒绝。 |
-| [BEHAVIOR · R1 Pro 移动双臂](behavior/README.md) | `robot(goal, program)` | 首次传字符串 {}，返回观测。每次只允许一个操作，混入 hold 应拒绝。 |
+| [RoboTwin · Aloha 双臂](robotwin/README.md) | `robot(command, payload)` | observe 返回头部图像，preview 只检查可达性。用 panda 作为 side 应在下发前拒绝。 |
+| [RoboDojo · X5 双臂](robodojo/README.md) | `robot(command, payload)` | 首次 observe 传空对象，接收三路图像。传入 base 或重复字段须拒绝。 |
+| [BEHAVIOR · R1 Pro 移动双臂](behavior/README.md) | `robot(command, payload)` | 首次 observe 传空对象，返回观测。每次内部调用只允许一个操作，混入 hold 应拒绝。 |
 
 ## 自动检查如何隔离
 

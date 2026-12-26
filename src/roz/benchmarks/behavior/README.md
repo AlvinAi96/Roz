@@ -1,8 +1,10 @@
 # BEHAVIOR · R1 Pro 移动双臂
 
+[混合策略与验证](../../../../docs/policy-standard.md)　先检查当前模式允许的命令，再查本基准的操作白名单。
+
 [基准索引](../README.md) · [自动检查与样例](checks/README.md) · [实际执行入口](../../../../scripts/behavior/README.md) · [开发规范](../../../../docs/extension-guide.md)
 
-按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(goal, program)`。首次传字符串 {}，返回观测。每次只允许一个操作，混入 hold 应拒绝。
+按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。首次 observe 传空对象，返回观测。每次内部调用只允许一个操作，混入 hold 应拒绝。
 
 核对 Bridge.handle、command 及 protocol.plan 的来源清单。底盘按米和弧度给出相对里程系目标，移动后重新测量。测试需在 R1 Pro 独立环境复查。
 
