@@ -198,6 +198,8 @@ def main(root, task, seed, mode):
                 reply, data = bridge.handle("robot", dict(goal="check", program=json.dumps(op)))
                 if not reply["success"] or not data.get("accepted", True):
                     raise RuntimeError(data)
+                if "left" in op and abs(data["left"]["opening"] - op["left"]) > 0.1:
+                    raise RuntimeError("空载夹爪开合自检失败")
             print("planner warmup", flush=True)
             robot.planner()._generator_for()
             print("planner ready", flush=True)

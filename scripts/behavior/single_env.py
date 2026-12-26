@@ -18,6 +18,35 @@ def only(batch):
     return batch[0]
 
 
+def physical_grippers(config):
+    """保留双指位置控制，不吸附。通用 JointController 无法向原生裁判报告夹持。"""
+    robot = only(config["robots"])
+    if robot["action_normalize"]:
+        raise ValueError("R1 Pro 要求物理单位")
+    robot["grasping_mode"] = "physical"
+    for side in ("left", "right"):
+        robot["controller_config"][f"gripper_{side}"] = dict(
+            name="MultiFingerGripperController",
+            motor_type="position",
+            mode="smooth",
+            command_input_limits=None,
+        )
+
+
+def position_command(name, target, base, rotation):
+    """把关节目标编码为控制器期望的单位。底盘伺服误差仅用于执行器内部。"""
+    if name.startswith("gripper_"):
+        # 双指由一个位置指令联动，目标以米为单位。
+        return target.mean().reshape(1)
+    if name != "base":
+        return target
+    # 与 OmniGibson Robot.q_to_action 的全向底盘约定一致。只转换伺服增量。
+    delta = target - base[[0, 1, 5]]
+    delta[:2] = delta[:2] @ rotation[:2, :2]
+    delta[2] = (delta[2] + np.pi) % (2 * np.pi) - np.pi
+    return delta
+
+
 class SingleTask:
     def __init__(self, task):
         self.task = task
@@ -58,11 +87,41 @@ class Adapter(BehaviorAdapter):
     """用本体控制底盘和手臂。障碍物、抓持物体和通行地图不进入规划。"""
 
     def _create_native_environment(self, config):
-        only(config["robots"])["grasping_mode"] = "physical"
+        from omnigibson.controllers.controller_view import ControllerView
+
+        physical_grippers(config)
         env = SingleEnv(super()._create_native_environment(config))
-        if only(env.robots).grasping_mode != "physical":
+        robot = only(env.robots)
+        if robot.grasping_mode != "physical":
             raise RuntimeError("必须使用物理夹爪")
+        for side in ("left", "right"):
+            group, _ = robot.controllers[f"gripper_{side}"]
+            if (
+                ControllerView.get_controller_type_str(group) != "MultiFingerGripperController"
+                or ControllerView.get_command_dim(group) != 1
+            ):
+                raise RuntimeError("需要能报告物理夹持的原生联动控制器")
         return env
+
+    def _native_action(self):
+        """上游 q_to_action 仅支持 JointController。按原生顺序组合底盘、躯干、双臂和夹爪。"""
+        import torch
+        from omnigibson.controllers.controller_view import ControllerView
+        from omnigibson.utils.transform_utils import euler_intrinsic2mat
+
+        robot = self.robot
+        base = robot.get_joint_positions()[robot.base_idx]
+        rotation = euler_intrinsic2mat(base[3:6])
+        target = self._as_tensor(self._q_target).to(base.device)
+        parts = []
+        for name, (group, _) in robot.controllers.items():
+            q = target[ControllerView.get_dof_idx(group)]
+            command = position_command(name, q, base, rotation)
+            parts.append(ControllerView.reverse_preprocess_command(group, command))
+        action = torch.cat(parts)
+        if action.shape != (robot.action_dim,):
+            raise RuntimeError("控制器和关节目标维度不一致")
+        return action
 
     def _capture_frames(self):
         # 仅执行器需要初始伺服零点。相对位移由发出的控制目标估算，不读仿真底盘位姿。

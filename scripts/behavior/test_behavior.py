@@ -6,11 +6,49 @@ import numpy as np
 from bridge import Bridge, pixels, command
 from cap_harness.contracts import Pose
 from episode import Witness
-from single_env import SingleEnv
+from single_env import SingleEnv, physical_grippers, position_command
 from protocol import plan, compare, TASKS
+from run import arguments
 
 
 class Tests(unittest.TestCase):
+    def test_physical_position_commands(self):
+        config = {"robots": [dict(action_normalize=False, controller_config={"base": {}})]}
+        physical_grippers(config)
+        robot = config["robots"][0]
+        self.assertEqual(robot["grasping_mode"], "physical")
+        self.assertEqual(robot["controller_config"]["base"], {})
+        for side in ("left", "right"):
+            name = f"gripper_{side}"
+            cfg = robot["controller_config"][name]
+            self.assertEqual(cfg["name"], "MultiFingerGripperController")
+            self.assertEqual(cfg["mode"], "smooth")
+            self.assertIsNone(cfg["command_input_limits"])
+            for width in (0.0, 0.017, 0.04):
+                q = np.array([width, width])
+                np.testing.assert_allclose(position_command(name, q, None, None), [width])
+        q = np.arange(7)
+        np.testing.assert_array_equal(position_command("arm_left", q, None, None), q)
+        base = np.array([3, -1, 0, 0, 0, np.pi / 2])
+        rot = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+        goal = np.array([3, 0, -1.5 * np.pi + 0.1])
+        np.testing.assert_allclose(position_command("base", goal, base, rot), [1, 0, 0.1])
+
+    def test_formal_prefix(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        self.assertEqual(arguments(["formal", "--max-cases", "2"]).max_cases, 2)
+        self.assertIsNone(arguments(["formal"]).max_cases)
+        with redirect_stderr(StringIO()):
+            for args in (
+                ["dev", "--max-cases", "1"],
+                ["formal", "--max-cases", "0"],
+                ["formal", "--max-cases", "-1"],
+                ["formal", "--task", next(iter(TASKS))],
+            ):
+                self.assertRaises(SystemExit, arguments, args)
+
     def test_observe_before_action(self):
         bridge = Bridge(None, Obj(error=None), None)
         for op, code in [('{"base":[1,0,0]}', "OBSERVE_FIRST"), ('{"hidden":1}', "ACCESS_DENIED")]:

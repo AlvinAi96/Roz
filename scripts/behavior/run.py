@@ -80,17 +80,28 @@ def launch(root, case, mode):
             raise
 
 
-def main():
+def arguments(argv=None):
+    """小批验收只截取原计划前缀，不能选种子、调顺序或覆盖旧结果。"""
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("mode", choices=["plan", "check", "smoke", "dev", "formal", "report"])
     args.add_argument("--series", default="v1")
     args.add_argument("--task", choices=TASKS, help="只运行一个开发或自检场景")
-    opt = args.parse_args()
-    if opt.task and opt.mode not in ("dev","smoke"):
+    args.add_argument("--max-cases", type=int, help="formal 累计执行到冻结计划的第 N 项")
+    opt = args.parse_args(argv)
+    if opt.task and opt.mode not in ("dev", "smoke"):
         args.error("--task 仅适用于 dev 或 smoke")
+    if opt.max_cases is not None and (opt.mode != "formal" or opt.max_cases < 1):
+        args.error("--max-cases 仅适用于 formal，必须为正整数")
     if not opt.series.isascii() or not opt.series.isalnum():
         args.error("series")
+    return opt
+
+
+def main():
+    opt = arguments()
     spec = plan()
+    if opt.max_cases is not None and opt.max_cases > len(spec["cases"]):
+        raise ValueError("超过冻结计划的总题数")
     if opt.mode == "plan":
         print(spec)
         return
@@ -121,7 +132,7 @@ def main():
                     raise RuntimeError("需通过同版开发检查")
         rows = []
         cases = spec["cases"] if formal else [dict(task=t, seed=26) for t in TASKS]
-        for case in cases:
+        for case in cases[:opt.max_cases]:
             if opt.task and case["task"] != opt.task:
                 continue
             root = batch / f"{case['task']}-{case['seed']:02}"
@@ -131,7 +142,6 @@ def main():
                 launch(root, case, opt.mode)
             if formal:
                 rows.append(verify(root, case, fingerprint))
-                save(batch / "comparison.json", compare(rows))
             else:
                 result = read(root / "result.json")
                 if (
@@ -141,7 +151,11 @@ def main():
                 ):
                     raise ValueError(root)
         if formal:
-            print(compare(rows))
+            summary = compare(rows)
+            # 短前缀复核不覆盖已有的完整统计。
+            if opt.max_cases is None or opt.max_cases == len(cases):
+                save(batch / "comparison.json", summary)
+            print(summary)
 
 
 if __name__ == "__main__":

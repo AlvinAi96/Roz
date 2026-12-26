@@ -4,6 +4,10 @@
 
 [本基准注册与技能](../../src/roz/benchmarks/behavior/README.md) · [信息接入检查](../../docs/information-access.md)
 
+**物理夹爪与判分**　[适配器](single_env.py)使用原生 MultiFingerGripperController 的 smooth 位置模式。两指共用一个以米为单位的位置目标。通用 JointController 和逐指 independent 模式只能报告 UNKNOWN，不能用于本协议。全向底盘只在执行器内将伺服误差转换成增量。模型仍读指令里程、关节开度和图像。严禁把裁判的接触信息传给在线栈，严禁改用自动吸附。切换控制器后另开 series，结果分开比较。
+
+**小批复核**　同一版本先跑 `python scripts/behavior/run.py smoke --series trial`，检查空载开合、底盘、双臂和相机。再用 `python scripts/behavior/run.py formal --series trial --max-cases 1` 截取固定顺序的第一项。复核后将上限调为 2，已完成的第一项只读校验。上限表示从计划开头累计的题数，不接受指定正式种子。省略上限会执行整个 50 题计划。用 `report --series trial` 汇总已完成记录。两题各满 25 次才给总成绩。
+
 **性能复核**　固定 harness 的 set_gripper 每次持续 40 步。优先将仿真和规划放在同一张空闲 GPU，并核查启动日志中的实际设备。按 policy-events.jsonl 比较操作耗时与 executed 步数，分开统计初始化和模型等待。重复闭爪前检查实际开度与视觉反馈。本地开发快照不得进入策略。
 
 **扩展入口**　从 [episode.py](episode.py) 的 Policy 进入 [bridge.py](bridge.py) 的 Bridge.handle 和 command。模型首次调用 observe 传空对象，只有内部桥接层解析字符串。开发模式可用 `dev --task picking_up_trash --series mydev` 单跑一个场景。正式模式禁止指定单题。新增底盘或躯干动作时说明坐标系，验证移动后重新测量，并同步本页和 [test_behavior.py](test_behavior.py)。 见[扩展规范](../../docs/extension-guide.md)。
