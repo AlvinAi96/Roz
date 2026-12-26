@@ -1,0 +1,51 @@
+# RoboTwin 双臂评测
+
+在独立的 RoboTwin 工作目录运行。需要 NVIDIA Vulkan，录制时需要支持 libx264 的 FFmpeg。
+
+## 安装
+
+从 Roz 根目录执行。
+
+```bash
+export ROZ_ROOT="$PWD"
+WORK=$(mktemp -d "$HOME/roz-robotwin.XXXXXX")
+cd "$WORK"
+uv venv --python 3.10 venv
+source venv/bin/activate
+uv pip install 'torch==2.4.1+cpu' --index-url https://download.pytorch.org/whl/cpu
+uv pip install -r "$ROZ_ROOT/src/roz_dual/requirements.txt"
+git clone https://github.com/RoboTwin-Platform/RoboTwin.git
+cd RoboTwin
+git checkout --detach 11702113eb0ef07d57222e2de88770d020b925c5
+git apply "$ROZ_ROOT/scripts/robotwin/qpos.patch"
+export PYTHONPATH="$ROZ_ROOT/src:$PWD" ROZ_POLICY_MODE=hybrid
+```
+
+从[官方资产库](https://huggingface.co/datasets/TianxingChen/RoboTwin2.0/tree/main)下载 `embodiments.zip` 和 `objects.zip`，解压到 `assets`。确认存在 `assets/embodiments/aloha-agilex` 和 `assets/objects`。
+
+## 运行
+
+按[安装说明](../../docs/installation.md)设置 `SAM_PYTHON` 和 `SAM_WEIGHTS`。以下命令在 RoboTwin 根目录执行。等服务就绪后运行单题，在线调用会消耗额度。
+
+```bash
+export CUDA_VISIBLE_DEVICES=0 ROZ_DUAL_SAM3="$WORK/sam3.sock"
+"$SAM_PYTHON" -I "$ROZ_ROOT/src/roz/tools/sam3_service.py" \
+  --weights "$SAM_WEIGHTS" --gpu 0 --threshold 0.35 --socket "$ROZ_DUAL_SAM3" &
+SAM_PID=$!
+```
+
+```bash
+python -m roz_dual grab_roller "$WORK/example" --seed 2
+cat "$WORK/example/result.json"
+kill "$SAM_PID"
+```
+
+[任务清单](../../configs/robotwin.json)给出顺序和起始种子。只在初始化抛出 `UnStableError` 时顺延。记录实际种子及所有跳过项。已封存的 PASS 退出码为 0，FAIL 为 1，异常需查看回执。
+
+## 离线复现
+
+```bash
+python "$ROZ_ROOT/scripts/robotwin/replay.py" --run "$WORK/example" --video-dir "$WORK/review"
+```
+
+[replay.py](replay.py) 核对封存摘要、动作次序、关节反馈和终局。独立机位只用于回放。省略 `--video-dir` 可只核对动作。[check_ik.py](check_ik.py) 用合成目标单独验证逆解。

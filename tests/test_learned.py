@@ -12,7 +12,7 @@ from roz.records.store import atomic_json, digest
 from roz.runtime.access import AccessPolicy
 from roz.runtime.budget import BudgetExceeded
 from roz.runtime.session import Runtime
-from roz.tools.learned import fit, load
+from roz.tools.action.single.learned import fit, load
 
 
 class UnconfiguredPolicyTests(unittest.TestCase):

@@ -125,8 +125,8 @@ class VisualFeedbackTests(unittest.TestCase):
     def test_translation_tracks_fresh_depth_and_rejects_stationary_surface(self):
         import numpy as np
 
-        from roz.tools.approach import read_current_region
-        from roz.tools.contact_translation import track_patch
+        from roz.tools.planning.single.approach import read_current_region
+        from roz.tools.action.single.contact_translation import track_patch
 
         for attached in (False, True):
             with self.subTest(attached=attached), tempfile.TemporaryDirectory() as tmp:

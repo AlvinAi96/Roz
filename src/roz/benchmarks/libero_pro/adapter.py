@@ -44,7 +44,7 @@ observe(), measure(obs_id,target), inspect_candidate(candidate_id), grasp_candid
 select_target(candidate_id,instruction_fragment,basis,reference_ids=null), verify_target(target_id,reference_id,candidate_id,phase),
 propose_relative_placement(reference_id,candidate_id,relation,second_reference_id=null),
 placement_candidates(reference_id,candidate_id,relation="on" 或 "inside"),
-check_place(first_id,after_id,basket_id=null,reference_id=null,relation_kind="inside",target_id=null),
+check_place(first_id,after_id,reference_id,relation_kind="inside",target_id=null),
 basket_opening(candidate_id), task_context(), capture(camera="agentview"
 or "robot0_eye_in_hand",resolution=null or 256 or 512), measure_region(capture_id,bbox_xyxy=[x0,y0,x1,y1],seed_xy=[x,y]
 or null), triangulate(capture_id_a,pixel_xy_a,capture_id_b,pixel_xy_b), measure_color(capture_id,color="red"/"green"/"blue"), solve_ik(position,

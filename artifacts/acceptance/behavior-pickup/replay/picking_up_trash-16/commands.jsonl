@@ -1,8 +1,0 @@
-{"seq": 1, "goal": "Locate blue soda can", "program": {}, "start": 0}
-{"seq": 2, "goal": "Observe surroundings", "program": {}, "start": 0}
-{"seq": 3, "goal": "Search beside sofa", "program": {"base": [0, 0, -1.55]}, "start": 0}
-{"seq": 4, "goal": "Approach floor can with right-arm clearance", "program": {"base": [0, -2.1, -1.5708]}, "start": 173}
-{"seq": 5, "goal": "Align open right gripper over lid", "program": {"right": [-0.209, -2.75, 0.31, 0, -0.7071, -0.7071, 0]}, "start": 363}
-{"seq": 6, "goal": "Lower fingers around blue can", "program": {"right": [-0.208, -2.75, 0.083, 0, -0.7071, -0.7071, 0]}, "start": 449}
-{"seq": 7, "goal": "Grip can and check finger contact", "program": {"right": 0}, "start": 492}
-{"seq": 8, "goal": "Lift and verify can stays between fingers", "program": {"right": [-0.208, -2.75, 0.35, 0, -0.7071, -0.7071, 0]}, "start": 532}

@@ -11,8 +11,8 @@ from roz.envs.tabletop import Tabletop
 from roz.records.store import atomic_json, digest
 from roz.runtime.access import AccessPolicy
 from roz.runtime.session import Runtime
-from roz.tools.learned import binding, load
-from roz.tools.remote_policy import ROLE
+from roz.tools.action.single.learned import binding, load
+from roz.tools.action.single.remote_policy import ROLE
 
 
 @unittest.skipUnless(importlib.util.find_spec("numpy"), "learning extra required")

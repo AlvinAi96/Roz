@@ -5,8 +5,8 @@ import unittest
 
 import numpy as np
 
-from roz.tools.measurement import visible_points
-from roz.tools.sam3 import Sam3
+from roz.tools.perception.common.measurement import visible_points
+from roz.tools.perception.common.sam3 import Sam3
 
 
 def cup(x):

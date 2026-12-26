@@ -26,7 +26,7 @@ class StereoTests(unittest.TestCase):
     def test_known_rgb_correspondence_triangulates_without_any_depth_input(self):
         import numpy as np
 
-        from roz.tools.stereo import triangulate
+        from roz.functions.geometry.stereo import triangulate
 
         # Point [0,0,0], cameras at +/-.2 along X and Z=1.
         a, b = self.calibration([-0.2, 0, 1]), self.calibration([0.2, 0, 1])

@@ -1,7 +1,6 @@
 """四套入口的声明和权限，不启动模型或仿真。"""
 
 import ast
-import importlib
 import json
 import tempfile
 import unittest
@@ -172,17 +171,18 @@ class RegistryTests(unittest.TestCase):
                     self.assertFalse(response["success"])
                 call.assert_not_called()
 
-    def test_compatibility_modules_are_aliases(self):
-        for legacy, target in [
-            ("gripper", "tools.action.single.gripper"),
-            ("measurement", "tools.perception.common.measurement"),
-            ("pose_ik", "functions.kinematics.pose_ik"),
-            ("grasp_check", "tools.verification.common.grasp_check"),
-        ]:
-            self.assertIs(
-                importlib.import_module("roz.tools." + legacy),
-                importlib.import_module("roz." + target),
-            )
+    def test_tool_modules_have_one_canonical_package(self):
+        import roz.tools
+        from roz.functions.kinematics import pose_ik
+        from roz.tools.action.single import gripper
+        from roz.tools.perception.common import measurement
+        from roz.tools.verification.common import grasp_check
+
+        self.assertEqual(len(roz.tools.__path__), 1)
+        for module in (pose_ik, gripper, measurement, grasp_check):
+            with self.subTest(name=module.__name__):
+                actual = Path(module.__file__).relative_to(Path(roz.tools.__file__).parents[2])
+                self.assertEqual(actual.with_suffix("").parts, tuple(module.__name__.split(".")))
 
     def test_camera_transform_ignores_simulator_extrinsics(self):
         import numpy as np

@@ -1,8 +1,0 @@
-{
-  "name": "Panda Lift RGB-D reference integration smoke",
-  "development_roots": ["../runs"],
-  "policy": {"file": "reference/rgbd_lift.py", "kind": "scripted_reference", "model_usage": "not_used"},
-  "environment": {"MUJOCO_GL": "osmesa", "PYOPENGL_PLATFORM": "osmesa"},
-  "limits": {"actions": 1000, "programs": 16, "seconds": 600, "reserve": 50},
-  "cases": [{"id": "panda101", "backend": "robosuite-lift-joint", "seed": 101}]
-}

@@ -19,7 +19,7 @@ class SensorSceneTests(unittest.TestCase):
         import mujoco
         import numpy as np
 
-        from roz.tools.pose_ik import world_target
+        from roz.functions.kinematics.pose_ik import world_target
 
         turn = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]], dtype=float)
         hardware = SimpleNamespace(mj=mujoco, data=SimpleNamespace(
@@ -44,7 +44,7 @@ class SensorSceneTests(unittest.TestCase):
         import numpy as np
 
         from roz.envs.robot_kinematics import RobotKinematics
-        from roz.tools.obstacles import ObservedCollisionWorld
+        from roz.tools.planning.common.obstacles import ObservedCollisionWorld
 
         hardware = RobotKinematics({
             "xml": """
@@ -96,7 +96,7 @@ class SensorSceneTests(unittest.TestCase):
     def test_stationary_views_allow_partial_overlap_but_reject_seen_empty_space(self):
         import numpy as np
 
-        from roz.tools.destination_identity import compare_stationary_views
+        from roz.tools.verification.common.destination_identity import compare_stationary_views
 
         def calibration(x):
             transform = np.eye(4)
@@ -131,7 +131,7 @@ class SensorSceneTests(unittest.TestCase):
         self.assertIsNone(compare_stationary_views(runtime, left, right, first, second))
 
     def test_held_observation_rechecks_shorter_labels_with_same_identity_gate(self):
-        from roz.tools.manipulation_evidence import Manipulation
+        from roz.functions.evidence.manipulation_evidence import Manipulation
 
         prompts = []
 
@@ -157,7 +157,7 @@ class SensorSceneTests(unittest.TestCase):
         self.assertEqual(prompts, ["blue can", "can"])
 
     def test_tracking_keeps_junctions_and_contact_waypoints(self):
-        from roz.tools.tracking import tracking_waypoints
+        from roz.tools.action.single.tracking import tracking_waypoints
 
         path = [[0, 0], [0.03, 0], [0.06, 0], [0.06, 0.03], [0.06, 0.06]]
         plan = dict(target_pose={}, waypoints=path)
@@ -171,7 +171,7 @@ class SensorSceneTests(unittest.TestCase):
     def test_continuous_approach_keeps_reversals_and_checks_bounded_command(self):
         import numpy as np
 
-        from roz.tools.tracking import bounded_command, collinear_sections, free_pose_step_bounds
+        from roz.tools.action.single.tracking import bounded_command, collinear_sections, free_pose_step_bounds
 
         points = [[0, 0], [.05, 0], [.10, 0], [.05, 0], [.05, .05], [.05, .10]]
         self.assertEqual(collinear_sections(points), [points[0], points[2], points[3], points[5]])
@@ -183,7 +183,7 @@ class SensorSceneTests(unittest.TestCase):
         self.assertIsNone(free_pose_step_bounds({**plan, "held_profile": {"candidate_id": "held"}}, -1, observation))
 
     def test_descent_rescan_requires_current_finger_depth_contact(self):
-        from roz.tools.approach import descent_sensor_contact
+        from roz.tools.planning.single.approach import descent_sensor_contact
 
         plan = {"status": "PASS", "plan_id": "descent", "target_pose": {"frame": "base"},
                 "waypoints": [[0], [.2]], "contact_region": {"candidate_id": "target"}}
@@ -196,7 +196,7 @@ class SensorSceneTests(unittest.TestCase):
         self.assertFalse(descent_sensor_contact({**plan, "held_profile": {"candidate_id": "held"}}, stopped))
 
     def test_equal_lift_uncertainty_prefers_materially_shorter_checked_approach(self):
-        from roz.tools.control import SensorMotion
+        from roz.tools.planning.single.control import SensorMotion
 
         runtime = SimpleNamespace(guard=lambda: None, event=lambda *_a, **_kw: {"id": 3})
         motion = SensorMotion(runtime)
@@ -221,7 +221,7 @@ class SensorSceneTests(unittest.TestCase):
     def test_linear_motion_validates_intermediate_states_without_detour(self):
         import numpy as np
 
-        from roz.tools.approach import linear_path
+        from roz.tools.planning.single.approach import linear_path
 
         orientation = np.eye(3)
         hardware = SimpleNamespace(
@@ -236,9 +236,9 @@ class SensorSceneTests(unittest.TestCase):
             return {"status": "PASS", "joints": target["position"]}
 
         with (
-            patch("roz.tools.pose_ik.world_target",
+            patch("roz.functions.kinematics.pose_ik.world_target",
                   return_value=(planned_goal, orientation, [1, 0, 0, 0, *planned_goal])),
-            patch("roz.tools.pose_ik.inverse_kinematics", side_effect=solve),
+            patch("roz.functions.kinematics.pose_ik.inverse_kinematics", side_effect=solve),
         ):
             plan = linear_path("unused", model, {}, lambda: None)
             self.assertEqual(plan["status"], "PASS")
@@ -270,7 +270,7 @@ class SensorSceneTests(unittest.TestCase):
         }
 
     def test_free_surface_and_hidden_volume_are_distinct(self):
-        from roz.tools.scene import SensorScene
+        from roz.tools.planning.common.scene import SensorScene
 
         scene = SensorScene([self.capture()], 0.025)
         self.assertEqual(scene.sphere([0, 0, 0.3])["status"], "PASS")
@@ -280,7 +280,7 @@ class SensorSceneTests(unittest.TestCase):
     def test_identical_depth_reuses_filtering_but_preserves_source_frames(self):
         import numpy as np
 
-        from roz.tools.scene import SensorScene
+        from roz.tools.planning.common.scene import SensorScene
 
         first = self.capture()
         first["metadata"].update(calibration_sha256="same-camera", sha256={"depth_m.npy": "same"})
@@ -307,7 +307,7 @@ class SensorSceneTests(unittest.TestCase):
     def test_proxy_samples_are_on_sphere_or_center(self):
         import numpy as np
 
-        from roz.tools.scene import SensorScene
+        from roz.tools.planning.common.scene import SensorScene
 
         scene = SensorScene([self.capture()])
         radii = np.linalg.norm(scene.offsets, axis=1)
@@ -476,7 +476,7 @@ class SensorSceneTests(unittest.TestCase):
 
     def test_sample_checks_only_reuse_identical_encoders_and_scene(self):
         import numpy as np
-        from roz.tools.tracking import CollisionChecks
+        from roz.tools.action.single.tracking import CollisionChecks
 
         hardware = SimpleNamespace(
             q_indices=np.array([0]), data=SimpleNamespace(qpos=np.array([0.0, 0.04]))
@@ -501,7 +501,7 @@ class SensorSceneTests(unittest.TestCase):
     def test_background_destination_uses_fresh_depth_and_never_waits(self):
         from threading import Event
         import numpy as np
-        from roz.tools.destination_preparation import DestinationPreparation
+        from roz.functions.geometry.destination_preparation import DestinationPreparation
 
         with tempfile.TemporaryDirectory() as tmp:
             r = self.runtime(Path(tmp) / "run")
@@ -521,7 +521,7 @@ class SensorSceneTests(unittest.TestCase):
                     raise TimeoutError("test did not advance foreground")
                 return {"relation": relation}, begin, time.monotonic()
 
-            with patch("roz.tools.destination_preparation.prepare_region", side_effect=fit):
+            with patch("roz.functions.geometry.destination_preparation.prepare_region", side_effect=fit):
                 job = DestinationPreparation(r, item["candidate_id"], "on")
                 try:
                     self.assertTrue(entered.wait(2))
@@ -571,7 +571,7 @@ class SensorSceneTests(unittest.TestCase):
     def test_destination_reference_reloads_after_a_stage_and_cache_eviction(self):
         import numpy as np
 
-        from roz.tools.destination_preparation import DestinationPreparation
+        from roz.functions.geometry.destination_preparation import DestinationPreparation
 
         with tempfile.TemporaryDirectory() as tmp:
             r = self.runtime(Path(tmp) / "run")
@@ -584,7 +584,7 @@ class SensorSceneTests(unittest.TestCase):
             r.sensing.captures.pop(first_id)
             r.scene_revision += 1
             self.assertIsNone(r.measurements.current(first_id))
-            with patch("roz.tools.destination_preparation.prepare_region",
+            with patch("roz.functions.geometry.destination_preparation.prepare_region",
                        return_value=({"relation": "on"}, 0., 0.)) as fit:
                 job = DestinationPreparation(r, item["candidate_id"], "on")
                 try:
@@ -608,7 +608,7 @@ class SensorSceneTests(unittest.TestCase):
                     self.assertNotIn(first_id, r.sensing.captures)
 
     def test_carry_candidates_share_rejected_start_only_for_same_payload(self):
-        from roz.tools.control import SensorMotion
+        from roz.tools.planning.single.control import SensorMotion
 
         runtime = SimpleNamespace(guard=lambda: None, event=lambda *a, **kw: {"id": 4})
         motion = SensorMotion(runtime)
@@ -663,7 +663,7 @@ class SensorSceneTests(unittest.TestCase):
 
     def test_prechecked_contact_requires_shared_local_surface_from_current_frame(self):
         import numpy as np
-        from roz.tools.approach import recheck_contact
+        from roz.tools.planning.single.approach import recheck_contact
 
         with tempfile.TemporaryDirectory() as tmp:
             r = self.runtime(Path(tmp) / "run")
@@ -675,7 +675,7 @@ class SensorSceneTests(unittest.TestCase):
             with (
                 patch.object(r.measurements, "for_planning", return_value=current),
                 patch(
-                    "roz.tools.measurement.read_points", side_effect=lambda _, item: item["points"]
+                    "roz.tools.perception.common.measurement.read_points", side_effect=lambda _, item: item["points"]
                 ),
             ):
                 region = recheck_contact(r, {"candidate_id": "original"}, "new", target)

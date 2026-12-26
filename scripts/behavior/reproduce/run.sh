@@ -6,10 +6,9 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd "$ROOT"
 B="$ROOT/scripts/behavior"
 case ${1:-} in
-  verify) exec python3 -B artifacts/acceptance/behavior-pickup/verify.py ;;
   plan) exec python3 -B "$B/run.py" plan ;;
-  install|data|check|smoke|dev|formal|report|review) ;;
-  *) echo "用法 bash scripts/behavior/reproduce/run.sh verify|plan|install|data|check|smoke|dev|formal|report|review" >&2; exit 2 ;;
+  install|data|check|smoke|dev|formal|report) ;;
+  *) echo "用法 bash scripts/behavior/reproduce/run.sh plan|install|data|check|smoke|dev|formal|report" >&2; exit 2 ;;
 esac
 : "${P:?指定数据盘上已创建的独立目录 P}"
 P=$(realpath -e "$P")
@@ -81,6 +80,5 @@ case $1 in
         codex --version
         [[ -r "$CODEX_HOME/auth.json" && -d ${XDG_RUNTIME_DIR:-} ]] || { echo "需要已登录的 Codex CLI 与用户运行目录" >&2; exit 1; }
         ;;
-    review) exec "$py" artifacts/acceptance/behavior-pickup/review.py "$P/runs/$series/formal" ;;
 esac
-exec "$py" "$B/run.py" "$1" --series "$series"
+exec "$py" "$B/run.py" "$1" --series "$series" "${@:2}"

@@ -8,9 +8,9 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from roz.runtime.budget import BudgetExceeded
-from roz.tools.vla import run_vla
-from roz.tools.vla_action import absolute_pose
-from roz.tools.vla_protocol import action_rows, decode_image, encode_image, proprioception
+from roz.tools.action.single.vla import run_vla
+from roz.tools.action.single.vla_action import absolute_pose
+from roz.tools.action.single.vla_protocol import action_rows, decode_image, encode_image, proprioception
 
 
 class VLAProtocolTests(unittest.TestCase):
@@ -84,9 +84,9 @@ class VLACutoffTests(unittest.TestCase):
 
     def run_segment(self, maximum):
         with (
-            patch("roz.tools.vla.check_step_limit", return_value={}),
-            patch("roz.tools.vla.infer", return_value=(88, [[0] * 7] * 5)) as inference,
-            patch("roz.tools.vla.convert", return_value=dict(action=[0] * 7)) as conversion,
+            patch("roz.tools.action.single.vla.check_step_limit", return_value={}),
+            patch("roz.tools.action.single.vla.infer", return_value=(88, [[0] * 7] * 5)) as inference,
+            patch("roz.tools.action.single.vla.convert", return_value=dict(action=[0] * 7)) as conversion,
         ):
             result = run_vla(self.session, "pick up the can", maximum)
             self.assertEqual(inference.call_count, 1)

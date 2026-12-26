@@ -16,7 +16,7 @@ from roz.records.store import atomic_json
 from roz.runtime.client import command
 from roz.runtime.factory import create
 from roz.runtime.transport import make_server, start_thread
-from roz.tools.learned import fit
+from roz.tools.action.single.learned import fit
 
 
 def main():

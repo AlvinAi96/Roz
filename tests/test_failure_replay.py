@@ -9,7 +9,7 @@ from roz.runtime.client import Client
 from roz.runtime.ipc import SessionServer
 from roz.runtime.segment_replay import replay
 from roz.runtime.session import Runtime
-from roz.tools.visual_progress import relative_motion
+from roz.tools.verification.common.visual_progress import relative_motion
 
 
 class FailureReplayTests(unittest.TestCase):

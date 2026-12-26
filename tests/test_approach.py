@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from roz.tools.approach import finger_contact
+from roz.tools.planning.single.approach import finger_contact
 
 
 class ContactTests(unittest.TestCase):

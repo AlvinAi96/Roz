@@ -1,0 +1,283 @@
+{
+  "policy": {
+    "kind": "external_coding_agent",
+    "model_usage": "reported",
+    "model_versions": {
+      "codex-cli": "gpt-6.3-astra"
+    },
+    "codex_model_config": {
+      "model": "gpt-6.3-astra",
+      "model_reasoning_effort": "medium"
+    }
+  },
+  "information_access": {
+    "sensors": "rgbd"
+  },
+  "quota_policy": {
+    "provider": "codex-cli",
+    "minimum_primary_remaining": 30,
+    "minimum_secondary_remaining": 1
+  },
+  "failure_checkpoints": true,
+  "device": {
+    "render": {
+      "backend": "egl",
+      "gpu": 1,
+      "egl_vendor": "/usr/share/glvnd/egl_vendor.d/10_nvidia.json"
+    },
+    "concurrency": 1,
+    "sam3_model": {
+      "model": "SAM 3",
+      "sha256": "9999e2341ceef5e136daa386eecb55cb414446a00ac2b55eb2dfd2f7c3cf8c9e",
+      "threshold": 0.5
+    }
+  },
+  "limits": {
+    "actions": 10000,
+    "reserve": 50,
+    "programs": 128,
+    "seconds": 5400
+  },
+  "cases": [
+    {
+      "id": "spatial-06-36",
+      "backend": "libero-task:libero_spatial:6:joint",
+      "seed": 36,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate:seed=36"
+    },
+    {
+      "id": "object-08-40",
+      "backend": "libero-task:libero_object:8:joint",
+      "seed": 40,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_chocolate_pudding_and_place_it_in_the_basket:seed=40"
+    },
+    {
+      "id": "goal-03-11",
+      "backend": "libero-task:libero_goal:3:joint",
+      "seed": 11,
+      "source_group": "LIBERO-PRO/libero_goal/open_the_top_drawer_and_put_the_bowl_inside:seed=11"
+    },
+    {
+      "id": "long-06-35",
+      "backend": "libero-task:libero_10:6:joint",
+      "seed": 35,
+      "source_group": "LIBERO-PRO/libero_10/LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate:seed=35"
+    },
+    {
+      "id": "spatial-07-03",
+      "backend": "libero-task:libero_spatial:7:joint",
+      "seed": 3,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate:seed=3"
+    },
+    {
+      "id": "object-05-27",
+      "backend": "libero-task:libero_object:5:joint",
+      "seed": 27,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_tomato_sauce_and_place_it_in_the_basket:seed=27"
+    },
+    {
+      "id": "goal-05-30",
+      "backend": "libero-task:libero_goal:5:joint",
+      "seed": 30,
+      "source_group": "LIBERO-PRO/libero_goal/push_the_plate_to_the_front_of_the_stove:seed=30"
+    },
+    {
+      "id": "long-08-40",
+      "backend": "libero-task:libero_10:8:joint",
+      "seed": 40,
+      "source_group": "LIBERO-PRO/libero_10/KITCHEN_SCENE8_put_both_moka_pots_on_the_stove:seed=40"
+    },
+    {
+      "id": "spatial-03-14",
+      "backend": "libero-task:libero_spatial:3:joint",
+      "seed": 14,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate:seed=14"
+    },
+    {
+      "id": "object-07-00",
+      "backend": "libero-task:libero_object:7:joint",
+      "seed": 0,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_milk_and_place_it_in_the_basket:seed=0"
+    },
+    {
+      "id": "goal-06-16",
+      "backend": "libero-task:libero_goal:6:joint",
+      "seed": 16,
+      "source_group": "LIBERO-PRO/libero_goal/put_the_cream_cheese_in_the_bowl:seed=16"
+    },
+    {
+      "id": "long-02-26",
+      "backend": "libero-task:libero_10:2:joint",
+      "seed": 26,
+      "source_group": "LIBERO-PRO/libero_10/KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it:seed=26"
+    },
+    {
+      "id": "spatial-04-49",
+      "backend": "libero-task:libero_spatial:4:joint",
+      "seed": 49,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate:seed=49"
+    },
+    {
+      "id": "object-03-19",
+      "backend": "libero-task:libero_object:3:joint",
+      "seed": 19,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_bbq_sauce_and_place_it_in_the_basket:seed=19"
+    },
+    {
+      "id": "goal-07-28",
+      "backend": "libero-task:libero_goal:7:joint",
+      "seed": 28,
+      "source_group": "LIBERO-PRO/libero_goal/turn_on_the_stove:seed=28"
+    },
+    {
+      "id": "long-01-27",
+      "backend": "libero-task:libero_10:1:joint",
+      "seed": 27,
+      "source_group": "LIBERO-PRO/libero_10/LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket:seed=27"
+    },
+    {
+      "id": "spatial-05-07",
+      "backend": "libero-task:libero_spatial:5:joint",
+      "seed": 7,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate:seed=7"
+    },
+    {
+      "id": "object-09-02",
+      "backend": "libero-task:libero_object:9:joint",
+      "seed": 2,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_orange_juice_and_place_it_in_the_basket:seed=2"
+    },
+    {
+      "id": "goal-02-20",
+      "backend": "libero-task:libero_goal:2:joint",
+      "seed": 20,
+      "source_group": "LIBERO-PRO/libero_goal/put_the_wine_bottle_on_top_of_the_cabinet:seed=20"
+    },
+    {
+      "id": "long-07-36",
+      "backend": "libero-task:libero_10:7:joint",
+      "seed": 36,
+      "source_group": "LIBERO-PRO/libero_10/LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket:seed=36"
+    },
+    {
+      "id": "spatial-00-07",
+      "backend": "libero-task:libero_spatial:0:joint",
+      "seed": 7,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate:seed=7"
+    },
+    {
+      "id": "object-02-17",
+      "backend": "libero-task:libero_object:2:joint",
+      "seed": 17,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_salad_dressing_and_place_it_in_the_basket:seed=17"
+    },
+    {
+      "id": "goal-00-09",
+      "backend": "libero-task:libero_goal:0:joint",
+      "seed": 9,
+      "source_group": "LIBERO-PRO/libero_goal/open_the_middle_drawer_of_the_cabinet:seed=9"
+    },
+    {
+      "id": "long-09-25",
+      "backend": "libero-task:libero_10:9:joint",
+      "seed": 25,
+      "source_group": "LIBERO-PRO/libero_10/KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it:seed=25"
+    },
+    {
+      "id": "spatial-01-22",
+      "backend": "libero-task:libero_spatial:1:joint",
+      "seed": 22,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate:seed=22"
+    },
+    {
+      "id": "object-01-33",
+      "backend": "libero-task:libero_object:1:joint",
+      "seed": 33,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_cream_cheese_and_place_it_in_the_basket:seed=33"
+    },
+    {
+      "id": "goal-01-16",
+      "backend": "libero-task:libero_goal:1:joint",
+      "seed": 16,
+      "source_group": "LIBERO-PRO/libero_goal/put_the_bowl_on_the_stove:seed=16"
+    },
+    {
+      "id": "long-00-04",
+      "backend": "libero-task:libero_10:0:joint",
+      "seed": 4,
+      "source_group": "LIBERO-PRO/libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket:seed=4"
+    },
+    {
+      "id": "spatial-09-30",
+      "backend": "libero-task:libero_spatial:9:joint",
+      "seed": 30,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate:seed=30"
+    },
+    {
+      "id": "object-04-11",
+      "backend": "libero-task:libero_object:4:joint",
+      "seed": 11,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_ketchup_and_place_it_in_the_basket:seed=11"
+    },
+    {
+      "id": "goal-04-32",
+      "backend": "libero-task:libero_goal:4:joint",
+      "seed": 32,
+      "source_group": "LIBERO-PRO/libero_goal/put_the_bowl_on_top_of_the_cabinet:seed=32"
+    },
+    {
+      "id": "long-05-18",
+      "backend": "libero-task:libero_10:5:joint",
+      "seed": 18,
+      "source_group": "LIBERO-PRO/libero_10/STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy:seed=18"
+    },
+    {
+      "id": "spatial-08-13",
+      "backend": "libero-task:libero_spatial:8:joint",
+      "seed": 13,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate:seed=13"
+    },
+    {
+      "id": "object-06-33",
+      "backend": "libero-task:libero_object:6:joint",
+      "seed": 33,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_butter_and_place_it_in_the_basket:seed=33"
+    },
+    {
+      "id": "goal-09-11",
+      "backend": "libero-task:libero_goal:9:joint",
+      "seed": 11,
+      "source_group": "LIBERO-PRO/libero_goal/put_the_wine_bottle_on_the_rack:seed=11"
+    },
+    {
+      "id": "long-03-28",
+      "backend": "libero-task:libero_10:3:joint",
+      "seed": 28,
+      "source_group": "LIBERO-PRO/libero_10/KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it:seed=28"
+    },
+    {
+      "id": "spatial-02-37",
+      "backend": "libero-task:libero_spatial:2:joint",
+      "seed": 37,
+      "source_group": "LIBERO-PRO/libero_spatial/pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate:seed=37"
+    },
+    {
+      "id": "object-00-49",
+      "backend": "libero-task:libero_object:0:joint",
+      "seed": 49,
+      "source_group": "LIBERO-PRO/libero_object/pick_up_the_alphabet_soup_and_place_it_in_the_basket:seed=49"
+    },
+    {
+      "id": "goal-08-15",
+      "backend": "libero-task:libero_goal:8:joint",
+      "seed": 15,
+      "source_group": "LIBERO-PRO/libero_goal/put_the_bowl_on_the_plate:seed=15"
+    },
+    {
+      "id": "long-04-47",
+      "backend": "libero-task:libero_10:4:joint",
+      "seed": 47,
+      "source_group": "LIBERO-PRO/libero_10/LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate:seed=47"
+    }
+  ]
+}

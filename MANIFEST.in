@@ -1,13 +1,11 @@
-include AGENTS.md LICENSE MILESTONES.md
-recursive-include configs *.txt *.yaml *.md
+include AGENTS.md CONTRIBUTORS.md LICENSE
+recursive-include configs *.json *.txt *.yaml *.md
 include .agents/skills/robot-use/SKILL.md
-include .agents/skills/robot-use/references/oracle.md
+include .agents/skills/robot-use/README.md
 recursive-include docs *.md
-recursive-include src/roz README.md
+recursive-include src README.md *.txt
 recursive-include tests *.py *.md *.cjs
-recursive-include scripts *.py *.md
+recursive-include scripts *.py *.md *.json *.txt *.patch *.sh *.in *.gz .gitattributes
 recursive-include examples *.py *.json *.md
 recursive-include skills *.py *.json *.md
-include artifacts/README.md
-recursive-include artifacts/acceptance *.md *.png *.json *.patch *.py
 global-exclude *.py[cod]

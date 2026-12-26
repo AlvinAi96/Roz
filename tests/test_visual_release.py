@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from roz.tools.placement_geometry import placement_candidates
+from roz.tools.planning.common.placement_geometry import placement_candidates
 
 
 class VisualReleaseTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class VisualReleaseTests(unittest.TestCase):
             event=Mock(return_value={"id": 9}),
             measurements=SimpleNamespace(for_planning=lambda name: {"id": name}),
         )
-        with patch("roz.tools.measurement.read_points", side_effect=[surface, payload] * 2):
+        with patch("roz.tools.perception.common.measurement.read_points", side_effect=[surface, payload] * 2):
             strict = placement_candidates(runtime, "ref", "item", "on")
             self.assertEqual(strict["status"], "UNKNOWN")
             runtime.visual_execution = True
@@ -36,7 +36,7 @@ class VisualReleaseTests(unittest.TestCase):
             event=Mock(return_value={"id": 10}),
             measurements=SimpleNamespace(for_planning=lambda name: {"id": name}),
         )
-        with patch("roz.tools.measurement.read_points", return_value=np.zeros((4, 3))):
+        with patch("roz.tools.perception.common.measurement.read_points", return_value=np.zeros((4, 3))):
             result = placement_candidates(runtime, "ref", "item", "on")
         self.assertEqual(result["status"], "UNKNOWN")
         self.assertEqual(result["candidates"], [])

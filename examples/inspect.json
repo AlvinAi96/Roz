@@ -1,8 +1,0 @@
-{
-  "id": "inspect",
-  "estimated_actions": 0,
-  "timeout_s": 10,
-  "preconditions": [],
-  "postconditions": [{"kind": "eef_at", "position": [0, 0, 0.3], "tolerance": 0.02}],
-  "code": "view = observe()\nprint(view)\nremember('initial_observation', view['observation'], view['evidence_event'])\nresult = 'observation acquired; inspection postcondition in this example is for tabletop only'"
-}

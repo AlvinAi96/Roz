@@ -17,7 +17,7 @@ from roz.runtime.access import AccessPolicy
 from roz.runtime.client import Client
 from roz.runtime.session import Runtime
 from roz.runtime.transport import make_server, start_thread
-from roz.tools.measurement import visible_points
+from roz.tools.perception.common.measurement import visible_points
 
 
 class Sensor(Tabletop):
@@ -187,7 +187,7 @@ class MeasurementTests(unittest.TestCase):
 
 class PreparationTests(unittest.TestCase):
     def test_target_disambiguation(self):
-        from roz.tools.prepare import choose
+        from roz.tools.planning.single.prepare import choose
 
         first = dict(candidate_id="a", quality={"usable_3d": True}, bbox_xyxy=[2, 2, 10, 10])
         second = {**first, "candidate_id": "b", "bbox_xyxy": [8, 2, 15, 10]}
@@ -202,7 +202,7 @@ class PreparationTests(unittest.TestCase):
         from types import SimpleNamespace
         from unittest.mock import Mock
 
-        from roz.tools.prepare import take_prepared
+        from roz.tools.planning.single.prepare import take_prepared
 
         prepared = {"plan": {"plan_id": "sample"}}
         measurements = SimpleNamespace(

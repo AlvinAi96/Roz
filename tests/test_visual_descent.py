@@ -1,6 +1,6 @@
 import unittest
 
-from roz.tools.visual_descent import margin_only_warning
+from roz.tools.action.single.visual_descent import margin_only_warning
 
 
 class VisualDescentWarningTests(unittest.TestCase):

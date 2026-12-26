@@ -38,7 +38,7 @@ class NativeSensorBoundaryTests(unittest.TestCase):
                 self.assertEqual(plan["status"], "PASS", plan)
                 self.assertEqual(plan["collision_status"], "NOT_CHECKED")
                 call("plan", stages=[{"id": "move", "goal": "一次关节微调"}])
-                with patch("roz.tools.scene.SensorJointModel.collisions", return_value=[
+                with patch("roz.tools.planning.common.scene.SensorJointModel.collisions", return_value=[
                     {"status": "FAIL", "reason": "fixture suspected interference"}
                 ]) as sample:
                     diagnostic = call("tool", name="check_collision", arguments={"plan_id": plan["plan_id"]})

@@ -1,1 +1,0 @@
-{"schema": 1, "case": "long-02-26", "plan_id": "90017aa7b30f498c721ce2d8e252a20a2184ab490afe0753b06611b697cc20fb", "result_hash": "1e9952a44c8d123d66b1733467d0067f36de49ebba2f6208b0297c144ad300e0", "sha256": "059a93309f68bde1c48b1f416280c3e8d042e1f4fefd81fccddaa7d82cb10a62", "fps": 20, "steps": 2714, "native": "PASS", "max_state_error": 0.0}

@@ -22,7 +22,7 @@ class ObservedWorldTests(unittest.TestCase):
     def test_mid_arm_obstacle_is_found_even_with_distant_tcp(self):
         import numpy as np
 
-        from roz.tools.obstacles import ObservedCollisionWorld
+        from roz.tools.planning.common.obstacles import ObservedCollisionWorld
 
         hardware = self.hardware()
         point = np.array([[0.3, 0, 0.4]])
@@ -48,7 +48,7 @@ class ObservedWorldTests(unittest.TestCase):
     def test_nearby_voxel_refined_to_measured_surface(self):
         import numpy as np
 
-        from roz.tools.obstacles import ObservedCollisionWorld
+        from roz.tools.planning.common.obstacles import ObservedCollisionWorld
 
         # 两点在同一粗体素中，只有后者的不确定范围真正触及机械臂。
         for y, expected in [(0.047, False), (0.031, True)]:
@@ -59,7 +59,7 @@ class ObservedWorldTests(unittest.TestCase):
     def test_adaptive_cells_cover_all_input_points(self):
         import numpy as np
 
-        from roz.tools.obstacles import ObservedCollisionWorld
+        from roz.tools.planning.common.obstacles import ObservedCollisionWorld
 
         points = np.random.default_rng(1).uniform(-0.2, 0.2, (500, 3))
         world = ObservedCollisionWorld(
@@ -78,7 +78,7 @@ class ObservedWorldTests(unittest.TestCase):
     def test_cell_index_preserves_order_and_uncertainty_at_box_corners(self):
         import numpy as np
 
-        from roz.tools.obstacles import ObservedCollisionWorld
+        from roz.tools.planning.common.obstacles import ObservedCollisionWorld
 
         rng = np.random.default_rng(7)
         points = rng.uniform(-0.5, 0.5, (3000, 3))

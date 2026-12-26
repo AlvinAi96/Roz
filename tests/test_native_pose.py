@@ -11,7 +11,7 @@ from roz.contracts import Limits
 from roz.envs import create_backend
 from roz.runtime.budget import BudgetExceeded
 from roz.runtime.session import Runtime
-from roz.tools.sam3 import Sam3
+from roz.tools.perception.common.sam3 import Sam3
 
 
 @unittest.skipUnless(

@@ -21,7 +21,6 @@ from astra_cost import costs
 
 CODE = Path(__file__).resolve().parent
 ROOT = CODE.parents[1]
-REF = ROOT / "artifacts/acceptance/robodojo-34"
 if not __debug__ or os.getenv("PYTHONOPTIMIZE"):
     raise SystemExit("Assertions must be enabled")
 
@@ -38,12 +37,12 @@ rows = read(CODE / "instructions.json")
 
 
 def check():
-    subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=REF, check=True)
+    """只检查当前协议的输入。旧成绩和录像不参与启动、评分或用量核验。"""
+    assert len(rows) == len({item["task"] for item in rows}) == 34
     assert manifest(rows) == read(CODE / "tasks.json")
-    ref = read(REF / "results.json")
-    # 旧成绩仍由归档摘要校验，当前策略单独校验。
     policy = read(CODE / "sensor_policy.json")
-    assert set(policy) == {"joint/" + k for k in ref["policy_sha256"]} | {
+    files = {p.relative_to(CODE).as_posix() for p in (CODE / "joint").rglob("*.py")}
+    assert set(policy) == files | {
         "../../src/roz/hardware_fk.py", "host.sh", "../../src/roz/agent/provider.py",
         "../../src/roz/agent/skill.py", "../../.agents/skills/robot-use/SKILL.md",
         "../../src/roz/benchmarks/__init__.py", "../../src/roz/benchmarks/robodojo/__init__.py",
@@ -56,35 +55,7 @@ def check():
     }
     for k, h in policy.items():
         assert sha(CODE / k) == h, k
-    tasks = ref["tasks"]
-    assert len(tasks) == len(rows) == 34
-    videos = set()
-    for n, (row, t) in enumerate(zip(rows, tasks), 1):
-        assert t["id"] == n and t["key"] == row["task"]
-        assert hashlib.sha256(row["description"].encode()).hexdigest() == t["instruction_sha256"]
-        if (ROOT / "evidence").exists():
-            base = ROOT / "evidence" / t["key"]
-            native = base / "_result.json"
-            trace = base / "execution.jsonl"
-            assert sha(native) == t["native_sha256"] and sha(trace) == t["execution_sha256"]
-            r = read(native)
-            assert r["eval_time"] == 1 and r["score"] == t["score"]
-            assert (
-                r["details"]["0"]["success"] == t["success"] and r["details"]["0"]["layout_id"] == 0
-            )
-            assert (
-                sum(len(json.loads(line)["steps"]) for line in trace.read_text().splitlines())
-                == t["steps"]
-            )
-        assert len(t["videos"]) == 1
-        for v in t["videos"]:
-            assert (REF / v).is_file()
-            videos.add(v)
-    assert videos == {p.relative_to(REF).as_posix() for p in (REF / "media").glob("*.mp4")}
-    wins = sum(t["success"] for t in tasks)
-    avg = sum(t["score"] for t in tasks) / 34
-    assert wins == 30 and abs(avg - 90) < 1e-6 and len(videos) == 34
-    print(f"Reference OK: {wins}/34 ({wins / 34:.2%}), mean {avg:.2f}, 34 videos", flush=True)
+    print(f"Verified {len(rows)} instructions and {len(policy)} policy files", flush=True)
 
 
 def assets():

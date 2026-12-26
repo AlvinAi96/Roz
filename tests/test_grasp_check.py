@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from roz.tools.grasp_check import check_grasp
+from roz.tools.verification.common.grasp_check import check_grasp
 
 
 class GraspChecks(unittest.TestCase):
@@ -72,13 +72,13 @@ class GraspChecks(unittest.TestCase):
             self.data.candidates[cid]["visible_reference"] = [0.08, 0, z]
             self.data.observations[cid]["proprioception"]["eef_quaternion_wxyz"] = [1, 0, 0, 0]
         mesh = np.array([[.001 * i, .002 * j, .01] for i in range(8) for j in range(8)])
-        with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh + [0, 0, .055], mesh]):
+        with patch("roz.tools.perception.common.measurement.read_points", side_effect=[mesh, mesh + [0, 0, .055], mesh]):
             self.assertEqual(check_grasp(self.runtime, "start", "lift")["status"], "UNKNOWN")
             result = check_grasp(self.runtime, "start", "lift", target_id=1)
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["near_finger_points"], [64, 64])
         self.assertEqual(self.data.verified_lifts["lift"]["before_obs_id"], "start")
-        with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh + [.15, 0, .055]]):
+        with patch("roz.tools.perception.common.measurement.read_points", side_effect=[mesh, mesh + [.15, 0, .055]]):
             self.assertEqual(check_grasp(self.runtime, "start", "lift", target_id=1)["status"], "UNKNOWN")
 
     def test_hidden_stale_branch_or_duplicate(self):
@@ -101,10 +101,10 @@ class GraspChecks(unittest.TestCase):
         for cid in ("start", "lift"):
             self.data.observations[cid]["proprioception"]["eef_quaternion_wxyz"] = [1, 0, 0, 0]
         mesh = np.array([[i * .001, j * .001, .015] for i in range(8) for j in range(8)])
-        with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh + [0, 0, .027], mesh]):
+        with patch("roz.tools.perception.common.measurement.read_points", side_effect=[mesh, mesh + [0, 0, .027], mesh]):
             result = check_grasp(self.runtime, "start", "lift", target_id=1)
         self.assertEqual(result["status"], "PASS")
         self.assertAlmostEqual(result["short_lift_evidence"]["surface_overlap"], 1.0)
-        with patch("roz.tools.measurement.read_points", side_effect=[mesh, mesh]):
+        with patch("roz.tools.perception.common.measurement.read_points", side_effect=[mesh, mesh]):
             result = check_grasp(self.runtime, "start", "lift", target_id=1)
         self.assertEqual(result["status"], "UNKNOWN")

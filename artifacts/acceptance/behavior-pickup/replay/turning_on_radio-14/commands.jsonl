@@ -1,7 +1,0 @@
-{"seq": 1, "goal": "观察环境", "program": {}, "start": 0}
-{"seq": 2, "goal": "观察画面", "program": {}, "start": 0}
-{"seq": 3, "goal": "向左搜索红色收音机", "program": {"base": [0, 0, 1.45]}, "start": 0}
-{"seq": 4, "goal": "靠近茶几并留出左臂抓取空间", "program": {"base": [0.104, 0.723, 1.571]}, "start": 161}
-{"seq": 5, "goal": "绕到茶几左侧", "program": {"base": [-0.845, 0.6, 1.57]}, "start": 161}
-{"seq": 6, "goal": "面向收音机侧面", "program": {"base": [-0.805, 1.31, 0]}, "start": 268}
-{"seq": 7, "goal": "确认机器人位置及视野", "program": {}, "start": 629}

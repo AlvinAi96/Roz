@@ -6,7 +6,7 @@ from pathlib import Path
 
 from roz.envs.tabletop import Tabletop
 from roz.runtime.session import Runtime
-from roz.tools.sensor_profile import DepthNoise, SensorRandomness
+from roz.tools.perception.common.sensor_profile import DepthNoise, SensorRandomness
 
 NUMERIC = all(importlib.util.find_spec(x) is not None for x in ("numpy", "PIL"))
 

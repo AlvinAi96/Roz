@@ -66,8 +66,8 @@ def main():
         "placement_candidates": lambda reference_id, candidate_id, relation: call(
             "placement_candidates", reference_id=reference_id, candidate_id=candidate_id, relation=relation
         ),
-        "check_place": lambda first_id, after_id, basket_id=None, reference_id=None, relation_kind="inside", target_id=None: call(
-            "check_place", first_id=first_id, after_id=after_id, basket_id=basket_id,
+        "check_place": lambda first_id, after_id, reference_id, relation_kind="inside", target_id=None: call(
+            "check_place", first_id=first_id, after_id=after_id,
             reference_id=reference_id, relation_kind=relation_kind, target_id=target_id,
         ),
         "check_grasp": lambda before_id, after_id, lifted_id=None, target_id=None: call(

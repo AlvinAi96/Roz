@@ -33,13 +33,13 @@ def manifest(rows):
                  sha256=hashlib.sha256(row["description"].encode()).hexdigest()) for row in rows]
 
 
-def first_batch(source):
-    """校验全部指令及顺序，只交付已授权的首批。"""
+def verified_catalog(source):
+    """核对完整清单及顺序，运行时的任务选择由调度器负责。"""
     rows = catalog(source)
     if manifest(rows) != json.loads(Path(__file__).with_name("tasks.json").read_text()):
         raise ValueError("任务清单或指令已变化")
-    return rows[:10]
+    return rows
 
 
 if __name__ == "__main__":
-    print(json.dumps(first_batch(Path(sys.argv[1]).read_text()), indent=2))
+    print(json.dumps(verified_catalog(Path(sys.argv[1]).read_text()), indent=2))

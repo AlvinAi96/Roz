@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from roz.tools.relative_placement import (
+from roz.tools.planning.common.relative_placement import (
     centers,
     horizontal_axes,
     propose_relative_placement,
@@ -91,7 +91,7 @@ class RelativeTests(unittest.TestCase):
         runtime.measurements.for_planning.return_value = {"obs_id": "one"}
         runtime.measurements.current.return_value = frame
         cloud = np.array([[x, y, 1] for x in (-0.03, 0.03) for y in np.linspace(-0.03, 0.03, 20)])
-        with patch("roz.tools.relative_placement.read_points", return_value=cloud):
+        with patch("roz.tools.planning.common.relative_placement.read_points", return_value=cloud):
             result = propose_relative_placement(runtime, "a", "b", "right_of")
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["clearance_status"], "NOT_CHECKED")
@@ -101,7 +101,7 @@ class RelativeTests(unittest.TestCase):
     def test_tangent_rotation_compensates_grasp_offset(self):
         from scipy.spatial.transform import Rotation
 
-        from roz.tools.relative_placement import tangent_pose
+        from roz.tools.planning.common.relative_placement import tangent_pose
 
         pose = dict(position=[0.01, 0.0, 0.3], quaternion_wxyz=[0, 1, 0, 0])
         cloud = np.array([[x, y, 0.26] for x in (-0.02, 0.02) for y in (-0.04, 0.04)] * 10)
@@ -121,7 +121,7 @@ class RelativeTests(unittest.TestCase):
         self.assertEqual(candidate["point_base_m"], [0.13, 0.0, 0.0])
 
     def test_approach_failure_does_not_start_descent(self):
-        from roz.tools.relative_placement import carry_relative
+        from roz.tools.planning.common.relative_placement import carry_relative
 
         state = Mock()
         state.call.return_value = {

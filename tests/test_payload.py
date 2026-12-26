@@ -6,12 +6,12 @@ from unittest.mock import patch
 
 import numpy as np
 
-from roz.tools.payload import HeldCylinder
+from roz.functions.geometry.payload import HeldCylinder
 
 
 class PayloadTests(unittest.TestCase):
     def test_moved_trial_surface_needs_prior_free_central_ray(self):
-        from roz.tools.payload_evidence import moved_trial_surface
+        from roz.tools.verification.single.payload_evidence import moved_trial_surface
 
         depth = np.full((5, 5), 1.10)
         depth[1] = 0.50
@@ -40,8 +40,8 @@ class PayloadTests(unittest.TestCase):
     def test_trial_retreat_requires_exterior_points_and_monotone_separation(self):
         from scipy.spatial import cKDTree
 
-        from roz.tools.payload_clearance import trial_retreat
-        from roz.tools.surface_payload import HeldSurface
+        from roz.tools.planning.single.payload_clearance import trial_retreat
+        from roz.functions.geometry.surface_payload import HeldSurface
 
         held = HeldSurface.__new__(HeldSurface)
         position = np.array([0.0, 0.0, 0.1])
@@ -82,8 +82,8 @@ class PayloadTests(unittest.TestCase):
         from scipy.spatial import cKDTree
         from scipy.spatial.transform import Rotation
 
-        from roz.tools.payload_clearance import clearance_motion
-        from roz.tools.surface_payload import HeldSurface
+        from roz.tools.planning.single.payload_clearance import clearance_motion
+        from roz.functions.geometry.surface_payload import HeldSurface
 
         # 只构造已核对凸包及其外侧点，直接复用运行中的包络检查。
         held = HeldSurface.__new__(HeldSurface)
@@ -216,7 +216,7 @@ class PayloadTests(unittest.TestCase):
     def test_multiview_envelope_still_blocks_near_convex_surface(self):
         from scipy.spatial import ConvexHull
 
-        from roz.tools.surface_payload import HeldSurface
+        from roz.functions.geometry.surface_payload import HeldSurface
 
         model, _ = self.model()
         angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
@@ -255,7 +255,7 @@ class PayloadTests(unittest.TestCase):
         self.assertTrue(trial.collisions())
 
     def test_lifted_surface_discards_disconnected_background_depth(self):
-        from roz.tools.surface_payload import connected_surface
+        from roz.functions.geometry.surface_payload import connected_surface
 
         xyz = np.meshgrid(*[np.arange(5) * 0.003] * 3)
         held = np.column_stack([axis.ravel() for axis in xyz])
@@ -265,7 +265,7 @@ class PayloadTests(unittest.TestCase):
         np.testing.assert_allclose(connected_surface(points, near), held)
 
     def test_confirmed_lift_never_relabels_a_previously_measured_static_point(self):
-        from roz.tools.payload_evidence import lift_surface_matches
+        from roz.tools.verification.single.payload_evidence import lift_surface_matches
 
         frame = {"depth": np.ones((2, 2)), "metadata": {"branch": "main", "calibration": {}}}
         runtime = SimpleNamespace(
@@ -278,12 +278,12 @@ class PayloadTests(unittest.TestCase):
             points=np.array([[0.1, 0, 0], [0.2, 0, 0]]), uncertainty=np.array([0.008, 0.008])
         )
         local = np.array([[0.006, 0, 0], [0.006, 0, 0]])
-        with patch("roz.tools.payload_evidence.unproject", return_value=(world.points[:1], None)):
+        with patch("roz.tools.verification.single.payload_evidence.unproject", return_value=(world.points[:1], None)):
             moved = lift_surface_matches(runtime, lift, world, local, np.ones(2, dtype=bool))
         np.testing.assert_array_equal(moved, [False, True])
 
     def test_carry_surface_motion_requires_clearance_from_previous_world_points(self):
-        from roz.tools.payload_evidence import CarrySurfaceHistory
+        from roz.tools.verification.single.payload_evidence import CarrySurfaceHistory
 
         reference = np.column_stack((np.linspace(-0.03, 0.03, 21), np.zeros((21, 2))))
         lift = {"surface_gripper_m": reference}
@@ -304,7 +304,7 @@ class PayloadTests(unittest.TestCase):
     def test_lift_reference_preserves_fixed_points_after_source_frame_evicts(self):
         from scipy.spatial import cKDTree
 
-        from roz.tools.payload_evidence import lift_surface_matches
+        from roz.tools.verification.single.payload_evidence import lift_surface_matches
 
         tree = cKDTree([[0.1, 0, 0]])
         runtime = SimpleNamespace(
@@ -327,7 +327,7 @@ class PayloadTests(unittest.TestCase):
         )
 
     def test_trial_edge_requires_unoccluded_earlier_depth_neighborhood(self):
-        from roz.tools.payload_evidence import prior_surface_evidence
+        from roz.tools.verification.single.payload_evidence import prior_surface_evidence
 
         calibration = dict(
             width=8,
@@ -356,7 +356,7 @@ class PayloadTests(unittest.TestCase):
         self.assertFalse(prior_surface_evidence(points, frame, margin, mask)[0])
 
     def test_exact_mask_sample_only_counts_in_its_own_capture(self):
-        from roz.tools.surface_payload import HeldSurface
+        from roz.functions.geometry.surface_payload import HeldSurface
 
         model, _ = self.model()
         position, rotation, _ = model.hardware.evaluate(model.current_q)

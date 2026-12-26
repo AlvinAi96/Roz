@@ -17,7 +17,7 @@ class NativeLearnedPolicyTests(unittest.TestCase):
         import numpy as np
 
         from roz.envs import create_backend
-        from roz.tools.learned import fit
+        from roz.tools.action.single.learned import fit
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

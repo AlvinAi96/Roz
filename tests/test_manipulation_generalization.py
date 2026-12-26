@@ -7,11 +7,11 @@ from unittest.mock import patch
 
 import numpy as np
 
-from roz.tools.manipulation_evidence import static_destination
-from roz.tools.placement_geometry import placement_region, placement_relation
-from roz.tools.surface_grasp import fit_local_support, surface_grasps
-from roz.tools.surface_payload import HeldSurface
-from roz.tools.target_identity import appearance, select_target, verify_target
+from roz.functions.evidence.manipulation_evidence import static_destination
+from roz.tools.planning.common.placement_geometry import placement_region, placement_relation
+from roz.tools.planning.single.surface_grasp import fit_local_support, surface_grasps
+from roz.functions.geometry.surface_payload import HeldSurface
+from roz.tools.perception.common.target_identity import appearance, select_target, verify_target
 
 
 class TargetIdentityTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class TargetIdentityTests(unittest.TestCase):
         x, y = np.meshgrid(np.linspace(-.02, .02, 14), np.linspace(-.017, .017, 14))
         shared = np.column_stack((x.ravel(), y.ravel(), np.full(x.size, .05)))
         clouds = {"pre": shared, "near": shared + [.002, 0, 0]}
-        with patch("roz.tools.measurement.read_points", side_effect=lambda _, item: clouds[item["candidate_id"]]):
+        with patch("roz.tools.perception.common.measurement.read_points", side_effect=lambda _, item: clouds[item["candidate_id"]]):
             result = verify_target(self.runtime, target, "pre", "near", "before_grasp")
             self.assertEqual(result["status"], "PASS")
             self.assertGreaterEqual(result["candidate"]["shared_stationary_surface"], .40)
@@ -97,7 +97,7 @@ class TargetIdentityTests(unittest.TestCase):
         for i, (cid, cloud) in enumerate(points.items()):
             self.candidate(cid, min(i, 1), np.median(cloud, axis=0).tolist(), [0, 0, .2], color)
         with patch(
-            "roz.tools.measurement.read_points", side_effect=lambda _, item: points[item["candidate_id"]]
+            "roz.tools.perception.common.measurement.read_points", side_effect=lambda _, item: points[item["candidate_id"]]
         ):
             self.assertEqual(
                 static_destination(self.runtime, "original", ["visible", "displaced"]), "visible"
@@ -110,7 +110,7 @@ class GeometricGeneralizationTests(unittest.TestCase):
     def test_visible_contact_geometry_fits_an_observed_protrusion(self):
         import numpy as np
 
-        from roz.tools.contact_alignment import contact_geometry
+        from roz.tools.perception.common.contact_alignment import contact_geometry
 
         face = np.array([(x, 0, z) for x in np.linspace(-0.06, .06, 10)
                          for z in np.linspace(-.05, .05, 8)])
@@ -124,7 +124,7 @@ class GeometricGeneralizationTests(unittest.TestCase):
             contact_geometry(part - [0, .024, 0], face)
 
     def test_contact_engagement_uses_current_wrist_and_preserves_approach_candidates(self):
-        from roz.tools.contact_alignment import propose_contact_alignment
+        from roz.tools.perception.common.contact_alignment import propose_contact_alignment
 
         face = np.array([(x, 0, z) for x in np.linspace(-.06, .06, 9)
                          for z in np.linspace(-.06, .06, 9)])
@@ -137,7 +137,7 @@ class GeometricGeneralizationTests(unittest.TestCase):
         )
         measurement = {"capture_id": "camera", "proprioception": {}}
         samples = {1: (measurement, part), 2: (measurement, face)}
-        with patch("roz.tools.approach.read_current_region", side_effect=lambda _, key: samples[key]):
+        with patch("roz.tools.planning.single.approach.read_current_region", side_effect=lambda _, key: samples[key]):
             approach = propose_contact_alignment(runtime, 1, 2)
             self.assertEqual(len(approach["candidates"]), 6)
             self.assertNotIn("suggested_opening_m", approach)
@@ -152,8 +152,8 @@ class GeometricGeneralizationTests(unittest.TestCase):
         self.assertGreater(result["suggested_opening_m"], result["candidates"][0]["visible_jaw_span_m"])
 
     def test_rim_ranking_prefers_opposing_observed_support(self):
-        from roz.tools.closed_grasp import rank_grasps
-        from roz.tools.surface_grasp import _rim_bilateral_span
+        from roz.tools.action.single.closed_grasp import rank_grasps
+        from roz.tools.planning.single.surface_grasp import _rim_bilateral_span
 
         tangent = np.arange(-0.009, 0.010, 0.002)
         left = np.column_stack((np.zeros_like(tangent), tangent))

@@ -6,10 +6,10 @@ from unittest.mock import patch
 
 import numpy as np
 
-from roz.tools.basket import fit_opening
-from roz.tools.checks import evaluate
-from roz.tools.place_check import check_place
-from roz.tools.placement_geometry import recheck_support_surface
+from roz.tools.perception.common.basket import fit_opening
+from roz.tools.verification.common.checks import evaluate
+from roz.tools.verification.common.place_check import check_place
+from roz.tools.planning.common.placement_geometry import recheck_support_surface
 
 
 def container():
@@ -58,7 +58,7 @@ class PlaceTests(unittest.TestCase):
 
     def run_check(self):
         with patch(
-            "roz.tools.place_check.read_points",
+            "roz.tools.verification.common.place_check.read_points",
             side_effect=lambda r, i: self.basket if i["target"] == "basket" else self.target,
         ):
             return check_place(self.runtime, "a", "b", "bin")["status"]

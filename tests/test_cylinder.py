@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from roz.tools.cylinder import fit_rim, top_grasps
+from roz.tools.planning.single.cylinder import fit_rim, top_grasps
 
 GRIPPER = dict(closing_axis="grip site local X", maximum_opening_m=0.08, approach_offset_m=0.12)
 
@@ -50,7 +50,7 @@ class CylinderTests(unittest.TestCase):
     def test_two_views_no_actions_and_expired_candidate(self):
         from roz.envs import create_backend
         from roz.runtime.session import Runtime
-        from roz.tools.sam3 import Sam3
+        from roz.tools.perception.common.sam3 import Sam3
 
         env = create_backend("libero-swap-can", 0, 100)
         self.addCleanup(env.close)

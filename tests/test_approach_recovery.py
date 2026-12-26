@@ -2,9 +2,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from roz.tools.approach import descent_near_goal
-from roz.tools.approach_recovery import eligible, initial_cap, recover
-from roz.tools.tracking import approach_over_budget
+from roz.tools.planning.single.approach import descent_near_goal
+from roz.tools.planning.single.approach_recovery import eligible, initial_cap, recover
+from roz.tools.action.single.tracking import approach_over_budget
 
 
 class DescentSettleTests(unittest.TestCase):
@@ -75,7 +75,7 @@ class ApproachRecoveryTests(unittest.TestCase):
             {"status": "PASS", "plan": checked_plan},
         ]
         state.move.return_value = {"status": "PASS"}
-        with patch("roz.tools.evidence.sample", return_value={"opening": 0.079}):
+        with patch("roz.functions.evidence.evidence.sample", return_value={"opening": 0.079}):
             execution, candidate_id, checked = recover(state, 41, observation, plan, rank_grasps=rank)
         state.match.assert_called_with(41, "old", "before_grasp", "any-camera", "selected")
         state.call.assert_called_with(

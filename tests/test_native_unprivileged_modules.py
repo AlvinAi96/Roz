@@ -41,7 +41,7 @@ class DefaultNativeModulesTests(unittest.TestCase):
     def test_actual_trained_controller_uses_only_proprioception_in_default_mode(self):
         import numpy as np
 
-        from roz.tools.learned import fit
+        from roz.tools.action.single.learned import fit
 
         backend = create_backend("robosuite-lift", 4, 180)
         with tempfile.TemporaryDirectory() as tmp:

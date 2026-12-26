@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from roz.tools.support import support_height
+from roz.functions.geometry.support import support_height
 
 
 class SupportTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class SupportTests(unittest.TestCase):
         from types import SimpleNamespace
 
         from roz.envs.robot_kinematics import RobotKinematics
-        from roz.tools.scene import SensorJointModel
+        from roz.tools.planning.common.scene import SensorJointModel
 
         xml = """<mujoco><compiler angle="radian"/><worldbody><body name="robot_test">
         <body name="arm" pos="0 0 .30"><joint name="j" type="hinge" axis="0 1 0" range="-1 1"/>

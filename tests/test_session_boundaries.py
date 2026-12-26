@@ -84,7 +84,7 @@ class SessionBoundaries(unittest.TestCase):
             arguments={
                 "first_id": "unseen-first",
                 "after_id": "unseen-after",
-                "basket_id": "unseen-basket",
+                "reference_id": "unseen-basket",
             },
         )
         call("restore", checkpoint=saved, reflection="重新测量容器")

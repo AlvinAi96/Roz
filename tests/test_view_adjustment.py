@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from roz.tools.view_adjustment import direct_view_path
+from roz.tools.action.single.view_adjustment import direct_view_path
 
 
 class ViewAdjustmentTests(unittest.TestCase):
@@ -18,8 +18,8 @@ class ViewAdjustmentTests(unittest.TestCase):
         checked = {"status": "PASS", "waypoints": [[0] * 7, [.03] * 7]}
         target = np.array(self.pose["position"])
         with (
-            patch("roz.tools.pose_ik.world_target", return_value=(target, np.eye(3), None)),
-            patch("roz.tools.pose_ik.inverse_kinematics", return_value={"status": "PASS", "joints": [.03] * 7}) as ik,
+            patch("roz.functions.kinematics.pose_ik.world_target", return_value=(target, np.eye(3), None)),
+            patch("roz.functions.kinematics.pose_ik.inverse_kinematics", return_value={"status": "PASS", "joints": [.03] * 7}) as ik,
             patch("roz.tools.planning.plan_joint_path", return_value=checked) as plan,
         ):
             result = direct_view_path("ik.sock", self.model, self.pose, Mock())
@@ -29,8 +29,8 @@ class ViewAdjustmentTests(unittest.TestCase):
 
     def test_outside_local_range_does_not_call_ik(self):
         with (
-            patch("roz.tools.pose_ik.world_target", return_value=(np.array([.061, 0, 0]), np.eye(3), None)),
-            patch("roz.tools.pose_ik.inverse_kinematics") as ik,
+            patch("roz.functions.kinematics.pose_ik.world_target", return_value=(np.array([.061, 0, 0]), np.eye(3), None)),
+            patch("roz.functions.kinematics.pose_ik.inverse_kinematics") as ik,
         ):
             result = direct_view_path("ik.sock", self.model, self.pose, Mock())
         self.assertEqual(result["status"], "UNKNOWN")
@@ -39,8 +39,8 @@ class ViewAdjustmentTests(unittest.TestCase):
     def test_large_joint_jump_is_rejected(self):
         target = np.array(self.pose["position"])
         with (
-            patch("roz.tools.pose_ik.world_target", return_value=(target, np.eye(3), None)),
-            patch("roz.tools.pose_ik.inverse_kinematics", return_value={"status": "PASS", "joints": [.19] * 7}),
+            patch("roz.functions.kinematics.pose_ik.world_target", return_value=(target, np.eye(3), None)),
+            patch("roz.functions.kinematics.pose_ik.inverse_kinematics", return_value={"status": "PASS", "joints": [.19] * 7}),
             patch("roz.tools.planning.plan_joint_path") as plan,
         ):
             result = direct_view_path("ik.sock", self.model, self.pose, Mock())
@@ -50,7 +50,7 @@ class ViewAdjustmentTests(unittest.TestCase):
 
 class VisiblePlacementTests(unittest.TestCase):
     def test_protruding_object_requires_substantial_interior_surface(self):
-        from roz.tools.placement_geometry import placement_relation
+        from roz.tools.planning.common.placement_geometry import placement_relation
 
         horizontal = np.array([(x, y) for x in np.linspace(-.018, .018, 12) for y in np.linspace(-.018, .018, 12)])
         protruding = np.c_[horizontal, np.full(len(horizontal), .027)]

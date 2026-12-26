@@ -1,1 +1,0 @@
-{"schema": 1, "case": "goal-05-30", "plan_id": "90017aa7b30f498c721ce2d8e252a20a2184ab490afe0753b06611b697cc20fb", "result_hash": "5bc6b8c9971f27344704affa4c0cfa08e1f5d678899561889fef406a0dae3615", "sha256": "2235f35bfb3359c5c4bc95043f8268864f1fdfe5ce6d143e81fe5ea0779eeceb", "fps": 20, "steps": 1917, "native": "FAIL", "max_state_error": 0.0}

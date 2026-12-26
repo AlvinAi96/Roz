@@ -1,9 +1,0 @@
-diff --git a/src/roz/contracts.py b/src/roz/contracts.py
-index 2af3137..a3950e4 100644
---- a/src/roz/contracts.py
-+++ b/src/roz/contracts.py
-@@ -44,2 +44,2 @@ class Limits:
--        if self.actions <= 0 or not 1 <= self.programs <= 16:
--            raise ValueError("actions must be positive; programs must be 1..16")
-+        if self.actions <= 0 or not 1 <= self.programs <= 128:
-+            raise ValueError("actions must be positive; programs must be 1..128")

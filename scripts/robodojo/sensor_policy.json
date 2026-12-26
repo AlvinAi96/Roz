@@ -29,7 +29,7 @@
   "server.py": "67e11404ab43c698010b97e656820213e0b75db93b1d9d29e54bedd7440781ad",
   "incident.py": "406a171ef48aa10b507abdef2fe9d4f04b0fe03b25ec50451ca3ec2a2a276706",
   "../../src/roz/runtime/restricted.py": "6e9f6831e6631ddadd35b592799179b7e0d7b23d1b7044ad8abcdc40e8e47ac5",
-  "../../src/roz/runtime/worker.py": "1478046f3ecfeb538a86d91c00d84547e95e8d8ec979a4cc5ff151bc3c7a2205",
+  "../../src/roz/runtime/worker.py": "4ce03816f437f851393470bb4a9f0de14c3ad2d965fb6427dc4a7b67a53d94a1",
   "../../src/roz/runtime/policy/__init__.py": "34c1a1fb7c3b65f083e96ab5c214244e96921f6483cf0241f1b192de88d7a82c",
   "../../src/roz/runtime/policy/program.py": "a5186c46153948f25ec9493e93cad7d249a1d66776dbb368aaf0037f7bfeeb28",
   "../../src/roz/runtime/policy/replay.py": "79a047f1f610ba3c8f518c64bb4ed4875e764736a9b067baaf64588de8d4b61a",
