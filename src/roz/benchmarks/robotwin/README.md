@@ -6,6 +6,6 @@
 
 按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。observe 返回头部图像，preview 只检查可达性。用 panda 作为 side 应在下发前拒绝。
 
-核对 Episode.handle 的处理分支，确认没有命中错误的动作分支。末端位置以米计，偏航角以度计。复核同一物体的交接与省略一臂时保持。
+优先在当前帧用 inspect 测量。物体换手或转动后重新检查夹持偏移、中心和支撑，再决定何时松开。核对 Episode.handle 的处理分支，确认没有命中错误的动作分支。末端位置以米计，偏航角以度计。复核同一物体的交接与省略一臂时保持。
 
 在根目录用 `PYTHONPATH=src python -m roz.benchmarks robotwin` 查默认清单。增加操作时同步适配器、配置、调用方及本页示例，检查其他三个基准没有新增权限。验证见[测试说明](../../../../tests/README.md)。

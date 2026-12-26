@@ -8,6 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from roz.agent.codex import RobotBroker
+from roz.agent.queries import observation_for_model
+from roz.benchmarks.libero_pro import adapter as single
 from roz.benchmarks.behavior.adapter import INTERFACE as mobile
 from roz.benchmarks.robotwin.adapter import INTERFACE as twin
 from roz.benchmarks.robodojo.adapter import INTERFACE as dojo
@@ -66,6 +68,68 @@ class HybridTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replay(self.root, 2, "result=call({'right':1})")
         self.assertEqual(len(self.sent), 3)
+
+    def test_modes_explain_only_the_selected_single_arm_interface(self):
+        enabled = single.session_tools({}, vla=False, learned=False)
+        for selected in ("hybrid", "tool_only", "code_only"):
+            text = single.instructions(enabled, selected)
+            commands = single.model_tool(selected)["inputSchema"]["properties"]["command"]["enum"]
+            self.assertEqual("tool" in commands, 'tool 传 {"name"' in text)
+            self.assertEqual("batch" in commands, "batch 传" in text)
+            self.assertEqual('"operation":' in text, selected == "tool_only")
+            self.assertEqual('"code":Python源码' in text, selected != "tool_only")
+        self.assertRaises(ValueError, single.model_tool, "all")
+
+    def test_failed_image_does_not_grant_first_observation(self):
+        self.p = Policy(mobile, lambda *_: reply({"error": "bad frame"}, [IMAGE], False), self.root)
+        self.send("observe")
+        self.assertFalse(self.p.observed)
+        self.p.handler = self.native
+        self.assertEqual(self.send("tool", left=1)["code"], "OBSERVE_FIRST")
+        self.assertFalse(self.sent)
+        self.send("observe")
+        self.assertTrue(self.p.observed)
+
+    def test_numeric_compaction_leaves_control_and_evidence_intact(self):
+        value = 0.12345678901
+        self.receipt = {"left": {"opening": value}, "other": value}
+        self.start()
+        displayed = json.loads(self.outer["contentItems"][0]["text"])
+        self.assertEqual(displayed["left"]["opening"], round(value, 6))
+        self.assertEqual(displayed["other"], value)
+        result = self.send("execute", code="result=call({'left':0})['left']['opening']")
+        self.assertEqual(result["result"], value)
+        self.assertEqual(replay(self.root, 2)["output"], result)
+        actual = json.loads((self.root / "policy-events.jsonl").read_text().splitlines()[-1])
+        self.assertEqual(actual["receipt"]["left"]["opening"], value)
+
+    def test_single_observation_matches_only_identical_evidence(self):
+        calibration = {"width": 512}
+        state = {"eef": [1.0], "camera_calibration": calibration}
+        packet = {"observation": state, "calibration": calibration, "frame": "current.png"}
+        stdout = json.dumps({"result": {"actual": state, "status": "FAIL"}}) + "\n"
+        raw = {"observation": packet, "program_output": {"stdout": stdout, "stderr": "notice"}}
+        before = json.dumps(raw)
+        brief = observation_for_model("execute", raw)
+        self.assertEqual(json.dumps(raw), before)
+        body = json.loads(brief["program_output"]["stdout"])["result"]
+        self.assertEqual(body["actual"], {"same_as": "observation.observation"})
+        self.assertEqual(body["status"], "FAIL")
+        self.assertEqual(brief["program_output"]["stderr"], "notice")
+        current = brief["observation"]["observation"]
+        self.assertEqual(current["eef"], state["eef"])
+        self.assertEqual(current["camera_calibration"], {"same_as": "calibration"})
+        for other in (
+            "",
+            "log\n" + stdout,
+            stdout.replace("1.0", "true"),
+            stdout.replace("1.0", "2.0"),
+        ):
+            raw["program_output"]["stdout"] = other
+            result = observation_for_model("execute", raw)
+            self.assertEqual(result["program_output"], raw["program_output"])
+        packet["calibration"] = {"width": 256}
+        self.assertEqual(observation_for_model("observe", packet), packet)
 
     def test_observe_and_batch_isolation(self):
         self.p = Policy(mobile, self.native, self.root)

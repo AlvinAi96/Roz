@@ -5,6 +5,57 @@ import json
 PLAN_TOOLS = frozenset({"plan_motion", "plan_joint_path", "plan_candidates"})
 
 
+def _sensor_packet(packet):
+    """只合并同一份回执内完全相同的相机标定，原始观测仍供宿主复核。"""
+    state = packet.get("observation")
+    calibration = packet.get("calibration")
+    if (
+        isinstance(state, dict)
+        and isinstance(calibration, dict)
+        and calibration
+        and json.dumps(state.get("camera_calibration")) == json.dumps(calibration)
+    ):
+        state = {**state, "camera_calibration": {"same_as": "calibration"}}
+        return {**packet, "observation": state}
+    return packet
+
+
+def observation_for_model(command, result):
+    """只在模型侧引用同帧重复状态。保留程序的不同步状态、诊断、预算和自定义输出。"""
+    if not isinstance(result, dict):
+        return result
+    if command == "observe":
+        return _sensor_packet(result)
+    packet = result.get("observation")
+    if command != "execute" or not isinstance(packet, dict):
+        return result
+    visible = {**result, "observation": _sensor_packet(packet)}
+    output = result.get("program_output")
+    state = packet.get("observation")
+    if not isinstance(output, dict) or not isinstance(state, dict) or not state:
+        return visible
+    # 只识别标准 worker 的单个 result 回执。不能把任意 stdout 当作协议。
+    text = output.get("stdout")
+    try:
+        data = json.loads(text)
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"result"}
+            or not isinstance(data["result"], dict)
+            or json.dumps(data["result"].get("actual")) != json.dumps(state)
+            or json.dumps(data, ensure_ascii=False, allow_nan=False) + "\n" != text
+        ):
+            return visible
+        data["result"]["actual"] = {"same_as": "observation.observation"}
+        visible["program_output"] = {
+            **output,
+            "stdout": json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n",
+        }
+    except (ValueError, TypeError, RecursionError):
+        return visible
+    return visible
+
+
 # 这些工具可以登记新的观测或候选，但不会执行动作、切换分支或登记任务结论。
 QUERIES = frozenset(
     {
@@ -97,7 +148,9 @@ def query_batch(payload, handle):
         "contentItems": [
             {
                 "type": "inputText",
-                "text": json.dumps({"results": visible_results}, ensure_ascii=False),
+                "text": json.dumps(
+                    {"results": visible_results}, ensure_ascii=False, separators=(",", ":")
+                ),
             },
             *images,
         ],

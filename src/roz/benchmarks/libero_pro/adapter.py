@@ -1,6 +1,6 @@
 from .checks.coverage import RULE, DIAGNOSTICS
 from roz.benchmarks import load
-from roz.runtime.policy import declaration
+from roz.runtime.policy import declaration, validate_mode
 from roz.runtime.catalog import CATALOG
 
 SUPPORTED = {item["name"] for item in CATALOG} | {"run_vla"}
@@ -16,27 +16,30 @@ PROFILE = load(
 BASE = """你是仿真任务中的在线编程策略。只可调用 robot 工具。其他内置工具一律不可使用，
 包括命令行、文件、网页、图像工具、资源查询、时钟、补丁、目标管理和子代理。
 仅使用本次任务的指令、当前传感器、通用机器人硬件标定和当前回合反馈。
-独立生成和修订分段程序，禁止虚构结果。根据观测证据和预算决定何时封存，说明未解决的不确定性。"""
-SDK = """使用 robot(command, payload)。
-运行中直接提交工具请求。计划填在 plan，程序源码填在 execute.segment.code，中间回执由宿主记录。
+按本次声明独立规划和修订操作，禁止虚构结果。根据观测证据和预算决定何时封存，说明未解决的不确定性。"""
+SESSION = """使用 robot(command, payload)。
+运行中直接提交工具请求。计划填在 plan，中间回执由宿主记录。
 封存后只输出一行 JSON，包含 status 和 evidence_event。没有证据编号时填 null。若有未解决的问题，另加一条简短的 reason。
 observe 和 context 传 {}。observe 返回 observation、frame 和 budget，末端位置在 observation.eef。
 plan 传 {"stages":[{"id":字符串,"title":简短标题,"goal":完整目标},...]}。title 供回放展示。
 按可独立验收的目标拆阶段。若是一个已选物体、一个已选目的地、同一抓放关系且场景清楚，
 提交一个搬放阶段；夹爪准备、下探、抬升和松爪通常作为本阶段内的程序步骤。
 多个物体、需要先打开的遮挡、不同控制方式或重要中间状态，按实际依赖分段。
-新观测显示目标歧义、先决条件改变或失败需接管时，可修订计划。
-tool 传 {"name":工具名,"arguments":参数对象}。
+新观测显示目标歧义、先决条件改变或失败需接管时，可修订计划。"""
+QUERY = """tool 传 {"name":工具名,"arguments":参数对象}。
 同一场景下已能确定参数的多项查询，用 batch 传 {"calls":[{"name":工具名,"arguments":参数对象},...]}，
 一次最多 6 项，按输入顺序逐项返回。用于一次比较同帧的多个选区、物体或候选位姿，减少模型往返；
-查询间不能引用同批才返回的编号。失败项单独返回。动作、目标核对、记忆和程序命令仍用单独入口。
-execute 传 {"segment":{"id":阶段编号,"code":Python源码,"estimated_actions":预计步数,
+查询间不能引用同批才返回的编号。失败项单独返回。动作、目标核对、记忆和程序命令仍用单独入口。"""
+SEGMENT = """execute 传 {"segment":{"id":阶段编号,"code":Python源码,"estimated_actions":预计步数,
 "timeout_s":超时秒数,"preconditions":[检查条件,...],"postconditions":[检查条件,...]}}。
-在线非特权执行的两个条件列表可省略。需要诊断时在程序外单独调用。
-程序回执附动作后的当前画面。先看画面，再决定是否单独调用检查。
+在线非特权执行的两个条件列表可省略。将程序返回值赋给 result。"""
+SINGLE = """execute 仅接受单个操作，不可提交代码。
+传 {"segment":{"id":阶段编号,"estimated_actions":预计步数,"operation":{"name":工具名,"arguments":参数对象}}}。"""
+FEEDBACK = """执行回执附动作后的当前画面。先看画面，再决定是否单独调用检查。
+same_as 引用同一回执中的重复值。actual 可指向 observation.observation，标定可指向同帧的 calibration。
 checkpoint 传 {}，restore 传 {"checkpoint":编号,"reflection":失败反思}。
-finish 传 {}，不可撤销。先查询 context 确认当前模式。
-可用工具及参数如下。
+finish 传 {}，不可撤销。初始 context 已提供，只在分支或预算需更新时重新查询。"""
+SIGNATURES = """可用工具及参数如下。
 observe(), measure(obs_id,target), inspect_candidate(candidate_id), grasp_candidates(candidate_id,geometry="auto"), check_grasp(before_id,after_id,lifted_id=null,target_id=null),
 select_target(candidate_id,instruction_fragment,basis,reference_ids=null), verify_target(target_id,reference_id,candidate_id,phase),
 propose_relative_placement(reference_id,candidate_id,relation,second_reference_id=null),
@@ -47,11 +50,14 @@ or "robot0_eye_in_hand",resolution=null or 256 or 512), measure_region(capture_i
 or null), triangulate(capture_id_a,pixel_xy_a,capture_id_b,pixel_xy_b), measure_color(capture_id,color="red"/"green"/"blue"), solve_ik(position,
 quaternion_wxyz=null), propose_grasps(capture_id=null,color="red",measurement_event=null), check_collision(joints=null 或 plan_id=轨迹编号),
 plan_motion(target_pose,held_candidate_id=null,preview_grasp=null,straight=false,contact_measurement_event=null), plan_joint_path(joints),
-受限程序内 execute(plan_id,max_steps=300,gripper=0) 跟踪计划，gripper=1 维持闭夹爪指令。
+execute_joint_path(plan_id,max_steps=300,gripper=0) 跟踪计划，gripper=1 维持闭夹爪指令。
 plan_candidates(candidates=[{"target_pose":pose,"held_candidate_id":编号或null,"preview_grasp":位姿或null},...]),
 go_home(max_steps=null), check(predicate), remember(key,value,evidence_event),
-stop_action(reason).
-observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左上角为原点。
+stop_action(reason), gripper(command,max_steps=16,opening_m=null), prepare_grasp(obs_id,target,pixel_xy=null),
+grasp_visible(target_id,candidate_id,max_steps=600), place_visible(target_id,held_candidate_id,destination_id,relation,max_steps=500),
+transfer_visible(target_id,candidate_id,destination_id,relation,max_steps=1000).
+位姿必填 frame、position 和 quaternion_wxyz。observe 的 eef 是世界坐标，measure 与 grasp_candidates 使用基座坐标。"""
+GUIDE = """observe、capture 与 inspect_candidate 附带图像。像素坐标以原图左上角为原点。
 运动学规划核对关节限位和逆解。根据相机画面判断是否需要碰撞诊断。
 对遮挡或狭窄区域，可在程序外用 tool 调用 check_collision，提供关节位姿或已有轨迹编号。
 同一画面沿用已有的测量编号。比较位姿时优先用一次 plan_candidates，提交按视觉优先级排好的不同候选。
@@ -144,11 +150,27 @@ reference_id 来自上一轮已通过的候选。报告实际画面是否支持�
 """
 
 
+def protocol(selected):
+    """声明和示例随模式一起切换，避免单步模式收到程序示例。"""
+    validate_mode(selected)
+    parts = [SESSION]
+    if selected != "code_only":
+        parts.append(QUERY)
+    else:
+        parts.append("在受限程序内完成所有查询与动作。独立查询也写进 segment.code。")
+    parts.extend([SINGLE if selected == "tool_only" else SEGMENT, FEEDBACK])
+    return "\n".join(parts)
+
+
+SDK = "\n".join((protocol("hybrid"), SIGNATURES, GUIDE))
+
+
 def model_tool(selected):
+    validate_mode(selected)
     commands = ["observe", "context", "plan", "execute", "checkpoint", "restore", "finish"]
     if selected != "code_only":
         commands += ["tool", "batch", "compare_candidates"]
-    return declaration(commands, "使用已声明的传感器、控制工具和受限 Python 程序操作仿真。")
+    return declaration(commands, "使用本轮声明的传感器与操作接口控制仿真。")
 
 
 TOOL = model_tool("hybrid")
@@ -206,11 +228,11 @@ def session_tools(access, *, vla, learned):
     return enabled
 
 
-def instructions(enabled):
+def instructions(enabled, selected="hybrid"):
     """完整示例仅用于具备对应能力的会话。缺能力时保留协议和可用工具名。"""
-    sdk = SDK
-    if "execute_learned_policy" in enabled:
-        sdk += "\n程序内可用 execute_learned_policy(policy_id,instruction,goal,gripper,max_steps,tolerance)。"
+    from roz.agent.skill import robot_skill
+
+    sdk = protocol(selected)
     required = SUPPORTED - {
         "record_model_call",
         "search_experience",
@@ -219,9 +241,9 @@ def instructions(enabled):
         "execute_learned_policy",
     }
     if PROFILE.checks.unavailable or not required <= enabled:
-        from roz.agent.skill import robot_skill
-
-        return (
-            robot_skill() + "\n" + sdk.split("可用工具及参数如下。")[0] + PROFILE.listing(enabled)
-        )
-    return PROFILE.instructions(enabled) + "\n" + sdk
+        return "\n".join((robot_skill(), sdk, PROFILE.listing(enabled)))
+    # 保留相同的本体与观测说明。交替使用两种入口的长示例只在 hybrid 中提供。
+    reference = SDK if selected == "hybrid" else "\n".join((sdk, SIGNATURES))
+    if "execute_learned_policy" in enabled:
+        reference += "\n可用 execute_learned_policy(policy_id,instruction,goal,gripper,max_steps,tolerance)。"
+    return PROFILE.instructions(enabled) + "\n" + reference

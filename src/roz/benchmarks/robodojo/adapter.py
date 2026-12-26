@@ -26,5 +26,11 @@ def stop(data):
 
 QUERIES = frozenset({"measure"})
 INTERFACE = Interface(
-    PROFILE, json_operation(PROFILE, [], QUERIES, simultaneous=True), [], QUERIES, stop, 250
+    PROFILE,
+    json_operation(PROFILE, [], QUERIES, simultaneous=True),
+    [],
+    QUERIES,
+    stop,
+    250,
+    display_fields=frozenset({"home", "state", "fingers_m"}),
 )

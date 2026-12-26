@@ -52,6 +52,7 @@ class Interface:
     stop: Callable[[dict], bool]
     limit: int
     finish: dict | None = None
+    display_fields: frozenset[str] = frozenset()
 
     def __post_init__(self):
         queries = {
@@ -67,7 +68,7 @@ class Interface:
         validate_mode(selected)
         commands = ["observe", "plan", "finish"]
         notes = [
-            '只用 robot(command,payload)。observe 和 finish 传 {}。先 observe。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
+            '只用 robot(command,payload)。首帧只调一次 observe，传 {}。收到省图提示且上一帧未显示时，用 {"resend":true} 补发。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
         ]
         if selected != "code_only":
             commands.append("tool")
@@ -85,7 +86,7 @@ class Interface:
                 'execute 传 {"goal":"本段目标","code":"result=call({...})"}。受限 Python，call 接收一个操作字典，返回公开字典。支持赋值、下标、if、for、range，无导入和属性访问。每段最多 6 次调用，最后赋给 result。动作失败或部分完成立即退出。只附最近一次有图的回执。'
             )
         notes.append(
-            f"每个实际操作都消耗调用预算，共 {self.limit} 次。需要看图判断时先返回。结束后用 finish，按提示结束本轮。"
+            f"每个实际操作都消耗调用预算，共 {self.limit} 次。需要看图判断时先返回。结束后用 finish 传 {{}}，按提示结束本轮。"
         )
         return declaration(commands, "用本轮获准的工具观察、规划和操作仿真。"), "\n".join(notes)
 
@@ -94,8 +95,25 @@ class _Stop(Exception):
     """截断当前程序，不关闭模型回合。"""
 
 
-def reply(data, images=(), ok=True):
-    item = dict(type="inputText", text=json.dumps(data, ensure_ascii=False, allow_nan=False))
+def _display(value):
+    """只缩短适配器指定的本体读数，不改变程序数值、动作目标和离线记录。"""
+    if isinstance(value, dict):
+        return {k: _display(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_display(v) for v in value]
+    if isinstance(value, float):
+        return round(value, 6)
+    return value
+
+
+def reply(data, images=(), ok=True, *, display_fields=()):
+    visible = data
+    if display_fields:
+        visible = {k: _display(v) if k in display_fields else v for k, v in data.items()}
+    item = dict(
+        type="inputText",
+        text=json.dumps(visible, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+    )
     return dict(success=ok, contentItems=[item, *images]), data
 
 
@@ -235,7 +253,8 @@ class Policy:
             files = []
             if frames:
                 images[:] = frames
-                self.observed = True
+                if response["success"] and command == "observe":
+                    self.observed = True
                 folder = self.root / "policy-frames"
                 folder.mkdir(exist_ok=True)
                 for frame in frames:
@@ -279,11 +298,11 @@ class Policy:
                 if last and last != result:
                     data["last"] = last
                 return reply(data, images)
-            return reply(invoke(payload), images)
+            return reply(invoke(payload), images, display_fields=self.spec.display_fields)
         except _Stop as stopped:
             if command in ("execute", "batch"):
                 return reply(dict(stopped=True, last=last, calls=count), images, ok=False)
-            return reply(last, images, ok=stopped.args[0])
+            return reply(last, images, ok=stopped.args[0], display_fields=self.spec.display_fields)
         except Denied as exc:
             return reply(
                 dict(incident=exc.event.public(), calls=count, last=last), images, ok=False

@@ -54,7 +54,9 @@ def replay(folder, request, code=None):
 
     with TemporaryDirectory() as tmp:
         policy = Policy(interface, recorded, tmp, header["mode"])
-        policy.observed = any(item.get("images") for item in records if item["request"] < request)
+        policy.observed = any(
+            item.get("ok") and item.get("images") for item in records if item["request"] < request
+        )
         policy.used = header["operation"]
         payload = header["payload"]
         if code is not None:

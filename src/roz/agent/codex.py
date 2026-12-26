@@ -9,8 +9,21 @@ import time
 from pathlib import Path
 
 from roz.agent.provider import ProductClient
-from roz.agent.queries import PLAN_TOOLS, compare_candidates, query_batch, result_for_model
-from roz.benchmarks.libero_pro.adapter import BASE, SDK as SDK, TOOL, direct_tools, session_tools, instructions
+from roz.agent.queries import (
+    PLAN_TOOLS,
+    compare_candidates,
+    observation_for_model,
+    query_batch,
+    result_for_model,
+)
+from roz.benchmarks.libero_pro.adapter import (
+    BASE,
+    SDK as SDK,
+    TOOL as TOOL,
+    direct_tools,
+    session_tools,
+    instructions,
+)
 from roz.benchmarks.libero_pro.adapter import model_tool, enabled_tools
 from roz.runtime.policy import ObservationImages, mode
 from roz.records.accounting import redact
@@ -20,8 +33,6 @@ from roz.runtime.client import MAX_REQUEST, SessionError, command
 from roz.checks.common.access import denied
 from roz.checks.common.budget import DEADLINE, TOO_LONG, guard_deadline
 from roz.checks.schema import Paused
-
-
 
 
 class RobotBroker:
@@ -138,9 +149,14 @@ class RobotBroker:
             visible = (
                 result_for_model(payload.get("name"), result, include_waypoints=include_waypoints)
                 if operation == "tool"
-                else result
+                else observation_for_model(operation, result)
             )
-            items = [{"type": "inputText", "text": json.dumps(visible, ensure_ascii=False)}]
+            items = [
+                {
+                    "type": "inputText",
+                    "text": json.dumps(visible, ensure_ascii=False, separators=(",", ":")),
+                }
+            ]
             record = {"result": result}
             relative = (
                 result.get("frame")
@@ -173,10 +189,14 @@ class RobotBroker:
             if isinstance(failure, SessionError) and isinstance(failure.incident, dict):
                 incident = failure.incident
                 if incident.get("code") == DEADLINE.code:
-                    raise Paused(DEADLINE.event(call_id=failure.call_id, seconds_remaining=0)) from failure
+                    raise Paused(
+                        DEADLINE.event(call_id=failure.call_id, seconds_remaining=0)
+                    ) from failure
                 available = incident.get("available_steps")
                 if incident.get("code") == TOO_LONG.code and type(available) is int:
-                    return rejected_robot_request(TOO_LONG.hint, TOO_LONG.event(available_steps=available))
+                    return rejected_robot_request(
+                        TOO_LONG.hint, TOO_LONG.event(available_steps=available)
+                    )
             result = {
                 "status": "UNKNOWN",
                 "error": type(failure).__name__,
@@ -206,28 +226,26 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
     seconds = initial["budget"]["seconds_remaining"]
     if timeout is not None:
         seconds = min(seconds, timeout)
-    enabled = session_tools(broker.access, vla=initial.get("vla_configured"), learned=initial.get("learned_policies"))
+    enabled = session_tools(
+        broker.access, vla=initial.get("vla_configured"), learned=initial.get("learned_policies")
+    )
     prompt = (
-        instructions(enabled)
-        + "\n本轮任务原句\n"
-        + initial["instruction"]
-        + "\n初始上下文\n"
-        + json.dumps(initial, ensure_ascii=False)
+        instructions(enabled, broker.mode)
+        + "\n初始 context 已提供，instruction 是本轮任务原句。直接 observe 获取首帧。\n"
+        + json.dumps(initial, ensure_ascii=False, separators=(",", ":"))
     )
     if "run_vla" in enabled:
-        prompt += "\n复杂接触可在受限程序内调用 run_vla(instruction, max_steps=15)。用当前任务或局部动作指令，查看实际步数与新观测后继续。"
+        prompt += "\n复杂接触可按本轮声明调用 run_vla(instruction, max_steps=15)。用当前任务或局部动作指令，查看实际步数与新观测后继续。"
     if {"search_experience", "save_experience"} <= enabled:
         prompt += '\n操作者显式启用了 task_prior. search_experience(query,context=null,limit=5) 和 save_experience(summary,conditions,evidence_events,approach="",possible_cause="",caveats="",scope="backend") 可用。通用条目需要匹配硬件，历史结果不能代替当前验证。'
-    if broker.mode=="tool_only":
-        prompt += '\n本次仅单工具与批量查询。execute 禁传源码，改传 {"segment":{"id":"阶段编号","estimated_actions":预计步数,"operation":{"name":"工具名","arguments":{}}}}，由宿主仅调用一次。'
-    elif broker.mode=="code_only":
-        prompt += "\n本次用受限程序完成查询和动作。外层保留观察、上下文、计划和会话控制。"
     client = ProductClient(codex=codex, model_config=model_config)
     result = None
     started = time.monotonic()
     try:
         client.open()
-        result = client.run(prompt, BASE, [broker.tool], broker.handle, timeout=max(1, seconds - 10))
+        result = client.run(
+            prompt, BASE, [broker.tool], broker.handle, timeout=max(1, seconds - 10)
+        )
         result["agent_finished"] = broker.finished
         result["policy_mode"] = broker.mode
     finally:

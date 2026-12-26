@@ -11,7 +11,7 @@ Use the calibrated head camera and current arm feedback.
 ## 输入与输出
 
 Use robot. First command observe with empty payload. Each operation is a dictionary with op, e.g. {"op":"measure","pixels":[[100,100]]} or {"op":"move","left":[x,y,z,yaw_deg,grip]}. For multi-step code use call(operation) and result. Reserve finish for the outer command. Work from the current instruction, head image, pixel depth and proprioception.
-The first observe already supplies the head image. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
+The first observe already supplies the head image. Use inspect with queries on this frame instead of another look. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
 metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
 Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,
 CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from down (0 to 75
@@ -64,7 +64,11 @@ each pixel [u,v] on visible surfaces. Axis points back to tip. Positive gap
 means target ahead. tip_correction is the world translation perpendicular to axis
 to move tip toward alignment. Correct lateral and height error before closing the gap,
 recheck after movement. No blind sweeping or release of an active tool.
-At contact verify alignment and support before letting go. For tool use check the working
+At contact verify alignment and support before letting go. For placement on a small support, first
+measure its center while unobstructed. Check the load center relative to the measured TCP, including
+any offset after changing hands or orientation. A visible overlap alone cannot establish stable support.
+If the load is tilted or off center, inspect and correct from current evidence before opening.
+For tool use check the working
 end against the target from depth and image, then leave it safely supported unless asked to hold it.
 Inspect after release. Reserve calls for verification. A finish review may request one correction. Finish only on observed completion or when
 unable to progress. Report uncertainty. Limit 32 calls.

@@ -2,6 +2,8 @@
 
 [模式和回放](../../../docs/policy-standard.md)　ProductClient 统一记录逐次用量与最终累计快照。中断快照单列。
 
+LIBERO-PRO 的初始 context 随任务发送。模型侧展示见 [queries.py](queries.py) 的 observation_for_model。相同标定和动作后状态只保留一份并给出 same_as，完整回执供审计。自定义输出、状态差异、停止原因和预算均保留。修改后用 tests/test_hybrid.py 比较展示和原记录。
+
 [自动检查](../checks/common/README.md)　模型断流和超时仅在宿主留证，禁止自动重放。越权请求只返回当前可用操作。
 
 [本基准注册与技能](../benchmarks/libero_pro/README.md) · [信息接入检查](../../../docs/information-access.md)

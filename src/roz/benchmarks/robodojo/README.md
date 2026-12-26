@@ -6,6 +6,6 @@
 
 按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。首次 observe 传空对象，接收三路图像。传入 base 或重复字段须拒绝。
 
-核对 Planner._handle 和 motion.parse。位姿使用米和单位四元数。更新策略摘要前逐项检查 scripts/robodojo/sensor_policy.json 的差异，执行 python scripts/robodojo/run.py check。勿改历史成绩。
+home、state、fingers_m 的单次回执只缩短展示的小数位，程序与宿主精度不变。核对 Planner._handle 和 motion.parse。位姿使用米和单位四元数。更新策略摘要前逐项检查 scripts/robodojo/sensor_policy.json 的差异，执行 python scripts/robodojo/run.py check。勿改历史成绩。
 
 在根目录用 `PYTHONPATH=src python -m roz.benchmarks robodojo` 查默认清单。增加操作时同步适配器、配置、调用方及本页示例，检查其他三个基准没有新增权限。验证见[测试说明](../../../../tests/README.md)。

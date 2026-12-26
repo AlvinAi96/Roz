@@ -27,4 +27,5 @@ INTERFACE = Interface(
     QUERIES,
     lambda data: data.get("accepted") is False,
     80,
+    display_fields=frozenset({"base", "torso", "left", "right"}),
 )
