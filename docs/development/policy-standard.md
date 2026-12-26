@@ -45,5 +45,6 @@
 
 - 按操作计数的环境分别计算外层请求和内部操作。计划、被拒请求和结束也计外层次数。看 `policy_budget` 的两项余量，预留一次结束机会。任一用尽后用文字结束。
 - `tool_transcript.origin` 区分宿主首帧与模型调用。`delivery` 记录交给客户端的内容，无法证明模型实际读懂图片。省图仍计请求。`same_as` 仅引用同一回执中的重复值。分别统计采集和送达的图像，保留程序输出精度和完整控制记录。
+- 默认返回动作后的新图。适配器可用 `no_motion` 从公开回执确认本次直接调用未执行动作。只有相邻回包的图片数量、顺序和内容完全相同才可省图。当前仅 RoboDojo 对零步拒绝启用。用 `observe` 传 `{"resend":true}` 可补发。
 - LIBERO-PRO 调试用原生检查点。其余三套查 `policy-events.jsonl` 和 `policy-frames`，离线回放只验证相同操作前缀。回执缺失时先核对执行量。
 - 按[扩展规范](extension-guide.md)同步声明、分派、检查和来源摘要。运行 `python -m roz.benchmarks` 和[混合策略测试](../../tests/agent/test_hybrid.py)，确认同一基准只暴露所选模式允许的能力。

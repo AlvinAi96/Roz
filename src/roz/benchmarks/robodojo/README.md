@@ -20,6 +20,8 @@
 
 例如 `{"hold":4}` 表示保持当前目标 4 步。它必须单独使用。若只剩 3 步，这次请求会被拒绝。
 
+直接调用时，若规划或路径被拒、执行了 0 步，且三路图片与上一条回包完全相同，则只发送新状态和拒绝原因。可用 `observe` 传 `{"resend":true}` 补图。
+
 修改适配器或控制程序后，运行 `python scripts/robodojo/run.py check`，核对[版本清单](../../../../scripts/robodojo/protocol/sensor_policy.json)。
 
 [配置](../../../../configs/robodojo/tools.json) · [操作指引](../../skills/robodojo/SKILL.md) · [运行](../../../../scripts/robodojo/README.md) · [基准索引](../README.md)

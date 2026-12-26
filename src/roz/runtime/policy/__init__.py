@@ -1,6 +1,5 @@
 """四套环境的模型请求入口。每个基准只处理获准的命令和自身的控制协议。"""
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -24,7 +23,7 @@ class Policy:
         self.closed = False
         self.observed = False
         self.requires_image = requires_image
-        self.observation_images = ObservationImages()
+        self.observation_images = ObservationImages(interface.no_motion)
         self.used = self.requests = 0
 
     def run(self, client, prompt, timeout, *, base_instructions=None):
@@ -129,27 +128,17 @@ class Policy:
                 if rule.code == "OBSERVE_FIRST":
                     return reply(rule.event().public(), ok=False)
             return reply({"error": "先用 observe 获取首帧"}, ok=False)
-        # 动作、上下文更新和失败都会打断连续观察。只有成功送达过首帧才允许操作。
-        if command != "observe":
-            self.observation_images.update()
-            return self.spec.dispatch(self, command, payload)
-        response, record = self.spec.dispatch(self, command, {})
-        items = response["contentItems"]
-        frames = [item for item in items if item["type"] == "inputImage"]
-        if not response["success"] or not frames:
-            self.observation_images.update()
-            if response["success"]:
-                if self.requires_image:
-                    return reply({"error": "未取得当前相机图像"}, ok=False)
-                self.observed = True
+        response, record = self.spec.dispatch(
+            self, command, {} if command == "observe" else payload
+        )
+        if not response["success"]:
             return response, record
-        self.observed = True
-        fingerprints = [hashlib.sha256(f["imageUrl"].encode("ascii")).digest() for f in frames]
-        if notice := self.observation_images.update(
-            fingerprints, resend=payload.get("resend", False)
-        ):
-            visible = json.loads(items[0]["text"])
-            response, _ = reply({**visible, **notice})
-            record = {k: v for k, v in record.items() if k != "inline_image"}
-            record.update(notice)
-        return response, record
+        if command == "observe":
+            if self.requires_image and not any(
+                item["type"] == "inputImage" for item in response["contentItems"]
+            ):
+                return reply({"error": "未取得当前相机图像"}, ok=False)
+            self.observed = True
+        return self.observation_images.filter_reply(
+            self.requests, command, payload, response, record
+        )

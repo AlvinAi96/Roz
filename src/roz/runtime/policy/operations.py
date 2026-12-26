@@ -30,6 +30,7 @@ class Interface:
     limit: int
     finish: dict | None = None
     display_fields: frozenset[str] = frozenset()
+    no_motion: Callable[[dict], bool] | None = None
 
     @property
     def default_operations(self):

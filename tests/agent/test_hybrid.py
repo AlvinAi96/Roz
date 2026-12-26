@@ -250,6 +250,68 @@ class HybridTests(unittest.TestCase):
         self.assertEqual(len(self.outer["contentItems"]), 2)
         self.assertEqual(self.p.used, 6)
 
+    def test_rejected_move_keeps_current_readings_and_can_resend(self):
+        self.start(dojo)
+        self.receipt = dict(feedback={"status": "plan_rejected", "executed": 0}, remaining=71)
+        result = self.send("tool", left=1)
+        self.assertTrue(result["images_unchanged"])
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(result["remaining"], 71)
+        self.assertEqual(result["feedback"], self.receipt["feedback"])
+        self.assertEqual(len(self.outer["contentItems"]), 1)
+        self.assertEqual(json.loads(self.outer["contentItems"][0]["text"]), result)
+        self.receipt["feedback"]["status"] = "path_rejected"
+        self.assertTrue(self.send("tool", right=1)["images_unchanged"])
+        self.send("observe", resend=True)
+        self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
+        self.assertEqual((self.p.used, self.p.requests), (4, 4))
+
+    def test_movement_unknown_feedback_and_program_always_send_images(self):
+        self.start(dojo)
+        for feedback in (
+            {},
+            {"status": "plan_rejected"},
+            {"status": "plan_rejected", "executed": False},
+            {"status": "plan_rejected", "executed": 1},
+            {"status": "complete", "executed": 0},
+            {"status": "partial", "executed": 1},
+        ):
+            self.receipt["feedback"] = feedback
+            self.assertNotIn("images_unchanged", self.send("tool", left=1))
+            self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
+        self.receipt["feedback"] = {"status": "plan_rejected", "executed": 0}
+        self.send("execute", code="result=call({'left':1})")
+        self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
+        self.assertNotIn("images_unchanged", self.send("tool", right=1))
+
+    def test_no_motion_requires_same_ordered_views_and_adjacent_success(self):
+        second = dict(IMAGE, imageUrl="data:image/png;base64,YQ==")
+        frames = [IMAGE, second]
+        self.start(dojo)
+        self.p.handler = lambda *_: reply(
+            {"feedback": {"status": "plan_rejected", "executed": 0}}, frames
+        )
+        for group in ([IMAGE, second], [second, IMAGE], [second]):
+            frames[:] = group
+            self.assertNotIn("images_unchanged", self.send("tool", left=1))
+            self.assertEqual(self.outer["contentItems"][1:], frames)
+        self.assertTrue(self.send("tool", left=1)["images_unchanged"])
+        self.assertIn("error", self.send("observe", resend=1))
+        self.assertNotIn("images_unchanged", self.send("tool", left=1))
+        self.send("observe")
+        self.assertEqual(self.outer["contentItems"][1:], frames)
+
+    def test_private_data_and_other_adapters_cannot_suppress_delivery(self):
+        self.start(dojo)
+        rejected = {"feedback": {"status": "plan_rejected", "executed": 0}}
+        self.p.handler = lambda *_: (reply({"remaining": 8}, [IMAGE])[0], rejected)
+        self.assertNotIn("images_unchanged", self.send("tool", left=1))
+        self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
+        self.receipt = rejected
+        self.start(mobile)
+        self.assertNotIn("images_unchanged", self.send("tool", left=1))
+        self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
+
     def test_program_limits(self):
         self.start(twin)
         for source in (

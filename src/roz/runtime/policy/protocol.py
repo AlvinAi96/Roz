@@ -1,5 +1,6 @@
 """模型命令、可见回执和相邻观测的去重规则。"""
 
+import hashlib
 import json
 import os
 
@@ -57,17 +58,36 @@ def reply(data, images=(), ok=True, *, display_fields=(), state_key=None):
 
 
 class ObservationImages:
-    """只合并连续观察的相同画面。每次都返回最新数值，缺图时可显式补发。"""
+    """只在相邻回包间比较同序整组图片。状态、预算和执行反馈始终用本次读数。"""
 
-    def __init__(self):
-        self.last = None
+    def __init__(self, no_motion=None):
+        self.no_motion = no_motion
+        self.last = (None, None, ())
 
-    def update(self, fingerprints=None, *, resend=False):
-        duplicate = bool(fingerprints) and self.last == fingerprints
-        self.last = fingerprints
-        if duplicate and not resend:
-            return {
-                "images_unchanged": True,
-                "hint": '沿用上一帧。如上一帧未显示，observe 可传 {"resend":true} 补发。',
-            }
-        return {}
+    def filter_reply(self, request, command, payload, response, record):
+        if command != "observe" and not (command == "tool" and self.no_motion):
+            return response, record
+        items = response["contentItems"]
+        images = tuple(
+            hashlib.sha256(item["imageUrl"].encode("ascii")).digest()
+            for item in items
+            if item["type"] == "inputImage"
+        )
+        index, kind, previous = self.last
+        self.last = request, command, images
+        # 跳过的请求（含报错、程序和无图查询）都切断相邻关系。
+        if not images or index != request - 1 or previous != images:
+            return response, record
+        visible = json.loads(items[0]["text"])
+        if command == "observe":
+            if kind != "observe" or payload.get("resend"):
+                return response, record
+        elif not self.no_motion(visible):
+            return response, record
+        notice = {
+            "images_unchanged": True,
+            "hint": '沿用上一帧。如上一帧未显示，observe 可传 {"resend":true} 补发。',
+        }
+        response, _ = reply({**visible, **notice})
+        record = {k: v for k, v in record.items() if k != "inline_image"}
+        return response, {**record, **notice}

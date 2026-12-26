@@ -251,6 +251,7 @@ class SegmentInterface:
 
     profile = PROFILE
     limit = None
+    no_motion = None
     session_tools = staticmethod(session_tools)
     enabled_tools = staticmethod(enabled_tools)
     preflight = staticmethod(coverage)

@@ -24,6 +24,17 @@ def stop(data):
     return bool(feedback and feedback.get("status") != "complete")
 
 
+def no_motion(receipt):
+    """控制器明确拒绝整段路径，且没有执行任何控制步。"""
+    feedback = receipt.get("feedback")
+    return (
+        isinstance(feedback, dict)
+        and feedback.get("status") in ("plan_rejected", "path_rejected")
+        and type(feedback.get("executed")) is int
+        and feedback["executed"] == 0
+    )
+
+
 QUERIES = frozenset({"measure"}) & PROFILE.operations
 INTERFACE = Interface(
     PROFILE,
@@ -32,5 +43,6 @@ INTERFACE = Interface(
     QUERIES,
     stop,
     LIMITS["calls"],
+    no_motion=no_motion,
     display_fields=frozenset({"home", "state", "fingers_m"}),
 )
