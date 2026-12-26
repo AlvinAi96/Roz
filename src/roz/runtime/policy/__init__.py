@@ -99,6 +99,25 @@ def reply(data, images=(), ok=True):
     return dict(success=ok, contentItems=[item, *images]), data
 
 
+class ObservationImages:
+    """只合并连续观察的相同画面。每次都返回最新数值，缺图时可显式补发。"""
+
+    def __init__(self):
+        self.last = None
+        self.omitted = False
+
+    def update(self, fingerprints=None, *, resend=False):
+        duplicate = bool(fingerprints) and self.last == fingerprints
+        self.last = fingerprints
+        self.omitted = duplicate and not (resend and self.omitted)
+        if self.omitted:
+            return {
+                "images_unchanged": True,
+                "hint": '沿用上一帧。如上一帧未显示，observe 可传 {"resend":true} 补发。',
+            }
+        return {}
+
+
 class Policy:
     def __init__(self, interface, handler, root, selected=None):
         self.spec = interface
@@ -110,6 +129,7 @@ class Policy:
         self.commands = self.tool["inputSchema"]["properties"]["command"]["enum"]
         self.closed = False
         self.observed = False
+        self.observation_images = ObservationImages()
         self.used = self.requests = 0
 
     def record(self, **event):
@@ -143,8 +163,14 @@ class Policy:
                 raise ValueError
         except (ValueError, TypeError, RecursionError):
             return reply({"error": "请求过大或数值不合规"}, ok=False)
-        if command in ("observe", "finish") and payload:
-            return reply({"error": "observe、finish 仅接受空对象"}, ok=False)
+        if command == "finish" and payload:
+            return reply({"error": "finish 仅接受空对象"}, ok=False)
+        if (
+            command == "observe"
+            and payload
+            and (set(payload) != {"resend"} or type(payload["resend"]) is not bool)
+        ):
+            return reply({"error": "observe 只接受可选布尔字段 resend"}, ok=False)
         self.record(command=command, payload=payload)
         if command == "plan":
             stages = payload.get("stages")
@@ -175,9 +201,9 @@ class Policy:
             operation = self.spec.finish
         else:
             operation = payload
-        return self.dispatch(command, operation)
+        return self.dispatch(command, operation, resend=payload.get("resend", False))
 
-    def dispatch(self, command, payload):
+    def dispatch(self, command, payload, *, resend=False):
         last = {}
         images = []
         count = 0
@@ -218,6 +244,11 @@ class Policy:
                     if not path.exists():
                         path.write_bytes(raw)
                     files.append(path.name)
+            # 只有连续的显式观察可省图。仍读取并保存每帧，动作、错误和程序回执照常附图。
+            current = files if command == "observe" and response["success"] and files else None
+            if notice := self.observation_images.update(current, resend=resend):
+                images.clear()
+                last.update(notice)
             self.record(
                 receipt=last, ok=response["success"], seconds=time.monotonic() - start, images=files
             )

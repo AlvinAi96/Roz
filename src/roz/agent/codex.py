@@ -12,7 +12,7 @@ from roz.agent.provider import ProductClient
 from roz.agent.queries import PLAN_TOOLS, compare_candidates, query_batch, result_for_model
 from roz.benchmarks.libero_pro.adapter import BASE, SDK as SDK, TOOL, direct_tools, session_tools, instructions
 from roz.benchmarks.libero_pro.adapter import model_tool, enabled_tools
-from roz.runtime.policy import mode
+from roz.runtime.policy import ObservationImages, mode
 from roz.records.accounting import redact
 from roz.records.store import atomic_json, dumps
 from roz.runtime.access import public_artifact
@@ -29,6 +29,7 @@ class RobotBroker:
         self.root = Path(root).resolve()
         self.finished = False
         self.mode = mode()
+        self.observation_images = ObservationImages()
         self.tool = model_tool(self.mode)
         self.access = json.loads((self.root / "run.json").read_text()).get("information_access", {})
         if self.access.get("trusted_code"):
@@ -67,6 +68,14 @@ class RobotBroker:
             return rejected_robot_request("命令未声明，请使用 robot 接口支持的命令", event)
         if not isinstance(payload, dict):
             return rejected_robot_request("payload 必须是对象")
+        resend = False
+        if operation != "observe":
+            self.observation_images.update()
+        elif "resend" in payload:
+            if type(payload["resend"]) is not bool:
+                return rejected_robot_request("resend 必须是布尔值")
+            payload = dict(payload)
+            resend = payload.pop("resend")
         if operation == "tool":
             tool = payload.get("name")
             if event := denied(tool, permitted):
@@ -144,8 +153,19 @@ class RobotBroker:
             )
             if relative:
                 item, sha = self.image(relative)
-                items.append(item)
-                record["inline_image"] = {"artifact": relative, "sha256": sha}
+                notice = (
+                    self.observation_images.update(sha, resend=resend)
+                    if operation == "observe"
+                    else {}
+                )
+                if notice:
+                    items[0]["text"] = json.dumps({**visible, **notice}, ensure_ascii=False)
+                    record.update(notice)
+                else:
+                    items.append(item)
+                    record["inline_image"] = {"artifact": relative, "sha256": sha}
+            elif operation == "observe":
+                self.observation_images.update()
             return {"success": True, "contentItems": items}, record
         except Paused:
             raise

@@ -9,7 +9,7 @@
   "host.sh": "596670cd485a575cff5d4046c5439b73bc97755e72af50d54f472148b3c45975",
   "../../src/roz/agent/provider.py": "702a5010dc5d7a04127947c3d395ff541af58e32c6708f8202039287052a6da4",
   "../../src/roz/agent/skill.py": "cb9c5292e2557056da4518a2f7ec32305781d95a3a4c775b2cd56c94f447862f",
-  "../../.agents/skills/robot-use/SKILL.md": "749781293ddef305a6bd389ef985195a8ffa93673389940bf9c14528c6af4114",
+  "../../.agents/skills/robot-use/SKILL.md": "ce34780163a1afbe4890745a655dffbd56727c83b991cc03ca0a7aba1fa1c6ab",
   "../../src/roz/benchmarks/__init__.py": "35f95969eec40895d97aa6e043eac8dc02aa0609ea212924931ba47431d43464",
   "../../src/roz/benchmarks/robodojo/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "../../src/roz/benchmarks/robodojo/adapter.py": "a582a8a70e6fed7af1d342961c06c593d8d2d518cf526d2e2de7c9e3c12e1154",
@@ -30,7 +30,7 @@
   "incident.py": "406a171ef48aa10b507abdef2fe9d4f04b0fe03b25ec50451ca3ec2a2a276706",
   "../../src/roz/runtime/restricted.py": "6e9f6831e6631ddadd35b592799179b7e0d7b23d1b7044ad8abcdc40e8e47ac5",
   "../../src/roz/runtime/worker.py": "1478046f3ecfeb538a86d91c00d84547e95e8d8ec979a4cc5ff151bc3c7a2205",
-  "../../src/roz/runtime/policy/__init__.py": "f845b3ef85e4f011ed6f28276b2dc321841b0ab6966634df29d808ccfc653d08",
+  "../../src/roz/runtime/policy/__init__.py": "8068c4d0c218cb66534b51ea17ee69aee02939e9d11ea98c1dcfb7bee1c73179",
   "../../src/roz/runtime/policy/program.py": "a5186c46153948f25ec9493e93cad7d249a1d66776dbb368aaf0037f7bfeeb28",
   "../../src/roz/runtime/policy/replay.py": "32514290d0fbbf7d463c4b9e2436b6874471edee68797cc6403e9cdf7c3153bb"
 }

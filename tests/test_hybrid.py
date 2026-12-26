@@ -112,6 +112,24 @@ class HybridTests(unittest.TestCase):
         self.send("tool", left=1)
         self.assertEqual(len(self.sent), 7)
 
+    def test_duplicate_frames_only_for_consecutive_observe(self):
+        self.start()
+        self.assertEqual(len(self.outer["contentItems"]), 2)
+        self.assertTrue(self.send("observe")["images_unchanged"])
+        self.assertEqual(len(self.outer["contentItems"]), 1)
+        self.assertEqual(self.send("observe", resend=True)["count"], 3)
+        self.assertEqual(len(self.outer["contentItems"]), 2)
+        self.assertIn("error", self.send("observe", resend=1))
+        self.send("tool", left=1)
+        self.assertEqual(len(self.outer["contentItems"]), 2)
+        self.assertNotIn("images_unchanged", self.send("observe"))
+        self.assertEqual(len(self.outer["contentItems"]), 2)
+        changed = dict(IMAGE, imageUrl="data:image/png;base64,YQ==")
+        self.p.handler = lambda *_: reply({}, [changed])
+        self.assertNotIn("images_unchanged", self.send("observe"))
+        self.assertEqual(len(self.outer["contentItems"]), 2)
+        self.assertEqual(self.p.used, 6)
+
     def test_program_limits(self):
         self.start(twin)
         for source in (
@@ -122,6 +140,29 @@ class HybridTests(unittest.TestCase):
         ):
             self.assertIn("error", self.send("execute", code=source))
         self.assertEqual(self.sent, [{"op": "look"}])
+
+    def test_single_repeated_observation_keeps_live_state(self):
+        (self.root / "run.json").write_text("{}")
+        broker = RobotBroker(self.root)
+        states = [dict(frame="rgb.png", count=i) for i in range(3)]
+        with (
+            patch("roz.agent.codex.command", side_effect=states) as native,
+            patch.object(broker, "image", return_value=(IMAGE, "same")),
+        ):
+
+            def observe(**payload):
+                return broker.handle("robot", dict(command="observe", payload=payload))
+
+            self.assertEqual(len(observe()[0]["contentItems"]), 2)
+            items = observe(resend=True)[0]["contentItems"]
+            self.assertEqual(len(items), 1)
+            data = json.loads(items[0]["text"])
+            self.assertEqual(data["count"], 1)
+            self.assertTrue(data["images_unchanged"])
+            self.assertEqual(len(observe(resend=True)[0]["contentItems"]), 2)
+            self.assertEqual(native.call_args.args[1], {"command": "observe"})
+            self.assertFalse(observe(resend=1)[0]["success"])
+            self.assertEqual(native.call_count, 3)
 
     def test_single_mode_cannot_inject_program(self):
         (self.root / "run.json").write_text("{}")
