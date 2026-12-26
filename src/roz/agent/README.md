@@ -12,6 +12,8 @@ LIBERO-PRO 的初始 context 随任务发送。模型侧展示见 [queries.py](q
 
 组织可见上下文，向在线模型提供受控的机器人命令。
 
+在 [provider.py](provider.py) 的 ProductClient 中，工具结果成功写入客户端后记录 `tool_transcript[].delivery`。images 为实际内联图片张数，text_bytes 为文本的 UTF-8 字节数。字段缺失按未知处理。模型用量以逐请求回执为准，图片数和字节数无法换算成准确的 Token。
+
 ## 相对位置指令
 
 先根据指令主视图选择持物和参照物，用同一张当前图测量。查询

@@ -12,9 +12,12 @@ import time
 from decimal import Decimal
 from pathlib import Path
 
-from astra_cost import costs
 from catalog import manifest
 from incident import diagnose
+
+# 直接运行此脚本时也使用与其他基准相同的计价模块。
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from astra_cost import costs
 
 CODE = Path(__file__).resolve().parent
 ROOT = CODE.parents[1]
@@ -46,7 +49,7 @@ def check():
         "../../src/roz/benchmarks/__init__.py", "../../src/roz/benchmarks/robodojo/__init__.py",
         "../../src/roz/benchmarks/robodojo/adapter.py", "../../src/roz/benchmarks/robodojo/profile.json",
         "../../src/roz/benchmarks/robodojo/SKILL.md",
-        "guard.py", "server.py", "incident.py",
+        "guard.py", "server.py", "incident.py", "../astra_cost.py",
         "../../src/roz/runtime/restricted.py", "../../src/roz/runtime/worker.py",
         *("../../" + str(p.relative_to(ROOT)) for folder in ("checks", "benchmarks/robodojo/checks", "runtime/policy")
           for p in (ROOT / "src/roz" / folder).rglob("*.py")),

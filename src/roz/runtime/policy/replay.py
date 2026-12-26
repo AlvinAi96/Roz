@@ -58,6 +58,7 @@ def replay(folder, request, code=None):
             item.get("ok") and item.get("images") for item in records if item["request"] < request
         )
         policy.used = header["operation"]
+        policy.requests = request - 1
         payload = header["payload"]
         if code is not None:
             payload = {**payload, "code": code}

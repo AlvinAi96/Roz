@@ -7,14 +7,14 @@
   "joint/planner.py": "635db4952f54571748ac9b865c70ea1846c9aaab01fd0414bfb6927c68b92c7f",
   "../../src/roz/hardware_fk.py": "5f938c23a7c11599992222a89ba8213a322c398594b258ee6b6ff1a0b36256ca",
   "host.sh": "596670cd485a575cff5d4046c5439b73bc97755e72af50d54f472148b3c45975",
-  "../../src/roz/agent/provider.py": "702a5010dc5d7a04127947c3d395ff541af58e32c6708f8202039287052a6da4",
+  "../../src/roz/agent/provider.py": "1ec8a7edfcc2117416c079fa78bc69edf94d5ef9d85725075246c95dfd84e312",
   "../../src/roz/agent/skill.py": "cb9c5292e2557056da4518a2f7ec32305781d95a3a4c775b2cd56c94f447862f",
   "../../.agents/skills/robot-use/SKILL.md": "18057030e3b485ce61f1abb523cec49516b59dd2cccfa0b6f8da64ff6a016798",
   "../../src/roz/benchmarks/__init__.py": "35f95969eec40895d97aa6e043eac8dc02aa0609ea212924931ba47431d43464",
   "../../src/roz/benchmarks/robodojo/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "../../src/roz/benchmarks/robodojo/adapter.py": "6b8eb802d9c3f15be902c9f95e6d6dba7c1005513749abd1ff2164cb5ccadf4c",
   "../../src/roz/benchmarks/robodojo/profile.json": "438a2c0d4543c3605ac6d79a2b1fd21a55a2b873c576e5e61cc5920dca3fde1c",
-  "../../src/roz/benchmarks/robodojo/SKILL.md": "c1cf157f69212d09846327005298c06547868c15df09234897b12e4799ea533f",
+  "../../src/roz/benchmarks/robodojo/SKILL.md": "80be606c21037ae216e2cb9168bb43a82ec426c1b901baafac319908b9df2238",
   "guard.py": "fce6b70cc8ce29841be635377d7cd0e33dc623a71ed0eedb035acf50386ca53a",
   "../../src/roz/checks/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "../../src/roz/checks/__main__.py": "e4f92528b1f66c4761deb5bf5847cc2455ee19aeca752d97d5f1dd3c83629fb7",
@@ -30,7 +30,8 @@
   "incident.py": "406a171ef48aa10b507abdef2fe9d4f04b0fe03b25ec50451ca3ec2a2a276706",
   "../../src/roz/runtime/restricted.py": "6e9f6831e6631ddadd35b592799179b7e0d7b23d1b7044ad8abcdc40e8e47ac5",
   "../../src/roz/runtime/worker.py": "1478046f3ecfeb538a86d91c00d84547e95e8d8ec979a4cc5ff151bc3c7a2205",
-  "../../src/roz/runtime/policy/__init__.py": "c4e19c3a83463a5a9fc15407400268911677439102f46278f8a26d706bbeb159",
+  "../../src/roz/runtime/policy/__init__.py": "a8f52da99ff70990fc14fbe424fa0b0ac661e4597e5e6f98b7046ed3af11065e",
   "../../src/roz/runtime/policy/program.py": "a5186c46153948f25ec9493e93cad7d249a1d66776dbb368aaf0037f7bfeeb28",
-  "../../src/roz/runtime/policy/replay.py": "9ad6e8527d584b2bc623e0ffd86b85f5ed3d28bff3a15ca8168591136e241c8a"
+  "../../src/roz/runtime/policy/replay.py": "79a047f1f610ba3c8f518c64bb4ed4875e764736a9b067baaf64588de8d4b61a",
+  "../astra_cost.py": "e046d1943c0938cadf273a63c1a5ae833819eee648b8e268058e34b1cf57cefc"
 }

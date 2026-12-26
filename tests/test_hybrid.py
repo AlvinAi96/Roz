@@ -1,6 +1,7 @@
 """在真实受限解释器和原生协议之间验证调度，仿真器响应由夹具提供。"""
 
 import json
+from dataclasses import replace
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -175,6 +176,30 @@ class HybridTests(unittest.TestCase):
         self.send("finish")
         self.send("tool", left=1)
         self.assertEqual(len(self.sent), 7)
+
+    def test_rejected_request_debits_outer_cap_without_claiming_an_action(self):
+        self.start(replace(twin, limit=3))
+        bad = self.send("tool", op="look", resend=True)
+        self.assertEqual(bad["policy_budget"]["requests_left"], 1)
+        self.assertEqual(bad["policy_budget"]["operations_left"], 2)
+        self.assertEqual(len(self.sent), 1)
+        last = self.send("tool", op="measure", pixels=[[10, 10]])
+        self.assertEqual(last["policy_budget"]["requests_left"], 0)
+        self.assertIn("hint", last["policy_budget"])
+        self.assertEqual(json.loads(self.outer["contentItems"][0]["text"]), last)
+        self.assertIn("error", self.send("tool", op="move", left=[0] * 5))
+        self.assertEqual(len(self.sent), 2)
+
+    def test_program_debits_both_limits_without_overwriting_steps(self):
+        self.receipt = {"remaining": 123}
+        self.start(replace(dojo, limit=3))
+        result = self.send("execute", code="for i in range(2):\n    result=call({'hold':1})")
+        self.assertEqual(result["result"]["remaining"], 123)
+        self.assertEqual(result["policy_budget"]["requests_left"], 1)
+        self.assertEqual(result["policy_budget"]["operations_left"], 0)
+        self.assertEqual(len(self.sent), 3)
+        self.send("tool", hold=1)
+        self.assertEqual(len(self.sent), 3)
 
     def test_duplicate_frames_only_for_consecutive_observe(self):
         self.start()

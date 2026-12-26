@@ -29,6 +29,10 @@
 {"command":"execute","payload":{"goal":"检查可见点","code":"result=call({'op':'measure','pixels':[[100,100]]})"}}
 ```
 
+### 外层请求与内部操作
+
+三套双臂环境的 ProductClient.max_tools 和 Interface.limit 使用相同上限，各自扣减。外层每次请求计一次，包括计划、被拒请求和结束。短程序和批量查询逐项计内部操作。预留收尾调用。临近上限或外层剩余更少时读取 policy_budget.requests_left、operations_left。任一用尽就直接文字结束。该提示不能增加余量，也不替代独立的控制步和时间限制。RoboDojo 的 remaining 仍为控制步数。
+
 ### 连续观察的图片
 
 每次 observe 都读取并记录最新状态。仅当连续观察返回的全部图像按顺序逐字节相同，才省去重复图片并返回 images_unchanged。上张图未送达时可在收到省图提示后用 `{"resend":true}` 补发。每次请求照常计费和计数。动作后的图、视角改变或任何一路相机更新都会正常附图。离线统计区分宿主采集图片和实际回传图片。

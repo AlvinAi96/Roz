@@ -2,6 +2,8 @@
 
 [混合策略](../../docs/policy-standard.md)　模型首次调用 observe。变更执行层、适配器或操作说明后，复查 sensor_policy.json 与 run.py 的校验范围，执行 `python scripts/robodojo/run.py check`。
 
+逐请求估价复用[公共计价脚本](../astra_cost.py)，与当前策略一起核对摘要。只在用量完整时汇总美元等效成本。修改像素测量时核对每组两个视角、每批 1 到 12 组的约束，Skill 中只给参数格式，具体像素来自本轮观测。
+
 [自动检查](../../src/roz/benchmarks/robodojo/checks/README.md)　单次启动时核对种子和布局。
 
 **扩展入口**　模型接口与执行路径见[双臂控制程序](joint/README.md)。改动 program 字段时同步子目录的示例和本页受影响的部署、验证步骤。 见[扩展规范](../../docs/extension-guide.md)。

@@ -159,11 +159,21 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             "instruction",
             "generic base",
             [TOOL],
-            lambda name, args: ({"success": True, "structuredContent": {}}, {"observed": True}),
+            lambda name, args: (
+                {
+                    "success": True,
+                    "contentItems": [
+                        {"type": "inputText", "text": "反馈"},
+                        {"type": "inputImage", "imageUrl": "data:image/png;base64,QQ=="},
+                    ],
+                },
+                {"observed": True},
+            ),
         )
         self.assertEqual(result["status"], "completed")
         self.assertEqual(len(result["tool_transcript"]), 1)
         timing = result["tool_transcript"][0]["timing"]
+        self.assertEqual(result["tool_transcript"][0]["delivery"], {"images": 1, "text_bytes": 6})
         self.assertIsNone(timing["since_previous_reply_s"])
         self.assertGreaterEqual(timing["received_offset_s"], 0)
         self.assertGreaterEqual(timing["host_handling_s"], 0)

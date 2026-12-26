@@ -344,13 +344,19 @@ class ProductClient:
                             None if last_tool_reply is None else received_at - last_tool_reply
                         ),
                     }
-                    transcript.append(
-                        {"tool": params["tool"], "arguments": arguments, "reply": record,
-                         "timing": timing}
-                    )
+                    entry = dict(tool=params["tool"], arguments=arguments, reply=record, timing=timing)
+                    transcript.append(entry)
                     self.send({"id": value["id"], "result": reply})
                     last_tool_reply = time.monotonic()
                     timing["reply_send_s"] = last_tool_reply - handled_at
+                    # 只计实际写入模型客户端的内容。宿主采集帧、记录大小和模型 Token 另计。
+                    items = reply.get("contentItems", ())
+                    entry["delivery"] = {
+                        "images": sum(i["type"] == "inputImage" for i in items),
+                        "text_bytes": sum(
+                            len(i["text"].encode("utf-8")) for i in items if i["type"] == "inputText"
+                        ),
+                    }
                 elif method in ("item/started", "item/completed"):
                     item = params.get("item", {})
                     seen_types.add(item.get("type", "unknown"))

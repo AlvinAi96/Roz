@@ -68,7 +68,7 @@ class Interface:
         validate_mode(selected)
         commands = ["observe", "plan", "finish"]
         notes = [
-            '只用 robot(command,payload)。首帧只调一次 observe，传 {}。收到省图提示且上一帧未显示时，用 {"resend":true} 补发。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
+            '只用 robot(command,payload)。首帧只调一次 observe，传 {}。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
         ]
         if selected != "code_only":
             commands.append("tool")
@@ -86,7 +86,8 @@ class Interface:
                 'execute 传 {"goal":"本段目标","code":"result=call({...})"}。受限 Python，call 接收一个操作字典，返回公开字典。支持赋值、下标、if、for、range，无导入和属性访问。每段最多 6 次调用，最后赋给 result。动作失败或部分完成立即退出。只附最近一次有图的回执。'
             )
         notes.append(
-            f"每个实际操作都消耗调用预算，共 {self.limit} 次。需要看图判断时先返回。结束后用 finish 传 {{}}，按提示结束本轮。"
+            f"外层请求和内部操作分别最多 {self.limit} 次。计划、拒绝也占外层次数，程序按实际操作扣内部次数。"
+            "需要看图判断时先返回。预留一次 finish 传 {}。若 policy_budget 提示已用尽，直接用文字结束。"
         )
         return declaration(commands, "用本轮获准的工具观察、规划和操作仿真。"), "\n".join(notes)
 
@@ -163,7 +164,29 @@ class Policy:
             print(json.dumps(row, ensure_ascii=False, allow_nan=False), file=f)
 
     def handle(self, name, args):
+        # ProductClient 的上限按外层请求计，独立于实际操作上限。
+        if self.requests >= self.spec.limit:
+            return reply({"error": "请求次数已用尽，请直接结束"}, ok=False)
         self.requests += 1
+        response, record = self._request(name, args)
+        requests = self.spec.limit - self.requests
+        operations = self.spec.limit - self.used
+        # 临近上限或外层先耗尽时，分开显示两种余量，不覆盖控制器的剩余步数。
+        if not self.closed and (min(requests, operations) <= 6 or requests < operations):
+            budget = dict(requests_left=requests, operations_left=operations)
+            if not requests or not operations:
+                budget["hint"] = "次数已用尽，请直接说明结果和不确定性，不再调用工具。"
+            elif min(requests, operations) == 1:
+                budget["hint"] = "只剩一次，请用 finish 或直接结束。"
+            item = response["contentItems"][0]
+            visible = json.loads(item["text"])
+            item["text"] = json.dumps(
+                {**visible, "policy_budget": budget}, ensure_ascii=False, separators=(",", ":")
+            )
+            record = {**record, "policy_budget": budget}
+        return response, record
+
+    def _request(self, name, args):
         if self.closed:
             return reply({"closed": True})
         if (
