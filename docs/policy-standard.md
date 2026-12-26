@@ -1,49 +1,37 @@
-# 同一子任务里的工具调用和程序
+# 混合策略
 
-[扩展规范](extension-guide.md) · [信息接入检查](information-access.md) · [运行层](../src/roz/runtime/policy/README.md)
+模型看首帧后决定下一步。一次观察可以接一个工具、一组只读查询，或一段连续操作。需要判断物体身份、抓持、滑移或遮挡时，先返回新图再决定。程序只读公开的结构化反馈，拿不到图片字节。
 
-一次调用的粒度由模型决定。首帧识别目标后，独立量测可合并。后续决策若只依赖数值回执，可在受限程序里连续执行。是否抓住、物体是否随动、遮挡后是否仍是原目标等需要看图的问题，先结束程序，交回模型复核。程序内拿不到图像字节。
+## 什么时候用哪条命令
 
-## 模式和入口
+| 场景 | 命令 | 边界 |
+|---|---|---|
+| 首次观察、换视角或复核动作 | `observe` | 读取当前状态。连续观察各路图像完全相同时可省略重复图，用 `{"resend":true}` 补发 |
+| 查一个量或做一次操作 | `tool` | 执行当前基准已声明的能力 |
+| 多个独立量测的参数都已确定 | `batch` | 最多 6 项，只读，逐项校验 |
+| 下一步只依赖数值回执 | `execute` | 受限程序。遇拒绝、超限或异常就交回控制 |
+| 记录计划、结束回合 | `plan`、`finish` | 任务由模型决定结束，原生判分留在宿主 |
 
-运行前设置 ROZ_POLICY_MODE。用 `python -m roz.benchmarks` 核对各基准的实际声明。不要向模型同时提供底层旧入口。
+`ROZ_POLICY_MODE` 默认 `hybrid`。对照模式 `tool_only` 禁止模型提交源码，单臂由宿主把已授权动作包装成带估步的调用。`code_only` 用程序处理查询和动作，保留观察、计划和会话控制。
 
-|模式|查询与动作|
+## 适配器的差异
+
+| 基准 | 程序和反馈 |
 |---|---|
-|hybrid（默认）|单次 tool、批量只读 batch、短程序 execute 可在同一任务交替使用|
-|tool_only|禁用模型源码。单臂动作仍走带估步的 execute，由宿主生成一个已授权调用|
-|code_only|查询与动作写进程序，保留观察、计划与会话控制|
+| [LIBERO-PRO](../src/roz/benchmarks/libero_pro/README.md) | `tool` 传 `name` 和 `arguments`，`execute` 传 `segment`，保留阶段编号、估步和程序令牌 |
+| [RoboTwin](../src/roz/benchmarks/robotwin/README.md) | 操作以 `op` 命名。跟踪超差或释放受阻时停止。结束前可复核一次 |
+| [RoboDojo](../src/roz/benchmarks/robodojo/README.md) | 两臂目标可以同步下发。规划拒绝、部分执行或夹爪延迟时停止。`remaining` 表示控制步 |
+| [BEHAVIOR](../src/roz/benchmarks/behavior/README.md) | 每次 `call` 只含一个操作键。导航后先核对新画面 |
 
-共用 robot(command,payload)。observe 请求首帧，plan 记录阶段，finish 请求结束。RoboTwin 允许封存前要求补看一帧。终局以宿主独立判分为准。模型主动正常结束和显式调用 finish 分开核查。
-
-|基准|操作对象与执行边界|
-|---|---|
-|LIBERO-PRO|保留 RobotBroker、阶段 id、预计步数、程序令牌和原生检查点。tool 用 name 和 arguments，execute 用 segment，程序内为受限命名函数。|
-|RoboTwin|用 op 指定操作。跟踪超差、释放受阻等立即交回模型。|
-|RoboDojo|同一双臂目标可同步提交。规划拒绝、部分执行、夹爪延迟均截断程序。|
-|BEHAVIOR|每次 call 只含一个键。导航后应先核对新画面，拒绝动作后中止。|
-
-后三套的 batch 用 calls 列表，最多六项。execute 用 goal 和 code，每段最多六次 call。每次都走原适配器，读公开 JSON，扣实际操作预算。模型在段末只收到最近一组有图的回执。程序返回 result，发生中断时检查 last 和 calls。例子仅演示在 RoboTwin 读取画面中的像素，坐标由模型根据当前画面选取。
+后三套的 `batch` 传 `calls`，`execute` 传 `goal` 和 `code`。每段程序最多六次 `call`。以 RoboTwin 量测为例，像素来自本轮画面。
 
 ```json
-{"command":"execute","payload":{"goal":"检查可见点","code":"result=call({'op':'measure','pixels':[[100,100]]})"}}
+{"command":"execute","payload":{"goal":"测量可见点","code":"result=call({'op':'measure','pixels':[[100,100]]})"}}
 ```
 
-### 外层请求与内部操作
+## 怎么核对
 
-三套双臂环境的 ProductClient.max_tools 和 Interface.limit 使用相同上限，各自扣减。外层每次请求计一次，包括计划、被拒请求和结束。短程序和批量查询逐项计内部操作。预留收尾调用。临近上限或外层剩余更少时读取 policy_budget.requests_left、operations_left。任一用尽就直接文字结束。该提示不能增加余量，也不替代独立的控制步和时间限制。RoboDojo 的 remaining 仍为控制步数。
-
-### 连续观察的图片
-
-每次 observe 都读取并记录最新状态。仅当连续观察返回的全部图像按顺序逐字节相同，才省去重复图片并返回 images_unchanged。上张图未送达时可在收到省图提示后用 `{"resend":true}` 补发。每次请求照常计费和计数。动作后的图、视角改变或任何一路相机更新都会正常附图。离线统计区分宿主采集图片和实际回传图片。
-
-### 模型可见回执
-
-只在成功收到首帧后开放操作。LIBERO-PRO 初始 context 已随指令发送。same_as 仅引用同一回执中已给出的重复值，程序输出不同于当前状态时各自保留。移动双臂与 RoboDojo 的单次本体反馈及程序附回的末次状态按适配器声明精简小数。程序自行计算的值保留原精度。完整控制记录、传给短程序的数值和图片分辨率均保持不变。实测节省以模型用量为准，不能用回执字节数直接换算。
-
-## 扩展与验证
-
-1. 在目标 profile、adapter 和专属 Skill 登记。核对当前臂型、传感器和授权。新增只读项需显式加入批量白名单，动作不得加入。保留原生校验、时间和控制步上限。在主 Skill 只写通用决策原则。
-2. 改动接口同步本页、对应目录 README、自动检查及测试。RoboDojo 同步策略摘要，BEHAVIOR 同步冻结源文件清单。确认实际下发次数、跨基准拒绝、超限截断、取消、观察后再行动与封存后拒绝。
-3. 先离线回放再小批实测。后三套在运行目录记录 policy-events.jsonl 和 policy-frames，提交没有回执时不得重发。回放只允许相同操作或更短的相同前缀，不能判断新动作的效果。LIBERO-PRO 开发调试用原生检查点。宿主记录与旧解法不得给模型。
-4. 对照固定环境、模型、初态、权限、预算和底层工具。区分模型请求、外层命令、内部操作和控制步，记录图像、完整时间、输入、缓存、输出和费用。保留失败与缺测。每套一题只能检查链路，正式比较需另行配对。
+- 双臂环境分别计算外层请求和内部操作。计划、被拒请求和结束也计外层次数。看 `policy_budget` 的两项余量，预留一次结束机会。任一用尽后用文字结束。
+- 省图仍计请求。`same_as` 仅引用同一回执中的重复值。分别统计采集和送达的图像，保留程序输出精度和完整控制记录。
+- LIBERO-PRO 调试用原生检查点。其余三套查 `policy-events.jsonl` 和 `policy-frames`，离线回放只验证相同操作前缀。回执缺失时先核对执行量。
+- 按[扩展规范](extension-guide.md)同步声明、分派、检查和来源摘要。运行 `python -m roz.benchmarks` 和[混合策略测试](../tests/test_hybrid.py)，确认同一基准只暴露所选模式允许的能力。

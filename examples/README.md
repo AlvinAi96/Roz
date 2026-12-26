@@ -1,15 +1,12 @@
-# 运行示例
+# 示例程序
 
-先从仓库首页的轻量会话开始。示例都通过实际 CLI 或会话 API 调用同一套运行层。
-
-| 想看什么 | 从哪里开始 |
+| 示例 | 验证什么 |
 |---|---|
-| 最短的受限 Python 调用 | [first_step.py](first_step.py) |
-| 传统抓取、抬升检查、放置 | [can_to_basket.py](can_to_basket.py) |
-| 冻结批次结构 | [evaluation-tabletop.json](evaluation-tabletop.json) |
-| 固定策略与特权对照 | [reference/](reference/README.md) |
-| 标定、规划、记忆等单项调试 | 对应的 `*_probe.py` |
+| [first_step.py](first_step.py) | 读取状态、执行一步、比较步数。运行方式见[首页](../README.md) |
+| [can_to_basket.py](can_to_basket.py) | 单臂抓放接口与视觉检查，需要关节控制、SAM 3 和 PyRoki |
+| [evaluation-tabletop.json](evaluation-tabletop.json) | 用轻量夹具验证冻结与报告，见[评测说明](../docs/evaluation.md) |
+| [learned_probe.py](learned_probe.py) | 在 CPU 上训练小型控制器并检查闭环执行 |
+| [sensor_state_probe.py](sensor_state_probe.py) | 用原生仿真核验视觉状态估计 |
+| [reference](reference/README.md) | 固定对照与单卡依赖检查 |
 
-固定程序展示怎样调用接口。要让 Agent 自己制定动作时，使用任务配置并检查观测权限。提供任务步骤的示例不得注入正式在线评测。程序的调用方式和结果见[首页](../README.md)。
-
-在根目录激活虚拟环境后运行 `python -m unittest tests.test_task_config tests.test_evaluation`。预期轻量任务可启动，批次冻结和续跑保持原始结果。
+示例用于调试，不进入在线模型的输入或正式成绩。
