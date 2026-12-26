@@ -31,6 +31,14 @@ export PYTHONPATH="$ROZ_ROOT/src:$PWD"
 
 ## 离线复现
 
+### 当前在线记录
+
+在 RoboTwin 根目录使用 `python "$ROZ_ROOT/scripts/replay_robotwin.py" --run "$WORK/example" --video-dir "$WORK/review"`。输入是已封存的 result.json 和 events.jsonl。输出核对实际种子、下发次序、12 个实测关节和终局判定，另存 replay.mp4。省略视频参数可只核对动作。未完成、反馈缺失或已有摘要不符时拒绝启动。早期无摘要的结果单列 sealed_digest=false，只能核对现有记录的自洽性。
+
+在线端口在动作期间屏蔽原生提前退出。回放同样使用 RobotPort，执行完最后一条实际指令才调用 score_final。独立机位仅在离线添加，禁止把回放或评分数据送回策略。回放不增加成绩样本。
+
+### 历史发布包
+
 无需模型、SAM 3 或账号。每题启动独立进程。命令行的数字对应[清单](robotwin-tasks.md)编号，使用记录里的实际种子。FFmpeg 不覆盖已有视频。
 
 ```bash

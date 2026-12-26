@@ -12,6 +12,10 @@
 
 从 RoboTwin 根目录运行 `python -m roz_dual --help` 可查看当前候选任务。入口只登记官方步数清单、公开指令和环境模块三者均存在的任务，运行前还需相应资产。见[任务清单](../../docs/robotwin-tasks.md)。
 
+首次观测的 label_masks 反映本次是否配置了 SAM 3。未启用时使用图内选点或颜色候选，分割服务报错时按回执改用像素。结果的 segmentation 记录所选配置，比较速度时单列服务启动。operations_left 只计内部操作，外层请求和操作预算见 [策略规范](../../docs/policy-standard.md)。
+
+新回合把动作日志摘要记在 result.json 的 events_sha256。用 [离线复现](../../docs/dual-arm.md#离线复现) 的 --run 模式核对关节反馈和独立终局，不能用历史发布包的提前退出方式代替本轮协议。
+
 ## 初态与计分
 
 `--seed` 指定起始种子。`backend.first_stable` 只在原生 `setup_demo` 抛出 `UnStableError` 时关闭场景并递增种子，最多检查 50 个初态。首次初始化成功后只执行一次。其他错误直接停止，初始化耗尽记 UNKNOWN。此规则参考 RoboTwin 的 `scripts/eval_policy_xpolicylab.py`，不调用专家筛选。

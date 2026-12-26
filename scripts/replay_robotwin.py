@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from roz_dual.backend import start
+from roz_dual.backend import RobotPort, score_final, start
 
 ROOT = Path(__file__).resolve().parents[1] / "artifacts/acceptance/robotwin-clean-50"
 
@@ -92,8 +92,47 @@ class Movie:
             raise RuntimeError("视频编码失败")
 
 
-def replay(number, output):
-    """严格使用记录中的实际种子，不选择替代初态。"""
+def read_episode(folder):
+    """只收已封存的在线轨迹。先完整核对下发次序与关节反馈，再启动仿真。"""
+    row = json.loads((folder / "result.json").read_text())
+    if (
+        row.get("status") != "completed"
+        or row.get("native") not in ("PASS", "FAIL")
+        or row.get("end_reason") not in ("model_finish", "model_return", "step_limit")
+        or type(row.get("seed")) is not int
+        or type(row.get("steps")) is not int
+        or row["steps"] <= 0
+    ):
+        raise ValueError("回合未封存或没有有效动作")
+    raw = (folder / "events.jsonl").read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if "events_sha256" in row and row["events_sha256"] != digest:
+        raise ValueError("动作日志摘要不一致")
+    steps = []
+    action = None
+    for line in raw.splitlines():
+        event = json.loads(line)
+        if "action" in event:
+            if action is not None or event.get("before") != len(steps):
+                raise ValueError("动作下发顺序不一致")
+            action = np.asarray(event["action"], dtype=float)
+            if action.shape != (14,) or not np.isfinite(action).all():
+                raise ValueError("动作无效")
+        elif "tracking" in event:
+            if action is None:
+                raise ValueError("反馈没有对应动作")
+            feedback = np.asarray([event["tracking"][s]["joints"] for s in ("left", "right")])
+            if feedback.shape != (2, 6) or not np.isfinite(feedback).all():
+                raise ValueError("关节反馈无效")
+            steps.append(dict(qpos=action, feedback=feedback.ravel()))
+            action = None
+    if action is not None or len(steps) != row["steps"]:
+        raise ValueError("缺少动作或反馈")
+    return dict(row, steps=steps, video="replay.mp4", trace_digest=digest)
+
+
+def read_archive(number):
+    """复现历史发布包，保留该包的原生终止协议。"""
     rows = json.loads((ROOT / "results.json").read_text())
     row = next(r for r in rows if r["number"] == number)
     raw = (ROOT / row["program"]).read_bytes()
@@ -105,18 +144,30 @@ def replay(number, output):
         or len(plan["steps"]) != row["steps"]
     ):
         raise ValueError("程序与成绩清单不匹配")
-    if output and (output / row["video"]).exists():
-        raise FileExistsError(output / row["video"])
+    return dict(plan, video=row["video"])
+
+
+def replay(number, output, *, run=None):
+    """使用实际种子。新记录走在线同款端口，直到模型结束位置才读取原生结果。"""
+    plan = read_episode(run) if run is not None else read_archive(number)
+    if output and (output / plan["video"]).exists():
+        raise FileExistsError(output / plan["video"])
     env = start(plan["task"], plan["seed"])
     movie = None
     error = 0.0
     try:
+        port = RobotPort(env) if run is not None else None
         if output:
             output.mkdir(parents=True, exist_ok=True)
-            movie = Movie(env, output / row["video"])
+            movie = Movie(env, output / plan["video"])
             movie.capture(12)
         for step in plan["steps"]:
-            env.take_action(np.asarray(step["qpos"]), action_type="qpos")
+            if port is not None:
+                if not port.remaining_steps:
+                    raise RuntimeError("动作超过原生步数上限")
+                port.submit(step["qpos"])
+            else:
+                env.take_action(np.asarray(step["qpos"]), action_type="qpos")
             actual = np.concatenate(
                 [
                     getattr(env.robot, f"get_{side}_arm_real_jointState")()[:-1]
@@ -130,6 +181,13 @@ def replay(number, output):
             )
         if movie:
             movie.capture(13)
+        native = (
+            score_final(env, plan["end_reason"])
+            if port is not None
+            else "PASS"
+            if env.eval_success
+            else "FAIL"
+        )
     finally:
         try:
             if movie:
@@ -140,18 +198,23 @@ def replay(number, output):
         task=plan["task"],
         seed=plan["seed"],
         steps=env.take_action_cnt,
-        native="PASS" if env.eval_success else "FAIL",
+        native=native,
         max_joint_error=error,
         frames=movie.frames if movie else 0,
     )
+    if run is not None:
+        report.update(events_sha256=plan["trace_digest"], sealed_digest="events_sha256" in plan)
     print(json.dumps(report), flush=True)
-    if report["native"] != row["native"] or report["steps"] != row["steps"] or error > 1e-5:
+    if report["native"] != plan["native"] or report["steps"] != len(plan["steps"]) or error > 1e-5:
         raise RuntimeError("回放与原记录不一致")
+    return report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("number", type=int, choices=range(1, 51))
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("number", type=int, nargs="?", choices=range(1, 51))
+    source.add_argument("--run", type=Path, help="已结束的在线回合目录")
     parser.add_argument("--video-dir", type=Path)
     args = parser.parse_args()
-    replay(args.number, args.video_dir)
+    replay(args.number, args.video_dir, run=args.run)

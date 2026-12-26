@@ -53,7 +53,7 @@ class Episode:
         if (
             not self.closed
             and op == "finish"
-            and self.review.before_finish(self.control, 32 - self.count)
+            and self.review.before_finish(self.control, INTERFACE.limit - self.count)
         ):
             info["review"] = REVIEW
             op = "look"
@@ -209,6 +209,8 @@ class Episode:
             self.objects.labels.clear()
             self.camera = self.port.capture()
             self.objects.observe(self.camera)
+            if previous is None:
+                info["label_masks"] = self.objects.segmenter is not None
             if args.get("queries"):
                 try:
                     info["objects"] = self.objects.inspect(self.camera, args["queries"])
@@ -242,7 +244,7 @@ class Episode:
         self.review.feedback(info)
         self.record({"reply": info})
         # 全量反馈保留在宿主记录，模型只需末端姿态和跟踪偏差。
-        brief = {**info, "remaining": max(0, 32 - self.count)}
+        brief = {**info, "operations_left": max(0, INTERFACE.limit - self.count)}
         if "feedback" in brief:
             brief["feedback"] = {
                 s: {
@@ -301,6 +303,10 @@ def main():
         )
         episode.closed = True
         save(args.out / "agent.json", reply)
+        trace = args.out / "events.jsonl"
+        if trace.is_file():
+            summary["events_sha256"] = hashlib.sha256(trace.read_bytes()).hexdigest()
+        summary["segmentation"] = "sam3" if episode.objects.segmenter is not None else "disabled"
         summary.update(
             status=reply["status"],
             steps=env.take_action_cnt,
