@@ -17,7 +17,7 @@
 
 ## 共同设置
 
-- [评测版本](https://github.com/AlvinAi96/Roz/commit/7a404cabeeaaf05bb4edb356b83ba1c199d74ab5)采用 [GPT-6.3 Astra](../../configs/policy.json)，推理强度 `medium`。模型可直接调用工具，也可以提交受限程序。
+- 固定提交 [6f318b3](https://github.com/AlvinAi96/Roz/commit/6f318b3d7e0f19df7be60f22e1dcc8113a3202d9)。[GPT-6.3 Astra](../../configs/policy.json) 使用 `medium` 推理强度，评测会话不请求 Fast。模型可直接调用工具或提交受限程序。
 - [评测机](../../README.md)配备四张 24 GB RTX 4090。每套一次执行一题，各套按实际硬件余量并行。
 - 模型只使用任务指令、获准的传感器、标定和本轮执行反馈。宿主单独评分。[信息边界](../development/information-access.md)
 - 保留有效失败。无有效终局的中断才允许从原初态补测，首轮和补测分开统计。人工复核不改变原生判定。
@@ -36,4 +36,4 @@ python -m scripts.benchmarks --json > plan.json
 
 [安装与运行](../../scripts/README.md) · [如何添加基准](../development/extension-guide.md)
 
-每套先验证第一题，再按清单顺序扩展。整套核验后发布成绩。录像与复现包保存在私人空间，通过基准名和视频编号查找。
+每套先验证第一题，再按清单顺序扩展。代码、配置或技能变更后重新验收，旧回合单独封存。整套核验后发布成绩。录像与复现包保存在私人空间，通过基准名和视频编号查找。
