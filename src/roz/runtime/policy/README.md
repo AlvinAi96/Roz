@@ -1,15 +1,36 @@
-# 在线策略执行
+# 单次调用和多步程序
 
-[接口与验证规范](../../../../docs/development/policy-standard.md) · [适配器](../../benchmarks/README.md) · [上级](../README.md)
+## 模块职责
 
-[images.py](images.py) 只编码适配器交来的可见画面。三个双臂入口使用同一套无损 PNG 编码，压缩级别 1，保持原分辨率和像素。可选源文件和内联内容共用一份字节。更改后核对相机顺序、补发、新帧替换、落盘摘要和实际发送计数。
+同一个任务中，模型可以先查一次位置，再写一小段程序移动双臂。这里把三套双臂基准的请求交给各自的控制器。LIBERO-PRO 通过 [RobotBroker](../../agent/codex.py) 实现对应的单臂流程。
 
-从各基准创建 Policy 的地方读起。[入口](__init__.py)按会话模式声明 robot，检查请求，逐次扣减原生操作预算。Interface 由适配器提供，prepare 只验证和转换，stop 只读公开回执。批量限于已登记的查询。控制器继续负责参数范围、动作步数与停止条件。LIBERO-PRO 沿用 [RobotBroker](../../agent/codex.py) 和原有程序令牌。
+## 能力介绍
 
-[program.py](program.py) 用独立进程运行共享的受限 AST 解释器。只将 call 绑定到当前会话，父进程逐次校验。段间不保留变量，拒绝后不继续执行后续动作。不可把控制器日志、环境对象或评分回传给子进程。
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [`__init__.py`](__init__.py) | `Policy` 检查请求类型、首次观察和剩余次数，按调用顺序保存记录。 |
+| [`images.py`](images.py) | 把获准的相机画面无损编码为 PNG。发送与存档共用同一份像素。 |
+| [`program.py`](program.py) | 在独立进程运行受限程序。逐次检查 `call` 请求，段间不保留变量。 |
+| [`replay.py`](replay.py) | 只用已保存的公开回复重走程序分支，无需连接模型或仿真器。 |
 
-按 Policy.requests 与 Policy.used 分开记账。前者包括计划和被拒请求，后者按提交给控制器的每一项计数。临近两种上限或请求先耗尽时，外层回执提供 policy_budget。原生控制步预算保持独立。回放从请求号和操作号恢复两种计数。
+## 一次请求算几步
 
-适配器可在 Interface.display_fields 登记仅供展示压缩的本体字段。单次调用和程序附回的末次本体状态显示到小数点后六位。若 result 原样返回末次回执，按相同规则展示。程序内部读数、自定义结果、原始记录和动作参数保持原精度。不要登记状态码、阈值或证据编号。首次观察必须成功且包含画面，失败回执附图也不能解锁后续动作。
+一段程序先移到目标上方，再闭合夹爪。这是一次程序请求、两次控制器操作。仿真器实际走多少步，取决于路径长度和夹爪动作。
 
-[replay.py](replay.py) 只接受本地回执。示例 `python -m roz.runtime.policy.replay RUN 3`，数字取自 policy-events.jsonl 中 execute 行的 request。改程序时可以加 `--code proposed.py`。验证用 `python -m unittest discover -s tests -p test_hybrid.py`，涉及控制器时再跑对应原生测试和全套。
+- `requests` 统计模型请求，包括计划和被拒绝的请求。
+- `used` 统计提交给控制器的操作。`policy_budget` 可提示还剩多少次请求或操作。
+- 控制步另计。动作被拒时，程序不能继续下发后面的动作。
+
+第一张图必须成功取得。失败回复即使带图，也不允许继续动作。展示时仅对 `display_fields` 登记的本体读数保留六位小数，原始记录和动作参数保持原精度。
+
+## 离线检查程序
+
+在 `policy-events.jsonl` 中找 `execute` 对应的 `request` 编号。以下以第 3 号请求为例，`RUN` 指向这次运行目录。
+
+```bash
+python -m roz.runtime.policy.replay "$RUN" 3
+```
+
+加 `--code proposed.py` 可以检查改过的分支。回放无法告诉你一个新动作在仿真中会产生什么结果。
+
+[运行时](../README.md) · [策略规范](../../../../docs/development/policy-standard.md) · [测试](../../../../tests/agent/test_hybrid.py)

@@ -1,30 +1,34 @@
-# 源码导航
+# Roz 源码导航
 
-命令从 [cli.py](cli.py) 进入。四套评测用独立的[启动脚本](../../scripts/README.md)，共用配置、模型接口和权限检查。
+## 模块职责
 
-```text
-configs → settings.py → benchmarks/<基准>/adapter.py
-                             ↓
-主 Skill + 本套补充 + 已授权操作 → 模型
-                             ↓
-         直接调用 / 批量查询 / 受限程序
-                             ↓
-       参数与预算检查 → 机器人执行 → 新观测
-                             ↓
-                模型结束 → 独立判分
-```
+四套基准都要给模型一条指令和第一张图。模型选择工具或提交一段短程序，运行程序检查请求，机器人执行后再把画面和状态交给模型。评分由各基准独立完成。
 
-| 想看什么 | 从这里读 |
+## 项目入口
+
+| 脚本名称 | 负责做什么 |
 |---|---|
-| 模型、任务与预算 | [用户配置](../../configs/README.md) · [加载和校验](settings.py) |
-| 每套模型实际能用什么 | [适配器](benchmarks/README.md) · [Skill](skills/README.md) |
-| 怎样向模型发图、接收请求 | [模型会话](agent/README.md) · [混合策略](runtime/policy/README.md) |
-| 工具与计算实现 | [四类工具](tools/README.md) · [内部函数](functions/README.md) |
-| 何时拒绝或停止 | [检查清单](checks/README.md) · [公用规则](checks/common/README.md) |
-| 怎样执行、记录、回放 | [运行时](runtime/README.md) · [仿真环境](envs/README.md) · [记录](records/README.md) · [回放页](web/README.md) |
-| 怎样冻结单臂评测 | [评测计划](eval/README.md) |
-| 仅用于显式对照的经验库 | [经验与准入](memory/README.md) |
+| [`__init__.py`](__init__.py) | 提供 Roz 的版本号。 |
+| [`__main__.py`](__main__.py) | 让 `python -m roz` 和 `roz` 使用相同的命令入口。 |
+| [`cli.py`](cli.py) | 解析命令，启动会话、执行程序、查看配置或评测报告。 |
+| [`settings.py`](settings.py) | 读取并校验[用户配置](../../configs/README.md)，确定模型、预算和基准目录。 |
+| [`contracts.py`](contracts.py) | 定义检查结果和常用数据类型，校验数值与向量。 |
 
-跟一次双臂调用，可以从 [RoboTwin 启动](../../scripts/robotwin/run.py) 进入 [请求校验](benchmarks/robotwin/adapter.py)，再看 [Episode.handle](benchmarks/robotwin/episode.py) 如何把反馈交还模型。
+## 先沿一条路径看
 
-[新增能力](../../docs/development/extension-guide.md) · [开发完成后的信息检查](../../docs/development/information-access.md) · [回归测试](../../tests/README.md)
+例如要知道双臂怎么收到一条运动请求，先看 [RoboTwin 启动脚本](../../scripts/robotwin/run.py)。它把模型请求交给 [Policy](runtime/policy/README.md)，由[适配器](benchmarks/robotwin/adapter.py)解析，再由 [Episode.handle](benchmarks/robotwin/episode.py) 执行动作并返回反馈。
+
+## 按问题找目录
+
+| 想了解什么 | 入口 |
+|---|---|
+| 每套基准用什么机器人、接受什么命令？ | [基准适配器](benchmarks/README.md) |
+| 模型看到了哪些指令和图片？ | [操作指引](skills/README.md) · [模型通信](agent/README.md) |
+| 怎么定位目标、算路径和执行抓取？ | [工具](tools/README.md) · [共用函数](functions/README.md) |
+| 谁会拦住越权、超时或偏离路径的操作？ | [运行时检查](checks/README.md) |
+| 一条指令怎样变成机器人动作？ | [运行时](runtime/README.md) · [仿真环境](envs/README.md) |
+| 任务做到哪一步了，能否使用历史经验？ | [任务记忆](memory/README.md) |
+| 怎样追查失败原因？ | [运行记录](records/README.md) · [回放页](web/README.md) |
+| 如何跑评测？ | [单臂批次](eval/README.md) · [四套评测脚本](../../scripts/README.md) |
+
+[开发规范](../../AGENTS.md) · [新增能力](../../docs/development/extension-guide.md) · [测试](../../tests/README.md)

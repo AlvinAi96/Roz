@@ -1,60 +1,140 @@
-# 自动检查清单
+# 运行时检查
 
-先读[编写规范](../../../docs/development/check-standard.md)，再查[公共规则](common/README.md)和下方基准入口。从仓库根目录执行 `PYTHONPATH=src python -m roz.checks --write` 更新本页，请勿手改。
+## 模块职责
 
-[schema.py](schema.py) 定义事件和可见字段。[registry.py](registry.py) 校验适配器声明的输入源、规则和 tools.json。下表来自每个适配器默认启用的操作及其检查声明。模型收到非暂停事件的 code、action、next 及表中附加字段。暂停事件仅交宿主。
+模型提出动作后，Roz 先检查这次请求能不能执行。运动途中如果发现异常，Roz 还会决定是否停下。
 
-| 事件 | 触发阶段与对象 | 输入 | 判据 | 当前处置 | 任务处置 | 模型附加字段 |
-|---|---|---|---|---|---|---|
-| ACCESS_DENIED | 请求前 · 操作白名单 | allowed, requested | 请求未获本会话授权 | REJECT_REQUEST | 不阻塞任务 | available |
-| ACCESS_CONFIG_CONFLICT | 启动 · 权限与配置 | authorization | 评测权限冲突或必需检查不可用 | BLOCK_START | 立即暂停任务 | 无 |
-| REQUEST_TOO_LONG | 动作前 · 可计步的整段请求 | steps, remaining, reserve | 请求步数大于扣除预留的可用步数 | REJECT_REQUEST | 不阻塞任务 | available_steps |
-| DEADLINE_REACHED | 请求和派发前 · 回合时钟 | seconds_remaining | 剩余时间小于或等于零 | PAUSE_TASK | 立即暂停任务 | 无 |
-| STREAM_LOST | 模型收发 · 在线会话 | terminal_received, call_id, receipt | 未收到回合终态时连接关闭 | PAUSE_TASK | 立即暂停任务 | 无 |
-| OBSERVE_FIRST | 请求前 · robot.program | has_observation, program | 没有观测时请求非空操作 | REJECT_REQUEST | 不阻塞任务 | 无 |
-| NOT_CHECKED | 程序内 · 视觉诊断 | visual_execution, requested | 视觉程序请求独立诊断 | SKIP_DIAGNOSTIC | 不阻塞任务 | 无 |
-| SCENE_MISMATCH | 首次启动 · 场景守卫 | index, seed, envs, count, seeds, layout | 非单次执行、种子或布局不符 | BLOCK_START | 立即暂停任务 | 无 |
-| TRACKING_ERROR | 每个路点后 · 双臂运动 | arm, error_mm, error_deg, executed_steps | 任一臂误差超过 35 mm 或 20° | STOP_SEGMENT | 不阻塞任务 | arm, error_mm, error_deg, executed_steps |
+例如夹爪移动需要 6 步，但只剩 5 步可用。系统会拒绝这次移动，告诉模型还剩 5 步。模型可以改用更短的动作。
 
-## [behavior](../benchmarks/behavior/checks/README.md)
+想知道物体有没有抓稳、放对，请看[抓放检查工具](../tools/verification/README.md)。
 
-模型入口 `robot`。默认自动检查 ACCESS_DENIED、ACCESS_CONFIG_CONFLICT、DEADLINE_REACHED、STREAM_LOST、OBSERVE_FIRST。
+## 从哪里读
 
-可选独立诊断 无。
+| 文件或目录 | 负责做什么 |
+|---|---|
+| [common](common/README.md) | 检查工具权限、剩余步数、截止时间和模型连接。 |
+| [registry.py](registry.py) | 核对各基准要求启用的检查，确认所需数据可用。 |
+| [schema.py](schema.py) | 定义检查结果，区分模型能看到的提示和程序保留的记录。 |
+| [__main__.py](__main__.py) | 读取默认配置，生成本页。 |
 
-- perception/common　observe, pixels, box
-- action/multi　left, right
-- action/common　base, torso
+## 看到检查结果后怎么办
 
-## [libero](../benchmarks/libero/checks/README.md)
+- **请求被拒绝**　这一次没有执行。根据提示调整后可以再试。
+- **动作中途停止**　已经执行的部分仍然有效。先读最新位置和画面，再决定怎么动。
+- **检查被跳过**　没有得到判断结果，需要时单独检查。
+- **无法启动或任务暂停**　先查配置、时间或连接。断线前的动作可能已经执行，不要直接重发。
 
-模型入口 `robot`。默认自动检查 ACCESS_DENIED、ACCESS_CONFIG_CONFLICT、REQUEST_TOO_LONG、DEADLINE_REACHED、STREAM_LOST、NOT_CHECKED。
+## 各基准还要检查什么
 
-可选独立诊断 check、check_collision、check_grasp、check_place。
+| 基准 | 遇到这种情况时看这里 |
+|---|---|
+| [LIBERO-PRO](../benchmarks/libero/checks/README.md) | 程序还在运动，抓取检查被跳过。 |
+| [RoboTwin](../benchmarks/robotwin/checks/README.md) | 手臂偏离预定路径，动作停在中途。 |
+| [RoboDojo](../benchmarks/robodojo/checks/README.md) | 场景、种子或执行次数与计划不符。 |
+| [BEHAVIOR](../benchmarks/behavior/checks/README.md) | 还没取得第一张图，移动请求被拒绝。 |
 
-- perception/common　observe, capture, measure, measure_color, measure_region, triangulate, inspect_candidate, select_target, basket_opening, propose_contact_alignment
-- planning/single　solve_ik, plan_motion, plan_candidates, plan_joint_path, prepare_grasp, grasp_candidates, propose_grasps, placement_candidates, propose_relative_placement
-- verification/common　check, verify_target, check_grasp, check_place, check_collision
-- action/single　step, gripper, execute_joint_path, grasp_visible, place_visible, transfer_visible, adjust_view, translate_visible, go_home
-- session/common　task_context, remember, stop_action
+## 按事件码查询
 
-## [robodojo](../benchmarks/robodojo/checks/README.md)
+点击一项，查看触发条件、适用基准和下一步。暂停原因只保存在运行记录中。
 
-模型入口 `robot`。默认自动检查 ACCESS_DENIED、ACCESS_CONFIG_CONFLICT、REQUEST_TOO_LONG、DEADLINE_REACHED、STREAM_LOST、SCENE_MISMATCH。
+<details>
+<summary><code>ACCESS_DENIED</code>　请求未获本会话授权</summary>
 
-可选独立诊断 无。
+- 适用范围　[全部基准](common/README.md)，请求前
+- 系统处理　拒绝这次请求（`REJECT_REQUEST`）
+- 模型提示　从当前允许的操作中重新选择。另返回 `available`
+- 检查依据　操作白名单，读取 `allowed`, `requested`
 
-- perception/common　observe, measure
-- action/multi　left, right, left_grip, right_grip, hold
+</details>
 
-## [robotwin](../benchmarks/robotwin/checks/README.md)
+<details>
+<summary><code>ACCESS_CONFIG_CONFLICT</code>　评测权限冲突或必需检查不可用</summary>
 
-模型入口 `robot`。默认自动检查 ACCESS_DENIED、ACCESS_CONFIG_CONFLICT、REQUEST_TOO_LONG、DEADLINE_REACHED、STREAM_LOST、TRACKING_ERROR。
+- 适用范围　[全部基准](common/README.md)，启动
+- 系统处理　不启动任务（`BLOCK_START`）
+- 模型提示　仅记录在运行端
+- 检查依据　权限与配置，读取 `authorization`
 
-可选独立诊断 无。
+</details>
 
-- perception/common　look, measure, inspect
-- planning/multi　preview
-- action/multi　move, release, open, shift, place, trial, carry, deposit
-- verification/common　compare, alignment
-- session/common　finish
+<details>
+<summary><code>REQUEST_TOO_LONG</code>　请求步数大于扣除预留的可用步数</summary>
+
+- 适用范围　[libero、robotwin、robodojo](common/README.md)，动作前
+- 系统处理　拒绝这次请求（`REJECT_REQUEST`）
+- 模型提示　缩短动作后再提交。另返回 `available_steps`
+- 检查依据　可计步的整段请求，读取 `steps`, `remaining`, `reserve`
+
+</details>
+
+<details>
+<summary><code>DEADLINE_REACHED</code>　剩余时间小于或等于零</summary>
+
+- 适用范围　[全部基准](common/README.md)，请求和派发前
+- 系统处理　暂停任务（`PAUSE_TASK`）
+- 模型提示　仅记录在运行端
+- 检查依据　回合时钟，读取 `seconds_remaining`
+
+</details>
+
+<details>
+<summary><code>STREAM_LOST</code>　未收到回合终态时连接关闭</summary>
+
+- 适用范围　[全部基准](common/README.md)，模型收发
+- 系统处理　暂停任务（`PAUSE_TASK`）
+- 模型提示　仅记录在运行端
+- 检查依据　在线会话，读取 `terminal_received`, `call_id`, `receipt`
+
+</details>
+
+<details>
+<summary><code>NOT_CHECKED</code>　视觉程序请求独立诊断</summary>
+
+- 适用范围　[libero](../benchmarks/libero/checks/README.md)，程序内
+- 系统处理　跳过这项检查（`SKIP_DIAGNOSTIC`）
+- 模型提示　请在程序结束后按画面需要单独调用诊断
+- 检查依据　视觉诊断，读取 `visual_execution`, `requested`
+
+</details>
+
+<details>
+<summary><code>TRACKING_ERROR</code>　任一臂误差超过 35 mm 或 20°</summary>
+
+- 适用范围　[robotwin](../benchmarks/robotwin/checks/README.md)，每个路点后
+- 系统处理　停止当前动作段（`STOP_SEGMENT`）
+- 模型提示　结合新画面和实测位姿重新规划。另返回 `arm`、`error_mm`、`error_deg`、`executed_steps`
+- 检查依据　双臂运动，读取 `arm`, `error_mm`, `error_deg`, `executed_steps`
+
+</details>
+
+<details>
+<summary><code>SCENE_MISMATCH</code>　非单次执行、种子或布局不符</summary>
+
+- 适用范围　[robodojo](../benchmarks/robodojo/checks/README.md)，首次启动
+- 系统处理　不启动任务（`BLOCK_START`）
+- 模型提示　仅记录在运行端
+- 检查依据　场景守卫，读取 `index`, `seed`, `envs`, `count`, `seeds`, `layout`
+
+</details>
+
+<details>
+<summary><code>OBSERVE_FIRST</code>　没有观测时请求非空操作</summary>
+
+- 适用范围　[behavior](../benchmarks/behavior/checks/README.md)，请求前
+- 系统处理　拒绝这次请求（`REJECT_REQUEST`）
+- 模型提示　先用 observe 获取当前画面
+- 检查依据　robot.program，读取 `has_observation`, `program`
+
+</details>
+
+## 查看或修改默认规则
+
+在仓库根目录执行。第一条列出当前基准的工具和检查，第二条在规则变化后更新本页。
+
+```bash
+export PYTHONPATH=src:.
+python -m roz.benchmarks robotwin
+python -m roz.checks --write
+```
+
+[新增检查](../../../docs/development/check-standard.md) · [测试用例](../../../tests/benchmarks/test_checks.py) · [源码导航](../README.md)

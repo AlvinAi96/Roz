@@ -40,6 +40,11 @@ class CheckTests(unittest.TestCase):
                 rules[rule.code] = rule
                 self.assertEqual(rule.code in profile.instructions(), bool(rule.hint))
         self.assertEqual(len(rules), 9)
+        guide = render()
+        for code in rules:
+            self.assertEqual(guide.count(f"<code>{code}</code>"), 1)
+        for rule in COMMON:
+            self.assertIn(rule.code, (HERE / "common/README.md").read_text())
         self.assertEqual(
             {r.code for r in rules.values() if r.disposition == Disposition.PAUSE},
             {"ACCESS_CONFIG_CONFLICT", "STREAM_LOST", "SCENE_MISMATCH", "DEADLINE_REACHED"},

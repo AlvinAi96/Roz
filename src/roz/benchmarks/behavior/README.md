@@ -1,15 +1,21 @@
 # BEHAVIOR · R1 Pro 移动双臂
 
-[混合策略与验证](../../../../docs/development/policy-standard.md)　先检查当前模式允许的命令，再查本基准的操作白名单。
+## 模块职责
 
-[基准索引](../README.md) · [自动检查与样例](checks/README.md) · [实际执行入口](../../../../scripts/behavior/README.md) · [开发规范](../../../../docs/development/extension-guide.md)
+R1 Pro 能移动底盘、调整躯干，也能用左右臂抓取物体。这里把模型选定的目标交给对应控制器，返回头部和双腕图像、关节读数与执行步数。
 
-按 [tools.json](../../../../configs/behavior/tools.json) → [adapter.py](adapter.py) → [SKILL.md](../../skills/behavior/SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。宿主随任务提供首帧，后续用 `observe` 取图。每次内部调用只允许一个操作，混入 hold 应拒绝。
+## 能力介绍
 
-base、torso、left、right 仅在展示直接回执及程序末次反馈时保留六位小数。核对 Bridge.handle、command 及 protocol.plan 的来源清单。维护夹爪指令时核对固定 harness 的 GRIPPER_STEPS 和开度方向，实测开度无法单独证明抓住。底盘按米和弧度给出相对里程系目标，移动后重新测量。测试需在 R1 Pro 独立环境复查。
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [`adapter.py`](adapter.py) | 声明允许的观测和动作，要求每次操作只选择一个部件。 |
+| [`bridge.py`](bridge.py) | 解析像素、区域和动作请求，调用控制器，返回实测位置和画面。 |
+| [`single_env.py`](single_env.py) | 配置物理夹持和移动速度，把底盘、躯干和手臂目标转成仿真控制指令。 |
 
-控制器须保留物理联动、位置单位和原生判定。核对 [single_env.py](single_env.py) 的 configure_controllers、base_velocity 和 controller_command，再用 smoke 与有上限的 formal 检查。控制器改动不沿用旧成绩。
+## 跟一次抓取
 
-检查 `bridge.command` 的位姿规划时，用 `Adapter.commanded_opening` 延续本臂的指令目标。模型收到的 opening 始终来自关节实测。回归用例见 `test_arm_motion_keeps_gripper_target_and_measured_start`。
+[首次观察](checks/README.md)成功后，可以调整[底盘或躯干](../../tools/action/common/README.md)，再给[左臂或右臂](../../tools/action/multi/README.md)发送目标位姿。底盘位置由速度指令积分估计，移动后要用新图核对。
 
-在根目录用 `PYTHONPATH=src python -m roz.benchmarks behavior` 查默认清单。增加操作时同步适配器、配置、调用方及本页示例，检查其他三个基准没有新增权限。验证见[测试说明](../../../../tests/README.md)。
+例如 `{"left":0}` 表示要求左夹爪闭合。返回的 `opening` 是实测值。夹爪还留有间隙，可能夹住了物体，也可能受阻。原生抓持判据只供[独立评分](../../../../scripts/behavior/episode.py)使用。
+
+[配置](../../../../configs/behavior/tools.json) · [操作指引](../../skills/behavior/SKILL.md) · [运行](../../../../scripts/behavior/README.md) · [基准索引](../README.md)

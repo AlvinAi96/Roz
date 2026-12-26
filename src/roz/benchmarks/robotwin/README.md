@@ -1,11 +1,26 @@
-# RoboTwin · Aloha 双臂
+# RoboTwin · Aloha-AgileX 双臂
 
-[混合策略与验证](../../../../docs/development/policy-standard.md)　先检查当前模式允许的命令，再查本基准的操作白名单。
+## 模块职责
 
-[基准索引](../README.md) · [自动检查与样例](checks/README.md) · [实际执行入口](../../../../scripts/robotwin/README.md) · [开发规范](../../../../docs/development/extension-guide.md)
+这里接收头部相机图像和双臂关节读数，完成物体定位、左右臂运动和交接。模型根据画面决定何时结束，评测程序单独读取任务判定。
 
-按 [tools.json](../../../../configs/robotwin/tools.json) → [adapter.py](adapter.py) → [SKILL.md](../../skills/robotwin/SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。首帧随任务提供，`observe` 可重取头部图像，preview 检查可达性并按手臂报告斜向姿态的 jaw。slope_deg 是开合轴与水平面的夹角，level_yaw_deg 是两指等高的参考偏航角。张爪 move 后按实测姿态复核，目标改变后重新检查。用 panda 作为 side 应在下发前拒绝。
+## 能力介绍
 
-label_masks 表示是否配置分割，operations_left 是剩余内部操作。收到 policy_budget 时同时核对请求余量。优先在当前帧用 inspect 测量。物体换手或转动后重新检查夹持偏移、中心和支撑，再决定何时松开。核对 Episode.handle 的处理分支，确认没有命中错误的动作分支。末端位置以米计，偏航角以度计。复核同一物体的交接与省略一臂时保持。
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [`adapter.py`](adapter.py) | 声明模型能用的观察、规划和操作命令，检查参数并限制调用次数。 |
+| [`backend.py`](backend.py) | 启动 Clean 场景，读取指令和传感器，执行动作，保留独立评分依据。 |
+| [`episode.py`](episode.py) | 处理一次工具请求，逐步下发动作，返回画面和跟踪偏差。 |
+| [`objects.py`](objects.py) | 为同一帧中的物体分配编号，计算抓取和放置位置。移动后需要重新定位。 |
+| [`vision.py`](vision.py) | 跟踪相邻画面中的选定像素，跟丢时报告未知。 |
+| [`kinematics.py`](kinematics.py) | 根据机械臂结构和关节角，计算夹爪位置、朝向和目标关节角。 |
+| [`control.py`](control.py) | 为左右臂同步生成路径点，执行后核对目标位置与实际位置。 |
+| [`completion.py`](completion.py) | 在结束前提示核对未解决的动作，衔接持物收回与释放。 |
 
-在根目录用 `PYTHONPATH=src python -m roz.benchmarks robotwin` 查默认清单。增加操作时同步适配器、配置、调用方及本页示例，检查其他三个基准没有新增权限。验证见[测试说明](../../../../tests/README.md)。
+## 先试算，再移动
+
+用 [`preview`](../../tools/planning/multi/README.md) 比较几组目标，得到可行路径的点数。再调 [`move`](../../tools/action/multi/README.md) 选定左臂或右臂。省略的手臂保持原位。位置用米，角度用度。
+
+如果中途收到 [`TRACKING_ERROR`](checks/README.md)，先检查新画面和两手实际位置。物体转动或换手后，重新确认它在夹爪中的偏移。
+
+[配置](../../../../configs/robotwin/tools.json) · [操作指引](../../skills/robotwin/SKILL.md) · [运行](../../../../scripts/robotwin/README.md) · [基准索引](../README.md)

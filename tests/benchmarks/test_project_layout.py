@@ -48,10 +48,17 @@ class ProjectLayoutTests(unittest.TestCase):
                     count = sum(cell.startswith(f"[`{name}`](") for cell in rows)
                     self.assertEqual(count, names.count(name), f"{group} / {name}")
 
-        for module in sorted(home.glob("*/*/*.py")):
-            if module.name != "__init__.py":
-                with self.subTest(module=module.name):
-                    self.assertIn(f"({module.name})", module.with_name("README.md").read_text())
+    def test_module_guides_link_to_their_scripts(self):
+        base = ROOT / "src/roz"
+        for module in sorted(base.rglob("*.py")):
+            if module.name == "__init__.py" and "def " not in module.read_text():
+                continue
+            with self.subTest(module=module.relative_to(base).as_posix()):
+                guide = module.with_name("README.md").read_text()
+                self.assertIn(f"({module.name})", guide)
+        web = base / "web"
+        for asset in (web / "templates").glob("*.js"):
+            self.assertIn(f"(templates/{asset.name})", (web / "README.md").read_text())
 
     def test_all_tests_have_a_guide(self):
         base = ROOT / "tests"

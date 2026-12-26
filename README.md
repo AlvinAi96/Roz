@@ -1,49 +1,102 @@
 # Roz
 
-Roz 让模型根据自然语言指令操控仿真机器人。它要解决的问题是，单臂、双臂和移动双臂怎样共用一套决策方式，同时保留各自的传感器、控制器和评分规则。
+## 1. 项目介绍
 
-**一次决策可以做多少事？** 模型可以查询一个像素、批量比较多个候选，也可以写一小段受限 Python 连续操作。遇到跟踪异常或证据不足就停下复查。模型自主结束，宿主独立判分。
+Roz 让模型读懂自然语言指令，观察仿真场景，再操控单臂、双臂或带移动底盘的机器人完成任务。
 
-- [看决策过程](docs/development/policy-standard.md) · [核对可用信息](docs/development/information-access.md)
-- [跑第一个示例](examples/quickstart.ipynb) · [改配置](configs/README.md) · [看源码](src/roz/README.md) · [查文档](docs/README.md)
+以“把饼干盒旁边的黑碗放到盘子上”为例。模型先从画面里区分几只碗，再选择抓取点，执行搬运。放下后重新观察，决定是否需要调整。
 
-## 第一次运行
+### 核心贡献
 
-在 Linux 和 Python 3.12 下，从仓库根目录执行。这个示例只用 CPU，无需模型账号。
+- **单次工具调用和多步程序可以混用。** 看不清时先测量，动作明确时用一段受限 Python 连续执行。
+- **四套基准共用一套操作约定。** 每套单独选择相机、控制器、工具和动作上限。
+- **决策与评分分开。** 模型根据当前画面和机器人反馈行动。仿真器的隐藏状态、成功标记和历史解法不参与标准评测决策。
+- **每个回合可以追查。** 对照任务指令、图像、工具参数、实际动作和最终判定，定位失误发生在哪一步。
+
+[源码导航](src/roz/README.md) · [可用信息](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md) · [文档](docs/README.md)
+
+## 2. 硬件配置与依赖
+
+下表为本机四套仿真评测的配置。只跑[入门示例](examples/README.md)用 CPU 即可。
+
+| 项目 | 本机配置 |
+|---|---|
+| 服务器 | Ubuntu 24.04，双路 Xeon Gold 6133，共 40 核、80 线程 |
+| 内存 | 系统可用容量约 251 GiB |
+| 显卡 | 4 张 NVIDIA RTX 4090，每张 24 GB。不同基准可分卡运行 |
+| 硬盘 | 数据盘分区 879 GiB，主要依赖、仿真环境和资产合计约 155 GiB |
+| 模型 | [gpt-6.3-astra](configs/policy.json)，推理强度 `medium`，通过已登录的 Codex CLI 调用 |
+
+安装四套环境建议先留出 **200 GiB 以上**，完整评测的录像、检查点和临时文件另留空间。单套按需安装，实际用量会随资产和缓存变化。
+
+## 3. 环境搭建
+
+从 Linux 终端执行。基础安装支持查看配置、导出任务清单和离线试跑。
 
 ```bash
+git clone --branch roz1.1 https://github.com/AlvinAi96/Roz.git
+cd Roz
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
 roz config
-mkdir -p runs
-OUT=$(mktemp -d)/batch
-roz evaluate freeze --spec examples/evaluation-tabletop.json --out "$OUT"
-roz evaluate run --plan "$OUT/plan.json"
-roz evaluate report --plan "$OUT/plan.json" --summary
+python -m scripts.benchmarks
 ```
 
-预期两行都是 `completed`，各走一步。因为[程序](examples/first_step.py)只检查步数，抓取任务的终局均为 `FAIL`。想逐步观察或回放，见[示例说明](examples/README.md)。
+四套仿真依赖不同，分别按[环境安装说明](docs/guides/installation.md)和第 6 节的基准指南准备。模型、资产和运行记录放在仓库外。
 
-## 机器人评测
+## 4. 示例运行
 
-本机原生评测使用 NVIDIA RTX 4090（24 GB）。各套环境独立安装，硬件需求随仿真器和感知服务变化。在线决策需要已登录的 Codex CLI，会消耗模型额度。见[安装与依赖](docs/guides/installation.md)。
+### 在 LIBERO-PRO 中把黑碗放到盘子上
 
-| 基准 | 机器人 | 范围 | 本版成功率 |
+任务 `spatial-06-36` 使用 Panda 单臂，初态编号为 36。环境提供的原始指令如下。
+
+> pick the akita black bowl next to the cookies box and place it on the plate
+
+先按[单臂运行说明](scripts/libero/README.md)安装 LIBERO-PRO、SAM 3 和 PyRoki，设置 `SAM_PYTHON`、`SAM_WEIGHTS` 和 `IK_PYTHON`。以下命令使用第 0 张显卡，会调用在线模型。
+
+```bash
+export PYTHONPATH="$PWD/src:$PWD" ROZ_POLICY_MODE=hybrid
+DEV="$HOME/roz-runs/development"
+OUT="$HOME/roz-runs/bowl-$(date +%s)"
+mkdir -p "$DEV"
+python scripts/libero/run.py --case spatial-06-36 --gpu 0 \
+  --development-root "$DEV" --output "$OUT" --run
+roz evaluate report --plan "$OUT/batch/plan.json" --summary
+```
+
+1. 运行程序固定任务、初态和策略版本，把指令与第一张图一起发给模型。
+2. 模型根据画面测量黑碗和盘子，核对目标后规划抓取。一次请求可以执行多步动作。
+3. 机器人执行后返回新的观测。模型检查放置结果，选择继续或结束。
+4. 查看终端最后一行的任务编号、`PASS` 或 `FAIL` 和用时。`completed` 只说明程序已结束。
+
+已有开发记录时，`DEV` 要指向实际开发目录，以检查初态是否重复。想先看流程又不调用模型，可以跑 [CPU Notebook](examples/quickstart.ipynb)。
+
+## 5. 评测结果
+
+结果按基准分别报告。下表列出固定清单，整套通过核验后填写成功率。各套样本量、初态和判分方法与官方协议有差异，成绩仅供参考。
+
+| 基准 | 机器人 | 评测范围 | 成功率 |
 |---|---|---|---|
-| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组 × 10 题 | 待核验 |
-| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha 双臂 | Clean 50 题 | 待核验 |
+| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 待核验 |
+| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 待核验 |
 | [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | 4 类 34 题 | 待核验 |
-| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 个抓取目标 × 25 个初态 | 待核验 |
+| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标各 25 个实例 | 待核验 |
 
-[实验总览](docs/benchmarks/README.md)按本地口径报告。各套任务、初态和判据不同，分别看结果。
+## 6. 怎么复现评测
 
-## 从哪里改
+先用 `python -m scripts.benchmarks --json` 导出全部 174 个计划回合。按[评测说明](docs/benchmarks/README.md)核对版本、种子和判据，再从每套第一题开始。
 
-| 想做什么 | 入口 |
+| 基准 | 安装、运行和检查结果 |
 |---|---|
-| 改模型、预算、任务、工具授权 | [configs](configs/README.md) |
-| 加工具、内部函数、Skill 或基准 | [扩展说明](docs/development/extension-guide.md) · [开发约定](AGENTS.md) |
-| 启动仿真、重放、核验记录 | [scripts](scripts/README.md) |
-| 选回归用例 | [tests](tests/README.md) |
-| 查代码、数据和依赖来源 | [来源说明](docs/development/provenance.md) · [许可证](LICENSE) |
+| [LIBERO-PRO](scripts/libero/README.md) | 选择任务编号，执行单题，按动作记录生成回放。 |
+| [RoboTwin](scripts/robotwin/README.md) | 准备 Clean 场景，从种子 2 开始，核对实际种子和终局。 |
+| [RoboDojo](scripts/robodojo/README.md) | 核对资产和配置，用固定布局自检后按题号运行。 |
+| [BEHAVIOR](scripts/behavior/reproduce/README.md) | 先跑实例 26 自检，再交替执行两个子目标的实例 1 至 25。 |
+
+## 7. 怎么增加一个 benchmark
+
+1. 在 [configs](configs/README.md) 新建基准目录，分别用 `tasks.json`、`run.json`、`tools.json` 声明任务、运行参数和授权工具。
+2. 在 [benchmarks](src/roz/benchmarks/README.md) 接入观测、动作和独立评分。共用工具放 [tools](src/roz/tools/README.md)，基准专属说明放 [skills](src/roz/skills/README.md)。
+3. 在 [scripts](scripts/README.md) 提供安装、单题运行与复核入口，更新[评测清单](scripts/benchmarks.py)和[实验说明](docs/benchmarks/README.md)。
+4. 按[扩展规范](docs/development/extension-guide.md)完成注册与打包。通过[信息检查](docs/development/information-access.md)和[测试](tests/README.md)后，再跑首题。

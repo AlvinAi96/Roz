@@ -267,8 +267,10 @@ class ProductClient:
         self.send({"method": "initialized"})
         return self
 
-    def send(self, value):
-        self.process.stdin.write((json.dumps(value, ensure_ascii=False) + "\n").encode())
+    def send(self, *messages):
+        """每条消息仍单独成行，相邻的附图请求和工具回复一起写入。"""
+        data = "".join(json.dumps(message, ensure_ascii=False) + "\n" for message in messages)
+        self.process.stdin.write(data.encode())
         self.process.stdin.flush()
 
     def check_cancelled(self):
@@ -298,10 +300,13 @@ class ProductClient:
                     raise ConnectionError("product app-server closed")
                 self.buffer += chunk
 
-    def request(self, method, params, timeout=45):
+    def request(self, method, params, timeout=45, *, tool_reply=None):
         self.sequence += 1
         identifier = self.sequence
-        self.send({"id": identifier, "method": method, "params": params})
+        messages = [{"id": identifier, "method": method, "params": params}]
+        if tool_reply is not None:
+            messages.append(tool_reply)
+        self.send(*messages)
         deadline = time.monotonic() + timeout
         while True:
             value = self.read(deadline)
@@ -329,10 +334,18 @@ class ProductClient:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError("model-policy deadline")
-            ack = self.request("turn/steer", params, timeout=min(remaining, 45))
+            # 相机和工具状态对应同一次操作。分开发送会让模型在只收到图片时多等一轮。
+            # 收到本回合的确认前，后续请求只入队，不能执行。
+            public = {"success": reply["success"], "contentItems": items[:1]}
+            ack = self.request(
+                "turn/steer",
+                params,
+                timeout=min(remaining, 45),
+                tool_reply={"id": identifier, "result": public},
+            )
             if not ack or ack.get("turnId") != turn:
                 raise RuntimeError("图像回执与当前回合不符")
-            reply = {"success": reply["success"], "contentItems": items[:1]}
+            return
         self.send({"id": identifier, "result": reply})
 
     def run(

@@ -1,15 +1,37 @@
-# 本地回放页面
+# 本地查看任务回放
 
-用 `roz view --run "$RUN"` 看单例，用 `roz view --plan "$OUT/plan.json"` 看批次。[回放操作](../../../docs/guides/replay.md)
+## 模块职责
 
-| 改动 | 入口 |
+把 Roz 的单次运行目录或批次计划打开成网页。可以从某次模型请求跳到对应的操作记录，对照画面、耗时和最终结果。这里读取 `roz view` 支持的记录格式，其他仿真器的原始目录要按[各自说明](../../../scripts/README.md)回放。
+
+## 启动页面
+
+| 脚本名称 | 负责做什么 |
 |---|---|
-| 本地请求和可下载文件 | [server.py](server.py) |
-| 批次、单例和封存核验 | [batch.py](batch.py) |
-| 页面数据、布局和样式 | [pages.py](pages.py) · [模板](templates/index.html) · [样式](templates/viewer.css) |
-| 录像定位与执行时间线 | [playback.js](templates/playback.js) · [timeline.js](templates/timeline.js) |
-| 证据与工具统计 | [evidence.js](templates/evidence.js) · [tool-table.js](templates/tool-table.js) |
+| [`server.py`](server.py) | 在本机提供只读页面和允许下载的文件，限制可见范围。 |
+| [`batch.py`](batch.py) | 从批次计划找到各题的结果，检查文件是否完整。 |
+| [`pages.py`](pages.py) | 将网页地址映射到模板、样式和脚本，读取对应文件。 |
 
-新字段先核对在线和封存后的可见范围。在线页面不得返回评分、检查点或私有文件。缺失的时长与用量保留为空。
+## 修改页面内容
 
-修改后从仓库根目录运行 `node --test tests/web/test_playback.cjs tests/web/test_timeline.cjs`。用一例带录像、一例无录像的记录检查跳转、暂停和异常提示。
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [`templates/viewer.js`](templates/viewer.js) | 加载运行记录，管理筛选、选中状态与页面刷新。 |
+| [`templates/timeline.js`](templates/timeline.js) | 把执行记录整理为可定位的时间线。 |
+| [`templates/timeline-view.js`](templates/timeline-view.js) | 显示时间线，处理展开步骤和切换片段。 |
+| [`templates/playback.js`](templates/playback.js) | 把当前操作和视频播放位置对应起来。 |
+| [`templates/evidence.js`](templates/evidence.js) | 整理并展示观测、程序和调用依据。 |
+| [`templates/tool-table.js`](templates/tool-table.js) | 按工具展示调用数据。 |
+
+页面结构在 [index.html](templates/index.html)，布局和样式在 [viewer.css](templates/viewer.css)。
+
+## 查看一个回合或一批任务
+
+```bash
+roz view --run "$RUN"
+roz view --plan "$OUT/plan.json"
+```
+
+两条命令任选一条。任务进行时，私有评分和检查点不会出现在页面上。没有录像时仍可查操作记录。
+
+[回放说明](../../../docs/guides/replay.md) · [页面测试](../../../tests/web/README.md) · [运行记录](../records/README.md)

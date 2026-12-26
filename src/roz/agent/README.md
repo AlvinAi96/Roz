@@ -2,31 +2,36 @@
 
 ## 模块职责
 
-任务开始时，`agent` 把任务指令和相机画面发给模型。模型选好工具后，它把请求交给当前基准的[适配器](../benchmarks/README.md)，再把执行结果和新画面发回模型。具体动作由[工具](../tools/README.md)执行。
+四套基准都使用 `ProductClient` 把指令和相机画面发给模型。模型提出工具请求后，客户端把请求转交给当前基准，收到执行结果后再发回模型。
 
 ## 能力介绍
 
 | 脚本名称 | 负责做什么 |
 |---|---|
-| [provider.py](provider.py) | 四套基准共用。启动模型会话，收发图片和工具请求，记录调用耗时、会话用量和中断原因。 |
-| [codex.py](codex.py) | 启动 LIBERO 单臂任务。告诉模型本次能用哪些工具，检查请求，再交给机器人执行。 |
-| [context.py](context.py) | 整理单臂任务的指令、计划、最近四段执行记录和剩余预算，标出上一次观测是否仍有效。 |
-| [queries.py](queries.py) | 整理单臂工具的返回结果。允许模型一次查询最多 6 项，例如对比几个候选物体。批量查询不能移动机器人。 |
+| [`provider.py`](provider.py) | 四套基准共用。启动模型会话，收发图片和工具请求，记录调用耗时、用量和中断原因。 |
+| [`context.py`](context.py) | 为使用 [Runtime](../runtime/session.py) 的会话整理指令、计划、最近四段执行记录和预算，标出上次观测是否仍有效。 |
+| [`codex.py`](codex.py) | 启动 LIBERO-PRO 的模型会话，声明可用工具，检查并转交模型发来的请求。 |
+| [`queries.py`](queries.py) | 整理 LIBERO-PRO 的观测和工具结果。支持一次比较最多 6 项只读查询。 |
 
 ## 跟一次调用
 
-以 LIBERO 中“选中桌上的杯子”为例。
+四套基准都先取得首帧，再由模型决定是继续观察、调用工具，还是执行[多步程序](../../../docs/development/policy-standard.md)。具体请求从这里进入。
 
-1. [`codex.run`](codex.py) 读取任务和可用工具。[`ProductClient.run`](provider.py) 先请求一次 `observe`，把第一张图和任务一起发给模型。
-2. 模型要求测量杯子时，[`RobotBroker.handle`](codex.py) 检查 `measure` 是否开放。获准后，[运行时](../runtime/README.md) 调用工具，返回候选编号和位置。
-3. 模型根据结果决定要再看一眼、比较候选，还是执行抓取。一次请求可以包含多步动作，详见[调用方式](../../../docs/development/policy-standard.md)。
+| 基准 | 请求交给谁 |
+|---|---|
+| [LIBERO-PRO](codex.py) | `RobotBroker.handle` 检查命令，再交给[运行时](../runtime/README.md)。 |
+| [RoboTwin](../../../scripts/robotwin/run.py) | [Episode.handle](../benchmarks/robotwin/episode.py) 处理头部相机与双臂动作。 |
+| [RoboDojo](../benchmarks/robodojo/joint/planner.py) | `Planner` 等待三路相机和双臂反馈，再处理下一段。 |
+| [BEHAVIOR](../../../scripts/behavior/episode.py) | [Bridge.handle](../benchmarks/behavior/bridge.py) 接收底盘、躯干或手臂请求。 |
 
 ## 排查一次调用
 
-打开运行记录里的 `tool_transcript`，按顺序看三项。
+按顺序查看运行记录 `tool_transcript` 里的三个字段。
 
 - `origin` 表示谁发起了请求。`host` 是程序主动取首帧，`model` 是模型选择的调用。
 - `image_channel` 表示图片从哪里发出。首帧用 `turn/start`，后续图片用 `turn/steer`。纯文字回复没有这个字段。
 - `reply` 记录工具执行结果。断线后先看已完成了哪些动作，避免重复执行。
 
-[模型与权限测试](../../../tests/agent/README.md) · [允许传给模型的信息](../../../docs/development/information-access.md) · [源码导航](../README.md)
+后续图片和同一次操作的状态一起发送。程序确认图片属于当前回合后，才处理下一条请求。
+
+[模型通信测试](../../../tests/agent/test_codex_policy.py) · [模型可用信息](../../../docs/development/information-access.md) · [源码导航](../README.md)

@@ -22,8 +22,8 @@ PYTHONPATH=src:tests:. python -m unittest -v agent.test_access agent.test_sensor
 ## 代码与文档
 
 - 只保留有调用方的实现。按[工具](src/roz/tools/README.md)、[函数](src/roz/functions/README.md)、[技能](src/roz/skills/README.md)和[适配器](src/roz/benchmarks/README.md)各自的职责扩展。复用相同逻辑，避免为单题增加分支。ASPIRE 保持独立，引用时注明来源。
-- 新建核心目录要有 README 和上级链接。新增、迁移或删除能力，同步配置、所属说明、示例、测试和打包清单。每个测试文件都要列在所在目录的 README。
-- 写清用途、入口、改法和验证命令。表格列名简短，长命令独立成段。实验结果只在[实验目录](docs/benchmarks/README.md)维护，首页引用摘要。
+- 新建核心目录要有 README 和上级链接。新增、迁移或删除能力，同步配置、所属说明、示例、测试和打包清单。工具表按基准列出用途、输入和输出，链接实际源码。每个测试文件都要列在所在目录的 README。
+- README 先写职责和适用范围，再用两列短表逐个说明脚本，最后给出一次实际调用或验证命令。区分共用逻辑和特定基准，避免把调用方当成臂型限制。长参数和错误码用独立代码块或折叠详情。实验结果只在[实验目录](docs/benchmarks/README.md)维护，首页引用摘要。
 - 提交前跑[测试](tests/README.md)，核对链接及安装包。变更检查项后执行 `python -m roz.checks --write`。调整 RoboDojo 执行代码后先审查差异，再按[协议](scripts/robodojo/README.md)更新摘要。
 
 ## 评测与交付

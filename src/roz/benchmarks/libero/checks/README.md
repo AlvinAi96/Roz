@@ -1,15 +1,21 @@
-# LIBERO-PRO 视觉程序内的检查
+# LIBERO-PRO · 为什么有的检查被跳过
 
-[注册与权限](../README.md) · [判据](coverage.py) · [现场入口](../../../runtime/robot_api.py)
+## 模块职责
 
-RobotBroker 给非特权在线程序标记 visual_execution。dispatch 先校验操作名，再检查执行模式。控制器无需等模型提出安全请求。
+抓取程序执行到一半时，物体可能还在移动。此时若程序要求独立检查抓取结果，Roz 会跳过这次检查并标记 `NOT_CHECKED`。程序仍可继续。
 
-| 调用 | 预期 |
+## 能力介绍
+
+| 脚本名称 | 负责做什么 |
 |---|---|
-| 程序外调用已获授权的 check_grasp | 正常进入诊断，按观测证据返回，不能推定抓稳 |
-| 视觉程序内调用 check、check_grasp、check_place 或 check_collision | 跳过该诊断，原 status 为 NOT_CHECKED，incident.action 为 SKIP_DIAGNOSTIC，继续程序 |
-| 模式缺失或无效 | 拒绝处理，不假定程序外模式 |
+| [`coverage.py`](coverage.py) | 判断当前是否在视觉控制程序内部，以及所请求的诊断能否在这里执行。 |
 
-程序结束后先查看新图，再按需要调用可用诊断。这里的 NOT_CHECKED 表示本次没有检查，不能作为成功证据。verify_target 沿用自己的证据约定。
+## 什么时候能检查
 
-新增受限诊断时维护 DIAGNOSTICS、工具目录、适配器和权限测试。整段执行前由 runner 校验 estimated_actions，动作下发前由运行层复核预算。验证 test_checks.py、test_ipc.py 和 test_session_boundaries.py。
+`check`、`check_grasp`、`check_place` 和 `check_collision` 受这条规则限制。
+
+- 在视觉控制程序里调用时，返回 `SKIP_DIAGNOSTIC`。它不能证明动作成功。
+- 程序结束后，模型可根据最新画面单独调用已授权的检查。
+- 如果执行模式缺失或格式不对，拒绝这次请求。
+
+[实际调用处](../../../runtime/robot_api.py) · [检查总览](../../../checks/README.md) · [单臂入口](../README.md)

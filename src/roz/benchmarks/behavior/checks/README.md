@@ -1,11 +1,19 @@
-# BEHAVIOR 首次观察与单次请求
+# BEHAVIOR · 先看到画面再动作
 
-[注册](../README.md) · [判据](protocol.py) · [桥接器](../bridge.py)
+## 模块职责
 
-Bridge.handle 先解析 robot 的 goal 和 program。program 是 JSON 字符串。只用当前回合成功取得的观测判断是否已有首帧。观察历史缺失或格式异常时拒绝调用。
+移动机器人前，运行程序必须先成功取得本回合的第一张图。这样可以避免机器人在不知道当前位置时按旧画面移动。
 
-- 首次传入 `"{}"`，读取当前观测。后续允许一个操作，例如 `'{"base":[0.05,0,0]}'` 表示按米和弧度给出相对指令，仍须通过参数检查。
-- 首次直接发上面的移动请求，返回 OBSERVE_FIRST 和 REJECT_REQUEST。机器人不动，调用计数不增加。先观察，获得首帧后重新决策。
-- 一次传入两个操作仍须拒绝。未授权字段返回 ACCESS_DENIED，不回传原始错误或环境实体名。
+## 能力介绍
 
-该接口不提供整段动作步数预估。桥接器在操作前和手臂规划后检查时间，外部执行器负责已接管轨迹。修改后运行 test_checks.py，在 R1 Pro 环境运行 tests/native/behavior_protocol.py 与 tests/benchmarks/test_behavior_fk.py，并检查 protocol.plan 来源清单。
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [`protocol.py`](protocol.py) | 检查是否已有有效观测。第一张图还没拿到就要求移动时，拒绝本次操作。 |
+
+## 例子
+
+还没有首帧就发送 `{"base":[0.05,0,0]}`，会收到 `OBSERVE_FIRST`。此时底盘没有移动。先用 `observe` 看画面，再决定目标位置。
+
+首帧之后，[控制入口](../bridge.py) 每次只接受一个操作。底盘按里程系目标移动，距离用米、角度用弧度。没有预估步数时，执行过程中仍受时间和控制步上限约束。
+
+[基准入口](../README.md) · [控制测试](../../../../../tests/native/behavior_protocol.py) · [检查总览](../../../checks/README.md)

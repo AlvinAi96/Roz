@@ -1,13 +1,23 @@
 # LIBERO-PRO · Panda 单臂
 
-[混合策略与验证](../../../../docs/development/policy-standard.md)　先检查当前模式允许的命令，再查本基准的操作白名单。
+## 模块职责
 
-[基准索引](../README.md) · [自动检查与样例](checks/README.md) · [实际执行入口](../../agent/README.md) · [开发规范](../../../../docs/development/extension-guide.md)
+这里决定本次单臂任务有哪些工具、参数怎么写、哪些操作需要交给程序执行。加载场景和控制机器人由 [LIBERO-PRO 环境](../../envs/libero_pro.py) 负责。
 
-按 [tools.json](../../../../configs/libero/tools.json) → [adapter.py](adapter.py) → [SKILL.md](../../skills/libero/SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。observe 传空对象，返回本轮观测。直接请求 gripper 应被拒绝。动作要经受限程序和动作预算。
+## 能力介绍
 
-按模式从 protocol、model_tool 和 instructions 核对同一套参数。单步对照只接受 operation，程序对照不声明外层 tool 与 batch。观察与执行回执的 same_as 只引用同一回复里已提供的标定或状态。
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [`adapter.py`](adapter.py) | 根据会话权限声明 `robot` 接口，组合当前可用的工具、参数说明与单臂操作指引。 |
 
-更新 runtime/catalog.py 和 robot_api.py，核对 worker.py 中的签名、queries.py 中的批量子集和适配器 SDK。按条件生成权限。外层 execute 提交程序，程序里的 execute 则映射到 execute_joint_path。
+## 跟一次闭爪
 
-在根目录用 `PYTHONPATH=src python -m roz.benchmarks libero` 查默认清单。增加操作时同步适配器、配置、调用方及本页示例，检查其他三个基准没有新增权限。验证见[测试说明](../../../../tests/README.md)。
+模型先取得相机画面，查询可以直接请求或批量提交。闭合夹爪会移动机器人，需要通过 `execute` 提交。直接发 `tool` 请求调用 `gripper` 会被拒绝。
+
+- [RobotBroker](../../agent/codex.py) 检查本次会话允许的命令。
+- [程序接口](../../runtime/worker.py) 把 `gripper("close")` 交给[工具分派](../../runtime/robot_api.py)。
+- [夹爪工具](../../tools/action/single/gripper.py) 返回实测开度和步数。是否抓稳另看[抓取检查](../../tools/verification/common/grasp_check.py)。
+
+外层 `execute` 提交整段程序。程序里的 `execute(plan_id)` 则执行已经规划好的轨迹。
+
+[配置](../../../../configs/libero/tools.json) · [操作指引](../../skills/libero/SKILL.md) · [程序内检查](checks/README.md) · [运行](../../../../scripts/libero/README.md) · [基准索引](../README.md)

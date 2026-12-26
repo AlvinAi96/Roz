@@ -1,16 +1,44 @@
-# 公共自动检查
+# 四类通用检查
 
-[完整清单](../README.md) · [编写规范](../../../../docs/development/check-standard.md) · [四套入口](../../benchmarks/README.md)
+一次动作能不能发出去，要看它有没有获得授权、还有多少时间和控制步。模型连接中断时，还得查上一条动作执行到了哪里。
 
-| 规则及入口 | 输入来源和边界 | 涉及基准 |
-|---|---|---|
-| [权限](access.py) | 适配器、RobotBroker 和评测配置提供当前授权。未开放的操作返回 ACCESS_DENIED 和可用名。配置冲突返回 ACCESS_CONFIG_CONFLICT，模型不能改权限 | 全部 |
-| [时间](budget.py) | 回合使用单调时钟。剩余秒数小于或等于零触发 DEADLINE_REACHED。在线调用前和控制器派发点检查，独立进程另有本地预算 | 全部 |
-| [步数](budget.py) | 请求、剩余与预留均为非负整数。请求等于可用值时允许，超过时拒绝并返回 available_steps | LIBERO-PRO 的可计步请求、RoboTwin 路点与重规划后缀、RoboDojo 的 hold |
-| [模型连接](model_stream.py) | ProductClient 在模型回合中记录最后调用编号、宿主回执和是否收到终态。未收终态就断开时记录 STREAM_LOST，禁止重放。工具内部连接失败单独处理 | 全部 |
+| 想确认什么 | 从哪里读 |
+|---|---|
+| 这次任务能用这个工具吗？ | [access.py](access.py) |
+| 还能执行几步？ | [budget.py · check_steps](budget.py) |
+| 这一回合还有时间吗？ | [budget.py · check_time](budget.py) |
+| 断线前，模型已经正常结束了吗？ | [model_stream.py](model_stream.py) |
 
-授权、动作上限、预留步数和截止时间由评测协议及宿主确定。模型不能延长时间、借用回位预留或要求把断线当成功。恢复不退还消耗。已交给外部执行器的动作需由宿主核实执行状态，模型回执不能证明物理完成。
+## 1. 权限
 
-例如请求 6 步、余 7 步、预留 2 步时返回 REQUEST_TOO_LONG，可用 5 步。若此时时间已到，先按 DEADLINE_REACHED 暂停。BEHAVIOR 每次提交一个操作，桥接器没有整段步数输入，不声明这项预检。
+启动时检查配置。运行中，每次调用都要看工具是否对本次任务开放。
 
-改动后在根目录运行 `PYTHONPATH=src:. python -m unittest discover -s tests -p 'test_checks.py'`，再运行 test_ipc.py、test_codex_policy.py 和四套基准的现场测试。更新 [registry.py](../registry.py)、受影响的 tools.json、当前策略摘要与生成清单。
+- `ACCESS_CONFIG_CONFLICT`　配置冲突或必需检查缺失。例如本套基准要求的检查没有注册。任务不能启动，先核对 [tools.json](../../../../configs/README.md) 和[注册代码](../registry.py)。
+- `ACCESS_DENIED`　模型选了一个未开放的工具。这次请求不会执行。模型可以从返回的 `available` 列表中重新选择。
+
+## 2. 步数
+
+一个控制步是机器人执行一次控制指令。一次工具调用可能需要很多步。
+
+例如还剩 7 步，其中 2 步留给收尾，本次最多能用 5 步。请求 5 步允许执行。请求 6 步会返回 `REQUEST_TOO_LONG` 和 `available_steps=5`，这 6 步都不会下发。可以把动作缩短后再试。
+
+这项预检只适用于能预先算出步数的请求。
+
+- LIBERO-PRO 检查程序申报的步数，执行时逐步扣减。
+- RoboTwin 检查整段路径。中途重新规划时，只检查剩下的部分。
+- RoboDojo 检查等待指令 `hold`，单次还受 20 步上限约束。
+- BEHAVIOR 提交操作前不知道整段步数，执行时由控制器限制总步数。
+
+## 3. 时间
+
+发起模型请求和下发控制指令前都会检查剩余时间。到达截止时刻就触发 `DEADLINE_REACHED`，暂停任务。即使还有控制步，也不能继续发新动作。
+
+例如时间只剩 0 秒，刚才的 5 步也不能开始。已交给控制器的动作要查执行记录。
+
+## 4. 模型连接
+
+例如模型刚发出“闭合夹爪”，连接就断了。机器人可能已经执行，直接重发可能造成重复动作。
+
+未收到模型的结束消息就断线时，触发 `STREAM_LOST`，暂停任务。先查最后一次调用编号、回复记录和机器人的实测状态。程序不会自动重发。正常收到结束消息后关闭连接，不触发此检查。
+
+[返回检查总览](../README.md) · [检查规则怎么改](../../../../docs/development/check-standard.md) · [测试用例](../../../../tests/benchmarks/test_checks.py)

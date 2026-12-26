@@ -1,18 +1,31 @@
-# 模型操作指引
+# 模型怎么知道该如何操作
 
-[加载器](__init__.py)只读取主 Skill 和当前基准的补充。[适配器](../benchmarks/__init__.py)把两份正文和本次授权的操作交给模型。其他基准、示例和开发说明不会随目录自动加载。
+## 模块职责
 
-| 范围 | 维护内容 |
+每次任务只加载两份指引。一份规定通用操作流程，另一份说明当前基准的相机和动作格式。例如运行 RoboTwin，只读 `common/SKILL.md` 和 `robotwin/SKILL.md`。
+
+这里的 README 供开发者阅读。评测模型不会读取这页，也不会自动查找历史解法。
+
+## 加载入口
+
+| 脚本名称 | 负责做什么 |
 |---|---|
-| [通用](common/SKILL.md) | 依据本轮证据规划、复查和停止 |
-| [LIBERO-PRO](libero/SKILL.md) | 单臂相机、受限程序和抓放反馈 |
-| [RoboTwin](robotwin/SKILL.md) | 双臂目标、预检和协同操作 |
-| [RoboDojo](robodojo/SKILL.md) | 多视角测量、手臂与夹爪指令 |
-| [BEHAVIOR](behavior/SKILL.md) | 底盘、躯干与双臂控制 |
+| [`__init__.py`](__init__.py) | `robot_skill` 根据基准名读取指定的操作指引，名称未登记或正文为空时报告错误。 |
 
-按[六项模板](../../../docs/development/skill-standard.md)编写。指引依赖某个操作时，在[基准配置](../../../configs/README.md)的 `skill_requires` 登记。增加基准还需更新 [SUITES](../settings.py)、本表和[打包清单](../../../pyproject.toml)。
+## 各份指引写什么
 
-```bash
-roz config robotwin
-python -m unittest discover -s tests/benchmarks -p 'test_tool_permissions.py' -v
-```
+| 适用范围 | 内容 |
+|---|---|
+| [四套共用](common/SKILL.md) | 根据本轮观测规划、执行、复查与结束任务。 |
+| [LIBERO-PRO](libero/SKILL.md) | 使用主相机和腕部图像，执行单臂抓放。 |
+| [RoboTwin](robotwin/SKILL.md) | 选择左右臂，预检目标和交接物体。 |
+| [RoboDojo](robodojo/SKILL.md) | 用多视角测量位置，区分手臂和夹爪指令。 |
+| [BEHAVIOR](behavior/SKILL.md) | 移动底盘、调整躯干和操作左右臂。 |
+
+## 修改指引
+
+先读[编写模板](../../../docs/development/skill-standard.md)。如果指引依赖某个工具，在对应的 [tools.json](../../../configs/README.md) 中登记 `skill_requires`。新增基准时同步 [settings.py](../settings.py)、本页和[打包清单](../../../pyproject.toml)。
+
+运行 `roz config robotwin` 查看实际加载的文件和可用操作。随后跑[权限测试](../../../tests/benchmarks/test_tool_permissions.py)。
+
+[基准适配器](../benchmarks/README.md) · [工具目录](../tools/README.md) · [源码导航](../README.md)

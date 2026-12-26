@@ -23,7 +23,15 @@ roz report --run runs/first
 roz view --run runs/first --port 0
 ```
 
-[first_step.py](first_step.py) 从 0 步走到 1 步。程序返回 `PASS`，抓取目标未完成，任务返回 `FAIL`。要同时核对两个初态，运行[首页命令](../README.md)中的 [evaluation-tabletop.json](evaluation-tabletop.json)。
+[first_step.py](first_step.py) 从 0 步走到 1 步。程序返回 `PASS`，抓取目标未完成，任务返回 `FAIL`。要同时核对两个初态，使用 [evaluation-tabletop.json](evaluation-tabletop.json)。
+
+```bash
+mkdir -p runs
+OUT=$(mktemp -d)/batch
+roz evaluate freeze --spec examples/evaluation-tabletop.json --out "$OUT"
+roz evaluate run --plan "$OUT/plan.json"
+roz evaluate report --plan "$OUT/plan.json" --summary
+```
 
 ## 2. 测试独立模块
 

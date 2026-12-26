@@ -1,5 +1,6 @@
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -268,6 +269,36 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         client.request.assert_not_called()
         self.assertFalse(client.sent)
 
+    def test_camera_and_state_sent_together_before_waiting_for_matching_turn(self):
+        client = ProductClient()
+        client.process = Mock()
+        picture = "data:image/png;base64,iVBORw0KGgo="
+        state = {"type": "inputText", "text": "已走三步"}
+        reply = {
+            "success": True,
+            "contentItems": [state, {"type": "inputImage", "imageUrl": picture}],
+        }
+        queued = {"id": 1, "method": "item/tool/call", "params": {"tool": "robot"}}
+
+        def incoming():
+            stream = client.process.stdin
+            stream.write.assert_called_once()
+            stream.flush.assert_called_once()
+            steer, response = map(json.loads, stream.write.call_args.args[0].splitlines())
+            self.assertEqual(steer["method"], "turn/steer")
+            self.assertEqual(steer["params"]["expectedTurnId"], "active")
+            self.assertEqual(steer["params"]["input"], [{"type": "image", "url": picture}])
+            self.assertEqual(
+                response, {"id": 8, "result": {"success": True, "contentItems": [state]}}
+            )
+            yield queued
+            yield {"id": steer["id"], "result": {"turnId": "active"}}
+
+        client.read = Mock(side_effect=incoming())
+        client.send_reply(8, reply, "session", "active", time.monotonic() + 30)
+        self.assertEqual(client.pending, [queued])
+        self.assertEqual(len(reply["contentItems"]), 2)
+
     def test_queued_tool_call_does_not_count_as_camera_ack(self):
         client = ProductClient()
         client.send = Mock()
@@ -375,17 +406,16 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             ),
         )
         self.assertEqual(
-            client.sent,
-            [
-                {
-                    "id": 9,
-                    "result": {
-                        "success": True,
-                        "contentItems": [{"type": "inputText", "text": "反馈"}],
-                    },
-                }
-            ],
+            client.request.call_args.kwargs["tool_reply"],
+            {
+                "id": 9,
+                "result": {
+                    "success": True,
+                    "contentItems": [{"type": "inputText", "text": "反馈"}],
+                },
+            },
         )
+        self.assertFalse(client.sent)
         self.assertIsNone(timing["since_previous_reply_s"])
         self.assertGreaterEqual(timing["received_offset_s"], 0)
         self.assertGreaterEqual(timing["host_handling_s"], 0)

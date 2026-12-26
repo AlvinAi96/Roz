@@ -1,12 +1,21 @@
-# RoboDojo 单次场景守卫
+# RoboDojo · 确认本次运行的场景
 
-[配置](../README.md) · [判据](scene.py) · [宿主入口](../../../../../scripts/robodojo/guard.py)
+## 模块职责
 
-guard.once 在原始取种函数前核对 idx、eval_seed、num_envs、max_count，调用后核对返回种子和场景文件名。仅宿主可见这些字段。策略不能挑选布局、调整初态或补跑。
+这套评测每题只跑指定布局一次。开始前先核对题号对应的场景、种子和次数，防止重复运行或意外换题。
 
-- 输入 (0, 0, 1, 1)，返回 [0]，文件名符合 `<task>_0.json`，首次独占创建 layout.json 后允许启动。
-- 种子为 1、缺失布局、重复执行或 layout.json 已存在时触发 SCENE_MISMATCH。阻止启动，在 ROZ_DOJO_EPISODE_DIR 下检查 scene-rejected.jsonl 的 expected 和 actual。保留旧的 layout.json 和拒绝证据。
+## 能力介绍
 
-动作侧另由 Planner._handle 检查 hold。可用步数取剩余预算与当前单段上限 20 中较小值。只剩 3 步时提交 hold=4 会被拒绝，不进动作队列。轨迹规划仍遵循原有分段协议。
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [`scene.py`](scene.py) | 检查是否只启动一个环境、执行一次，并核对种子和场景文件名。 |
 
-用 test_checks.py 验证正常启动、重复拒绝和动作队列。修改后检查 sensor_policy.json 摘要及 `python scripts/robodojo/run.py check`。此命令仅核对当前文件和历史归档。
+## 启动失败时看哪里
+
+[启动程序](../../../../../scripts/robodojo/guard.py) 在运行端核对种子 0 和 `<任务名>_0.json`，成功后保存 `layout.json`。这些信息不会发给模型。
+
+遇到 `SCENE_MISMATCH`，查看 `scene-rejected.jsonl` 中的 `expected` 和 `actual`。检查种子、文件名和是否重复使用了旧目录。保留已有结果。
+
+等待指令 `hold` 的步数由[通用检查](../../../checks/common/README.md)处理。
+
+[基准入口](../README.md) · [检查测试](../../../../../tests/benchmarks/test_checks.py) · [检查总览](../../../checks/README.md)
