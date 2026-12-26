@@ -24,6 +24,35 @@ class ProjectLayoutTests(unittest.TestCase):
                 for path in ("scripts", "src/roz/benchmarks"):
                     self.assertTrue((ROOT / path / suite / "README.md").is_file())
 
+    def test_tool_guides_cover_each_registration(self):
+        """同名工具跨基准时也要逐条说明用途、输入和输出。"""
+        home = ROOT / "src/roz/tools"
+        registered = {}
+        for suite in settings.SUITES:
+            groups = settings.read(ROOT / "configs" / suite / "tools.json")["allow"]
+            for group, tools in groups.items():
+                if group != "session/common":
+                    registered.setdefault(group, []).extend(tools)
+
+        for group, names in registered.items():
+            with self.subTest(group=group):
+                guide = (home / group / "README.md").read_text()
+                rows = []
+                for line in guide.splitlines():
+                    if not line.startswith("|"):
+                        continue
+                    cells = [item.strip() for item in line.strip("|").split("|")]
+                    if len(cells) >= 4 and all(cells[-3:]):
+                        rows.append(cells[-4])
+                for name in set(names):
+                    count = sum(cell.startswith(f"[`{name}`](") for cell in rows)
+                    self.assertEqual(count, names.count(name), f"{group} / {name}")
+
+        for module in sorted(home.glob("*/*/*.py")):
+            if module.name != "__init__.py":
+                with self.subTest(module=module.name):
+                    self.assertIn(f"({module.name})", module.with_name("README.md").read_text())
+
     def test_all_tests_have_a_guide(self):
         base = ROOT / "tests"
         index = (base / "README.md").read_text()

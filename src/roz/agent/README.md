@@ -1,26 +1,32 @@
-# 模型接入
+# 模型与机器人的通信
 
-单臂策略从 [RobotBroker.handle](codex.py) 进入。其他三套基准共用 [ProductClient](provider.py)，各自的适配器决定哪些命令能执行。[混合策略](../../../docs/development/policy-standard.md)
+## 模块职责
 
-| 改什么 | 改哪里 | 必须核对 |
-|---|---|---|
-| 模型看到的材料 | [context.py](context.py) · [技能加载](../skills/__init__.py) | 只加载主 Skill 和当前基准补充。过滤内部状态、旧任务和评分 |
-| 单臂命令 | [codex.py](codex.py) · [适配器](../benchmarks/libero/adapter.py) | 声明、参数和实际分派一致。动作前确认已有观测 |
-| 只读查询 | [queries.py](queries.py) | 每批最多 6 项，逐项校验。任何动作都不能混入 |
-| 在线会话 | [provider.py](provider.py) | 固定模型和推理设置，核对工具交付、用量和中断原因 |
+任务开始时，`agent` 把任务指令和相机画面发给模型。模型选好工具后，它把请求交给当前基准的[适配器](../benchmarks/README.md)，再把执行结果和新画面发回模型。具体动作由[工具](../tools/README.md)执行。
 
-## 首帧从哪里来
+## 能力介绍
 
-四套基准共用一次 `observe`。宿主先经原适配器取图，把公开状态和有序图像随任务发出，照常扣预算。查看 `tool_transcript` 的 `origin`，`host` 是首次观察，`model` 是模型选择的调用。
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [provider.py](provider.py) | 四套基准共用。启动模型会话，收发图片和工具请求，记录调用耗时、会话用量和中断原因。 |
+| [codex.py](codex.py) | 启动 LIBERO 单臂任务。告诉模型本次能用哪些工具，检查请求，再交给机器人执行。 |
+| [context.py](context.py) | 整理单臂任务的指令、计划、最近四段执行记录和剩余预算，标出上一次观测是否仍有效。 |
+| [queries.py](queries.py) | 整理单臂工具的返回结果。允许模型一次查询最多 6 项，例如对比几个候选物体。批量查询不能移动机器人。 |
 
-## 看图与查错
+## 跟一次调用
 
-`image_channel` 标记图片去向。首帧走 `turn/start`。后续图片通过 `turn/steer` 绑定当前回合，工具只回传公开状态。通道不符或断流时停止，保留已执行的动作记录。只读文字回执无需附图。
+以 LIBERO 中“选中桌上的杯子”为例。
 
-### 查一次失败
+1. [`codex.run`](codex.py) 读取任务和可用工具。[`ProductClient.run`](provider.py) 先请求一次 `observe`，把第一张图和任务一起发给模型。
+2. 模型要求测量杯子时，[`RobotBroker.handle`](codex.py) 检查 `measure` 是否开放。获准后，[运行时](../runtime/README.md) 调用工具，返回候选编号和位置。
+3. 模型根据结果决定要再看一眼、比较候选，还是执行抓取。一次请求可以包含多步动作，详见[调用方式](../../../docs/development/policy-standard.md)。
 
-1. 对比观测编号和目标依据。包装相似时，用同帧候选的局部图和全景确认身份，再调用 `select_target`。
-2. 看 `tool_transcript` 的 `delivery` 和宿主回执。缺回复时先核对已执行量，避免重复动作。
-3. 核对终态、断流和截止时间。RoboDojo 宿主退出后由 `cancel_event` 取消等待，取消不产生新指令。
+## 排查一次调用
 
-策略使用临时配置和已有认证。只继承允许的设置，不载入工作区历史。实际调用越权工具会使回合无效。修改后跑 [test_codex_policy.py](../../../tests/agent/test_codex_policy.py) 和[权限测试](../../../tests/benchmarks/test_evaluation_boundary.py)。
+打开运行记录里的 `tool_transcript`，按顺序看三项。
+
+- `origin` 表示谁发起了请求。`host` 是程序主动取首帧，`model` 是模型选择的调用。
+- `image_channel` 表示图片从哪里发出。首帧用 `turn/start`，后续图片用 `turn/steer`。纯文字回复没有这个字段。
+- `reply` 记录工具执行结果。断线后先看已完成了哪些动作，避免重复执行。
+
+[模型与权限测试](../../../tests/agent/README.md) · [允许传给模型的信息](../../../docs/development/information-access.md) · [源码导航](../README.md)

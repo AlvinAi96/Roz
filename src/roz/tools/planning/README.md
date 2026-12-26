@@ -1,7 +1,11 @@
 # 规划
 
-[工具总览](../README.md) · [common](common/README.md) · [multi](multi/README.md) · [single](single/README.md) · [扩展规范](../../../../docs/development/extension-guide.md)
+判断目标是否可达，生成候选位姿或轨迹。执行动作请转到[操作](../action/README.md)。
 
-只返回轨迹、候选或拒绝原因。共享的关节路径求解保留在 __init__.py。 multi/preview.py 试算一到四组目标。拒绝项保留原因，不能触发控制。
+- [`single`](single/README.md) 为一条机械臂求逆解、筛抓取点、规划接近和搬运路径。
+- [`multi`](multi/README.md) 试算一侧或两侧的路径，报告路径点数或拒绝原因。
+- [`common`](common/README.md) 用共享的几何和路径算法计算支撑区、障碍和落点。
 
-新增操作先核对[基准清单](../../benchmarks/README.md)。按实际臂型进入子目录，补充输入、结果、错误、依赖和预算说明。测试需含正常、错误和未获授权三种情况，见[验证入口](../../../../tests/README.md)。
+预检通过只覆盖已检查的约束。真实跟踪和接触仍要看执行回执。
+
+[工具总览](../README.md) · [扩展规范](../../../../docs/development/extension-guide.md)

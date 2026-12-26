@@ -1,7 +1,11 @@
 # 操作
 
-[工具总览](../README.md) · [multi](multi/README.md) · [single](single/README.md) · [扩展规范](../../../../docs/development/extension-guide.md)
+执行模型选定的动作，记录实际步数、最新状态和中断位置。
 
-所有下发都经过调用方预算入口。记录实际步数和中断位置。 single/gripper.py 操作单臂夹爪。multi/transport.py 为双臂持物生成指令，另一手持物时禁止盲目收回。
+- [`single`](single/README.md) 控制一条机械臂及其夹爪，支持轨迹跟踪和连续抓放。
+- [`multi`](multi/README.md) 选择左右臂，执行单侧动作、同步移动或交接。
+- [`common`](common/README.md) 控制不依赖臂数的部件，当前为 BEHAVIOR 的底盘和躯干。
 
-新增操作先核对[基准清单](../../benchmarks/README.md)。按实际臂型进入子目录，补充输入、结果、错误、依赖和预算说明。测试需含正常、错误和未获授权三种情况，见[验证入口](../../../../tests/README.md)。
+动作可能只完成了一部分。先读实测反馈和剩余预算，再决定下一步。
+
+[工具总览](../README.md) · [调用方式](../../../../docs/development/policy-standard.md)
