@@ -1,14 +1,38 @@
-# 评测范围
+# 四套仿真评测
 
 ## 模块职责
 
-下表是固定清单。每页独立报告原生判定、逐题录像、人工复核和复现方法。
+这里记录 Roz 用哪些任务评测、怎样判断成功、怎样复现。点击基准名可查官方协议、每题指令、初态和本地差异。
 
-| 基准 | 本地任务 | 计分单位 |
-|---|---|---|
-| [LIBERO-PRO](libero.md) | 4 组各 10 题 | 每题 1 个初态 |
-| [RoboTwin](robotwin.md) | Clean 双臂 50 题 | 每题 1 个稳定初态 |
-| [RoboDojo](robodojo.md) | 4 类 34 题 | 每题 1 个布局 |
-| [BEHAVIOR](behavior.md) | 2 项抓取子目标 | 每项 25 个实例 |
+## 评测计划
 
-运行 `python -m scripts.benchmarks --json` 导出清单。此命令不启动仿真。
+| 基准 | 机器人 | 本次范围 | 初态选择 |
+|---|---|---|---|
+| [LIBERO-PRO](libero.md) | Panda 单臂 | 4 组共 40 题 | 每题 1 个固定初态 |
+| [RoboTwin](robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 从种子 2 开始 |
+| [RoboDojo](robodojo.md) | ARX X5 双臂 | 4 类共 34 题 | 种子 0，布局 0 |
+| [BEHAVIOR](behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标 | 每项实例 1–25 |
+
+合计 **174 个回合**。四套基准的任务难度和计分单位不同，分别报告。与官方协议不同的成绩仅供参考。
+
+## 共同设置
+
+- [评测版本](https://github.com/AlvinAi96/Roz/commit/7a404cabeeaaf05bb4edb356b83ba1c199d74ab5)采用 [GPT-6.3 Astra](../../configs/policy.json)，推理强度 `medium`。模型可直接调用工具，也可以提交受限程序。
+- [评测机](../../README.md)配备四张 24 GB RTX 4090。每套一次执行一题，各套按实际硬件余量并行。
+- 模型只使用任务指令、获准的传感器、标定和本轮执行反馈。宿主单独评分。[信息边界](../development/information-access.md)
+- 保留有效失败。无有效终局的中断才允许从原初态补测，首轮和补测分开统计。人工复核不改变原生判定。
+- 完整耗时从外层预检放行计到评测进程退出，含启动和在线等待。不计另行生成回放的用时。Token 包括缓存命中的输入和全部输出。
+
+## 查看清单
+
+在仓库根目录执行，无需启动仿真或调用模型。
+
+```bash
+python -m scripts.benchmarks
+python -m scripts.benchmarks robotwin
+python -m scripts.benchmarks --json > plan.json
+```
+
+[安装与运行](../../scripts/README.md) · [如何添加基准](../development/extension-guide.md)
+
+每套先验证第一题，再按清单顺序扩展。整套核验后发布成绩。录像与复现包保存在私人空间，通过基准名和视频编号查找。
