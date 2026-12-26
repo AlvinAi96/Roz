@@ -28,6 +28,7 @@
 在仓库根目录执行，无需启动仿真或调用模型。
 
 ```bash
+export PYTHONPATH="$PWD/src:$PWD"
 python -m scripts.benchmarks
 python -m scripts.benchmarks robotwin
 python -m scripts.benchmarks --json > plan.json

@@ -4,9 +4,10 @@
 
 列出任务，启动各套仿真，保存并核验执行结果。
 
-在仓库根目录执行。以下命令只列任务和种子，不启动模型。
+在仓库根目录运行。第一行让 Python 优先读取本次检出的源码，避免加载其他分支的安装版本。以下命令只列任务和种子，不启动模型。
 
 ```bash
+export PYTHONPATH="$PWD/src:$PWD"
 python -m scripts.benchmarks
 python -m scripts.benchmarks libero
 python -m scripts.benchmarks --json
