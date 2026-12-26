@@ -1,5 +1,6 @@
 """清单只读，冻结单题时不加载旧实验或启动推理服务。"""
 
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,6 +11,31 @@ from scripts.libero.run import specification
 
 
 class BenchmarkInventoryTests(unittest.TestCase):
+    def test_tabletop_example_uses_only_public_actions(self):
+        """从用户样例冻结并检查执行结果，避免只看批次进程退出码。"""
+        from roz.eval.batch import run
+        from roz.eval.plan import freeze
+
+        examples = Path(__file__).resolve().parents[1] / "examples"
+        spec = json.loads((examples / "evaluation-tabletop.json").read_text())
+        for key in ("privileged", "task_prior", "trusted_code"):
+            self.assertFalse(spec.get("information_access", {}).get(key, False))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "dev").mkdir()
+            spec["development_roots"] = ["dev"]
+            spec["policy"]["file"] = str(examples / spec["policy"]["file"])
+            source = root / "fixture.json"
+            source.write_text(json.dumps(spec))
+            freeze(source, root / "batch")
+            report = run(root / "batch/plan.json")
+            self.assertEqual(report["protocol_status"], "PASS")
+            self.assertEqual(report["executed_cases"], 2)
+            for case in report["cases"]:
+                self.assertEqual(case["execution_status"], "completed")
+                self.assertEqual(case["task_status"], "FAIL")
+                self.assertEqual(case["report"]["actions_confirmed"], 1)
+
     def test_fixed_coverage(self):
         suites = benchmarks.inventory()
         self.assertEqual(

@@ -26,6 +26,7 @@ source .venv/bin/activate
 roz observe --run runs/first
 roz exec examples/first_step.py --run runs/first
 roz finish --run runs/first
+roz report --run runs/first
 roz view --run runs/first --port 0
 ```
 

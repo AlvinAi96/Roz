@@ -1,7 +1,7 @@
 {
   "name": "synthetic contract smoke, not a robot benchmark",
   "development_roots": ["../runs"],
-  "policy": {"file": "reference/tabletop_reference.py", "kind": "scripted_reference", "model_usage": "not_used"},
+  "policy": {"file": "first_step.py", "kind": "restricted_program", "model_usage": "not_used"},
   "limits": {"actions": 200, "programs": 4, "seconds": 30, "reserve": 10},
   "cases": [
     {"id": "fixture101", "backend": "tabletop", "seed": 101},

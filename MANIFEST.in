@@ -5,7 +5,7 @@ include .agents/skills/robot-use/README.md
 recursive-include docs *.md
 recursive-include src README.md *.txt
 recursive-include tests *.py *.md *.cjs
-recursive-include scripts *.py *.md *.json *.txt *.patch *.sh *.in *.gz .gitattributes
+recursive-include scripts *.py *.md *.json *.yml *.txt *.patch *.sh *.in *.gz .gitattributes
 recursive-include examples *.py *.json *.md
 recursive-include skills *.py *.json *.md
 global-exclude *.py[cod]

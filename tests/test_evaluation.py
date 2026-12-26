@@ -235,7 +235,7 @@ class EvaluationTests(unittest.TestCase):
             verify_results(path)
 
     def test_all_planned_cases_are_denominator_including_policy_failure(self):
-        reference = Path(__file__).resolve().parents[1] / "examples/reference/tabletop_reference.py"
+        reference = Path(__file__).resolve().parent / "fixtures/tabletop_reference.py"
         # 两例都完成原生动作，第二例随后异常退出，保留宿主判定。
         self.policy.write_text(
             reference.read_text() + "\nimport sys\n"

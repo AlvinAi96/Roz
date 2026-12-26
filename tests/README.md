@@ -21,6 +21,8 @@ python -m roz.benchmarks
 
 新增能力同时覆盖正常输入、非法输入、跨基准拒绝和中断。改检查声明后运行 `python -m roz.checks --write`，核对[生成页](../src/roz/checks/README.md)。
 
+[合成对照](fixtures/tabletop_reference.py)只用于检查判分和分母。它可以访问夹具内部状态，禁止作为线上策略或基准成绩。
+
 ## 原生环境
 
 需要 Robosuite、LIBERO-PRO、SAM 3 和 PyRoki 服务。以下用物理 GPU 0，替换成实际设备和服务地址。

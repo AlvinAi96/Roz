@@ -16,6 +16,8 @@ roz evaluate report --plan "$OUT/plan.json" --summary
 roz report --run "$OUT/cases/fixture101/run"
 ```
 
+预期两例均为 `completed`，各走一步后终局为 `FAIL`。示例只检查动作、封存和统计。遇到 `policy_error` 先查用例目录中的 `policy-stderr.txt`。
+
 运行[固定程序](../configs/libero_pro_eval.yaml)前，填写服务地址、权重摘要和真实开发记录目录。先跑一题，核对回执后再续跑。
 
 ```bash
