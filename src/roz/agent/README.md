@@ -17,6 +17,10 @@
 2. 模型调用 `robot`。`Policy.handle` 核对命令与参数，[当前基准](../benchmarks/README.md)负责执行。
 3. 有新图时，客户端把图片和对应回执一起发出。确认它们属于当前回合后，再处理下一次请求。
 
+## 评测使用哪个模型
+
+[策略配置](../../../configs/policy.json)决定模型和推理强度。每个回合都使用独立的临时会话。查看回执中的 `inherited_model_config` 和 `reasoning_effort`，可以核对实际加载的配置与服务返回的推理强度。
+
 ## 排查模型收到了什么
 
 查看 `tool_transcript`。`origin` 区分宿主首帧和模型请求，`image_channel` 标记图片的发送方式，`reply` 保存调用结果。遇到断线先核对动作记录，避免重复抓放。

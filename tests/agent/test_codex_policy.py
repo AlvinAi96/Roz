@@ -48,13 +48,15 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             original.mkdir()
             (original / "auth.json").write_text("fixture")
             (original / "config.toml").write_text(
-                'model="personal"\nmodel_reasoning_effort="low"\n[features]\nrespect_system_proxy=true\nplugins=true\n'
+                'model="personal"\nmodel_reasoning_effort="low"\nservice_tier="fast"\n[features]\nfast_mode=true\nrespect_system_proxy=true\nplugins=true\n'
             )
             pinned = {"model": "fixture-pinned", "model_reasoning_effort": "high"}
             profile = Path(tmp) / "profile"
             self.assertEqual(clean_profile(profile, original, pinned), pinned)
             content = (profile / "config.toml").read_text()
             self.assertNotIn("personal", content)
+            self.assertNotIn("service_tier", content)
+            self.assertNotIn("fast_mode", content)
             self.assertIn("respect_system_proxy = true", content)
             self.assertIn("plugins = false", content)
             self.assertNotIn("plugins = true", content)

@@ -18,6 +18,8 @@ python -m scripts.benchmarks robotwin
 
 [policy.json](policy.json) 控制模型、推理强度和默认模式。`hybrid` 允许单次工具与短程序，`tool_only` 只开放直接调用，`code_only` 只开放短程序。首次观察、计划和结束仍由会话管理。
 
+评测默认使用 `medium` 推理强度。开发会话的 Fast 设置不会传给评测进程。见[配置隔离测试](../tests/agent/test_codex_policy.py)。
+
 | 基准 | 预算和初态 | 任务 | 工具授权 |
 |---|---|---|---|
 | LIBERO-PRO | [动作、程序、时间、GPU](libero/run.json) | [用例与种子](libero/tasks.json) | [单臂](libero/tools.json) |
