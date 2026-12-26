@@ -1,6 +1,6 @@
 # 验证入口
 
-[混合策略验收](../docs/policy-standard.md)　[test_hybrid.py](test_hybrid.py) 检查模式隔离、只读批量、反馈分支、中止与回放。改回执时核对首次观察失败、同帧去重、末次本体反馈与同名程序输出的精度、原始记录完整性、异常诊断保留。配合 [test_dual.py](test_dual.py) 核对轨迹实际下发次数。
+[混合策略验收](../docs/policy-standard.md)　[test_hybrid.py](test_hybrid.py) 检查模式隔离、只读批量、反馈分支、中止与回放。改回执时核对首次观察失败、同帧去重、末次本体反馈与同名程序输出的精度、原始记录完整性、异常诊断保留。用 [test_behavior_fk.py](test_behavior_fk.py) 检查改写虚拟关节后底盘速度、相机和末端计算不变。配合 [test_dual.py](test_dual.py) 核对轨迹实际下发次数。
 
 [R1 Pro](../scripts/behavior/README.md)　在独立环境运行 `python -m unittest discover -s scripts/behavior -p test_behavior.py -v`。验证物理联动指令、位置和角度单位、开发与正式样本隔离、固定前缀和证据判定。运行模型前先以 smoke 验证实际控制。
 

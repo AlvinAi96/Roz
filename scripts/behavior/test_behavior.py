@@ -6,7 +6,7 @@ import numpy as np
 from bridge import Bridge, pixels, command
 from cap_harness.contracts import Pose
 from episode import Witness
-from single_env import Adapter, SingleEnv, physical_grippers, position_command
+from single_env import Adapter, SingleEnv, base_velocity, configure_controllers, controller_command
 from protocol import plan, compare, TASKS
 from run import arguments
 
@@ -14,10 +14,11 @@ from run import arguments
 class Tests(unittest.TestCase):
     def test_physical_position_commands(self):
         config = {"robots": [dict(action_normalize=False, controller_config={"base": {}})]}
-        physical_grippers(config)
+        configure_controllers(config)
         robot = config["robots"][0]
         self.assertEqual(robot["grasping_mode"], "physical")
-        self.assertEqual(robot["controller_config"]["base"], {})
+        self.assertEqual(robot["controller_config"]["base"]["motor_type"], "velocity")
+        self.assertIsNone(robot["controller_config"]["base"]["command_input_limits"])
         for side in ("left", "right"):
             name = f"gripper_{side}"
             cfg = robot["controller_config"][name]
@@ -26,13 +27,22 @@ class Tests(unittest.TestCase):
             self.assertIsNone(cfg["command_input_limits"])
             for width in (0.0, 0.017, 0.04):
                 q = np.array([width, width])
-                np.testing.assert_allclose(position_command(name, q, None, None), [width])
+                np.testing.assert_allclose(controller_command(name, q), [width])
         q = np.arange(7)
-        np.testing.assert_array_equal(position_command("arm_left", q, None, None), q)
-        base = np.array([3, -1, 0, 0, 0, np.pi / 2])
-        rot = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
-        goal = np.array([3, 0, -1.5 * np.pi + 0.1])
-        np.testing.assert_allclose(position_command("base", goal, base, rot), [1, 0, 0.1])
+        np.testing.assert_array_equal(controller_command("arm_left", q), q)
+
+    def test_body_velocity_integrates_only_sent_commands(self):
+        start = np.array([0, 0, np.pi / 2])
+        goal = np.array([0, 0.02, -1.5 * np.pi + 0.01])
+        v, first = base_velocity(start, goal, 1 / 30)
+        np.testing.assert_allclose(v, [0.6, 0, 0.3], atol=1e-10)
+        v, limited = base_velocity(first, first + [0.3, 0.4, -0.1], 1 / 30)
+        self.assertAlmostEqual(np.linalg.norm(v[:2]), 0.75)
+        self.assertAlmostEqual(v[2], -1)
+        np.testing.assert_allclose(limited - first, [0.015, 0.02, -1 / 30])
+        v, held = base_velocity(limited, limited, 1 / 30)
+        np.testing.assert_array_equal(v, np.zeros(3))
+        np.testing.assert_array_equal(held, limited)
 
     def test_formal_prefix(self):
         from contextlib import redirect_stderr

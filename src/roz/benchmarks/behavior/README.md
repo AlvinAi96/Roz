@@ -8,7 +8,7 @@
 
 base、torso、left、right 仅在展示直接回执及程序末次反馈时保留六位小数。核对 Bridge.handle、command 及 protocol.plan 的来源清单。维护夹爪指令时核对固定 harness 的 GRIPPER_STEPS 和开度方向，实测开度无法单独证明抓住。底盘按米和弧度给出相对里程系目标，移动后重新测量。测试需在 R1 Pro 独立环境复查。
 
-控制器须保留物理联动、位置单位和原生判定。核对 [single_env.py](../../../../scripts/behavior/single_env.py) 的 physical_grippers 和 position_command，再用 smoke 与有上限的 formal 检查。控制器改动不沿用旧成绩。
+控制器须保留物理联动、位置单位和原生判定。核对 [single_env.py](../../../../scripts/behavior/single_env.py) 的 configure_controllers、base_velocity 和 controller_command，再用 smoke 与有上限的 formal 检查。控制器改动不沿用旧成绩。
 
 检查 `bridge.command` 的位姿规划时，用 `Adapter.commanded_opening` 延续本臂的指令目标。模型收到的 opening 始终来自关节实测。回归用例见 `test_arm_motion_keeps_gripper_target_and_measured_start`。
 

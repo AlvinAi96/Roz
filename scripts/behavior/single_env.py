@@ -18,12 +18,18 @@ def only(batch):
     return batch[0]
 
 
-def physical_grippers(config):
-    """保留双指位置控制，不吸附。通用 JointController 无法向原生裁判报告夹持。"""
+def configure_controllers(config):
+    """按机体系速度驱动底盘。夹爪用联动位置控制，不吸附。"""
     robot = only(config["robots"])
     if robot["action_normalize"]:
         raise ValueError("R1 Pro 要求物理单位")
     robot["grasping_mode"] = "physical"
+    robot["controller_config"]["base"] = dict(
+        name="HolonomicBaseJointController",
+        motor_type="velocity",
+        command_input_limits=None,
+        use_impedances=False,
+    )
     for side in ("left", "right"):
         robot["controller_config"][f"gripper_{side}"] = dict(
             name="MultiFingerGripperController",
@@ -33,18 +39,26 @@ def physical_grippers(config):
         )
 
 
-def position_command(name, target, base, rotation):
-    """把关节目标编码为控制器期望的单位。底盘伺服误差仅用于执行器内部。"""
-    if name.startswith("gripper_"):
-        # 双指由一个位置指令联动，目标以米为单位。
-        return target.mean().reshape(1)
-    if name != "base":
-        return target
-    # 与 OmniGibson Robot.q_to_action 的全向底盘约定一致。只转换伺服增量。
-    delta = target - base[[0, 1, 5]]
-    delta[:2] = delta[:2] @ rotation[:2, :2]
+def base_velocity(previous, target, period):
+    """只用指令历史，在上次指令的机体系内生成速度及限速后的里程。"""
+    delta = target - previous
     delta[2] = (delta[2] + np.pi) % (2 * np.pi) - np.pi
-    return delta
+    # 采用 R1 Pro 评测配置的 0.75 m/s 和 1 rad/s 限速。只积分限幅后的指令。
+    distance = np.linalg.norm(delta[:2])
+    if distance > 0.75 * period:
+        delta[:2] *= 0.75 * period / distance
+    delta[2] = np.clip(delta[2], -period, period)
+    c, s = np.cos(previous[2]), np.sin(previous[2])
+    local = delta.copy()
+    local[:2] = delta[:2] @ np.array([[c, -s], [s, c]])
+    return local / period, previous + delta
+
+
+def controller_command(name, target):
+    """保持原生速度和关节单位。双指由一个以米为单位的位置目标联动。"""
+    if name.startswith("gripper_"):
+        return target.mean().reshape(1)
+    return target
 
 
 class SingleTask:
@@ -89,11 +103,18 @@ class Adapter(BehaviorAdapter):
     def _create_native_environment(self, config):
         from omnigibson.controllers.controller_view import ControllerView
 
-        physical_grippers(config)
+        configure_controllers(config)
         env = SingleEnv(super()._create_native_environment(config))
         robot = only(env.robots)
         if robot.grasping_mode != "physical":
             raise RuntimeError("必须使用物理夹爪")
+        base, _ = robot.controllers["base"]
+        if (
+            ControllerView.get_controller_type_str(base) != "HolonomicBaseJointController"
+            or ControllerView.get_motor_type(base) != "velocity"
+            or ControllerView.get_command_dim(base) != 3
+        ):
+            raise RuntimeError("底盘必须接受机体系三轴速度")
         for side in ("left", "right"):
             group, _ = robot.controllers[f"gripper_{side}"]
             if (
@@ -103,42 +124,52 @@ class Adapter(BehaviorAdapter):
                 raise RuntimeError("需要能报告物理夹持的原生联动控制器")
         return env
 
+    def _raw_step_settle(self, min_steps, max_steps):
+        # 上游用整组初始关节填充目标，首个动作前丢弃全部虚拟底盘关节。
+        self._q_target[self.layout.base] = 0
+        self._previous_base = np.zeros(3)
+        super()._raw_step_settle(min_steps, max_steps)
+
     def _native_action(self):
-        """上游 q_to_action 仅支持 JointController。按原生顺序组合底盘、躯干、双臂和夹爪。"""
+        """按原生顺序编码控制量。执行期间也不使用真实底盘位置做误差补偿。"""
+        import omnigibson as og
         import torch
         from omnigibson.controllers.controller_view import ControllerView
-        from omnigibson.utils.transform_utils import euler_intrinsic2mat
 
         robot = self.robot
-        base = robot.get_joint_positions()[robot.base_idx]
-        rotation = euler_intrinsic2mat(base[3:6])
-        target = self._as_tensor(self._q_target).to(base.device)
+        idx = self.layout.base_xy_yaw
+        velocity, odom = base_velocity(
+            self._previous_base, self._q_target[idx], self.control_period_s
+        )
+        control = self._q_target.copy()
+        control[idx] = velocity
+        target = self._as_tensor(control).to(og.sim.device)
         parts = []
         for name, (group, _) in robot.controllers.items():
             q = target[ControllerView.get_dof_idx(group)]
-            command = position_command(name, q, base, rotation)
+            command = controller_command(name, q)
             parts.append(ControllerView.reverse_preprocess_command(group, command))
         action = torch.cat(parts)
         if action.shape != (robot.action_dim,):
             raise RuntimeError("控制器和关节目标维度不一致")
+        self._previous_base = odom
+        self._q_target[idx] = odom
         return action
 
     def _capture_frames(self):
-        # 仅执行器需要初始伺服零点。相对位移由发出的控制目标估算，不读仿真底盘位姿。
-        self._servo_origin = _planar_transform(*self._q_target[self.layout.base_xy_yaw])
         self._urdf = Path(os.environ["OMNIGIBSON_DATA_PATH"]) / (
             "omnigibson-robot-assets/models/r1pro/urdf/r1pro.urdf"
         )
 
     def _odometry(self):
-        target = _planar_transform(*self._q_target[self.layout.base_xy_yaw])
-        return np.linalg.inv(self._servo_origin) @ target
+        return _planar_transform(*self._q_target[self.layout.base_xy_yaw])
 
     def base_pose_odom(self):
         return _planar_pose_of(self._odometry())
 
     def root_from_odom_planar(self, x, y, yaw):
-        return _planar_pose_of(self._servo_origin @ _planar_transform(x, y, yaw))
+        # 目标数组存本地里程。上游的伺服步进可以直接在这个坐标系计算。
+        return x, y, yaw
 
     @property
     def world_from_odom(self):
