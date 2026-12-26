@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from roz.agent.codex import RobotBroker
+from roz.benchmarks.libero.policy import session_policy
 from roz.benchmarks.libero.adapter import model_tool
 from roz.agent.provider import ProductClient, clean_profile, empty_resource_discovery
 from roz.envs.tabletop import Tabletop
@@ -13,6 +13,15 @@ from roz.runtime.session import Runtime
 
 
 class ProductPolicyBoundaryTests(unittest.TestCase):
+    def observed_session(self, root):
+        session = session_policy(root)
+        frame = "artifacts/frames/first.png"
+        (root / frame).write_bytes(b"fixture observation")
+        with patch("roz.benchmarks.libero.policy.command", return_value={"frame": frame}):
+            response, _ = session.handle("robot", dict(command="observe", payload={}))
+        self.assertTrue(response["success"] and session.observed)
+        return session
+
     def test_fresh_profile_keeps_model_choice_and_omits_user_data_sources(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -499,7 +508,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         self.assertEqual(result["protocol_violation"]["tool"], "read_mcp_resource")
 
     def test_interrupted_usage_snapshot_is_not_a_complete_accounting_receipt(self):
-        from roz.agent.codex import run
+        from roz.benchmarks.libero.policy import run
 
         for status in ("completed", "failed"):
             with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
@@ -522,8 +531,8 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                     return r.context() if data["command"] == "context" else {"sealed": True}
 
                 with (
-                    patch("roz.agent.codex.ProductClient") as factory,
-                    patch("roz.agent.codex.command", side_effect=host),
+                    patch("roz.benchmarks.libero.policy.ProductClient") as factory,
+                    patch("roz.benchmarks.libero.policy.command", side_effect=host),
                 ):
                     factory.return_value.run.return_value = result
                     run(r.records.root)
@@ -544,7 +553,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         import hashlib
         import json
 
-        from roz.agent.codex import run
+        from roz.benchmarks.libero.policy import run
         from roz.records.store import dumps
         from roz.runtime.client import MAX_REQUEST
 
@@ -579,8 +588,8 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 return {"sealed": True}
 
             with (
-                patch("roz.agent.codex.ProductClient") as factory,
-                patch("roz.agent.codex.command", side_effect=host),
+                patch("roz.benchmarks.libero.policy.ProductClient") as factory,
+                patch("roz.benchmarks.libero.policy.command", side_effect=host),
             ):
                 factory.return_value.run.return_value = result
                 run(runtime.records.root)
@@ -602,7 +611,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
     def test_broker_cannot_read_private_images_or_override_command(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
-            broker = RobotBroker(r.records.root)
+            broker = self.observed_session(r.records.root)
             (r.records.root / "private/secret.png").write_bytes(b"not exposed")
             (r.records.root / "artifacts/frames/link.png").symlink_to(
                 r.records.root / "private/secret.png"
@@ -613,11 +622,15 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 "artifacts/frames/link.png",
             ):
                 with self.assertRaises(ValueError):
-                    broker.image(path)
-            with patch("roz.agent.codex.command", return_value={"observation": {}}) as request:
-                broker.handle("robot", {"command": "observe", "payload": {"command": "model-call"}})
-                self.assertEqual(request.call_args.args[1]["command"], "observe")
-                request.reset_mock()
+                    broker.handler.image(path)
+            with patch(
+                "roz.benchmarks.libero.policy.command", return_value={"observation": {}}
+            ) as request:
+                response, _ = broker.handle(
+                    "robot", {"command": "observe", "payload": {"command": "model-call"}}
+                )
+                self.assertFalse(response["success"])
+                request.assert_not_called()
                 reply, rejected = broker.handle(
                     "robot", {"command": "tool", "payload": {"name": "record_model_call"}}
                 )
@@ -630,10 +643,10 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
     def test_compare_candidates_preserves_image_mapping_after_missing_crop(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
-            broker = RobotBroker(r.records.root)
+            broker = self.observed_session(r.records.root)
             relative = "artifacts/frames/sample.png"
             (r.records.root / relative).write_bytes(b"fixture image")
-            with patch("roz.agent.codex.command") as request:
+            with patch("roz.benchmarks.libero.policy.command") as request:
 
                 def compare(ids):
                     return broker.handle(
@@ -662,7 +675,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
-            broker = RobotBroker(r.records.root)
+            broker = self.observed_session(r.records.root)
             relative = "artifacts/frames/sample.png"
             (r.records.root / relative).write_bytes(b"fixture image")
             queries = [
@@ -670,7 +683,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 {"name": "measure_region", "arguments": {"capture_id": "old-frame"}},
                 {"name": "solve_ik", "arguments": {"position": [0, 0, 0]}},
             ]
-            with patch("roz.agent.codex.command") as request:
+            with patch("roz.benchmarks.libero.policy.command") as request:
                 for invalid in (
                     [*queries, {"name": "step", "arguments": {}}],
                     [*queries, {"name": "record_model_call", "arguments": {}}],
@@ -704,7 +717,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 [c.args[1] for c in request.call_args_list],
                 [dict(call, command="tool") for call in queries],
             )
-            self.assertFalse(broker.finished)
+            self.assertFalse(broker.closed)
             self.assertEqual(r.actions, 0)
 
     def test_plan_replies_keep_full_host_record_and_send_endpoints_to_model(self):
@@ -732,7 +745,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as tmp:
             runtime = Runtime(Path(tmp) / "run", Tabletop(1, 30))
-            broker = RobotBroker(runtime.records.root)
+            broker = self.observed_session(runtime.records.root)
             for name in ("plan_motion", "plan_joint_path", "plan_candidates"):
                 raw = (
                     {"candidate_id": "candidate-1", "plan": plan}
@@ -740,7 +753,10 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                     else plan
                 )
                 expected = {**raw, "plan": compact} if name == "plan_candidates" else compact
-                with self.subTest(name=name), patch("roz.agent.codex.command", return_value=raw):
+                with (
+                    self.subTest(name=name),
+                    patch("roz.benchmarks.libero.policy.command", return_value=raw),
+                ):
                     reply, record = broker.handle(
                         "robot", {"command": "tool", "payload": {"name": name, "arguments": {}}}
                     )
@@ -748,7 +764,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                     self.assertIs(record["result"], raw)
 
             calls = [{"name": "plan_motion", "arguments": {}}]
-            with patch("roz.agent.codex.command", return_value=plan):
+            with patch("roz.benchmarks.libero.policy.command", return_value=plan):
                 reply, record = broker.handle(
                     "robot", {"command": "batch", "payload": {"calls": calls}}
                 )
@@ -760,7 +776,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             self.assertIn("surface_gripper_m", plan["held_profile"]["lift_evidence"])
 
             detailed_call = {"name": "plan_motion", "arguments": {"include_waypoints": True}}
-            with patch("roz.agent.codex.command", return_value=plan) as request:
+            with patch("roz.benchmarks.libero.policy.command", return_value=plan) as request:
                 direct, _ = broker.handle("robot", {"command": "tool", "payload": detailed_call})
                 batch, _ = broker.handle(
                     "robot", {"command": "batch", "payload": {"calls": [detailed_call]}}

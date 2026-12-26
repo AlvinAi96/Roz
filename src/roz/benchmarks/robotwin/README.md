@@ -8,14 +8,16 @@
 
 | 脚本名称 | 负责做什么 |
 |---|---|
+| [`spec.py`](spec.py) | 检查起始种子、调用次数和模型时限。 |
 | [`adapter.py`](adapter.py) | 声明模型能用的观察、规划和操作命令，检查参数并限制调用次数。 |
 | [`backend.py`](backend.py) | 启动 Clean 场景，读取指令和传感器，执行动作，保留独立评分依据。 |
 | [`episode.py`](episode.py) | 处理一次工具请求，逐步下发动作，返回画面和跟踪偏差。 |
 | [`objects.py`](objects.py) | 为同一帧中的物体分配编号，计算抓取和放置位置。移动后需要重新定位。 |
 | [`vision.py`](vision.py) | 跟踪相邻画面中的选定像素，跟丢时报告未知。 |
-| [`kinematics.py`](kinematics.py) | 根据机械臂结构和关节角，计算夹爪位置、朝向和目标关节角。 |
 | [`control.py`](control.py) | 为左右臂同步生成路径点，执行后核对目标位置与实际位置。 |
 | [`completion.py`](completion.py) | 在结束前提示核对未解决的动作，衔接持物收回与释放。 |
+
+[Aloha 本体](../../robots/aloha.py)根据关节角换算夹爪位置和朝向，并为目标位姿求逆解。
 
 ## 先试算，再移动
 

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from roz.envs.libero_pro import LiberoTomato, canonical_state
+from roz.benchmarks.libero.backend import LiberoManipulation, canonical_state
 from roz.envs.registry import catalog
 from roz.eval.plan import scene_key
 
@@ -13,7 +13,7 @@ class LiberoContractTests(unittest.TestCase):
     def test_canonical_indices_have_no_modulo_alias(self):
         for index in (-1, 50, True, 1.5):
             with self.assertRaises(ValueError):
-                LiberoTomato(index, 100)
+                LiberoManipulation(index, 100)
             with self.assertRaises(ValueError):
                 scene_key({"backend": "libero-tomato", "seed": index})
         self.assertNotEqual(

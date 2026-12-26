@@ -4,7 +4,7 @@ import copy
 import math
 import numpy as np
 from .base import vector
-from .geometry import shift
+from roz.robots.x5 import shift
 
 ARMS = ("left", "right")
 CAP = 20

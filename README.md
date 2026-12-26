@@ -9,7 +9,7 @@ Roz 让模型读懂自然语言指令，观察仿真场景，再操控单臂、�
 ### 核心贡献
 
 - **单次工具调用和多步程序可以混用。** 看不清时先测量，动作明确时用一段受限 Python 连续执行。
-- **四套基准共用一套操作约定。** 每套单独选择相机、控制器、工具和动作上限。
+- **四套基准共用一个[决策入口](src/roz/runtime/policy/README.md)。** 各自配置相机、控制器、工具和动作上限。
 - **决策与评分分开。** 模型根据当前画面和机器人反馈行动。仿真器的隐藏状态、成功标记和历史解法不参与标准评测决策。
 - **每个回合可以追查。** 对照任务指令、图像、工具参数、实际动作和最终判定，定位失误发生在哪一步。
 
@@ -96,7 +96,7 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 ## 7. 怎么增加一个 benchmark
 
-1. 在 [configs](configs/README.md) 新建基准目录，分别用 `tasks.json`、`run.json`、`tools.json` 声明任务、运行参数和授权工具。
-2. 在 [benchmarks](src/roz/benchmarks/README.md) 接入观测、动作和独立评分。共用工具放 [tools](src/roz/tools/README.md)，基准专属说明放 [skills](src/roz/skills/README.md)。
-3. 在 [scripts](scripts/README.md) 提供安装、单题运行与复核入口，更新[评测清单](scripts/benchmarks.py)和[实验说明](docs/benchmarks/README.md)。
+1. 在 [settings.SUITES](src/roz/settings.py) 登记名称，在 [configs](configs/README.md) 新建基准目录，分别用 `tasks.json`、`run.json`、`tools.json` 声明任务、运行参数和授权工具。
+2. 在 [benchmarks](src/roz/benchmarks/README.md) 用 `spec.py` 校验参数，用 `adapter.py` 接入观测和动作。[本体](src/roz/robots/README.md)记录关节和夹爪约定。共用工具放 [tools](src/roz/tools/README.md)，基准专属说明放 [skills](src/roz/skills/README.md)。
+3. 在 [scripts](scripts/README.md) 用 `catalog.py` 列出任务与初态，用 `run.py` 执行单题和独立评分。更新[实验说明](docs/benchmarks/README.md)。
 4. 按[扩展规范](docs/development/extension-guide.md)完成注册与打包。通过[信息检查](docs/development/information-access.md)和[测试](tests/README.md)后，再跑首题。

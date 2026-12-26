@@ -69,15 +69,7 @@ def main():
         policy = Policy(INTERFACE, episode.handle, args.out, selected)
         client.open()
         t1 = time.monotonic()
-        reply = client.run(
-            summary["instruction"],
-            policy.instructions,
-            [policy.tool],
-            policy.handle,
-            timeout=LIMITS["seconds"],
-            max_tools=INTERFACE.limit,
-            initial_observation=True,
-        )
+        reply = policy.run(client, summary["instruction"], timeout=LIMITS["seconds"])
         episode.closed = True
         save(args.out / "agent.json", reply)
         trace = args.out / "events.jsonl"

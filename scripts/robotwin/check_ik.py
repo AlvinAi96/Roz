@@ -8,7 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 import yaml
 
-from roz.benchmarks.robotwin.kinematics import AlohaArm
+from roz.robots.aloha import AlohaArm
 
 
 def arms(root):

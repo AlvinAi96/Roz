@@ -1,5 +1,7 @@
 # 规划 · 单臂
 
+## 模块职责
+
 LIBERO 用这些工具选抓取点、算关节轨迹和找落点。拿到 `plan_id` 后，调用 [`execute_joint_path`](../../action/single/README.md) 才会移动。
 
 ## 抓取
@@ -47,4 +49,4 @@ LIBERO 用这些工具选抓取点、算关节轨迹和找落点。拿到 `plan_
 | [pyroki_service.py](pyroki_service.py) | 在独立进程接收逆解请求 | 机器人参数和目标位姿 | 求解结果或错误信息 |
 | [pyroki_solver.py](pyroki_solver.py) | 用 PyRoki 计算关节解 | 运动链、关节初值、末端目标 | 候选关节角和误差 |
 
-[规划分类](../README.md) · [单臂操作](../../action/single/README.md) · [调用参数](../../../runtime/worker.py)
+[规划分类](../README.md) · [单臂操作](../../action/single/README.md) · [调用参数](../../../runtime/segments/worker.py)

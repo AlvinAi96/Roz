@@ -134,7 +134,7 @@ def make_control(robot):
     """仅向控制器提供 URDF 和编码器反馈，末位是夹爪指令，不代表抓持成功。"""
     import numpy as np
     from .control import Control, SIDES
-    from .kinematics import AlohaArm
+    from roz.robots.aloha import AlohaArm
 
     def read(side):
         values = np.asarray(getattr(robot, f"get_{side}_arm_real_jointState")(), dtype=float)

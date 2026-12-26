@@ -46,7 +46,7 @@ class RobotOnlyNativeTests(unittest.TestCase):
     def test_robot_fk_ik_without_native_scene_contact_or_grasp_access(self):
         import numpy as np
 
-        from roz.envs.robot_kinematics import RobotKinematics
+        from roz.robots.mujoco import RobotKinematics
 
         for name in ("robosuite-lift", "robosuite-ur5e-lift-joint"):
             with self.subTest(backend=name), tempfile.TemporaryDirectory() as tmp:

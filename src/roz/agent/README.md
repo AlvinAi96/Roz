@@ -1,37 +1,24 @@
-# 模型与机器人的通信
+# 模型通信
 
 ## 模块职责
 
-四套基准都使用 `ProductClient` 把指令和相机画面发给模型。模型提出工具请求后，客户端把请求转交给当前基准，收到执行结果后再发回模型。
+把任务原句、相机图像和允许展示的状态发给模型，再把模型的请求交给[统一入口 Policy](../runtime/policy/README.md)。这里不依赖机器人有几条手臂。
 
 ## 能力介绍
 
 | 脚本名称 | 负责做什么 |
 |---|---|
-| [`provider.py`](provider.py) | 四套基准共用。启动模型会话，收发图片和工具请求，记录调用耗时、用量和中断原因。 |
-| [`context.py`](context.py) | 为使用 [Runtime](../runtime/session.py) 的会话整理指令、计划、最近四段执行记录和预算，标出上次观测是否仍有效。 |
-| [`codex.py`](codex.py) | 启动 LIBERO-PRO 的模型会话，声明可用工具，检查并转交模型发来的请求。 |
-| [`queries.py`](queries.py) | 整理 LIBERO-PRO 的观测和工具结果。支持一次比较最多 6 项只读查询。 |
+| [`provider.py`](provider.py) | 四套基准共用。连接模型、发送图片、接收调用，记录用量、耗时和断线原因。 |
+| [`context.py`](context.py) | 为本机会话整理计划、剩余预算和最近四段执行记录，标出上次观测是否有效。 |
 
-## 跟一次调用
+## 跟一次取图
 
-四套基准都先取得首帧，再由模型决定是继续观察、调用工具，还是执行[多步程序](../../../docs/development/policy-standard.md)。具体请求从这里进入。
+1. [Policy.run](../runtime/policy/__init__.py) 启动会话。宿主先执行 `observe`，把首帧和任务原句一起发给模型。
+2. 模型调用 `robot`。`Policy.handle` 核对命令与参数，[当前基准](../benchmarks/README.md)负责执行。
+3. 有新图时，客户端把图片和对应回执一起发出。确认它们属于当前回合后，再处理下一次请求。
 
-| 基准 | 请求交给谁 |
-|---|---|
-| [LIBERO-PRO](codex.py) | `RobotBroker.handle` 检查命令，再交给[运行时](../runtime/README.md)。 |
-| [RoboTwin](../../../scripts/robotwin/run.py) | [Episode.handle](../benchmarks/robotwin/episode.py) 处理头部相机与双臂动作。 |
-| [RoboDojo](../benchmarks/robodojo/joint/planner.py) | `Planner` 等待三路相机和双臂反馈，再处理下一段。 |
-| [BEHAVIOR](../../../scripts/behavior/episode.py) | [Bridge.handle](../benchmarks/behavior/bridge.py) 接收底盘、躯干或手臂请求。 |
+## 排查模型收到了什么
 
-## 排查一次调用
+查看 `tool_transcript`。`origin` 区分宿主首帧和模型请求，`image_channel` 标记图片的发送方式，`reply` 保存调用结果。遇到断线先核对动作记录，避免重复抓放。
 
-按顺序查看运行记录 `tool_transcript` 里的三个字段。
-
-- `origin` 表示谁发起了请求。`host` 是程序主动取首帧，`model` 是模型选择的调用。
-- `image_channel` 表示图片从哪里发出。首帧用 `turn/start`，后续图片用 `turn/steer`。纯文字回复没有这个字段。
-- `reply` 记录工具执行结果。断线后先看已完成了哪些动作，避免重复执行。
-
-后续图片和同一次操作的状态一起发送。程序确认图片属于当前回合后，才处理下一条请求。
-
-[模型通信测试](../../../tests/agent/test_codex_policy.py) · [模型可用信息](../../../docs/development/information-access.md) · [源码导航](../README.md)
+[通信测试](../../../tests/agent/test_codex_policy.py) · [可接入信息](../../../docs/development/information-access.md) · [源码导航](../README.md)

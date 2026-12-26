@@ -1,6 +1,10 @@
 # LIBERO-PRO 单题评测
 
-从[固定清单](../../configs/libero/run.json)取一个初态。默认只生成计划，加 `--run` 才启动在线模型。
+## 模块职责
+
+从[固定清单](../../configs/libero/tasks.json)取一个初态。默认只生成计划，加 `--run` 才启动在线模型。
+
+[catalog.py](catalog.py) 核对任务编号、场景和初态。[run.py](run.py) 启动选定回合。
 
 ## 运行
 

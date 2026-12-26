@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from roz.agent.codex import RobotBroker
+from roz.benchmarks.libero.policy import session_policy
 from roz.benchmarks import load
 from roz.benchmarks.behavior import adapter as mobile
 from roz.benchmarks.behavior.checks.protocol import first_observation
@@ -26,7 +26,7 @@ from roz.checks.common.budget import check_steps, check_time
 from roz.checks.common.model_stream import disconnected
 from roz.checks.registry import bind, COMMON
 from roz.checks.schema import Disposition, Paused
-from roz.runtime.robot_api import dispatch
+from roz.runtime.segments.robot_api import dispatch
 
 
 class CheckTests(unittest.TestCase):
@@ -84,7 +84,9 @@ class CheckTests(unittest.TestCase):
     def test_private_evidence_and_tool_rejection(self):
         with TemporaryDirectory() as root:
             Path(root, "run.json").write_text("{}")
-            reply, _ = RobotBroker(root).handle(
+            broker = session_policy(root)
+            broker.observed = True  # 此例只测试通过首帧检查后的权限。
+            reply, _ = broker.handle(
                 "robot", dict(command="tool", payload={"name": "save_experience"})
             )
             visible = json.loads(reply["contentItems"][0]["text"])["incident"]
@@ -93,7 +95,9 @@ class CheckTests(unittest.TestCase):
             self.assertNotIn("save_experience", str(visible))
         for tool in single.DIAGNOSTICS:
             self.assertIsNone(coverage(False, tool))
-            result = dispatch(SimpleNamespace(visual_execution=True), tool, {})
+            result = dispatch(
+                SimpleNamespace(visual_execution=True, interface=single.INTERFACE), tool, {}
+            )
             self.assertEqual(result["status"], "NOT_CHECKED")
             self.assertEqual(result["incident"]["action"], "SKIP_DIAGNOSTIC")
 

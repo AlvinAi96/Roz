@@ -2,7 +2,7 @@
 
 from itertools import product
 
-from roz.envs.robot_kinematics import compile_distance_probe
+from roz.robots.mujoco import compile_distance_probe
 
 
 class ObservedCollisionWorld:

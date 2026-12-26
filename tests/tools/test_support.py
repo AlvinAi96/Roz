@@ -21,7 +21,7 @@ class SupportTests(unittest.TestCase):
     def test_geometry_indices_match_probe_model(self):
         from types import SimpleNamespace
 
-        from roz.envs.robot_kinematics import RobotKinematics
+        from roz.robots.mujoco import RobotKinematics
         from roz.tools.planning.common.scene import SensorJointModel
 
         xml = """<mujoco><compiler angle="radian"/><worldbody><body name="robot_test">

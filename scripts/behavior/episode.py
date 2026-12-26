@@ -10,7 +10,7 @@ import time
 
 import imageio_ffmpeg
 import numpy as np
-from roz.benchmarks.behavior.single_env import Adapter as BehaviorAdapter
+from roz.benchmarks.behavior.backend import Adapter as BehaviorAdapter
 from cap_harness.validation.evaluators.behavior_pickup import (
     BehaviorPickupWitness,
     _grasp_state_is_true,
@@ -132,15 +132,7 @@ def policy(bridge):
         client.open()
         tempfile.tempdir = old
         session = Policy(INTERFACE, bridge.handle, bridge.root)
-        info = client.run(
-            bridge.robot.metadata.language,
-            session.instructions,
-            [session.tool],
-            session.handle,
-            timeout=LIMITS["seconds"],
-            max_tools=INTERFACE.limit,
-            initial_observation=True,
-        )
+        info = session.run(client, bridge.robot.metadata.language, timeout=LIMITS["seconds"])
         info["policy_mode"] = session.mode
         save(bridge.root / "policy.json", info)
         if (
@@ -171,8 +163,11 @@ def main(root, task, seed, mode):
     ):
         raise ValueError("plan mismatch")
     # 在 Kit 增加内置模块路径之前初始化同一版本的 Warp，避免混用两个版本的 APIC。
+    import torch
     import warp
 
+    gpu = int(os.environ["OMNIGIBSON_GPU_ID"])
+    torch.cuda.set_device(gpu)
     warp.init()
     # cuRobo 仍从旧命名空间查询设备。新 Warp 已将相同函数移至顶层。
     if not hasattr(warp, "torch"):
@@ -182,7 +177,7 @@ def main(root, task, seed, mode):
     rec = Recorder(root)
     robot = rec.robot = BehaviorAdapter(
         run_observer=rec,
-        gpu_id=int(os.environ["OMNIGIBSON_GPU_ID"]),
+        gpu_id=gpu,
         data_root=os.environ["OMNIGIBSON_DATA_PATH"],
     )
     try:

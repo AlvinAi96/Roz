@@ -1,5 +1,9 @@
 # 基准、注册与判据测试
 
+## 模块职责
+
+检查任务清单、适配器、工具权限和各套基准的判分边界。
+
 在仓库根目录运行。第一条跑本组，第二条只跑一个文件。
 
 ```bash
@@ -11,6 +15,7 @@ python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 
 | 文件 | 核对内容 |
 |---|---|
+| [test_architecture.py](test_architecture.py) | 用同一套请求检查四个适配器的首帧、停机和隔离规则 |
 | [test_behavior_fk.py](test_behavior_fk.py) | 根据关节和底盘指令核对正解，阻止读取仿真位姿 |
 | [test_benchmark_inventory.py](test_benchmark_inventory.py) | 核对四套任务数量、种子、单题冻结和服务隔离 |
 | [test_checks.py](test_checks.py) | 核对检查清单的生成、作用域、预算和触发位置 |

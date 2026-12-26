@@ -1,5 +1,6 @@
 """每个适配器只加载自己的配置。配置不能指定模块路径或执行任意函数。"""
 
+import importlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,6 +9,12 @@ from roz import settings
 from roz.skills import robot_skill
 from roz.checks.common.access import AccessConflict, Denied, denied
 from roz.checks.registry import Checks, bind
+
+
+def interface_for(name):
+    """名称来自固定注册清单。配置和回放记录不能指定任意模块。"""
+    settings.suite_dir(name)
+    return importlib.import_module(f"roz.benchmarks.{name}.adapter").INTERFACE
 
 
 def reject_constant(value):

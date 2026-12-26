@@ -4,6 +4,8 @@
 
 基准适配器把模型发来的请求翻译成各自仿真器能执行的指令。比如同样是夹爪闭合，在 RoboDojo 使用 `left_grip`，在 BEHAVIOR 则给 `left` 传数字 `0`。参数由当前基准检查。
 
+四套入口都先调用 [Policy.run](../runtime/policy/__init__.py)，模型请求都经过 `Policy.handle`。每个目录里的 `spec.py` 检查运行参数，`adapter.py` 声明可用操作和控制器所需的格式。机械结构和安装参数见[机器人本体](../robots/README.md)。
+
 ## 共用脚本
 
 | 脚本名称 | 负责做什么 |

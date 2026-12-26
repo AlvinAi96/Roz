@@ -18,7 +18,7 @@ class Motion:
             factory = getattr(self.runtime.backend, "robot_description", None)
             if not callable(factory):
                 return None
-            from roz.envs.robot_kinematics import RobotKinematics
+            from roz.robots.mujoco import RobotKinematics
 
             return RobotKinematics(factory())
         factory = getattr(self.runtime.backend, "kinematic_model", None)

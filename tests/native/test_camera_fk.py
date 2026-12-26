@@ -8,7 +8,7 @@ import unittest
 class EncoderObservationTests(unittest.TestCase):
     def test_world_and_wrist_across_motion(self):
         import numpy as np
-        from roz.envs.libero_pro import LiberoManipulation
+        from roz.benchmarks.libero.backend import LiberoManipulation
 
         backend = LiberoManipulation(0, 120, name="libero-swap-can-joint")
         try:

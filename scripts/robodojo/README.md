@@ -1,6 +1,10 @@
 # RoboDojo 双臂评测
 
+## 模块职责
+
 固定 34 个任务，每题一次，seed 和 layout 均为 0。完整规则、结果与局限见[实验记录](../../docs/benchmarks/robodojo.md)。
+
+[catalog.py](catalog.py) 校验任务顺序和指令摘要。[run.py](run.py) 检查版本并运行指定题号。
 
 ## 环境
 

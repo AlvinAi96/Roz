@@ -11,7 +11,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from roz.agent.codex import RobotBroker
+from roz.benchmarks.libero.policy import session_policy
 from roz.envs.tabletop import Tabletop
 from roz.runtime.access import AccessPolicy
 from roz.runtime.client import Client
@@ -152,7 +152,8 @@ class MeasurementTests(unittest.TestCase):
         client = Client(session.session_path)
         frame = client.call("capture")
         candidates = client.call("measure", obs_id=frame["obs_id"], target="blue cup")["candidates"]
-        broker = RobotBroker(session.records.root)
+        broker = session_policy(session.records.root)
+        self.assertTrue(broker.handle("robot", {"command": "observe", "payload": {}})[0]["success"])
         image_hashes = []
         for candidate in candidates:
             args = {

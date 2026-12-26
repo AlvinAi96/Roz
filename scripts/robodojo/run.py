@@ -53,6 +53,8 @@ def check(*, write_lock=False):
     }
     files |= {
         "../../src/roz/functions/kinematics/hardware_fk.py",
+        "../../src/roz/robots/__init__.py",
+        "../../src/roz/robots/x5.py",
         "host.sh",
         "isolate.sh",
         "run.py",
@@ -65,6 +67,7 @@ def check(*, write_lock=False):
         "../../src/roz/benchmarks/__init__.py",
         "../../src/roz/benchmarks/robodojo/__init__.py",
         "../../src/roz/benchmarks/robodojo/adapter.py",
+        "../../src/roz/benchmarks/robodojo/spec.py",
         "../../src/roz/settings.py",
         "../../src/roz/skills/robodojo/SKILL.md",
         "guard.py",
@@ -72,7 +75,6 @@ def check(*, write_lock=False):
         "incident.py",
         "../../src/roz/records/pricing.py",
         "../../src/roz/runtime/restricted.py",
-        "../../src/roz/runtime/worker.py",
         *(
             "../../" + str(p.relative_to(ROOT))
             for folder in ("checks", "benchmarks/robodojo/checks", "runtime/policy")

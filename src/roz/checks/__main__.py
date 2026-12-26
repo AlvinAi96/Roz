@@ -1,9 +1,9 @@
 """从各基准的默认配置生成检查说明，不启动仿真或模型。"""
 
 import argparse
-import importlib
 from pathlib import Path
 
+from roz.benchmarks import interface_for
 from roz.benchmarks.__main__ import describe
 from roz.settings import SUITES
 from .registry import COMMON
@@ -63,7 +63,7 @@ def render():
     scopes = {}
     for name in SUITES:
         active = describe(name)["checks"]
-        checks = importlib.import_module(f"roz.benchmarks.{name}.adapter").PROFILE.checks
+        checks = interface_for(name).profile.checks
         for rule in checks.rules:
             if rule.code not in active:
                 continue

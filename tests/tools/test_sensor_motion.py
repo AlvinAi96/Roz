@@ -46,7 +46,7 @@ class SensorSceneTests(unittest.TestCase):
     def test_mesh_support_filter_preserves_native_contact_candidates(self):
         import numpy as np
 
-        from roz.envs.robot_kinematics import RobotKinematics
+        from roz.robots.mujoco import RobotKinematics
         from roz.tools.planning.common.obstacles import ObservedCollisionWorld
 
         hardware = RobotKinematics(

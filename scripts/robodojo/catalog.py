@@ -1,5 +1,6 @@
 """从官方网页静态资源锁定任务顺序。只解析数据，不执行网页脚本。"""
 
+from collections import Counter
 import hashlib
 import json
 import re
@@ -47,6 +48,19 @@ def manifest(rows):
         )
         for row in rows
     ]
+
+
+COUNT = 34
+
+
+def cases(tasks, run, read):
+    if manifest(tasks) != read("scripts/robodojo/protocol/tasks.json"):
+        raise ValueError("RoboDojo 指令或顺序有变")
+    if Counter(row["category"] for row in tasks) != {
+        k: v for k, v in COUNTS.items() if k != "Open"
+    }:
+        raise ValueError("RoboDojo 类别有变")
+    return [(row["task"], row["seed"]) for row in tasks]
 
 
 def verified_catalog(source):

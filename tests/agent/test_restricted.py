@@ -116,7 +116,7 @@ result = s if (True or missing()) else 99
             [
                 sys.executable,
                 "-c",
-                "from roz.runtime.worker import enforce_worker_limits; enforce_worker_limits(); bytearray(600*1024*1024)",
+                "from roz.runtime.restricted import enforce_worker_limits; enforce_worker_limits(); bytearray(600*1024*1024)",
             ],
             capture_output=True,
             text=True,

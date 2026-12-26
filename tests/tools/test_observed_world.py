@@ -8,7 +8,7 @@ AVAILABLE = all(importlib.util.find_spec(k) for k in ("numpy", "mujoco"))
 @unittest.skipUnless(AVAILABLE, "MuJoCo/NumPy geometry extras required")
 class ObservedWorldTests(unittest.TestCase):
     def hardware(self):
-        from roz.envs.robot_kinematics import RobotKinematics
+        from roz.robots.mujoco import RobotKinematics
 
         xml = """<mujoco><compiler angle="radian"/><worldbody><body name="robot_test_base">
         <body name="robot_link1" pos="0 0 .4"><joint name="j" type="hinge" axis="0 0 1" range="-1 1"/>

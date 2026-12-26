@@ -1,5 +1,6 @@
 """四套评测共享的配置入口。源代码和安装包都从同一份 configs 构建。"""
 
+import importlib
 import json
 from pathlib import Path
 import re
@@ -81,46 +82,19 @@ def run_config(name):
     """执行前检查拼写、类型和预算。任务清单与工具授权单独校验。"""
     path = suite_dir(name) / "run.json"
     cfg = read(path)
-    fields = {
-        "libero": {"information_access", "quota_policy", "failure_checkpoints", "device"},
-        "robotwin": {"start_seed"},
-        "robodojo": set(),
-        "behavior": {"seeds", "smoke_seed"},
-    }
-    _keys(cfg, fields[name] | {"limits"}, path)
+    return validate_run(name, cfg)
+
+
+def validate_run(name, cfg):
+    path = suite_dir(name) / "run.json"
+    spec = importlib.import_module(f"roz.benchmarks.{name}.spec")
+    _keys(cfg, spec.FIELDS | {"limits"}, path)
     limits = cfg["limits"]
-    names = {
-        "libero": {"actions", "reserve", "programs", "seconds"},
-        "robotwin": {"seconds", "calls"},
-        "robodojo": {"seconds", "calls", "host_seconds", "action_wait", "frame_wait"},
-        "behavior": {"seconds", "calls", "host_seconds", "steps"},
-    }
-    _keys(limits, names[name], path)
+    _keys(limits, spec.LIMITS, path)
     for key, value in limits.items():
         if type(value) is not int or value < (0 if key == "reserve" else 1):
             raise ValueError(f"{path} limits.{key} 无效")
     if limits.get("host_seconds", float("inf")) <= limits["seconds"]:
         raise ValueError(f"{path} 宿主时限必须长于模型时限")
-    # 上游 WebSocket 每次请求 390 秒，留 30 秒传输和停机。
-    if name == "robodojo" and limits["action_wait"] > 360:
-        raise ValueError(f"{path} action_wait 不能超过 360 秒")
-    if name == "robotwin" and (type(cfg["start_seed"]) is not int or cfg["start_seed"] < 0):
-        raise ValueError(f"{path} start_seed 需要非负整数")
-    if name == "behavior":
-        seeds, smoke = cfg["seeds"], cfg["smoke_seed"]
-        if (
-            not isinstance(seeds, list)
-            or not seeds
-            or any(type(s) is not int or s < 1 for s in [*seeds, smoke])
-            or len(set(seeds)) != len(seeds)
-            or smoke in seeds
-        ):
-            raise ValueError(f"{path} 正式种子必须唯一，不能与自检种子重叠")
-    if name == "libero":
-        if type(cfg["failure_checkpoints"]) is not bool:
-            raise ValueError(f"{path} failure_checkpoints 必须是布尔值")
-        if limits["reserve"] >= limits["actions"]:
-            raise ValueError(f"{path} 保留步数须少于动作上限")
-        if cfg["information_access"] != {"sensors": "rgbd"}:
-            raise ValueError(f"{path} 固定评测只允许 RGB-D 传感器")
+    spec.validate(cfg, path)
     return cfg

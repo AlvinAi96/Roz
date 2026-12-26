@@ -43,11 +43,9 @@ class AccessPolicy:
         """任务编号和环境别名由宿主记账。受限策略只需要知道环境类型。"""
         if self.privileged or self.task_prior:
             return name
-        if name.startswith("libero-"):
-            return "libero"
-        if name.startswith("robosuite-"):
-            return "robosuite"
-        return name
+        from roz.envs.registry import public_name
+
+        return public_name(name)
 
     def observation(self, native, instruction):
         if self.privileged:

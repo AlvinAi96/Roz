@@ -9,22 +9,20 @@ import time
 from pathlib import Path
 
 from roz.agent.provider import ProductClient
-from roz.agent.queries import (
+from roz.benchmarks.libero.queries import (
     PLAN_TOOLS,
-    compare_candidates,
     observation_for_model,
-    query_batch,
     result_for_model,
 )
 from roz.benchmarks.libero.adapter import (
     BASE,
-    model_tool,
+    INTERFACE,
     enabled_tools,
     direct_tools,
     session_tools,
     instructions,
 )
-from roz.runtime.policy import ObservationImages, mode
+from roz.runtime.policy import Policy, reply
 from roz.records.accounting import redact
 from roz.records.store import atomic_json, dumps
 from roz.runtime.access import public_artifact
@@ -34,14 +32,15 @@ from roz.checks.common.budget import DEADLINE, TOO_LONG, guard_deadline
 from roz.checks.schema import Paused
 
 
-class RobotBroker:
+class SegmentHost:
+    """把获准的单条请求转换成会话命令。宿主独立核算程序步数和临时授权。"""
+
     def __init__(self, root):
         self.root = Path(root).resolve()
-        self.finished = False
-        self.mode = mode()
-        self.observation_images = ObservationImages()
-        self.tool = model_tool(self.mode)
-        self.access = json.loads((self.root / "run.json").read_text()).get("information_access", {})
+        meta = json.loads((self.root / "run.json").read_text())
+        self.access = meta.get("information_access", {})
+        # 只有无相机的桌面示例支持纯状态反馈。正式评测需收到图像。
+        self.requires_image = meta.get("backend") != "tabletop"
         if self.access.get("trusted_code"):
             raise ValueError(
                 "product model evaluation does not permit trusted-code filesystem access"
@@ -65,37 +64,14 @@ class RobotBroker:
             "imageUrl": "data:image/png;base64," + base64.b64encode(data).decode(),
         }, hashlib.sha256(data).hexdigest()
 
-    def handle(self, name, arguments):
-        if name != "robot" or not isinstance(arguments, dict):
-            raise ValueError("unexpected product request")
-        operation = arguments.get("command")
-        payload = arguments.get("payload", {})
+    def __call__(self, operation, payload, selected):
         permitted = direct_tools(self.access)
-        if self.finished:
-            return rejected_robot_request("已封存")
-        commands = self.tool["inputSchema"]["properties"]["command"]["enum"]
-        if event := denied(operation, commands):
-            return rejected_robot_request("命令未声明，请使用 robot 接口支持的命令", event)
-        if not isinstance(payload, dict):
-            return rejected_robot_request("payload 必须是对象")
-        resend = False
-        if operation != "observe":
-            self.observation_images.update()
-        elif "resend" in payload:
-            if type(payload["resend"]) is not bool:
-                return rejected_robot_request("resend 必须是布尔值")
-            payload = dict(payload)
-            resend = payload.pop("resend")
         if operation == "tool":
             tool = payload.get("name")
             if event := denied(tool, permitted):
                 return rejected_robot_request("工具未开放。动作工具需在受限程序内调用", event)
         # 命令名由宿主最后填写，禁止用模型传入的同名字段覆盖。
         try:
-            if operation == "compare_candidates":
-                return compare_candidates(payload, self.handle)
-            if operation == "batch":
-                return query_batch(payload, self.handle)
             include_waypoints = False
             visual = not self.access.get("privileged", False)
             tool_arguments = payload.get("arguments")
@@ -111,7 +87,7 @@ class RobotBroker:
                 if visual:
                     tool_arguments["check_collisions"] = False
                 payload = {**payload, "arguments": tool_arguments}
-            if operation == "execute" and self.mode == "tool_only":
+            if operation == "execute" and selected == "tool_only":
                 # 单工具对照仍经程序令牌、估步和预算入口，模型不能提交源码。
                 segment = payload.get("segment")
                 if not isinstance(segment, dict) or set(segment) != {
@@ -143,19 +119,11 @@ class RobotBroker:
                 payload = {**payload, "segment": {**segment, "visual_execution": True}}
             guard_deadline()
             result = command(self.root, {**payload, "command": operation})
-            if operation == "finish":
-                self.finished = True
             visible = (
                 result_for_model(payload.get("name"), result, include_waypoints=include_waypoints)
                 if operation == "tool"
                 else observation_for_model(operation, result)
             )
-            items = [
-                {
-                    "type": "inputText",
-                    "text": json.dumps(visible, ensure_ascii=False, separators=(",", ":")),
-                }
-            ]
             record = {"result": result}
             relative = (
                 result.get("frame")
@@ -166,22 +134,13 @@ class RobotBroker:
                 if operation == "tool" and payload.get("name") in {"capture", "inspect_candidate"}
                 else None
             )
+            images = []
             if relative:
                 item, sha = self.image(relative)
-                notice = (
-                    self.observation_images.update(sha, resend=resend)
-                    if operation == "observe"
-                    else {}
-                )
-                if notice:
-                    items[0]["text"] = json.dumps({**visible, **notice}, ensure_ascii=False)
-                    record.update(notice)
-                else:
-                    items.append(item)
-                    record["inline_image"] = {"artifact": relative, "sha256": sha}
-            elif operation == "observe":
-                self.observation_images.update()
-            return {"success": True, "contentItems": items}, record
+                images.append(item)
+                record["inline_image"] = {"artifact": relative, "sha256": sha}
+            response, _ = reply(visible, images)
+            return response, record
         except Paused:
             raise
         except (ValueError, KeyError, TypeError, RuntimeError, OSError) as failure:
@@ -201,10 +160,7 @@ class RobotBroker:
                 "error": type(failure).__name__,
                 "reason": "request rejected or failed; no physical success established",
             }
-            return {
-                "success": False,
-                "contentItems": [{"type": "inputText", "text": json.dumps(result)}],
-            }, result
+            return reply(result, ok=False)
 
 
 def rejected_robot_request(reason, event=None):
@@ -212,24 +168,28 @@ def rejected_robot_request(reason, event=None):
     result = {"status": "UNKNOWN", "error": "INVALID_ARGUMENT", "reason": reason}
     if event:
         result["incident"] = event.public()
-    return {
-        "success": False,
-        "contentItems": [{"type": "inputText", "text": json.dumps(result, ensure_ascii=False)}],
-    }, result
+    return reply(result, ok=False)
+
+
+def session_policy(root):
+    host = SegmentHost(root)
+    return Policy(INTERFACE, host, root, requires_image=host.requires_image)
 
 
 def run(root, codex="codex", timeout=None, *, model_config=None):
     root = Path(root).resolve()
-    broker = RobotBroker(root)
+    session = session_policy(root)
     initial = command(root, {"command": "context"})
     seconds = initial["budget"]["seconds_remaining"]
     if timeout is not None:
         seconds = min(seconds, timeout)
     enabled = session_tools(
-        broker.access, vla=initial.get("vla_configured"), learned=initial.get("learned_policies")
+        session.handler.access,
+        vla=initial.get("vla_configured"),
+        learned=initial.get("learned_policies"),
     )
     prompt = (
-        instructions(enabled, broker.mode)
+        instructions(enabled, session.mode)
         + "\n初始 context 与 observe 已提供，instruction 是本轮任务原句。\n"
         + json.dumps(initial, ensure_ascii=False, separators=(",", ":"))
     )
@@ -242,16 +202,9 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
     started = time.monotonic()
     try:
         client.open()
-        result = client.run(
-            prompt,
-            BASE,
-            [broker.tool],
-            broker.handle,
-            timeout=max(1, seconds - 10),
-            initial_observation=True,
-        )
-        result["agent_finished"] = broker.finished
-        result["policy_mode"] = broker.mode
+        result = session.run(client, prompt, timeout=max(1, seconds - 10), base_instructions=BASE)
+        result["agent_finished"] = session.closed
+        result["policy_mode"] = session.mode
     finally:
         client.close()
     model = result.get("model") or client.inherited.get("model") or "unknown"
@@ -259,7 +212,7 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
     request = {
         "base_instructions": BASE,
         "prompt": prompt,
-        "dynamic_tools": [broker.tool],
+        "dynamic_tools": [session.tool],
         "isolation": result["isolation"],
     }
     response = {
@@ -310,7 +263,7 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
             "archive": receipt,
         }
     command(root, {"command": "model-call", "call": call})
-    if not broker.finished:
+    if not session.closed:
         command(root, {"command": "finish"})
     return result
 

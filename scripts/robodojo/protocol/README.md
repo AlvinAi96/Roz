@@ -1,5 +1,9 @@
 # RoboDojo 协议文件
 
+## 模块职责
+
+保存上游任务、资产和执行代码的校验值。运行前逐项比对，防止评测中途换版本。
+
 | 文件 | 固定内容 |
 |---|---|
 | [revisions.json](revisions.json) · [tasks.json](tasks.json) · [layouts.json](layouts.json) | 上游版本、指令摘要和初态 |

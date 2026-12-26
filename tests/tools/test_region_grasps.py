@@ -122,7 +122,7 @@ class RegionGraspTests(unittest.TestCase):
             )
 
     def test_restricted_program_can_reuse_region_evidence(self):
-        from roz.runtime.runner import execute
+        from roz.runtime.segments.runner import execute
         from roz.runtime.transport import make_server, start_thread
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -159,7 +159,7 @@ class NativeRegionGraspTests(unittest.TestCase):
         import numpy as np
 
         from roz.envs import create_backend
-        from roz.runtime.runner import execute
+        from roz.runtime.segments.runner import execute
         from roz.runtime.transport import make_server, start_thread
         from roz.tools.perception.common.perception import components
 

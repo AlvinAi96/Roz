@@ -8,8 +8,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from roz.agent.codex import RobotBroker
-from roz.agent.queries import observation_for_model
+from roz.benchmarks.libero.policy import session_policy
+from roz.benchmarks.libero.queries import observation_for_model
 from roz.benchmarks.libero import adapter as single
 from roz.benchmarks.behavior.adapter import INTERFACE as mobile
 from roz.benchmarks.robotwin.adapter import INTERFACE as twin
@@ -263,11 +263,11 @@ class HybridTests(unittest.TestCase):
 
     def test_single_repeated_observation_keeps_live_state(self):
         (self.root / "run.json").write_text("{}")
-        broker = RobotBroker(self.root)
+        broker = session_policy(self.root)
         states = [dict(frame="rgb.png", count=i) for i in range(3)]
         with (
-            patch("roz.agent.codex.command", side_effect=states) as native,
-            patch.object(broker, "image", return_value=(IMAGE, "same")),
+            patch("roz.benchmarks.libero.policy.command", side_effect=states) as native,
+            patch.object(broker.handler, "image", return_value=(IMAGE, "same")),
         ):
 
             def observe(**payload):
@@ -288,9 +288,10 @@ class HybridTests(unittest.TestCase):
         (self.root / "run.json").write_text("{}")
         with (
             patch.dict(os.environ, ROZ_POLICY_MODE="tool_only"),
-            patch("roz.agent.codex.command", return_value={}) as native,
+            patch("roz.benchmarks.libero.policy.command", return_value={}) as native,
         ):
-            broker = RobotBroker(self.root)
+            broker = session_policy(self.root)
+            broker.observed = True
 
             def execute(**fields):
                 return broker.handle(

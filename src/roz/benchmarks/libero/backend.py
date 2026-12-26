@@ -137,6 +137,7 @@ def canonical_state(path, index, np):
 
 
 class LiberoManipulation(RobosuiteManipulation):
+    segment_suite = "libero"
     name = "libero-tomato"
     controller_name = "OSC_POSE"
 
@@ -145,9 +146,9 @@ class LiberoManipulation(RobosuiteManipulation):
             raise ValueError(
                 "LIBERO seed is a canonical initial-state index in 0..49; no modulo aliases"
             )
-        from roz.envs.registry import libero_profile
+        from .tasks import profile as task_profile
 
-        profile = libero_profile(name)
+        profile = task_profile(name)
         if profile is None:
             raise ValueError("unknown LIBERO task profile")
         self.name = name
@@ -313,7 +314,3 @@ class LiberoManipulation(RobosuiteManipulation):
 
     def close(self):
         self.wrapper.close()
-
-
-class LiberoTomato(LiberoManipulation):
-    """Compatibility name for the previously released single-task adapter."""

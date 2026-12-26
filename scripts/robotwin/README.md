@@ -1,5 +1,11 @@
 # RoboTwin 双臂评测
 
+## 模块职责
+
+启动 Clean 场景，运行双臂任务，回放关节动作并核对原生判分。
+
+[catalog.py](catalog.py) 核对任务名和起始种子。[run.py](run.py) 记录实际采用的种子。
+
 在独立的 RoboTwin 工作目录运行。需要 NVIDIA Vulkan，录制时需要支持 libx264 的 FFmpeg。
 
 ## 安装

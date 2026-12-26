@@ -9,12 +9,6 @@ from roz.eval.evidence import load_plan, verify_results
 from roz.memory.library import file_hash
 from roz.records.store import digest
 
-TASK_LABELS = {
-    "libero-swap-can-joint": "蓝罐入篮",
-    "libero-middle-drawer": "打开中层抽屉",
-    "libero-bowl-plate": "黑碗放到盘上",
-}
-
 
 class BatchView:
     def __init__(self, plan_path, demos=None):
@@ -63,7 +57,7 @@ class BatchView:
                 pass
         return {
             "case": case["id"],
-            "label": TASK_LABELS.get(case["backend"]),
+            "label": case.get("label"),
             "seed": case.get("seed"),
             "source_group": case.get("source_group"),
             "wall_s": row["wall_s"],
@@ -80,7 +74,7 @@ class BatchView:
             actions = escape(str(report.get("actions_confirmed", "—")))
             programs = escape(str(report.get("programs", "—")))
             meta = self.runs.get(key, (None, {}))[1]
-            label = TASK_LABELS.get(row["case"]["backend"], key)
+            label = row["case"].get("label") or key
             status = row["task_status"]
             video = (
                 f'<video controls preload="metadata" playsinline src="/videos/{key}.mp4"></video>'

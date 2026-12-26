@@ -1,27 +1,21 @@
 """离线检查默认配置。只读静态声明，不启动模型或仿真。"""
 
 import argparse
-import importlib
 import json
 from pathlib import Path
 
 from roz import settings
+from . import interface_for
 
 
 def describe(name):
-    adapter = importlib.import_module(f"roz.benchmarks.{name}.adapter")
-    profile = adapter.PROFILE
-    enabled = profile.operations
-    if name == "libero":
-        enabled = adapter.session_tools({}, vla=False, learned=False)
     from roz.runtime.policy import mode
 
+    interface = interface_for(name)
+    profile = interface.profile
+    enabled = interface.default_operations
     selected = mode()
-    tool = (
-        adapter.model_tool(selected)
-        if name == "libero"
-        else adapter.INTERFACE.describe(selected)[0]
-    )
+    tool, _ = interface.describe(selected)
     return {
         "benchmark": name,
         "mode": selected,

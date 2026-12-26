@@ -50,6 +50,9 @@ class ProjectLayoutTests(unittest.TestCase):
 
     def test_module_guides_link_to_their_scripts(self):
         base = ROOT / "src/roz"
+        for guide in base.rglob("README.md"):
+            with self.subTest(guide=guide.relative_to(base).as_posix()):
+                self.assertEqual(guide.read_text().splitlines()[2], "## 模块职责")
         for module in sorted(base.rglob("*.py")):
             if module.name == "__init__.py" and "def " not in module.read_text():
                 continue

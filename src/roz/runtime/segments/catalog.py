@@ -204,7 +204,7 @@ CATALOG = [
 ]
 
 
-def tool_catalog(access):
+def tool_catalog(access, interface):
     """Describe the selected information condition, not legacy oracle semantics."""
     result = []
     descriptions = {
@@ -214,9 +214,7 @@ def tool_catalog(access):
         "check_collision": "Whole moving robot CAD vs current observed occupied cells, plus TCP free-ray samples; unseen space and hidden payload UNKNOWN",
         "plan_joint_path": "Sampled joint path in an observed collision model; stale captures rejected, hidden geometry UNKNOWN",
     }
-    from roz.benchmarks.libero.adapter import enabled_tools
-
-    enabled = enabled_tools(access)
+    enabled = interface.enabled_tools(access)
     for tool in CATALOG:
         if tool["name"] not in enabled:
             continue

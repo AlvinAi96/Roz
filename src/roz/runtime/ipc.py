@@ -10,8 +10,8 @@ from pathlib import Path
 from roz.records.store import dumps
 from roz.runtime.budget import BudgetExceeded
 from roz.runtime.client import MAX_REQUEST, cleanup_socket, socket_address
-from roz.runtime.robot_api import InvalidArguments
-from roz.runtime.runner import execute
+from roz.runtime.segments.robot_api import InvalidArguments
+from roz.runtime.segments.runner import execute
 
 
 def failure(call_id, code, message):

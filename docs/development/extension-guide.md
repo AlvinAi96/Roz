@@ -8,7 +8,8 @@
 | 主动请求测量、规划、动作或验证 | [工具](../../src/roz/tools/README.md) | 从本次声明的操作中选择 |
 | 多个工具共用计算 | [内部函数](../../src/roz/functions/README.md) | 由工具调用，模型不能直接访问 |
 | 强制检查权限、预算或异常 | [自动检查](check-standard.md) | 宿主在执行点调用，模型不能跳过 |
-| 新增模拟器或本体 | [基准适配器](../../src/roz/benchmarks/README.md) | 仅启用该基准允许的组合 |
+| 机器人结构、关节顺序或夹爪偏移 | [本体](../../src/roz/robots/README.md) | 由控制器使用 |
+| 接入模拟器或任务集 | [基准适配器](../../src/roz/benchmarks/README.md) | 仅启用该基准允许的组合 |
 
 ## 目录
 
@@ -17,11 +18,12 @@ configs/
   policy.json                         模式、模型和推理强度
   <基准>/{run,tasks,tools}.json        预算、任务、授权
 src/roz/
-  settings.py                         配置读取与校验
+  settings.py                         登记基准名称，校验公共配置
   skills/
     common/SKILL.md                   主指引
     <基准>/SKILL.md                   当前环境的补充
   benchmarks/<基准>/
+    spec.py                           校验该基准的运行参数
     adapter.py                        能力与参数校验、协议转换
     checks/                           专属判据
   tools/
@@ -29,9 +31,15 @@ src/roz/
     planning/                         生成候选和轨迹
     action/                           下发动作
     verification/                     用已有证据核对结果
+  robots/                             本体的结构、关节和控制约定
   functions/                          几何、运动学和证据处理
   checks/common/                      通用判据
-  runtime/                            会话、预算、受限执行和记录
+  runtime/
+    policy/                           模型请求、首帧、权限和分发
+    segments/                         程序估步、临时授权和检查点
+scripts/<基准>/
+  catalog.py                          任务顺序和初态
+  run.py                              启动和独立评分
 ```
 
 工具类别下按臂型放代码。`common` 不依赖臂数，`single` 依赖唯一机械臂，`multi` 涉及选臂或协同。按需建目录。`session` 用于结束等会话指令，交给运行层处理。
@@ -47,7 +55,7 @@ src/roz/
 
 | 改哪套 | 声明 | 实际执行 |
 |---|---|---|
-| LIBERO-PRO | [单臂](../../src/roz/benchmarks/libero/README.md) | [目录](../../src/roz/runtime/catalog.py) → [分发](../../src/roz/runtime/robot_api.py) → [程序接口](../../src/roz/runtime/worker.py) |
+| LIBERO-PRO | [单臂](../../src/roz/benchmarks/libero/README.md) | [目录](../../src/roz/runtime/segments/catalog.py) → [分发](../../src/roz/runtime/segments/robot_api.py) → [程序接口](../../src/roz/runtime/segments/worker.py) |
 | RoboTwin | [双臂](../../src/roz/benchmarks/robotwin/README.md) | [Episode.handle](../../src/roz/benchmarks/robotwin/episode.py) |
 | RoboDojo | [双臂](../../src/roz/benchmarks/robodojo/README.md) | [策略](../../src/roz/benchmarks/robodojo/joint/planner.py) → [仿真桥](../../src/roz/benchmarks/robodojo/joint/deploy.py) |
 | BEHAVIOR | [移动双臂](../../src/roz/benchmarks/behavior/README.md) | [Bridge.handle](../../src/roz/benchmarks/behavior/bridge.py) |
@@ -60,7 +68,12 @@ src/roz/
 
 ## 新增基准
 
-在 [settings.py](../../src/roz/settings.py) 登记名称和校验，在 [configs](../../configs/README.md) 建立三份配置。实现适配器，逐项声明 `arms`、`requires`、`allow`、`skill_requires` 和 `checks`。接入真实观测、动作预算和独立终局评分。增加清单入口、单题启动、回放核验和隔离测试。使用原生环境验证一次完整的观测、执行、反馈、再决策和判分。
+1. 在 [settings.SUITES](../../src/roz/settings.py) 登记名称，按 [configs](../../configs/README.md) 建立三份配置。已有基准调参直接改配置。
+2. 在 `benchmarks/<名称>/spec.py` 校验专属字段，在 `adapter.py` 声明 `INTERFACE`。核对臂型、允许的工具、必需能力、Skill 和检查规则。
+3. 在 [robots](../../src/roz/robots/README.md) 查找已有本体定义。新本体的关节、坐标变换和夹爪约定放在这里，场景与评分留在基准侧。
+4. 通过 [Policy.run](../../src/roz/runtime/policy/__init__.py) 进入模型会话。适配器处理操作格式和执行预算，宿主在模型结束后单独判分。
+5. 在 `scripts/<名称>/catalog.py` 提供 `COUNT` 和 `cases`，用 `run.py` 启动一题。参考 [RoboTwin](../../scripts/robotwin/catalog.py)。清单检查不能依赖仿真器。
+6. 增加[隔离测试](../../tests/benchmarks/test_architecture.py)，在原生环境走完观察、操作、复查和判分，核对回放与录像。
 
 ## 同步更新
 

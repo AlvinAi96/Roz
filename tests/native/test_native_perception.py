@@ -63,9 +63,9 @@ class NativePerceptionTests(unittest.TestCase):
     def test_calibrated_rgbd_world_measurement(self):
         import numpy as np
 
-        from roz.envs.robosuite import RobosuiteLift
+        from roz.envs.robosuite import RobosuiteManipulation
 
-        backend = RobosuiteLift(1, 200)
+        backend = RobosuiteManipulation(1, 200)
         try:
             with tempfile.TemporaryDirectory() as folder:
                 runtime = Runtime(

@@ -114,7 +114,9 @@ def run_vla(session, instruction, max_steps=15):
     instruction = instruction_text(instruction)
     if type(max_steps) is not int or not 1 <= max_steps <= 300:
         raise ValueError("max_steps 需要 1 到 300 的整数")
-    if not session.vla_socket or not session.backend.name.startswith("libero-"):
+    from roz.envs.registry import supports_vla
+
+    if not session.vla_socket or not supports_vla(session.backend.name):
         return dict(status="UNKNOWN", reason="当前 LIBERO 会话没有配置 VLA 服务", actual_steps=0)
     if session.active is None:
         return dict(status="FAIL", reason="VLA 动作需由分段程序提交", actual_steps=0)

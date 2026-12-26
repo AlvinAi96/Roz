@@ -1,5 +1,9 @@
 # 感知 · 共用
 
+## 模块职责
+
+把当前图像中的选点和区域换算成距离、位置和候选物体，供不同臂型使用。
+
 像素 `[u, v]` 从原图左上角起算，向右、向下为正。距离用米。`obs_id` 标识观测，`candidate_id` 标识候选，`target_id` 标识本轮选定的目标。
 
 ## LIBERO-PRO
@@ -48,4 +52,4 @@
 | [sam3_service](sam3_service.py) | 在独立进程执行 SAM 3 | 客户端请求、已加载的权重 | 编码后的掩码和分数 |
 | [sensor_profile](sensor_profile.py) | 按配置模拟深度误差 | 深度帧、噪声参数与随机状态 | 处理后的深度帧 |
 
-[感知分类](../README.md) · [同帧候选对比](../../../agent/queries.py) · [调用示例](../../../../../docs/guides/tool-guides.md)
+[感知分类](../README.md) · [同帧候选对比](../../../benchmarks/libero/queries.py) · [调用示例](../../../../../docs/guides/tool-guides.md)

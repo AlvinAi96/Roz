@@ -9,6 +9,7 @@ class Backend(Protocol):
     """环境负责状态读写和原生判定，策略不能自行宣布任务成功。"""
 
     name: str
+    segment_suite: str
 
     def observe(self) -> dict: ...
     def step(self, action: list[float]) -> dict: ...

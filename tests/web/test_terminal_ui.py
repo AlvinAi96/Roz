@@ -5,7 +5,8 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from roz.envs.tabletop import Tabletop
-from roz.runtime.catalog import tool_catalog
+from roz.benchmarks.libero.adapter import INTERFACE
+from roz.runtime.segments.catalog import tool_catalog
 from roz.runtime.session import Runtime
 from roz.runtime.transport import make_server, start_thread
 
@@ -52,13 +53,15 @@ class TerminalUITests(unittest.TestCase):
             self.assertEqual(grade["check"]["status"], "UNKNOWN")
 
     def test_catalog_describes_condition_and_excludes_disabled_memory(self):
-        tools = tool_catalog({"privileged": False, "task_prior": False})
+        tools = tool_catalog({"privileged": False, "task_prior": False}, INTERFACE)
         names = {t["name"]: t for t in tools}
         self.assertIn("observed occupied cells", names["check_collision"]["description"])
         self.assertIn("triangulate", names)
         self.assertNotIn("search_experience", names)
         self.assertNotIn("record_model_call", names)
-        self.assertIn("search_experience", {t["name"] for t in tool_catalog({"task_prior": True})})
+        self.assertIn(
+            "search_experience", {t["name"] for t in tool_catalog({"task_prior": True}, INTERFACE)}
+        )
 
     def test_offline_card_accepts_confirmed_supervisor_termination_without_finish_event(self):
         import subprocess

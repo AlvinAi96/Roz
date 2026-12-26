@@ -7,7 +7,7 @@ from roz.envs import create_backend
 from roz.records.store import read_events
 from roz.runtime.client import Client
 from roz.runtime.ipc import SessionServer
-from roz.runtime.segment_replay import replay
+from roz.runtime.segments.replay import replay
 from roz.runtime.session import Runtime
 from roz.tools.verification.common.visual_progress import relative_motion
 

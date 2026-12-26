@@ -23,6 +23,7 @@ export PIP_CACHE_DIR="$P/cache/pip" UV_CACHE_DIR="$P/cache/uv" UV_LINK_MODE=copy
 export TORCH_HOME="$P/cache/torch" CUDA_CACHE_PATH="$P/cache/cuda" PYTHONPYCACHEPREFIX="$P/cache/pycache"
 export NUMBA_CACHE_DIR="$P/cache/numba" MPLCONFIGDIR="$P/cache/mpl" NLTK_DATA="$P/cache/nltk"
 export TORCH_EXTENSIONS_DIR="$P/cache/extensions62" OMNIGIBSON_DATA_PATH="$P/data" OMNIGIBSON_APPDATA_PATH="$P/kit62"
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
 export OMNIGIBSON_GPU_ID="${GPU_ID:-0}" OMNIGIBSON_HEADLESS=1
 mkdir -p "$P"/{home,tmp,cache/hf,data,kit62,runs,downloads}
 export CUDA_HOME="${CUDA_HOME:-$P/downloads/toolkit13/cuda}"

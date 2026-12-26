@@ -1,5 +1,9 @@
 # 原生仿真测试
 
+## 模块职责
+
+启动真实依赖，检查相机、运动学、控制、检查点和判分。
+
 未开启对应环境的用例会跳过。先看文末的启动方式。第一条运行本组可发现的用例，第二条只跑一个文件。
 
 ```bash
@@ -9,7 +13,7 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
 
 | 文件 | 核对内容 |
 |---|---|
-| [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂指令、实际反馈、原生判据及计划 |
+| [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂控制、局部规划、反馈和判据 |
 | [test_camera_fk.py](test_camera_fk.py) | 移动机械臂，用编码器核对世界与腕部相机标定 |
 | [test_libero.py](test_libero.py) | 校验任务与初态索引，拒绝不安全的初态文件 |
 | [test_native_can.py](test_native_can.py) | 在换物场景检查初态和重放一致性 |

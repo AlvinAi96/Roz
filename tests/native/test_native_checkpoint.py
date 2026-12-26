@@ -15,9 +15,9 @@ class NativeCheckpointTests(unittest.TestCase):
     def test_restore_and_replay_same_control_sequence(self):
         import numpy as np
 
-        from roz.envs.robosuite import RobosuiteLift
+        from roz.envs.robosuite import RobosuiteManipulation
 
-        backend = RobosuiteLift(seed=1, horizon=200)
+        backend = RobosuiteManipulation(seed=1, horizon=200)
         try:
             with tempfile.TemporaryDirectory() as folder:
                 runtime = Runtime(

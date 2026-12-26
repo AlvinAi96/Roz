@@ -40,7 +40,9 @@ def specification(case_id, out, development, gpu):
     if any(len(os.fsencode(path)) >= 108 for path in sockets):
         raise ValueError("请使用较短的输出路径以便创建 Unix 套接字")
     device.update(sam3_socket=sockets[0], pyroki_socket=sockets[1])
-    settings["policy"]["file"] = str(Path(roz.__file__).resolve().parent / "agent/codex.py")
+    settings["policy"]["file"] = str(
+        Path(roz.__file__).resolve().parent / "benchmarks/libero/policy.py"
+    )
     root = development.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("开发记录目录无效")

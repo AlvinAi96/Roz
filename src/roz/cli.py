@@ -9,15 +9,15 @@ import urllib.request
 from pathlib import Path
 
 from roz.envs import BACKENDS, catalog
-from roz.envs.registry import libero_profile
+from roz.envs.registry import registered
 from roz.records.store import dumps
 from roz.runtime.client import SessionError, command
 
 
 def backend_argument(name):
-    if name in BACKENDS or libero_profile(name) is not None:
+    if registered(name):
         return name
-    raise argparse.ArgumentTypeError("请使用 roz backends 中的环境或 LIBERO 套件任务编号")
+    raise argparse.ArgumentTypeError("请使用 roz backends 中的环境或已登记的套件任务编号")
 
 
 def parser():
@@ -215,7 +215,7 @@ def main():
 
             raise SystemExit(supervise(task_options(args.config, args.run)))
         elif args.operation == "exec":
-            from roz.runtime.program import read_program
+            from roz.runtime.segments.program import read_program
 
             result = command(args.run, {"command": "submit", "segment": read_program(args.program)})
             print(dumps(result))
@@ -237,7 +237,7 @@ def main():
 
             raise SystemExit(supervise(args))
         elif args.operation == "replay-segment":
-            from roz.runtime.segment_replay import replay
+            from roz.runtime.segments.replay import replay
 
             print(dumps(replay(args)))
         elif args.operation == "view":

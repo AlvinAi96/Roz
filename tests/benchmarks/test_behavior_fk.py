@@ -12,7 +12,7 @@ class LocalFrameTests(unittest.TestCase):
         import sys
         from unittest.mock import Mock, patch
         import numpy as np
-        from roz.benchmarks.behavior.single_env import Adapter
+        from roz.benchmarks.behavior.backend import Adapter
 
         xyz = np.array([0, 1, 5])
         robot = SimpleNamespace(
@@ -45,7 +45,7 @@ class LocalFrameTests(unittest.TestCase):
 
     def test_no_simulator_pose_or_map(self):
         import numpy as np
-        from roz.benchmarks.behavior.single_env import Adapter, CAMERA_LINKS
+        from roz.benchmarks.behavior.backend import Adapter, CAMERA_LINKS
         from cap_harness.behavior.codec import BehaviorActionCodec
 
         obj = Adapter.__new__(Adapter)

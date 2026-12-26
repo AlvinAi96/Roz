@@ -90,7 +90,7 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(raw["completed_per_hour"], 1080)
 
     def test_scenario_evidence_for_missing_development_seed(self):
-        from roz.envs.registry import LIBERO_TASKS
+        from roz.benchmarks.libero.tasks import LIBERO_TASKS
         from roz.eval.plan import development_ledger, split_check
 
         directory = self.root / "dev"

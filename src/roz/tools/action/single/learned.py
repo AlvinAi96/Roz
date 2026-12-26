@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from roz.contracts import finite_vector
-from roz.envs.registry import LIBERO_TASKS, PROFILES
+from roz.envs.registry import controller_for
 from roz.memory.library import file_hash
 from roz.records.store import atomic_json, digest
 
@@ -38,7 +38,7 @@ def binding(backends):
     for name in backends:
         if name == "tabletop":
             specs.append((4, None, [[-0.03] * 3 + [-1.0], [0.03] * 3 + [1.0]]))
-        elif name in LIBERO_TASKS or name in PROFILES and PROFILES[name].controller == "OSC_POSE":
+        elif controller_for(name) == "OSC_POSE":
             specs.append((7, "OSC_POSE", [[-1.0] * 7, [1.0] * 7]))
         else:
             raise ValueError(

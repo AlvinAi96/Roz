@@ -10,11 +10,12 @@ from dataclasses import asdict
 from roz.agent.context import build_context
 from roz.contracts import Check, Limits, Verdict, finite_vector
 from roz.envs.base import Backend
+from roz.envs.registry import segment_interface
 from roz.memory.task import TaskMemory
 from roz.records.store import Records
 from roz.runtime.budget import Budget, BudgetExceeded
 from roz.runtime.checkpoint import Checkpoints
-from roz.runtime.robot_api import InvalidArguments, dispatch
+from roz.runtime.segments.robot_api import InvalidArguments, dispatch
 from roz.tools.verification.common.checks import evaluate
 
 
@@ -58,6 +59,7 @@ class Runtime:
         if phase not in ("development", "evaluation"):
             raise ValueError("phase must be development or evaluation")
         self.backend = backend
+        self.interface = segment_interface(backend)
         configure = getattr(backend, "set_observation_access", None)
         if callable(configure):
             if phase == "evaluation" and (self.access.privileged or self.access.task_prior):
@@ -66,7 +68,7 @@ class Runtime:
         self.limits = limits or Limits()
         self.usage = Budget(self.limits, time.monotonic() if started is None else started)
         self.checkpoints = Checkpoints(self)
-        from roz.runtime.failure_checkpoint import FailureCheckpoints
+        from roz.runtime.segments.failure_checkpoint import FailureCheckpoints
 
         self.failure_checkpoints = FailureCheckpoints(self, failure_checkpoints)
         self.shutdown_requested = threading.Event()

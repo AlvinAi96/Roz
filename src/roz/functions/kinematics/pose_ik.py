@@ -1,7 +1,7 @@
 """将基座系抓取位姿转换到独立硬件坐标系，并复核外部求解结果。"""
 
 from roz.contracts import finite_vector
-from roz.envs.arm_chain import arm_chain
+from roz.robots.arm_chain import arm_chain
 from roz.runtime.client import Client, SessionError
 from roz.functions.kinematics.solver import rotation_error
 

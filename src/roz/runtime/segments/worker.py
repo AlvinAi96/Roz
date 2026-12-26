@@ -15,19 +15,6 @@ def call(name, **arguments):
     return client.request(name, arguments)["result"]
 
 
-def enforce_worker_limits():
-    """OS resource caps supplement AST/value limits; they do not grant file access."""
-    import resource
-
-    maximum = 512 * 1024 * 1024
-    _, hard = resource.getrlimit(resource.RLIMIT_AS)
-    cap = maximum if hard == resource.RLIM_INFINITY else min(maximum, hard)
-    resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
-    _, hard_cpu = resource.getrlimit(resource.RLIMIT_CPU)
-    cpu = 30 if hard_cpu == resource.RLIM_INFINITY else min(30, hard_cpu)
-    resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
-
-
 def main():
     source = Path(sys.argv[1]).read_text()
     namespace = {
@@ -235,8 +222,9 @@ def main():
         ),
     }
     if os.environ.get("ROZ_RESTRICTED") == "1":
+        from roz.runtime.restricted import Interpreter, enforce_worker_limits
+
         enforce_worker_limits()
-        from roz.runtime.restricted import Interpreter
 
         allowed = set(os.environ["ROZ_PROGRAM_TOOLS"].split(","))
         aliases = {"execute": "execute_joint_path"}

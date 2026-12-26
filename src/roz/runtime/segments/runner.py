@@ -103,9 +103,7 @@ def execute(runtime, segment):
         (folder / "program.py").write_text(segment["code"])
         runtime.segment_token = secrets.token_urlsafe(32)
         runtime.visual_execution = visual
-        from roz.benchmarks.libero.adapter import session_tools
-
-        allowed = session_tools(
+        allowed = runtime.interface.session_tools(
             runtime.access.json(), vla=runtime.vla_socket, learned=runtime.learning.models
         )
 
@@ -119,7 +117,7 @@ def execute(runtime, segment):
         }
         # The worker changes cwd to its evidence folder. Resolve import paths
         # before that change so source checkouts work with PYTHONPATH=src too.
-        paths = [str(Path(__file__).resolve().parents[2])]
+        paths = [str(Path(__file__).resolve().parents[3])]
         paths.extend(
             str(Path(p).resolve()) for p in env.get("PYTHONPATH", "").split(os.pathsep) if p
         )
@@ -143,7 +141,12 @@ def execute(runtime, segment):
                 (folder / "stderr.txt").open("w") as stderr,
             ):
                 process = subprocess.Popen(
-                    [sys.executable, "-m", "roz.runtime.worker", str(folder / "program.py")],
+                    [
+                        sys.executable,
+                        "-m",
+                        "roz.runtime.segments.worker",
+                        str(folder / "program.py"),
+                    ],
                     env=env,
                     stdout=stdout,
                     stderr=stderr,

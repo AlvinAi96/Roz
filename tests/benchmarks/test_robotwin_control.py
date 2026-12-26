@@ -197,7 +197,7 @@ class FeedbackTests(unittest.TestCase):
 
     def test_level_yaw_gives_horizontal_fingers_and_survives_wrist_flip(self):
         import numpy as np
-        from roz.benchmarks.robotwin.kinematics import AlohaArm, jaw_angles
+        from roz.robots.aloha import AlohaArm, jaw_angles
 
         arm = AlohaArm.__new__(AlohaArm)
         arm.origin = np.eye(4)

@@ -12,6 +12,6 @@
 
 ## 从哪里调用
 
-[单臂路径规划](../../tools/planning/single/control.py) 用逆解计算关节目标。[BEHAVIOR](../../benchmarks/behavior/single_env.py) 和 [RoboDojo](../../benchmarks/robodojo/joint/geometry.py) 用正运动学确定部件位置。算出关节角后，还要另行检查路径和执行误差。
+[单臂路径规划](../../tools/planning/single/control.py) 用逆解计算关节目标。[BEHAVIOR](../../benchmarks/behavior/backend.py) 和 [RoboDojo](../../benchmarks/robodojo/joint/geometry.py) 用正运动学确定部件位置。算出关节角后，还要另行检查路径和执行误差。
 
 [函数索引](../README.md) · [规划测试](../../../../tests/tools/test_planning.py) · [相机标定测试](../../../../tests/native/test_camera_fk.py)

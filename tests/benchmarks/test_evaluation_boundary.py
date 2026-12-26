@@ -90,7 +90,7 @@ class SensorBoundaryTests(unittest.TestCase):
         from pathlib import Path
         from unittest.mock import patch
         import numpy as np
-        from roz.benchmarks.robotwin.kinematics import AlohaArm
+        from roz.robots.aloha import AlohaArm
 
         self.assertTrue(AlohaArm.in_workspace([0, 0, 0.61]))
         root = Path(__file__).resolve().parents[2] / "scripts/robodojo"

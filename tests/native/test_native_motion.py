@@ -14,9 +14,9 @@ class NativeMotionTests(unittest.TestCase):
     def test_ik_collision_plan_track_and_checkpoint_replay(self):
         import numpy as np
 
-        from roz.envs.robosuite import RobosuiteLiftJoint
+        from roz.envs.robosuite import RobosuiteManipulation
 
-        b = RobosuiteLiftJoint(1, 500)
+        b = RobosuiteManipulation(1, 500, controller="JOINT_POSITION")
         try:
             with tempfile.TemporaryDirectory() as folder:
                 r = Runtime(

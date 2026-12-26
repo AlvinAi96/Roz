@@ -2,12 +2,12 @@
 
 import argparse
 import hashlib
-import importlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import Policy, reply
+from roz.benchmarks import interface_for
+from . import Interface, Policy, reply
 
 
 def replay(folder, request, code=None):
@@ -19,9 +19,9 @@ def replay(folder, request, code=None):
         raise ValueError("需要已记录的程序请求号")
     header = rows.pop(0)
     benchmark = header["benchmark"]
-    if benchmark not in {"robotwin", "behavior", "robodojo"}:
-        raise ValueError("不支持该回合")
-    interface = importlib.import_module(f"roz.benchmarks.{benchmark}.adapter").INTERFACE
+    interface = interface_for(benchmark)
+    if not isinstance(interface, Interface):
+        raise ValueError("该会话按程序段执行，请使用原生检查点回放")
     if len(rows) % 2:
         raise ValueError("动作回执不完整，禁止推断")
     for submitted, done in zip(rows[::2], rows[1::2]):

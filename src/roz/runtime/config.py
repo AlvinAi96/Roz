@@ -6,8 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from roz.contracts import Limits
-from roz.envs import BACKENDS
-from roz.envs.registry import libero_profile
+from roz.envs.registry import registered, check_seed
 
 
 def mapping(value, keys, where):
@@ -86,11 +85,10 @@ def task_options(path, run=None):
         "任务",
     )
     backend = raw.get("backend")
-    if backend not in BACKENDS and libero_profile(backend) is None:
+    if not registered(backend):
         raise ValueError("backend 必须是 roz backends 中登记的环境")
     seed = raw.get("seed", 0)
-    if type(seed) is not int or seed < 0 or (backend.startswith("libero-") and seed >= 50):
-        raise ValueError("初态编号无效，LIBERO 的范围为 0 到 49")
+    check_seed(backend, seed)
     agent = raw.get("agent", "manual")
     sensors = raw.get("sensors", "rgbd")
     if agent not in ("manual", "codex") or sensors not in ("rgb", "rgbd"):

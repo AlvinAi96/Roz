@@ -7,11 +7,8 @@ class InvalidArguments(RuntimeError):
 
 def dispatch(session, name, arguments):
     """按会话权限选择规划器，传感器模式禁止访问仿真场景碰撞信息。"""
-    from roz.benchmarks.libero.adapter import PROFILE
-    from roz.benchmarks.libero.checks.coverage import coverage
-
-    PROFILE.require(name)
-    if event := coverage(session.visual_execution, name):
+    session.interface.profile.require(name)
+    if event := session.interface.preflight(session.visual_execution, name):
         return {"status": event.rule.code, "reason": event.rule.hint, "incident": event.public()}
     if name == "record_model_call" and not session.access.trusted_code:
         raise ValueError("model accounting is a host-only operation for restricted policies")

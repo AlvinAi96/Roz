@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from roz.agent.codex import RobotBroker
+from roz.benchmarks.libero.policy import session_policy
 from roz.contracts import Limits
 from roz.envs.tabletop import Tabletop
 from roz.runtime.budget import BudgetExceeded
@@ -47,7 +47,8 @@ class SessionBoundaries(unittest.TestCase):
         start_thread(server)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        broker = RobotBroker(self.root)
+        broker = session_policy(self.root)
+        self.assertTrue(broker.handle("robot", {"command": "observe", "payload": {}})[0]["success"])
 
         def call(command, **payload):
             reply, receipt = broker.handle("robot", {"command": command, "payload": payload})
@@ -107,7 +108,8 @@ class SessionBoundaries(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         self.session.set_plan([{"id": "move", "goal": "移动一步并观察"}])
-        broker = RobotBroker(self.root)
+        broker = session_policy(self.root)
+        self.assertTrue(broker.handle("robot", {"command": "observe", "payload": {}})[0]["success"])
         condition = {"kind": "eef_at", "position": [10, 10, 10], "tolerance": 0.01}
         with patch.object(self.session, "check", wraps=self.session.check) as check:
             reply, receipt = broker.handle(

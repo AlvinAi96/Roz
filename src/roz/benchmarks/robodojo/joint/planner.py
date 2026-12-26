@@ -17,7 +17,8 @@ from .base import CAMERAS, public_observation
 from .motion import CAP, parse
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import check_steps, guard_deadline
-from .geometry import measure, flange, shift
+from roz.robots.x5 import flange, shift
+from .geometry import measure
 
 MODEL = model_config()
 
@@ -120,15 +121,7 @@ class Planner:
         result = {"status": "interrupted"}
         try:
             client.open()
-            result = client.run(
-                self.instruction,
-                session.instructions,
-                [session.tool],
-                session.handle,
-                timeout=LIMITS["seconds"],
-                max_tools=INTERFACE.limit,
-                initial_observation=True,
-            )
+            result = session.run(client, self.instruction, timeout=LIMITS["seconds"])
         finally:
             # 只有已执行过动作且模型正常收尾时，才允许宿主执行终局检查。
             normal = (

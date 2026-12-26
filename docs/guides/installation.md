@@ -30,7 +30,7 @@ Roz 会在导入 LIBERO 前创建临时配置。直接指定任务可用 `libero
 另开终端并激活相同环境。下面的策略使用已登录的 Codex CLI，会消耗额度。
 
 ```bash
-python -m roz.agent.codex --run ../first-libero --codex codex
+python -m roz.benchmarks.libero.policy --run ../first-libero --codex codex
 roz view --run ../first-libero
 ```
 

@@ -6,18 +6,37 @@ import numpy as np
 from roz.benchmarks.behavior.bridge import Bridge, pixels, command
 from cap_harness.contracts import Pose
 from episode import Witness
-from roz.benchmarks.behavior.single_env import (
+from roz.benchmarks.behavior.backend import (
     Adapter,
     SingleEnv,
-    base_velocity,
     configure_controllers,
-    controller_command,
 )
+from roz.benchmarks.behavior.planner import ArmPlanner
+from roz.robots.r1_pro import base_velocity, controller_command
 from protocol import plan, compare, TASKS
 from run import arguments
 
 
 class Tests(unittest.TestCase):
+    def test_arm_planner_uses_local_joints_and_no_object_state(self):
+        import torch
+
+        joints = torch.tensor([8.0, 9.0, 2.5, 0.1, 0.4])
+        planner = object.__new__(ArmPlanner)
+        planner._adapter = Obj(
+            robot=Obj(get_joint_positions=lambda: joints),
+            layout=Obj(base=np.array([0, 1, 2])),
+        )
+        self.assertEqual(planner._plan_exclusions(None, None), [])
+        self.assertEqual(planner._held_objects(), [])
+        self.assertIsNone(planner._attached_object("left"))
+        with self.assertRaises(RuntimeError):
+            planner.plan_base()
+        torch.testing.assert_close(
+            planner._initial_joints(), torch.tensor([0.0, 0.0, 0.0, 0.1, 0.4])
+        )
+        self.assertEqual(joints[:3].tolist(), [8.0, 9.0, 2.5])
+
     def test_physical_position_commands(self):
         config = {"robots": [dict(action_normalize=False, controller_config={"base": {}})]}
         configure_controllers(config)

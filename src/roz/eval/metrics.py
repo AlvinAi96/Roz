@@ -26,14 +26,16 @@ def execution_windows(results):
 
 def families(plan, results):
     """按套件保留计划数、有效终局、未完成和异常，避免把有效用例成功率当作全计划成功率。"""
-    from roz.envs.registry import LIBERO_TASKS
+    from roz.envs.registry import task_profile
 
     groups = defaultdict(list)
     for row in results:
         backend = row["case"]["backend"]
-        profile = plan.get("scenarios", {}).get(row["case"]["id"], {}).get(
-            "profile"
-        ) or LIBERO_TASKS.get(backend, {})
+        profile = (
+            plan.get("scenarios", {}).get(row["case"]["id"], {}).get("profile")
+            or task_profile(backend)
+            or {}
+        )
         suite = profile.get("benchmark") or profile.get("task", backend).split("/")[0]
         groups[suite].append(row)
     report = {}

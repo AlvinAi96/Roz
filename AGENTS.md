@@ -21,6 +21,8 @@ PYTHONPATH=src:tests:. python -m unittest -v agent.test_access agent.test_sensor
 
 ## 代码与文档
 
+- 四套基准共用 [Policy.run 和 Policy.handle](src/roz/runtime/policy/README.md)。默认保留单次调用与受限程序混用。公共层只处理共用协议，不按任务或基准名分流。
+- [本体](src/roz/robots/README.md)定义关节和坐标约定。基准专属参数校验、控制协议放在各自的 `spec.py`、`adapter.py`，任务清单校验放在 `scripts/<基准>/catalog.py`。新增基准先读[扩展清单](docs/development/extension-guide.md)。
 - 只保留有调用方的实现。按[工具](src/roz/tools/README.md)、[函数](src/roz/functions/README.md)、[技能](src/roz/skills/README.md)和[适配器](src/roz/benchmarks/README.md)各自的职责扩展。复用相同逻辑，避免为单题增加分支。ASPIRE 保持独立，引用时注明来源。
 - 新建核心目录要有 README 和上级链接。新增、迁移或删除能力，同步配置、所属说明、示例、测试和打包清单。工具表按基准列出用途、输入和输出，链接实际源码。每个测试文件都要列在所在目录的 README。
 - README 先写职责和适用范围，再用两列短表逐个说明脚本，最后给出一次实际调用或验证命令。区分共用逻辑和特定基准，避免把调用方当成臂型限制。长参数和错误码用独立代码块或折叠详情。实验结果只在[实验目录](docs/benchmarks/README.md)维护，首页引用摘要。

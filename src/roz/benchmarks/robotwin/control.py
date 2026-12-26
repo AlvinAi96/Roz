@@ -7,7 +7,7 @@ from scipy.spatial.transform import Rotation, Slerp
 from roz.benchmarks.robotwin.checks.tracking import tracking
 from roz.tools.perception.common.depth import measure as measure
 from roz.tools.planning.multi.preview import preview
-from .kinematics import jaw_angles
+from roz.robots.aloha import jaw_angles
 
 SIDES = ("left", "right")
 

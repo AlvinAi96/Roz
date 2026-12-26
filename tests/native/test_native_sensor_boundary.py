@@ -5,10 +5,10 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-from roz.agent.codex import RobotBroker
+from roz.benchmarks.libero.policy import session_policy
 from roz.contracts import Limits
 from roz.envs import create_backend
-from roz.runtime.runner import execute
+from roz.runtime.segments.runner import execute
 from roz.runtime.session import Runtime
 from roz.runtime.transport import make_server, start_thread
 
@@ -22,7 +22,7 @@ class NativeSensorBoundaryTests(unittest.TestCase):
             server = make_server(runtime)
             start_thread(server)
             try:
-                broker = RobotBroker(runtime.records.root)
+                broker = session_policy(runtime.records.root)
 
                 def call(operation, **payload):
                     reply, record = broker.handle(

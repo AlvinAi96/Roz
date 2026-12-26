@@ -18,4 +18,4 @@
 - 程序结束后，模型可根据最新画面单独调用已授权的检查。
 - 如果执行模式缺失或格式不对，拒绝这次请求。
 
-[实际调用处](../../../runtime/robot_api.py) · [检查总览](../../../checks/README.md) · [单臂入口](../README.md)
+[实际调用处](../../../runtime/segments/robot_api.py) · [检查总览](../../../checks/README.md) · [单臂入口](../README.md)

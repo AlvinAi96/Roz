@@ -9,6 +9,8 @@ from roz.contracts import Check, Verdict, finite_vector
 
 
 class RobosuiteManipulation:
+    # 本地示例复用程序工具，不参加基准计分。
+    segment_suite = "libero"
     name = "robosuite-lift"
     controller_name = "OSC_POSE"
     capture_resolutions = (256, 512)
@@ -83,7 +85,7 @@ class RobosuiteManipulation:
 
     def _encoder_fk(self):
         """只在独立机器人模型内做正运动学。缓存模型，不缓存位姿。"""
-        from .robot_kinematics import RobotKinematics
+        from roz.robots.mujoco import RobotKinematics
 
         if not hasattr(self, "_hardware"):
             self._hardware = RobotKinematics(self.robot_description())
@@ -432,12 +434,3 @@ class RobosuiteManipulation:
 
     def close(self):
         self.env.close()
-
-
-class RobosuiteLift(RobosuiteManipulation):
-    """Backward compatible Panda Lift OSC profile."""
-
-
-class RobosuiteLiftJoint(RobosuiteLift):
-    name = "robosuite-lift-joint"
-    controller_name = "JOINT_POSITION"

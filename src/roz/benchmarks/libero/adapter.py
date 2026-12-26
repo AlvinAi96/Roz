@@ -1,7 +1,7 @@
-from .checks.coverage import RULE, DIAGNOSTICS
+from .checks.coverage import RULE, DIAGNOSTICS, coverage
 from roz.benchmarks import load
 from roz.runtime.policy import declaration, validate_mode
-from roz.runtime.catalog import CATALOG
+from roz.runtime.segments.catalog import CATALOG
 
 SUPPORTED = {item["name"] for item in CATALOG} | {"run_vla"}
 PROFILE = load(
@@ -244,3 +244,48 @@ def instructions(enabled, selected="hybrid"):
     if "execute_learned_policy" in enabled:
         reference += "\n可用 execute_learned_policy(policy_id,instruction,goal,gripper,max_steps,tolerance)。"
     return PROFILE.instructions(enabled) + "\n" + reference
+
+
+class SegmentInterface:
+    """动作走宿主估步与令牌授权，量测和同帧对比复用同一个只读入口。"""
+
+    profile = PROFILE
+    limit = None
+    session_tools = staticmethod(session_tools)
+    enabled_tools = staticmethod(enabled_tools)
+    preflight = staticmethod(coverage)
+
+    @staticmethod
+    def run_session(root, **kwargs):
+        from .policy import run
+
+        return run(root, **kwargs)
+
+    @property
+    def default_operations(self):
+        return session_tools({}, vla=False, learned=False)
+
+    def describe(self, selected):
+        return model_tool(selected), protocol(selected)
+
+    def dispatch(self, policy, command, payload):
+        from .queries import compare_candidates, query_batch
+
+        def invoke(call):
+            return policy.handler("tool", call, policy.mode)
+
+        if command in ("batch", "compare_candidates"):
+            operation = query_batch if command == "batch" else compare_candidates
+            try:
+                return operation(payload, invoke)
+            except ValueError:
+                from roz.runtime.policy import reply
+
+                return reply({"error": "只允许声明的只读查询和有效的候选编号"}, ok=False)
+        response, record = policy.handler(command, payload, policy.mode)
+        if command == "finish" and response["success"]:
+            policy.closed = True
+        return response, record
+
+
+INTERFACE = SegmentInterface()

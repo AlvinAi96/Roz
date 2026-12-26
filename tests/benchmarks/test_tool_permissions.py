@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
+from types import SimpleNamespace
 
 from roz.skills import robot_skill
 from roz import settings
@@ -15,8 +16,8 @@ from roz.benchmarks.libero import adapter as single
 from roz.benchmarks.robodojo import adapter as dojo
 from roz.benchmarks.robotwin import adapter as twin
 from roz.records.provenance import provenance
-from roz.runtime import robot_api, worker
-from roz.runtime.catalog import tool_catalog
+from roz.runtime.segments import robot_api, worker
+from roz.runtime.segments.catalog import tool_catalog
 
 
 class RegistryTests(unittest.TestCase):
@@ -137,13 +138,13 @@ class RegistryTests(unittest.TestCase):
         self.assertFalse(
             single.direct_tools({}) & {"step", "gripper", "execute_joint_path", "record_model_call"}
         )
-        tools = {item["name"]: item["category"] for item in tool_catalog({})}
+        tools = {item["name"]: item["category"] for item in tool_catalog({}, single.INTERFACE)}
         for key in ["check_grasp", "check_place", "verify_target"]:
             self.assertEqual(tools[key], "state_result_check")
         self.assertNotIn("save_experience", tools)
         self.assertIn("save_experience", single.direct_tools({"task_prior": True}))
         with self.assertRaises(ValueError):
-            robot_api.dispatch(None, "left", {})
+            robot_api.dispatch(SimpleNamespace(interface=single.INTERFACE), "left", {})
 
     def test_single_session_instructions(self):
         for sensors in ("rgb", "rgbd"):
@@ -166,12 +167,13 @@ class RegistryTests(unittest.TestCase):
                 self.assertIn(name, files)
 
     def test_no_cross_registration_after_restricted_profile(self):
-        from roz.agent.codex import RobotBroker
+        from roz.benchmarks.libero.policy import session_policy
 
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "run.json").write_text("{}")
-            broker = RobotBroker(tmp)
-            with patch("roz.agent.codex.command") as call:
+            broker = session_policy(tmp)
+            broker.observed = True  # 检查第二道权限检查，不依赖首帧缺失来拒绝。
+            with patch("roz.benchmarks.libero.policy.command") as call:
                 for name in ("left", "gripper", "save_experience", "record_model_call"):
                     response, _ = broker.handle(
                         "robot", {"command": "tool", "payload": {"name": name}}

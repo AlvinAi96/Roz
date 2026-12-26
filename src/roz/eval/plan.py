@@ -13,7 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from roz.contracts import Limits
-from roz.envs.registry import libero_profile, scene_family
+from roz.envs.registry import check_scenario, check_seed, packages_for, task_profile, scene_family
 from roz.eval.evidence import load_plan, verify_results
 from roz.memory.library import ExperienceStore, file_hash
 from roz.records.accounting import load_run_report
@@ -36,27 +36,7 @@ def run_metadata(path):
     from roz.records.store import evaluator_metadata
 
     meta = evaluator_metadata(path)
-    # 直接创建会话的早期开发记录未写 provenance.json。只有独立场景文件明确给出
-    # 与注册表一致的任务、控制器和初态时才采纳，缺失仍按未知布局处理。
-    profile = libero_profile(meta.get("backend"))
-    scenario = Path(path).parent / "private/scenario.json"
-    if profile and scenario.is_file():
-        saved = json.loads(scenario.read_text())
-        if (
-            saved.get("suite") != "LIBERO-PRO"
-            or saved.get("task") != profile.get("task")
-            or ("controller" in saved and saved["controller"] != profile.get("controller"))
-        ):
-            raise ValueError("私有场景与环境登记不符")
-        seed = saved.get("initial_state_index")
-        if seed is not None and ("controller" in saved or "seed" in meta):
-            if (
-                type(seed) is not int
-                or not 0 <= seed < 50
-                or ("seed" in meta and meta["seed"] != seed)
-            ):
-                raise ValueError("私有场景初态与运行记录不一致")
-            meta["seed"] = seed
+    check_scenario(meta, path)
     return meta
 
 
@@ -65,8 +45,7 @@ def scene_key(meta):
     family = scene_family(backend)
     if family is None or isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
         raise ValueError("source scenario needs a supported backend and nonnegative integer seed")
-    if family.startswith("LIBERO-PRO/") and seed >= 50:
-        raise ValueError("LIBERO seed must identify a canonical state in 0..49")
+    check_seed(backend, seed)
     return family + ":seed=" + str(seed)
 
 
@@ -97,12 +76,10 @@ def fingerprint(backends, environment, learned=False, codex=None, *, codex_model
             files[str(path)] = file_hash(path)
     critical = {}
     packages = set()
-    if any(backend.startswith("robosuite-") for backend in backends):
-        packages.update(("numpy", "mujoco", "robosuite"))
+    for backend in backends:
+        packages.update(packages_for(backend))
     if learned:
         packages.add("numpy")
-    if any(backend.startswith("libero-") for backend in backends):
-        packages.update(("numpy", "mujoco", "robosuite", "libero", "bddl"))
     if packages:
         for name in sorted(packages):
             spec = importlib.util.find_spec(name)
@@ -507,7 +484,7 @@ def freeze(spec_path, output):
                 backend=c["backend"],
                 initial_state_index=c["seed"],
                 seed=c["seed"],
-                profile=libero_profile(c["backend"]),
+                profile=task_profile(c["backend"]),
                 restore=False,
             )
             for c in normalized

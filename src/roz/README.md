@@ -2,7 +2,7 @@
 
 ## 模块职责
 
-四套基准都要给模型一条指令和第一张图。模型选择工具或提交一段短程序，运行程序检查请求，机器人执行后再把画面和状态交给模型。评分由各基准独立完成。
+四套基准都要给模型一条指令和第一张图。模型选择工具或提交一段短程序，运行时检查请求，机器人执行后再把画面和状态交给模型。评分由各基准独立完成。
 
 ## 项目入口
 
@@ -14,9 +14,22 @@
 | [`settings.py`](settings.py) | 读取并校验[用户配置](../../configs/README.md)，确定模型、预算和基准目录。 |
 | [`contracts.py`](contracts.py) | 定义检查结果和常用数据类型，校验数值与向量。 |
 
-## 先沿一条路径看
+## 一条指令怎样执行
 
-例如要知道双臂怎么收到一条运动请求，先看 [RoboTwin 启动脚本](../../scripts/robotwin/run.py)。它把模型请求交给 [Policy](runtime/policy/README.md)，由[适配器](benchmarks/robotwin/adapter.py)解析，再由 [Episode.handle](benchmarks/robotwin/episode.py) 执行动作并返回反馈。
+```text
+任务原句 + 第一帧 → 模型 → Policy 检查请求 → 当前基准的适配器
+                       ↑                         ↓
+                   公开反馈 ← 相机和本体读数 ← 控制器
+```
+
+例如模型收到“把黑碗放到盘子上”。先通过[感知工具](tools/perception/README.md)定位碗，再提交抓取程序。夹爪闭合后，模型看新图，决定继续搬运还是调整抓取。结束后，宿主单独读取仿真判定。
+
+## 改哪里
+
+- **四套都用**　模型通信在 [agent](agent/README.md)，请求校验在 [runtime/policy](runtime/policy/README.md)。
+- **只跟硬件有关**　相机安装、夹爪偏移、关节换算放在 [robots](robots/README.md)。
+- **只跟某套环境有关**　配置检查、传感器接入、动作格式和本地判据放在 [benchmarks](benchmarks/README.md) 对应目录。
+- **只想调参数**　改 [configs](../../configs/README.md)，用 `roz config <基准名>` 核对。
 
 ## 按问题找目录
 

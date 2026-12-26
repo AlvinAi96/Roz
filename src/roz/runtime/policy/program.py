@@ -47,8 +47,7 @@ def run(source, invoke):
 
 def main():
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-    from roz.runtime.worker import enforce_worker_limits
-    from roz.runtime.restricted import Interpreter
+    from roz.runtime.restricted import Interpreter, enforce_worker_limits
 
     enforce_worker_limits()
     import resource

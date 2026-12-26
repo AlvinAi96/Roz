@@ -16,7 +16,8 @@ from cap_harness.behavior.adapter import (
     RobotState,
     CameraObservation,
 )
-from roz.functions.kinematics.hardware_fk import fk, from_pose
+from roz.functions.kinematics.hardware_fk import fk
+from roz.robots.r1_pro import base_velocity, camera_mount, controller_command, gripper_tip
 
 
 def only(batch):
@@ -44,28 +45,6 @@ def configure_controllers(config):
             mode="smooth",
             command_input_limits=None,
         )
-
-
-def base_velocity(previous, target, period):
-    """只用指令历史，在上次指令的机体系内生成速度及限速后的里程。"""
-    delta = target - previous
-    delta[2] = (delta[2] + np.pi) % (2 * np.pi) - np.pi
-    # 采用 R1 Pro 评测配置的 0.75 m/s 和 1 rad/s 限速。只积分限幅后的指令。
-    distance = np.linalg.norm(delta[:2])
-    if distance > 0.75 * period:
-        delta[:2] *= 0.75 * period / distance
-    delta[2] = np.clip(delta[2], -period, period)
-    c, s = np.cos(previous[2]), np.sin(previous[2])
-    local = delta.copy()
-    local[:2] = delta[:2] @ np.array([[c, -s], [s, c]])
-    return local / period, previous + delta
-
-
-def controller_command(name, target):
-    """保持原生速度和关节单位。双指由一个以米为单位的位置目标联动。"""
-    if name.startswith("gripper_"):
-        return target.mean().reshape(1)
-    return target
 
 
 class SingleTask:
@@ -199,7 +178,7 @@ class Adapter(BehaviorAdapter):
             idx = self.layout.arms[side]
             positions[arm], velocities[arm] = q[idx].copy(), qd[idx].copy()
             # R1 Pro 夹爪固定工具变换，取自硬件描述中的固定关节。
-            tip = self._link(side + "_gripper_link", q) @ from_pose([0, 0, -0.06, 0, 0, 1, 0])
+            tip = self._link(side + "_gripper_link", q) @ gripper_tip()
             poses[arm] = matrix_to_pose(tip, frame=self.BASE_FRAME)
             grippers[arm] = codec.gripper_position(q, arm)
             names[arm] = tuple(str(n) for n in self.robot.arm_joint_names[side])
@@ -221,10 +200,8 @@ class Adapter(BehaviorAdapter):
         if depth.ndim == 3:
             depth = depth[..., 0]
         depth = np.where(np.isfinite(depth) & (depth > 0), depth, 0.0)
-        # 三台相机相对于各自安装链节的固定标定，顺序为 xyz 和 wxyz。
-        mount = [0.06, 0, 0.01, 0, -1, 0, 0] if name == "head" else [0, 0, 0, 0, 1, -1, 0]
         link = self._link(CAMERA_LINKS[name], _to_numpy(self.robot.get_joint_positions()))
-        pose = matrix_to_pose(link @ from_pose(mount) @ GL_TO_CV, frame=self.BASE_FRAME)
+        pose = matrix_to_pose(link @ camera_mount(name) @ GL_TO_CV, frame=self.BASE_FRAME)
         return CameraObservation(
             rgb=rgb,
             depth_m=np.ascontiguousarray(depth),
@@ -250,43 +227,7 @@ class Adapter(BehaviorAdapter):
 
     def planner(self):
         if self._planner is None:
-            from cap_harness.behavior.planning import OmniGibsonCuroboPlanner
-
-            class ArmPlanner(OmniGibsonCuroboPlanner):
-                def _plan_exclusions(self, native_arms, goal_points):
-                    return []
-
-                def _held_objects(self):
-                    return []
-
-                def _attached_object(self, native_arm):
-                    return None
-
-                def plan_base(self, *args, **kwargs):
-                    raise RuntimeError("禁用地图导航")
-
-                def _generator_for(self):
-                    generator, embodiment = super()._generator_for()
-                    # 此固定版本的生成器以空世界构造。每次求解都禁止加载场景。
-                    if not getattr(generator, "_roz_local", False):
-                        compute = generator.compute_trajectories
-
-                        def local_plan(**kw):
-                            if kw.get("attached_obj") or not kw.get("skip_obstacle_update"):
-                                raise RuntimeError("仅允许机器人本体规划")
-                            q = self._adapter.robot.get_joint_positions().clone()
-                            q[self._adapter.layout.base.tolist()] = 0
-                            kw.update(is_local=True, initial_joint_pos=q)
-                            return compute(**kw)
-
-                        generator.compute_trajectories = local_plan
-                        generator._roz_local = True
-                    generator.update_obstacles = no_scene
-                    return generator, embodiment
-
-            def no_scene(ignore_objects=None):
-                if ignore_objects:
-                    raise RuntimeError("禁止读取场景物体")
+            from .planner import ArmPlanner
 
             self._planner = ArmPlanner(self)
         return self._planner
