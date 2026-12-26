@@ -1,6 +1,7 @@
 """检查会话拆分后最容易混淆的预算、分支和权限边界。"""
 
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -102,7 +103,7 @@ class SessionBoundaries(unittest.TestCase):
         with self.assertRaises(BudgetExceeded):
             self.session.restore(saved, "关停后尝试恢复")
 
-    def test_online_visual_segment_skips_inline_checks_and_returns_observation(self):
+    def _online_plan(self):
         server = make_server(self.session)
         start_thread(server)
         self.addCleanup(server.server_close)
@@ -110,6 +111,59 @@ class SessionBoundaries(unittest.TestCase):
         self.session.set_plan([{"id": "move", "goal": "移动一步并观察"}])
         broker = session_policy(self.root)
         self.assertTrue(broker.handle("robot", {"command": "observe", "payload": {}})[0]["success"])
+        return broker
+
+    def _run_program(self, source):
+        broker = self._online_plan()
+        segment = {"id": "move", "code": source, "estimated_actions": 0}
+        reply, receipt = broker.handle(
+            "robot", {"command": "execute", "payload": {"segment": segment}}
+        )
+        self.assertEqual(self.session.actions_confirmed, 0)
+        visible = json.dumps([reply, receipt, self.session.context()], ensure_ascii=False)
+        for marker in ("Traceback", "worker.py", "restricted.py", str(self.root), "hidden-trial"):
+            self.assertNotIn(marker, visible)
+        return receipt["result"]
+
+    def test_failed_lookup_reports_submitted_key_without_worker_stack(self):
+        result = self._run_program('plan={}\nresult=plan["plan_id"]')
+        self.assertEqual(result["program"]["status"], "FAIL")
+        self.assertEqual(result["program_output"]["stderr"].strip(), "KeyError: 'plan_id'")
+        private = self.root / "private/segments/001/stderr.txt"
+        self.assertIn("Traceback", private.read_text())
+        public = self.root / "artifacts/segments/001/stderr.txt"
+        self.assertEqual(public.read_text(), result["program_output"]["stderr"])
+
+    def test_startup_failure_does_not_publish_host_exception(self):
+        with patch(
+            "roz.runtime.segments.runner.subprocess.Popen",
+            side_effect=OSError("/data/hidden-trial/worker.py"),
+        ):
+            result = self._run_program("result = 1")
+        self.assertEqual(result["program"]["status"], "FAIL")
+        self.assertEqual(result["program_output"], {"stdout": "", "stderr": ""})
+        private = self.root / "private/segments/001/host.json"
+        self.assertIn("hidden-trial", private.read_text())
+
+    def test_success_does_not_forward_process_noise(self):
+        start = subprocess.Popen
+
+        def noisy(*args, **kwargs):
+            for stream in ("stdout", "stderr"):
+                print("/data/hidden-trial/worker.py", file=kwargs[stream], flush=True)
+            return start(*args, **kwargs)
+
+        with patch("roz.runtime.segments.runner.subprocess.Popen", side_effect=noisy):
+            result = self._run_program("result = 17")
+        self.assertEqual(result["program"]["status"], "PASS")
+        self.assertEqual(json.loads(result["program_output"]["stdout"]), {"result": 17})
+        self.assertEqual(result["program_output"]["stderr"], "")
+        for stream in ("stdout", "stderr"):
+            private = self.root / f"private/segments/001/{stream}.txt"
+            self.assertIn("hidden-trial", private.read_text())
+
+    def test_online_visual_segment_skips_inline_checks_and_returns_observation(self):
+        broker = self._online_plan()
         condition = {"kind": "eef_at", "position": [10, 10, 10], "tolerance": 0.01}
         with patch.object(self.session, "check", wraps=self.session.check) as check:
             reply, receipt = broker.handle(

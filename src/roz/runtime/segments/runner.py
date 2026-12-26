@@ -135,10 +135,17 @@ def execute(runtime, segment):
         pending = runtime.failure_checkpoints.capture(submission_id, number)
         started = time.monotonic()
         program = Check(Verdict.FAIL, "worker not started")
+        logs = folder
+        if not runtime.access.trusted_code:
+            # 模型只读解释器明确写出的结果。解释器启动前的警告、崩溃和堆栈也要隔离。
+            logs = runtime.records.root / "private" / "segments" / folder.name
+            logs.mkdir(parents=True)
+            for name in ("stdout.txt", "stderr.txt"):
+                (folder / name).touch()
         try:
             with (
-                (folder / "stdout.txt").open("w") as stdout,
-                (folder / "stderr.txt").open("w") as stderr,
+                (logs / "stdout.txt").open("w") as stdout,
+                (logs / "stderr.txt").open("w") as stderr,
             ):
                 process = subprocess.Popen(
                     [
@@ -175,7 +182,10 @@ def execute(runtime, segment):
                     process.wait()
                     runtime.active_process = None
         except Exception:
-            program = Check(Verdict.FAIL, "worker error", {"traceback": traceback.format_exc()})
+            runtime.records.artifact(
+                f"private/segments/{number:03d}/host.json", {"traceback": traceback.format_exc()}
+            )
+            program = Check(Verdict.FAIL, "worker error")
         finally:
             with runtime.tool_lock:
                 runtime.segment_token = None
@@ -218,8 +228,6 @@ def execute(runtime, segment):
             "budget": runtime.budget(),
         }
         if not runtime.access.trusted_code:
-            # Restricted workers have no file/network/scene access beyond tools.
-            # Return their actual diagnostics so the isolated model can repair code.
             entry["program_output"] = {
                 name: (folder / (name + ".txt")).read_text(errors="replace")[-12000:]
                 for name in ("stdout", "stderr")

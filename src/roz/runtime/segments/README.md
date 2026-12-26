@@ -9,12 +9,18 @@
 | 脚本名称 | 负责做什么 |
 |---|---|
 | [`program.py`](program.py) | 读取用户提交的代码、阶段编号和预计步数。 |
-| [`runner.py`](runner.py) | 核对预算和前置条件，发放临时令牌，收回权限并记录执行结果。 |
-| [`worker.py`](worker.py) | 向受限程序提供可用函数。程序每次调用工具都需携带本段令牌。 |
+| [`runner.py`](runner.py) | 核对预算和前置条件，管理临时令牌，隔离进程日志。 |
+| [`worker.py`](worker.py) | 运行获准的函数，返回结果或可供模型修正的简短错误。 |
 | [`catalog.py`](catalog.py) | 列出已实现的函数，按会话允许的信息和权限筛选工具说明。 |
 | [`robot_api.py`](robot_api.py) | 将获准的函数名映射到控制器、感知服务或检查函数。 |
 | [`failure_checkpoint.py`](failure_checkpoint.py) | 动作前暂存状态，失败时保存用于排查的快照。 |
 | [`replay.py`](replay.py) | 在独立开发目录恢复快照，验证修改后的程序段。 |
+
+## 程序报错时看哪里
+
+受限程序只把结果和简短诊断写入 `artifacts/segments/<编号>/`。例如，程序读取了不存在的 `plan_id`，模型会看到 `KeyError: 'plan_id'`。
+
+原始进程输出和启动错误保存在 `private/segments/<编号>/`，供开发者排查。不要把这里的文件拼入模型回执。
 
 ## 跟一次闭爪
 

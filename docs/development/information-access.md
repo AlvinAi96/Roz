@@ -41,13 +41,14 @@ BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止�
 
 1. 追踪字段从哪里产生，经过哪些转换，谁能看到。检查首帧、后续图像、提示词、工具、程序、恢复和在线页面。只从公开回包取状态和有序图片。后续附图须核对回合编号，不得传入文件路径或宿主记录。
 2. 固定公开输入，替换隐藏字段或令读取报错。核对模型输入、动作、预算和停止时机是否一致。
-3. 手写越权和嵌套请求，确认拒绝后没有动作。检查点只留在宿主侧。
+3. 手写越权和嵌套请求，确认拒绝后没有动作。检查点只留在宿主侧。还要模拟缺键、进程启动失败和依赖库打印警告，确认回包中没有绝对路径、回合目录或堆栈。
 4. 在[测试记录](../../tests/README.md)中区分通过、失败与未覆盖路径。特权、任务先验和可信代码对照单独统计。
 
 在仓库根目录先跑边界测试，再按[测试入口](../../tests/README.md)补相应原生环境。未覆盖的字段要手工核对。
 
 ```bash
 python -m unittest discover -s tests/agent -p 'test_*boundary.py' -v
+python -m unittest discover -s tests/runtime -p 'test_session_boundaries.py' -v
 python -m unittest discover -s tests/benchmarks -p 'test_*boundary.py' -v
 python -m unittest discover -s tests/benchmarks -p 'test_tool_permissions.py' -v
 python -m roz.checks

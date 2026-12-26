@@ -21,7 +21,7 @@ python -m unittest discover -s tests/runtime -p 'test_runtime.py' -v
 | [test_ipc.py](test_ipc.py) | 模拟工作进程断开，避免重复下发已发送动作 |
 | [test_processes.py](test_processes.py) | 终止子进程，检查同一任务派生的进程能被回收 |
 | [test_runtime.py](test_runtime.py) | 向真实会话提交程序，核对前后置条件、预算和动作 |
-| [test_session_boundaries.py](test_session_boundaries.py) | 检查停止、封存和恢复的状态限制 |
+| [test_session_boundaries.py](test_session_boundaries.py) | 检查停止与恢复、模型回执和进程日志隔离 |
 | [test_task_config.py](test_task_config.py) | 解析 YAML，启动两个本地会话并运行示例文件 |
 | [test_threaded_backend.py](test_threaded_backend.py) | 检查后端线程归属、调用顺序和异常传递 |
 

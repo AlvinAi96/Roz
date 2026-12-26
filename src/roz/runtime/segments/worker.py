@@ -15,6 +15,22 @@ def call(name, **arguments):
     return client.request(name, arguments)["result"]
 
 
+def _diagnostic(error, source):
+    """只提示程序中可修正的错误，不透传底层异常文本。"""
+    from roz.runtime.restricted import RejectedProgram
+
+    if isinstance(error, RejectedProgram):
+        # 解释器生成的语法与预算提示，只涉及提交的程序。
+        return str(error)
+    if isinstance(error, KeyError) and error.args:
+        key = error.args[0]
+        if isinstance(key, str) and key.isidentifier() and len(key) <= 64 and key in source:
+            return f"KeyError: {key!r}"
+    if type(error) in (KeyError, IndexError, TypeError, ValueError, SyntaxError, ZeroDivisionError):
+        return type(error).__name__
+    return "Program failed. Check the arguments and last observation."
+
+
 def main():
     source = Path(sys.argv[1]).read_text()
     namespace = {
@@ -228,16 +244,20 @@ def main():
 
         allowed = set(os.environ["ROZ_PROGRAM_TOOLS"].split(","))
         aliases = {"execute": "execute_joint_path"}
-        result = Interpreter(
-            {
-                k: v
-                for k, v in namespace.items()
-                if aliases.get(k, k) in allowed and k != "record_model_call"
-            }
-        ).run(source)
-        namespace["result"] = result
-    else:
-        exec(compile(source, sys.argv[1], "exec"), namespace)
+        tools = {
+            k: v
+            for k, v in namespace.items()
+            if aliases.get(k, k) in allowed and k != "record_model_call"
+        }
+        try:
+            result = Interpreter(tools).run(source)
+            output = json.dumps({"result": result}, ensure_ascii=False, allow_nan=False)
+        except Exception as error:
+            Path("stderr.txt").write_text(_diagnostic(error, source) + "\n")
+            raise
+        Path("stdout.txt").write_text(output + "\n")
+        return
+    exec(compile(source, sys.argv[1], "exec"), namespace)
     print(json.dumps({"result": namespace.get("result")}, ensure_ascii=False, default=str))
 
 
