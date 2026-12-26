@@ -6,6 +6,6 @@
 
 按 [profile.json](profile.json) → [adapter.py](adapter.py) → [SKILL.md](SKILL.md) 核对配置、声明和操作约定。外层接口为 `robot(command, payload)`。首次 observe 传空对象，返回观测。每次内部调用只允许一个操作，混入 hold 应拒绝。
 
-核对 Bridge.handle、command 及 protocol.plan 的来源清单。底盘按米和弧度给出相对里程系目标，移动后重新测量。测试需在 R1 Pro 独立环境复查。
+核对 Bridge.handle、command 及 protocol.plan 的来源清单。维护夹爪指令时核对固定 harness 的 GRIPPER_STEPS 和开度方向，实测开度无法单独证明抓住。底盘按米和弧度给出相对里程系目标，移动后重新测量。测试需在 R1 Pro 独立环境复查。
 
 在根目录用 `PYTHONPATH=src python -m roz.benchmarks behavior` 查默认清单。增加操作时同步适配器、配置、调用方及本页示例，检查其他三个基准没有新增权限。验证见[测试说明](../../../../tests/README.md)。

@@ -19,6 +19,12 @@ class Tests(unittest.TestCase):
             self.assertEqual(data["code"], code)
             self.assertEqual(bridge.calls, 0)
 
+    def test_gripper_hold_matches_skill(self):
+        from cap_harness.behavior.adapter import GRIPPER_STEPS
+        from roz.benchmarks.behavior.adapter import PROFILE
+
+        self.assertIn(f"{GRIPPER_STEPS} 个控制步", PROFILE.skill)
+
     def test_single_env(self):
         task = Obj(object_scopes=[{"x": 1}])
         native = Obj(

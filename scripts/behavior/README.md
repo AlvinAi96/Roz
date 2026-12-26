@@ -4,6 +4,8 @@
 
 [本基准注册与技能](../../src/roz/benchmarks/behavior/README.md) · [信息接入检查](../../docs/information-access.md)
 
+**性能复核**　固定 harness 的 set_gripper 每次持续 40 步。优先将仿真和规划放在同一张空闲 GPU，并核查启动日志中的实际设备。按 policy-events.jsonl 比较操作耗时与 executed 步数，分开统计初始化和模型等待。重复闭爪前检查实际开度与视觉反馈。本地开发快照不得进入策略。
+
 **扩展入口**　从 [episode.py](episode.py) 的 Policy 进入 [bridge.py](bridge.py) 的 Bridge.handle 和 command。模型首次调用 observe 传空对象，只有内部桥接层解析字符串。开发模式可用 `dev --task picking_up_trash --series mydev` 单跑一个场景。正式模式禁止指定单题。新增底盘或躯干动作时说明坐标系，验证移动后重新测量，并同步本页和 [test_behavior.py](test_behavior.py)。 见[扩展规范](../../docs/extension-guide.md)。
 
 本分支基于 Roz 的 ProductClient 接入 R1 Pro。只测拾取蓝色汽水罐、拾取红色收音机。收音机无需打开。下表为文献的任务成功率，[本地正式成绩](../../artifacts/acceptance/behavior-pickup/README.md) 为 25/25 和 24/25。
