@@ -7,6 +7,7 @@ from scipy.spatial.transform import Rotation, Slerp
 from roz.benchmarks.robotwin.checks.tracking import tracking
 from roz.tools.perception.common.depth import measure as measure
 from roz.tools.planning.multi.preview import preview
+from .kinematics import jaw_angles
 
 SIDES = ("left", "right")
 
@@ -73,6 +74,16 @@ class Control:
     def preview(self, candidates):
         return preview(self, candidates)
 
+    def planned_jaws(self, command, targets):
+        """仅计算候选所指定手臂的末端姿态，不查询场景或发送动作。"""
+        jaws = {}
+        for side, goal in zip(SIDES, np.split(command, 2)):
+            if targets[side]:
+                _, rotation = self.arms[side].fk(goal[:-1])
+                if angles := jaw_angles(rotation):
+                    jaws[side] = angles
+        return jaws
+
     def tracking(self, command, executed_steps=1):
         """根据实测关节计算误差，返回实际姿态和中断条件。"""
         report = {}
@@ -93,6 +104,8 @@ class Control:
                 joints=q.round(5).tolist(),
                 grip_command=float(target[-1]),
             )
+            if target[-1] >= 0.5 and (angles := jaw_angles(r)):
+                report[s]["jaw"] = angles
             if event := tracking(s, 1000 * err, angle, executed_steps):
                 report[s]["incident"] = event.host()
                 report[s]["receipt"] = event.public()
@@ -108,9 +121,17 @@ class Control:
         n = 1
         for s in SIDES:
             target = targets[s]
+            if not isinstance(target, (list, tuple)):
+                raise ValueError("每臂目标必须是数值列表")
             if not target:
                 continue
-            if len(target) not in (5, 6) or not np.isfinite(target).all():
+            values = np.asarray(target)
+            if (
+                values.shape not in ((5,), (6,))
+                or values.dtype.kind not in "iuf"
+                or any(isinstance(v, bool) for v in target)
+                or not np.isfinite(values).all()
+            ):
                 raise ValueError("每臂需要五个有限数，可附加倾角")
             x, y, z, yaw, grip = target[:5]
             tilt = target[5] if len(target) == 6 else None

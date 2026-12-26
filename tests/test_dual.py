@@ -91,9 +91,13 @@ class FeedbackTests(unittest.TestCase):
         self.assertFalse(self.control.tracking(cmds[-1])[1])
 
     def test_reject_invalid_target(self):
-        for bad in ([0, 0, 0, 0, 0, 90], [float("nan"), 0, 1, 0, 1], [4, 0, 1, 0, 1]):
+        for bad in (
+            [0, 0, 0, 0, 0, 90], [float("nan"), 0, 1, 0, 1], [4, 0, 1, 0, 1],
+            [0.4, 0, 0.6, "horizontal", 1], None, 0, [[1]] * 5, [0.4, 0, 0.6, 0, True],
+        ):
             with self.assertRaises(ValueError):
                 self.control.plan({"left": [0.3, 0, 0.5, 0, 1], "right": bad})
+            self.assertIn("rejected", self.control.preview([{"right": bad}])[0])
 
     def test_instruction_is_only_official_text(self):
         import json
@@ -188,6 +192,66 @@ class FeedbackTests(unittest.TestCase):
         self.assertTrue(all(c[-1] == 0 for c in path[:-1]))
         self.assertEqual(path[-1][-1], 1)
         self.assertEqual(self.q["right"][-1], 0)
+
+    def test_level_yaw_gives_horizontal_fingers_and_survives_wrist_flip(self):
+        import numpy as np
+        from roz_dual.kinematics import AlohaArm, jaw_angles
+
+        arm = AlohaArm.__new__(AlohaArm)
+        arm.origin = np.eye(4)
+        arm.chain = [(np.zeros(3), np.eye(3), None)]
+        for point in ([0.3, 0.4, 0.7], [0.2, -0.5, 0.4], [-0.8, 0.1, 1]):
+            self.assertIsNone(jaw_angles(arm.frame([*point, 0], 0)))
+            for tilt in (15, 45, 75):
+                rotation = arm.frame([*point, 35], tilt)
+                angles = jaw_angles(rotation)
+                self.assertEqual(angles, jaw_angles(rotation @ np.diag([1, -1, -1])))
+                level = arm.frame([*point, angles["level_yaw_deg"]], tilt)
+                self.assertLess(abs(level[2, 1]), 0.004)
+                np.testing.assert_allclose(rotation[:, 0], level[:, 0])
+
+    def test_preview_reports_only_requested_arm_and_preserves_joint_state(self):
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        rot = Rotation.from_euler("x", 30, degrees=True).as_matrix()
+        arm = self.control.arms["right"]
+        arm.fk = lambda q: (q[:3], rot)
+        before = self.q["right"].copy()
+        pair = {"right": [0.4, 0, 0.6, 0, 1]}
+        rejected, result = self.control.preview([{"right": [6, 0, 0, 0, 1]}, pair])
+        self.assertEqual(set(rejected), {"rejected"})
+        self.assertEqual(result["jaw"], {"right": {"slope_deg": 30, "level_yaw_deg": -90}})
+        np.testing.assert_array_equal(self.q["right"], before)
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "图像依赖")
+    def test_open_move_reports_measured_jaw_without_idle_arm(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+        from roz_dual.__main__ import Episode
+
+        self.q["right"][-1] = 1
+        for side, arm in self.control.arms.items():
+            arm.fk = lambda q: (
+                q[:3],
+                Rotation.from_euler("x", q[0] * 100, degrees=True).as_matrix(),
+            )
+        port = SimpleNamespace(
+            control=self.control, steps=0, remaining_steps=100,
+            capture=lambda: dict(rgb=np.zeros((8, 8, 3), dtype=np.uint8)),
+            submit=lambda _: False,  # 关节仍在原位
+        )
+        with TemporaryDirectory() as tmp:
+            response, _ = Episode(port, Path(tmp)).handle(
+                "dual", {"op": "move", "left": [0.21, 0, 0.5, 0, 1]}
+            )
+        feedback = json.loads(response["contentItems"][0]["text"])["feedback"]
+        self.assertEqual(feedback["left"]["jaw"]["slope_deg"], 20)
+        self.assertNotIn("jaw", feedback["right"])
 
     def test_rotation_during_carry(self):
         import numpy as np

@@ -10,6 +10,21 @@ def vector(element, key):
     return np.fromstring(element.get(key, "0 0 0"), sep=" ")
 
 
+def jaw_angles(rotation):
+    """由末端姿态计算指间轴与水平面的夹角，以及保持两指等高的偏航角。"""
+    # 工具 x 轴沿接近方向，y 轴沿两指开合方向。近乎垂直时水平参考不唯一。
+    x, y = rotation[:2, 0]
+    if np.hypot(x, y) < np.sin(np.deg2rad(1)):
+        return None
+    level = np.degrees(np.arctan2(-x, y))
+    slope = np.degrees(np.arcsin(np.clip(abs(rotation[2, 1]), 0, 1)))
+    # 两指对称，交换两指不应改变夹角或建议。
+    return {
+        "slope_deg": round(float(slope), 1),
+        "level_yaw_deg": round(float((level + 90) % 180 - 90), 1),
+    }
+
+
 class AlohaArm:
     """平台专有参数仅放在 Aloha 适配层。"""
 

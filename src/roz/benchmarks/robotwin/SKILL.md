@@ -35,6 +35,9 @@ For a closed hand use shift side=left/right point=[x,y,z] for TCP translation wh
 upright orientation. Prefer shift over move when carrying or clearing an occluded goal. If target
 is hidden by arm, immediately shift toward free space while querying both objects; do not repeat look.
 Use preview candidates=[{left:...,right:...},...] for up to 4 reachability tests before difficult moves.
+For a tilted approach, preview reports jaw by arm. An open move reports measured jaw in feedback.
+slope_deg is the angle of the closing axis above horizontal. For level side grasps use level_yaw_deg
+at the intended contact point. Recheck after changing position. Close in place using trial.
 On a move, optional pixels (up to 6 visible object features BEFORE moving) give approximate optical
 flow and XYZ displacement after. Null means lost. Compare against TCP motion and reobserve if unsure.
 Grip values are commands only. Close at contact, test lift a little, verify object follows, then lift

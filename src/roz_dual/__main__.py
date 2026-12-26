@@ -241,6 +241,7 @@ class Episode:
                     k: v
                     for k, v in f.items()
                     if k in ("approach", "error_mm", "error_deg")
+                    or (k == "jaw" and op == "move" and args.get(s))
                 }
                 for s, f in info["feedback"].items()
             }

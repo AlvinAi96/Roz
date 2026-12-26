@@ -8,8 +8,12 @@ def preview(control, candidates):
     results = []
     for pair in candidates:
         try:
-            path = control.plan({s: pair.get(s, []) for s in control.arms})
-            results.append({"waypoints": len(path)})
+            targets = {s: pair.get(s, []) for s in control.arms}
+            path = control.plan(targets)
+            result = {"waypoints": len(path)}
+            if jaws := control.planned_jaws(path[-1], targets):
+                result["jaw"] = jaws
+            results.append(result)
         except ValueError as exc:
             results.append({"rejected": str(exc)})
     return results
