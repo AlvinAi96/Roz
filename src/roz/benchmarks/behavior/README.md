@@ -10,4 +10,6 @@ base、torso、left、right 仅在单次展示时保留六位小数。核对 Bri
 
 控制器须保留物理联动、位置单位和原生判定。核对 [single_env.py](../../../../scripts/behavior/single_env.py) 的 physical_grippers 和 position_command，再用 smoke 与有上限的 formal 检查。控制器改动不沿用旧成绩。
 
+检查 `bridge.command` 的位姿规划时，用 `Adapter.commanded_opening` 延续本臂的指令目标。模型收到的 opening 始终来自关节实测。回归用例见 `test_arm_motion_keeps_gripper_target_and_measured_start`。
+
 在根目录用 `PYTHONPATH=src python -m roz.benchmarks behavior` 查默认清单。增加操作时同步适配器、配置、调用方及本页示例，检查其他三个基准没有新增权限。验证见[测试说明](../../../../tests/README.md)。

@@ -95,7 +95,9 @@ def command(robot, key, value):
     pose = Pose(position=a[:3], quaternion_wxyz=a[3:] / np.linalg.norm(a[3:]), frame="odom")
 
     def move():
-        plan = robot.planner().plan_to_pose(robot.get_robot_state(), pose, arm=arm)
+        plan = robot.planner().plan_to_pose(
+            robot.get_robot_state(), pose, arm=arm, gripper_position=robot.commanded_opening(arm)
+        )
         guard_deadline()
         return robot.execute_trajectory(plan.trajectory) if plan.ok else plan
 

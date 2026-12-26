@@ -6,7 +6,7 @@ import numpy as np
 from bridge import Bridge, pixels, command
 from cap_harness.contracts import Pose
 from episode import Witness
-from single_env import SingleEnv, physical_grippers, position_command
+from single_env import Adapter, SingleEnv, physical_grippers, position_command
 from protocol import plan, compare, TASKS
 from run import arguments
 
@@ -62,6 +62,27 @@ class Tests(unittest.TestCase):
         from roz.benchmarks.behavior.adapter import PROFILE
 
         self.assertIn(f"{GRIPPER_STEPS} 个控制步", PROFILE.skill)
+
+    def test_arm_motion_keeps_gripper_target_and_measured_start(self):
+        from unittest.mock import Mock
+
+        state = Obj(gripper_positions={"primary": 0.76, "secondary": 0.88})
+        targets = {"primary": 1.0, "secondary": 0.0}
+        robot = Mock(_q_target=targets)
+        robot.get_robot_state.return_value = state
+        robot._require_codec.return_value.gripper_position.side_effect = lambda q, arm: q[arm]
+        robot.commanded_opening.side_effect = lambda arm: Adapter.commanded_opening(robot, arm)
+        plan = robot.planner.return_value.plan_to_pose
+        plan.return_value = Obj(ok=True, trajectory=object())
+        for key, arm in (("right", "secondary"), ("left", "primary")):
+            command(robot, key, [0, 0, 0, 1, 0, 0, 0])()
+            self.assertIs(plan.call_args.args[0], state)
+            self.assertEqual(plan.call_args.kwargs, dict(arm=arm, gripper_position=targets[arm]))
+            robot.execute_trajectory.assert_called_with(plan.return_value.trajectory)
+        self.assertEqual(state.gripper_positions, {"primary": 0.76, "secondary": 0.88})
+        robot._q_target = None
+        with self.assertRaisesRegex(RuntimeError, "初始化"):
+            robot.commanded_opening("primary")
 
     def test_single_env(self):
         task = Obj(object_scopes=[{"x": 1}])

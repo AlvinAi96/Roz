@@ -194,6 +194,12 @@ class Adapter(BehaviorAdapter):
         # 不使用仿真根节点的世界高度推断地面支撑。
         return None
 
+    def commanded_opening(self, arm):
+        """复用上一条控制目标。受阻时实测开度可能更大，回写它会卸掉夹持力。"""
+        if self._q_target is None:
+            raise RuntimeError("夹爪控制目标尚未初始化")
+        return self._require_codec().gripper_position(self._q_target, arm)
+
     def planner(self):
         if self._planner is None:
             from cap_harness.behavior.planning import OmniGibsonCuroboPlanner

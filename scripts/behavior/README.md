@@ -4,6 +4,8 @@
 
 [本基准注册与技能](../../src/roz/benchmarks/behavior/README.md) · [信息接入检查](../../docs/information-access.md)
 
+**保持夹持**　单臂位姿规划使用实测关节作为起点。夹爪延续本臂最后下发的目标，只有显式开合才改变目标。复核 `steps.jsonl` 时对照 `arms`、`applied` 与 `observed`。受阻时这三者可以不同。观测和判分不读取指令来推断已经抓牢。
+
 **物理夹爪与判分**　[适配器](single_env.py)使用原生 MultiFingerGripperController 的 smooth 位置模式。两指共用一个以米为单位的位置目标。通用 JointController 和逐指 independent 模式只能报告 UNKNOWN，不能用于本协议。全向底盘只在执行器内将伺服误差转换成增量。模型仍读指令里程、关节开度和图像。严禁把裁判的接触信息传给在线栈，严禁改用自动吸附。切换控制器后另开 series，结果分开比较。
 
 **小批复核**　同一版本先跑 `python scripts/behavior/run.py smoke --series trial`，检查空载开合、底盘、双臂和相机。再用 `python scripts/behavior/run.py formal --series trial --max-cases 1` 截取固定顺序的第一项。复核后将上限调为 2，已完成的第一项只读校验。上限表示从计划开头累计的题数，不接受指定正式种子。省略上限会执行整个 50 题计划。用 `report --series trial` 汇总已完成记录。两题各满 25 次才给总成绩。
