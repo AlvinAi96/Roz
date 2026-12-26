@@ -230,7 +230,7 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
     )
     prompt = (
         instructions(enabled, broker.mode)
-        + "\n初始 context 已提供，instruction 是本轮任务原句。直接 observe 获取首帧。\n"
+        + "\n初始 context 与 observe 已提供，instruction 是本轮任务原句。\n"
         + json.dumps(initial, ensure_ascii=False, separators=(",", ":"))
     )
     if "run_vla" in enabled:
@@ -243,7 +243,12 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
     try:
         client.open()
         result = client.run(
-            prompt, BASE, [broker.tool], broker.handle, timeout=max(1, seconds - 10)
+            prompt,
+            BASE,
+            [broker.tool],
+            broker.handle,
+            timeout=max(1, seconds - 10),
+            initial_observation=True,
         )
         result["agent_finished"] = broker.finished
         result["policy_mode"] = broker.mode

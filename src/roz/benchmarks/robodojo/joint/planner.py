@@ -127,6 +127,7 @@ class Planner:
                 session.handle,
                 timeout=LIMITS["seconds"],
                 max_tools=INTERFACE.limit,
+                initial_observation=True,
             )
         finally:
             # 只有已执行过动作且模型正常收尾时，才允许宿主执行终局检查。

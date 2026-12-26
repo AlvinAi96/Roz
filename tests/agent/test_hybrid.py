@@ -225,6 +225,13 @@ class HybridTests(unittest.TestCase):
         self.send("tool", hold=1)
         self.assertEqual(len(self.sent), 3)
 
+    def test_first_resend_always_returns_the_current_image(self):
+        self.start()
+        self.assertEqual(self.send("observe", resend=True)["count"], 2)
+        self.assertEqual(len(self.outer["contentItems"]), 2)
+        self.assertTrue(self.send("observe")["images_unchanged"])
+        self.assertEqual(self.p.used, 3)
+
     def test_duplicate_frames_only_for_consecutive_observe(self):
         self.start()
         self.assertEqual(len(self.outer["contentItems"]), 2)
@@ -267,7 +274,7 @@ class HybridTests(unittest.TestCase):
                 return broker.handle("robot", dict(command="observe", payload=payload))
 
             self.assertEqual(len(observe()[0]["contentItems"]), 2)
-            items = observe(resend=True)[0]["contentItems"]
+            items = observe()[0]["contentItems"]
             self.assertEqual(len(items), 1)
             data = json.loads(items[0]["text"])
             self.assertEqual(data["count"], 1)

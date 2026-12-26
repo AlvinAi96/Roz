@@ -69,7 +69,7 @@ class Interface:
         validate_mode(selected)
         commands = ["observe", "plan", "finish"]
         notes = [
-            '只用 robot(command,payload)。首帧只调一次 observe，传 {}。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
+            '只用 robot(command,payload)。初始 observe 随指令提供，后续观察传 {}。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
         ]
         if selected != "code_only":
             commands.append("tool")
@@ -126,13 +126,11 @@ class ObservationImages:
 
     def __init__(self):
         self.last = None
-        self.omitted = False
 
     def update(self, fingerprints=None, *, resend=False):
         duplicate = bool(fingerprints) and self.last == fingerprints
         self.last = fingerprints
-        self.omitted = duplicate and not (resend and self.omitted)
-        if self.omitted:
+        if duplicate and not resend:
             return {
                 "images_unchanged": True,
                 "hint": '沿用上一帧。如上一帧未显示，observe 可传 {"resend":true} 补发。',

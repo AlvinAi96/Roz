@@ -4,12 +4,20 @@
 
 | 改什么 | 改哪里 | 必须核对 |
 |---|---|---|
-| 模型看到的材料 | [context.py](context.py) · [skill.py](../skills/__init__.py) | 只加载主 Skill 和当前基准补充。过滤内部状态、旧任务和评分 |
+| 模型看到的材料 | [context.py](context.py) · [技能加载](../skills/__init__.py) | 只加载主 Skill 和当前基准补充。过滤内部状态、旧任务和评分 |
 | 单臂命令 | [codex.py](codex.py) · [适配器](../benchmarks/libero/adapter.py) | 声明、参数和实际分派一致。动作前确认已有观测 |
 | 只读查询 | [queries.py](queries.py) | 每批最多 6 项，逐项校验。任何动作都不能混入 |
 | 在线会话 | [provider.py](provider.py) | 固定模型和推理设置，核对工具交付、用量和中断原因 |
 
-## 查一次失败
+## 首帧从哪里来
+
+四套基准共用一次 `observe`。宿主先经原适配器取图，把公开状态和有序图像随任务发出，照常扣预算。查看 `tool_transcript` 的 `origin`，`host` 是首次观察，`model` 是模型选择的调用。
+
+## 看图与查错
+
+`image_channel` 标记图片去向。首帧走 `turn/start`。后续图片通过 `turn/steer` 绑定当前回合，工具只回传公开状态。通道不符或断流时停止，保留已执行的动作记录。只读文字回执无需附图。
+
+### 查一次失败
 
 1. 对比观测编号和目标依据。包装相似时，用同帧候选的局部图和全景确认身份，再调用 `select_target`。
 2. 看 `tool_transcript` 的 `delivery` 和宿主回执。缺回复时先核对已执行量，避免重复动作。

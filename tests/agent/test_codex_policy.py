@@ -101,6 +101,181 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         client.send = lambda value: client.sent.append(value)
         return client
 
+    def test_first_observation_only_sends_public_state_and_ordered_images(self):
+        import base64
+
+        items = [{"type": "inputText", "text": '{"position":1}'}]
+        for camera in (b"head", b"left", b"right"):
+            encoded = base64.b64encode(b"\x89PNG\r\n\x1a\n" + camera).decode()
+            items.append({"type": "inputImage", "imageUrl": "data:image/png;base64," + encoded})
+        frames = {"success": True, "contentItems": items, "host_only": "CANARY_A"}
+        private = {"status": "CANARY_B"}
+        call = {"tool": "robot", "arguments": {"command": "finish", "payload": {}}}
+        client = self.client(
+            [
+                {"method": "item/tool/call", "id": 9, "params": call},
+                {"method": "turn/completed", "params": {"turn": {"status": "completed"}}},
+            ]
+        )
+        client.request = Mock(wraps=client.request)
+        handler = Mock(side_effect=[(frames, private), ({"success": True, "contentItems": []}, {})])
+        result = client.run(
+            "task", "rules", [model_tool("hybrid")], handler, max_tools=2, initial_observation=True
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(handler.call_count, 2)
+        self.assertEqual(
+            handler.call_args_list[0].args, ("robot", {"command": "observe", "payload": {}})
+        )
+        method, params = client.request.call_args_list[1].args
+        self.assertEqual(method, "turn/start")
+        inputs = params["input"]
+        self.assertEqual(inputs[0], {"type": "text", "text": "task"})
+        self.assertIn('{"position":1}', inputs[1]["text"])
+        self.assertEqual(
+            inputs[2:], [{"type": "image", "url": item["imageUrl"]} for item in items[1:]]
+        )
+        self.assertNotIn("CANARY", json.dumps(params))
+        self.assertEqual(len(client.sent), 1)
+        first, second = result["tool_transcript"]
+        self.assertEqual([first["origin"], second["origin"]], ["host", "model"])
+        self.assertEqual(first["reply"], private)
+        self.assertEqual(first["image_channel"], "turn/start")
+        self.assertNotIn("image_channel", second)
+        self.assertEqual(first["delivery"], {"images": 3, "text_bytes": len(items[0]["text"])})
+        self.assertGreaterEqual(second["timing"]["since_previous_reply_s"], 0)
+
+    def test_invalid_first_observation_stops_before_turn(self):
+        state = {"type": "inputText", "text": "{}"}
+        for reply in [
+            {"success": False, "contentItems": [state]},
+            {"success": True, "contentItems": []},
+            {"success": True, "contentItems": [{"type": "inputText", "text": "[]"}]},
+            {
+                "success": True,
+                "contentItems": [state, {"type": "inputImage", "imageUrl": "file:///secret"}],
+            },
+            {
+                "success": True,
+                "contentItems": [
+                    state,
+                    {"type": "inputImage", "imageUrl": "data:image/png;base64,QQ=="},
+                ],
+            },
+            {"success": True, "contentItems": [state, {"type": "inputText", "text": "hidden"}]},
+        ]:
+            with self.subTest(reply=reply):
+                client = self.client([])
+                client.request = Mock(wraps=client.request)
+                handler = Mock(return_value=(reply, {}))
+                result = client.run(
+                    "task", "rules", [model_tool("hybrid")], handler, initial_observation=True
+                )
+                self.assertEqual(result["status"], "failed")
+                client.request.assert_called_once()
+                handler.assert_called_once()
+                self.assertNotIn("delivery", result["tool_transcript"][0])
+
+    def test_first_observation_consumes_budget_and_respects_cancellation(self):
+        for cap, cancel, count in [(0, False, 0), (2, True, 0), (1, False, 1)]:
+            with self.subTest(cap=cap, cancel=cancel):
+                client = self.client(
+                    [
+                        {
+                            "method": "item/tool/call",
+                            "id": 10,
+                            "params": {
+                                "tool": "robot",
+                                "arguments": {"command": "finish", "payload": {}},
+                            },
+                        }
+                    ]
+                )
+                if cancel:
+                    client.cancel_event = Mock()
+                    client.cancel_event.is_set.return_value = True
+                handler = Mock(
+                    return_value=(
+                        {"success": True, "contentItems": [{"type": "inputText", "text": "{}"}]},
+                        {},
+                    )
+                )
+                result = client.run(
+                    "task",
+                    "rules",
+                    [model_tool("hybrid")],
+                    handler,
+                    max_tools=cap,
+                    initial_observation=True,
+                )
+                self.assertEqual(handler.call_count, count)
+                self.assertEqual(result["status"], "failed")
+                self.assertIsNone(result["provider_usage"])
+
+    def test_camera_delivery_failure_never_repeats_an_operation(self):
+        call = {"id": 8, "method": "item/tool/call", "params": {"tool": "robot"}}
+        for ack in [ConnectionError("offline"), None, {"turnId": "old-turn"}]:
+            with self.subTest(ack=ack):
+                client = self.client([call, call])
+                client.request = Mock(
+                    side_effect=[
+                        client.request("thread/start", {}),
+                        {"turn": {"id": "active"}},
+                        ack,
+                    ]
+                )
+                handler = Mock(
+                    return_value=(
+                        {
+                            "success": True,
+                            "contentItems": [
+                                {"type": "inputText", "text": "{}"},
+                                {
+                                    "type": "inputImage",
+                                    "imageUrl": "data:image/png;base64,iVBORw0KGgo=",
+                                },
+                            ],
+                        },
+                        {"executed": 1},
+                    )
+                )
+                result = client.run("", "", [model_tool("hybrid")], handler)
+                handler.assert_called_once()
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(result["tool_transcript"][0]["reply"], {"executed": 1})
+                self.assertNotIn("delivery", result["tool_transcript"][0])
+                self.assertEqual([row["method"] for row in client.sent], ["turn/interrupt"])
+                if isinstance(ack, ConnectionError):
+                    self.assertFalse(result["incident"]["evidence"]["replay"])
+
+    def test_camera_delivery_rejects_foreign_urls_and_expired_turns(self):
+        client = self.client([])
+        client.request = Mock()
+        text = {"type": "inputText", "text": "{}"}
+
+        def picture(url):
+            return {"type": "inputImage", "imageUrl": url}
+
+        frame = picture("data:image/png;base64,iVBORw0KGgo=")
+        for items, turn, error in [
+            ([text, picture("file:///host")], "current", ValueError),
+            ([frame], "current", ValueError),
+            ([text, frame], None, ValueError),
+            ([text, frame], "current", TimeoutError),
+        ]:
+            with self.subTest(items=items, turn=turn), self.assertRaises(error):
+                client.send_reply(1, {"success": True, "contentItems": items}, "session", turn, 0)
+        client.request.assert_not_called()
+        self.assertFalse(client.sent)
+
+    def test_queued_tool_call_does_not_count_as_camera_ack(self):
+        client = ProductClient()
+        client.send = Mock()
+        other = {"id": 1, "method": "item/tool/call", "params": {"tool": "robot"}}
+        client.read = Mock(side_effect=[other, {"id": 1, "result": {"turnId": "active"}}])
+        self.assertEqual(client.request("turn/steer", {}), {"turnId": "active"})
+        self.assertEqual(client.pending, [other])
+
     def test_lost_stream_records_receipt_without_replay(self):
         call = {"id": 7, "method": "item/tool/call", "params": {"tool": "robot"}}
         client = self.client([call])
@@ -161,6 +336,13 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
             {"method": "turn/completed", "params": {"turn": {"status": "completed"}}},
         ]
         client = self.client(events)
+        client.request = Mock(
+            side_effect=[
+                client.request("thread/start", {}),
+                {"turn": {"id": "camera-turn"}},
+                {"turnId": "camera-turn"},
+            ]
+        )
         result = client.run(
             "instruction",
             "generic base",
@@ -170,7 +352,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                     "success": True,
                     "contentItems": [
                         {"type": "inputText", "text": "反馈"},
-                        {"type": "inputImage", "imageUrl": "data:image/png;base64,QQ=="},
+                        {"type": "inputImage", "imageUrl": "data:image/png;base64,iVBORw0KGgo="},
                     ],
                 },
                 {"observed": True},
@@ -180,6 +362,30 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         self.assertEqual(len(result["tool_transcript"]), 1)
         timing = result["tool_transcript"][0]["timing"]
         self.assertEqual(result["tool_transcript"][0]["delivery"], {"images": 1, "text_bytes": 6})
+        self.assertEqual(result["tool_transcript"][0]["image_channel"], "turn/steer")
+        self.assertEqual(
+            client.request.call_args.args,
+            (
+                "turn/steer",
+                {
+                    "threadId": "fixture-thread",
+                    "expectedTurnId": "camera-turn",
+                    "input": [{"type": "image", "url": "data:image/png;base64,iVBORw0KGgo="}],
+                },
+            ),
+        )
+        self.assertEqual(
+            client.sent,
+            [
+                {
+                    "id": 9,
+                    "result": {
+                        "success": True,
+                        "contentItems": [{"type": "inputText", "text": "反馈"}],
+                    },
+                }
+            ],
+        )
         self.assertIsNone(timing["since_previous_reply_s"])
         self.assertGreaterEqual(timing["received_offset_s"], 0)
         self.assertGreaterEqual(timing["host_handling_s"], 0)

@@ -139,6 +139,7 @@ def policy(bridge):
             session.handle,
             timeout=LIMITS["seconds"],
             max_tools=INTERFACE.limit,
+            initial_observation=True,
         )
         info["policy_mode"] = session.mode
         save(bridge.root / "policy.json", info)

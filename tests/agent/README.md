@@ -10,7 +10,7 @@ python -m unittest discover -s tests/agent -p 'test_access.py' -v
 | 文件 | 核对内容 |
 |---|---|
 | [test_access.py](test_access.py) | 固定公开输入，逐项切换权限并检查隐藏标记不会泄漏 |
-| [test_codex_policy.py](test_codex_policy.py) | 检查模型启动配置、工具回执、图像和用量记录 |
+| [test_codex_policy.py](test_codex_policy.py) | 核对首帧权限、相机顺序、回执、用量和中断处理 |
 | [test_experience.py](test_experience.py) | 核对经验来源、真实终局和可检索范围 |
 | [test_hybrid.py](test_hybrid.py) | 用同一请求比较三种模式，核对批量查询、程序和停止条件 |
 | [test_restricted.py](test_restricted.py) | 运行允许的闭环代码，拦截越权访问和资源超限 |

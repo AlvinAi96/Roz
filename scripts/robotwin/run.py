@@ -76,6 +76,7 @@ def main():
             policy.handle,
             timeout=LIMITS["seconds"],
             max_tools=INTERFACE.limit,
+            initial_observation=True,
         )
         episode.closed = True
         save(args.out / "agent.json", reply)

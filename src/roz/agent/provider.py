@@ -1,5 +1,6 @@
 """用 Codex app-server 启动独立策略会话。宿主通过工具代理提供仿真观测。"""
 
+import base64
 import hashlib
 import json
 import os
@@ -161,6 +162,51 @@ def clean_profile(path, original, model_config=None):
     return inherited
 
 
+def initial_input(reply):
+    """把公开 observe 回包转成首轮输入。宿主存档、路径及其余字段不进入请求。"""
+    if reply.get("success") is not True:
+        raise ValueError("初始观察失败，本轮未启动")
+    items = reply.get("contentItems", [])
+    if not items or items[0].get("type") != "inputText":
+        raise ValueError("初始观察缺少公开状态")
+    state = items[0]["text"]
+    if not isinstance(state, str) or not isinstance(json.loads(state), dict):
+        raise ValueError("初始观察状态无效")
+    return [
+        {"type": "text", "text": "初始 observe 回执（已计入预算）\n" + state},
+        *camera_input(items[1:]),
+    ]
+
+
+def camera_input(items):
+    """只从获准回包提取有序 PNG。不能借图片路径读取宿主文件。"""
+    result = []
+    for item in items:
+        url = item.get("imageUrl")
+        if (
+            item.get("type") != "inputImage"
+            or not isinstance(url, str)
+            or not url.startswith("data:image/png;base64,")
+        ):
+            raise ValueError("观察只接受会话内的 PNG 图像")
+        image = base64.b64decode(url.split(",", 1)[1], validate=True)
+        if not image.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("观察图像不是 PNG")
+        result.append({"type": "image", "url": url})
+    return result
+
+
+def delivery(reply):
+    """只统计实际发送给客户端的公开回包，采集帧和模型用量单独核算。"""
+    items = reply.get("contentItems", ())
+    return {
+        "images": sum(i["type"] == "inputImage" for i in items),
+        "text_bytes": sum(
+            len(i["text"].encode("utf-8")) for i in items if i["type"] == "inputText"
+        ),
+    }
+
+
 class ProductClient:
     def __init__(self, codex="codex", original_home=None, *, model_config=None):
         self.codex = codex
@@ -259,13 +305,47 @@ class ProductClient:
         deadline = time.monotonic() + timeout
         while True:
             value = self.read(deadline)
-            if value.get("id") == identifier:
+            if value.get("id") == identifier and "method" not in value:
                 if "error" in value:
                     raise RuntimeError("app-server rejected " + method)
                 return value.get("result")
             self.pending.append(value)
 
-    def run(self, prompt, base_instructions, tools, handler, timeout=600, max_tools=250):
+    def send_reply(self, identifier, reply, thread, turn, deadline):
+        """同回合附图，工具只返回结构化状态。任何一步失败均不重放动作。"""
+        items = reply.get("contentItems", [])
+        if items and items[0].get("type") != "inputText":
+            raise ValueError("图像缺少公开回执")
+        if len(items) > 1:
+            if not turn:
+                raise ValueError("图像缺少有效回合")
+            # 工具仍在等待时绑定本轮，图片只传一次，不能误投给后续回合。
+            params = {
+                "threadId": thread,
+                "expectedTurnId": turn,
+                "input": camera_input(items[1:]),
+            }
+            self.check_cancelled()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("model-policy deadline")
+            ack = self.request("turn/steer", params, timeout=min(remaining, 45))
+            if not ack or ack.get("turnId") != turn:
+                raise RuntimeError("图像回执与当前回合不符")
+            reply = {"success": reply["success"], "contentItems": items[:1]}
+        self.send({"id": identifier, "result": reply})
+
+    def run(
+        self,
+        prompt,
+        base_instructions,
+        tools,
+        handler,
+        timeout=600,
+        max_tools=250,
+        *,
+        initial_observation=False,
+    ):
         from roz.checks.common import budget
         from roz.checks.common.model_stream import disconnected
         from roz.checks.schema import Paused
@@ -296,10 +376,7 @@ class ProductClient:
         expected_effort = (self.model_config or {}).get("model_reasoning_effort")
         if expected_effort is not None and effort != expected_effort:
             raise RuntimeError(f"在线推理未开始。声明推理强度 {expected_effort}，服务返回 {effort}")
-        started = self.request(
-            "turn/start", {"threadId": thread, "input": [{"type": "text", "text": prompt}]}
-        )
-        turn_id = ((started or {}).get("turn") or {}).get("id")
+        turn_id = None
         transcript = []
         usage = None
         usage_events = []
@@ -316,51 +393,68 @@ class ProductClient:
         token = budget.deadline.set(deadline)
         incident = call_id = None
         receipt = handling = False
+
+        def invoke(name, args, origin):
+            nonlocal calls, handling
+            self.check_cancelled()
+            budget.guard_deadline()
+            if calls >= max_tools:
+                raise RuntimeError("product tool-call cap exceeded")
+            if name not in declared:
+                raise RuntimeError("undeclared tool requested")
+            calls += 1
+            received_at = time.monotonic()
+            handling = True
+            response, record = handler(name, args)
+            handling = False
+            handled_at = time.monotonic()
+            timing = dict(
+                received_offset_s=received_at - start,
+                host_handling_s=handled_at - received_at,
+                since_previous_reply_s=None
+                if last_tool_reply is None
+                else received_at - last_tool_reply,
+            )
+            entry = dict(origin=origin, tool=name, arguments=args, reply=record, timing=timing)
+            transcript.append(entry)
+            return response, entry, handled_at
+
         try:
+            inputs = [{"type": "text", "text": prompt}]
+            if initial_observation:
+                # 仍经适配器权限、记录和计数路径。首帧不需要模型先发起一次空查询。
+                observation, first, ready = invoke(
+                    "robot", {"command": "observe", "payload": {}}, "host"
+                )
+                inputs.extend(initial_input(observation))
+                self.check_cancelled()
+                budget.guard_deadline()
+            started = self.request("turn/start", {"threadId": thread, "input": inputs})
+            turn_id = ((started or {}).get("turn") or {}).get("id")
+            if initial_observation:
+                last_tool_reply = time.monotonic()
+                first["timing"]["reply_send_s"] = last_tool_reply - ready
+                first["delivery"] = delivery(observation)
+                if first["delivery"]["images"]:
+                    first["image_channel"] = "turn/start"
             while True:
                 self.check_cancelled()
                 value = self.pending.pop(0) if self.pending else self.read(deadline)
                 method = value.get("method")
                 params = value.get("params", {})
                 if method == "item/tool/call" and "id" in value:
-                    budget.guard_deadline()
-                    calls += 1
-                    if calls > max_tools:
-                        raise RuntimeError("product tool-call cap exceeded")
-                    if params.get("tool") not in {t["name"] for t in tools}:
-                        raise RuntimeError("undeclared tool requested")
                     arguments = params.get("arguments", {})
                     if isinstance(arguments, str):
                         arguments = json.loads(arguments)
-                    received_at = time.monotonic()
-                    call_id, receipt, handling = value["id"], False, True
-                    reply, record = handler(params["tool"], arguments)
-                    receipt, handling = True, False
-                    handled_at = time.monotonic()
-                    timing = {
-                        "received_offset_s": received_at - start,
-                        "host_handling_s": handled_at - received_at,
-                        "since_previous_reply_s": (
-                            None if last_tool_reply is None else received_at - last_tool_reply
-                        ),
-                    }
-                    entry = dict(
-                        tool=params["tool"], arguments=arguments, reply=record, timing=timing
-                    )
-                    transcript.append(entry)
-                    self.send({"id": value["id"], "result": reply})
+                    call_id, receipt = value["id"], False
+                    reply, entry, handled_at = invoke(params.get("tool"), arguments, "model")
+                    receipt = True
+                    self.send_reply(call_id, reply, thread, turn_id, deadline)
                     last_tool_reply = time.monotonic()
-                    timing["reply_send_s"] = last_tool_reply - handled_at
-                    # 只计实际写入模型客户端的内容。宿主采集帧、记录大小和模型 Token 另计。
-                    items = reply.get("contentItems", ())
-                    entry["delivery"] = {
-                        "images": sum(i["type"] == "inputImage" for i in items),
-                        "text_bytes": sum(
-                            len(i["text"].encode("utf-8"))
-                            for i in items
-                            if i["type"] == "inputText"
-                        ),
-                    }
+                    entry["timing"]["reply_send_s"] = last_tool_reply - handled_at
+                    entry["delivery"] = delivery(reply)
+                    if entry["delivery"]["images"]:
+                        entry["image_channel"] = "turn/steer"
                 elif method in ("item/started", "item/completed"):
                     item = params.get("item", {})
                     seen_types.add(item.get("type", "unknown"))
