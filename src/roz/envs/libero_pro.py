@@ -27,7 +27,9 @@ _configuration_lock = threading.Lock()
 def package_root():
     spec = importlib.util.find_spec("libero")
     if spec is None or spec.origin is None:
-        raise ValueError("LIBERO-PRO with canonical assets is required; see docs/backends.md")
+        raise ValueError(
+            "LIBERO-PRO with canonical assets is required; see docs/guides/backends.md"
+        )
     return Path(spec.origin).resolve().parent
 
 

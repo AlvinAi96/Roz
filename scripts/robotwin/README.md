@@ -13,7 +13,7 @@ cd "$WORK"
 uv venv --python 3.10 venv
 source venv/bin/activate
 uv pip install 'torch==2.4.1+cpu' --index-url https://download.pytorch.org/whl/cpu
-uv pip install -r "$ROZ_ROOT/src/roz_dual/requirements.txt"
+uv pip install -r "$ROZ_ROOT/scripts/robotwin/requirements.txt"
 git clone https://github.com/RoboTwin-Platform/RoboTwin.git
 cd RoboTwin
 git checkout --detach 11702113eb0ef07d57222e2de88770d020b925c5
@@ -25,22 +25,22 @@ export PYTHONPATH="$ROZ_ROOT/src:$PWD" ROZ_POLICY_MODE=hybrid
 
 ## 运行
 
-按[安装说明](../../docs/installation.md)设置 `SAM_PYTHON` 和 `SAM_WEIGHTS`。以下命令在 RoboTwin 根目录执行。等服务就绪后运行单题，在线调用会消耗额度。
+按[安装说明](../../docs/guides/installation.md)设置 `SAM_PYTHON` 和 `SAM_WEIGHTS`。以下命令在 RoboTwin 根目录执行。等服务就绪后运行单题，在线调用会消耗额度。
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0 ROZ_DUAL_SAM3="$WORK/sam3.sock"
-"$SAM_PYTHON" -I "$ROZ_ROOT/src/roz/tools/sam3_service.py" \
+"$SAM_PYTHON" -I "$ROZ_ROOT/src/roz/tools/perception/common/sam3_service.py" \
   --weights "$SAM_WEIGHTS" --gpu 0 --threshold 0.35 --socket "$ROZ_DUAL_SAM3" &
 SAM_PID=$!
 ```
 
 ```bash
-python -m roz_dual grab_roller "$WORK/example" --seed 2
+python "$ROZ_ROOT/scripts/robotwin/run.py" grab_roller "$WORK/example" --seed 2
 cat "$WORK/example/result.json"
 kill "$SAM_PID"
 ```
 
-[任务清单](../../configs/robotwin.json)给出顺序和起始种子。只在初始化抛出 `UnStableError` 时顺延。记录实际种子及所有跳过项。已封存的 PASS 退出码为 0，FAIL 为 1，异常需查看回执。
+[任务清单](../../configs/robotwin/tasks.json)给出顺序，[运行参数](../../configs/robotwin/run.json)指定默认起始种子。只在初始化抛出 `UnStableError` 时顺延。记录实际种子及所有跳过项。已封存的 PASS 退出码为 0，FAIL 为 1，异常需查看回执。
 
 ## 离线复现
 

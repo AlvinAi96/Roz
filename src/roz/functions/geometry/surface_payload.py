@@ -13,14 +13,23 @@ def near_fingers(points, opening):
 
 
 def surface_payload_profile(
-    runtime, hardware, candidate_id, *, trial_evidence=None, pre_contact_id=None, earlier_view_id=None
+    runtime,
+    hardware,
+    candidate_id,
+    *,
+    trial_evidence=None,
+    pre_contact_id=None,
+    earlier_view_id=None,
 ):
     """用当前持物证据生成包络，或由内部闭环为竖直试抬建立临时假设。"""
     import numpy as np
 
     from roz.tools.action.single.gripper import width
     from roz.tools.perception.common.measurement import read_points
-    from roz.tools.perception.common.target_identity import current_held_evidence, maximum_gripper_opening
+    from roz.tools.perception.common.target_identity import (
+        current_held_evidence,
+        maximum_gripper_opening,
+    )
 
     item = runtime.measurements.for_planning(candidate_id)
     evidence = (
@@ -117,7 +126,7 @@ def surface_payload_profile(
         try:
             # 深度掩码边缘可能有少量相连的异常射线。保留实测主体，
             # 稳健边界之外仍以当前障碍模型检查。
-            trimmed = points[((points >= lo - .003) & (points <= hi + .003)).all(axis=1)]
+            trimmed = points[((points >= lo - 0.003) & (points <= hi + 0.003)).all(axis=1)]
             hull = ConvexHull(trimmed)
         except QhullError:
             pass
@@ -220,19 +229,28 @@ class HeldSurface:
         if runtime is not None and profile.get("lift_evidence"):
             from roz.tools.verification.single.payload_evidence import original_mask_matches
 
-            fringe = indices[~carried[indices] & (distances[:, 0] <= 0.0035)
-                             & (distances[:, 1] <= 0.0045)]
+            fringe = indices[
+                ~carried[indices] & (distances[:, 0] <= 0.0035) & (distances[:, 1] <= 0.0045)
+            ]
             if len(fringe):
                 carried[fringe] |= original_mask_matches(
                     runtime, profile, model, self.world.points[fringe]
                 )
-        if runtime is not None and profile.get("trial_lift") and profile.get("pre_contact_candidate_id"):
+        if (
+            runtime is not None
+            and profile.get("trial_lift")
+            and profile.get("pre_contact_candidate_id")
+        ):
             from roz.tools.verification.single.payload_evidence import trial_closing_surface
 
-            fringe = indices[~carried[indices] & (distances[:, 1] <= .0045)]
+            fringe = indices[~carried[indices] & (distances[:, 1] <= 0.0045)]
             if len(fringe):
                 carried[fringe] |= trial_closing_surface(
-                    runtime, profile, model, self.world.points[fringe], p,
+                    runtime,
+                    profile,
+                    model,
+                    self.world.points[fringe],
+                    p,
                 )
         if runtime is not None and profile.get("pre_contact_supporting_id"):
             from roz.tools.verification.single.payload_evidence import trial_mask_matches
@@ -248,7 +266,12 @@ class HeldSurface:
             pending = np.zeros(len(local), dtype=bool)
             pending[indices] = distances[:, 1] <= 0.006
             carried |= moved_trial_surface(
-                runtime, profile["trial_motion_evidence"], self.world, local, pending & ~carried, scene,
+                runtime,
+                profile["trial_motion_evidence"],
+                self.world,
+                local,
+                pending & ~carried,
+                scene,
             )
         observed = set(profile.get("observed_capture_ids", ()))
         dual_view = (
@@ -313,7 +336,12 @@ class HeldSurface:
                     motion_support if current_support is None else current_support | motion_support
                 )
             carried |= lift_surface_matches(
-                runtime, lift, self.world, local, above & ~carried & nearby, current_support,
+                runtime,
+                lift,
+                self.world,
+                local,
+                above & ~carried & nearby,
+                current_support,
             )
         if carried.sum() < 16:
             raise ValueError("新视角无法复核可见表面仍随夹爪运动")

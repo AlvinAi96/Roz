@@ -106,7 +106,7 @@ class Motion:
             return {"status": "UNKNOWN", "reason": "backend has no kinematic model"}
         import numpy as np
 
-        from roz.tools.planning import solve_ik
+        from roz.functions.kinematics.solver import solve_ik
 
         position = finite_vector(position, 3)
         if quaternion_wxyz is None:
@@ -172,7 +172,7 @@ class Motion:
         model = self._model()
         if model is None:
             return {"status": "UNKNOWN", "reason": "backend has no motion planning model"}
-        from roz.tools.planning import plan_joint_path
+        from roz.tools.planning.common.joint_path import plan_joint_path
 
         result = plan_joint_path(
             model, finite_vector(joints, len(model.current_q)), guard=self.runtime.guard

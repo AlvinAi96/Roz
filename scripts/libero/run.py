@@ -14,12 +14,20 @@ from roz.eval.batch import run
 from roz.eval.evidence import verify_results
 from roz.eval.plan import freeze, verify_plan
 
-CONFIG = Path(__file__).resolve().parents[2] / "configs/libero.json"
+from roz import settings as config
 
 
 def specification(case_id, out, development, gpu):
     """只选择已登记的初态。把开发记录目录交给现有防重叠检查。"""
-    settings = json.loads(CONFIG.read_text())
+    settings = config.run_config("libero")
+    settings["cases"] = config.read(config.suite_dir("libero") / "tasks.json")["cases"]
+    model = config.model_config()
+    settings["policy"] = dict(
+        kind="external_coding_agent",
+        model_usage="reported",
+        model_versions={"codex-cli": model["model"]},
+        codex_model_config=model,
+    )
     selection = [item for item in settings["cases"] if item["id"] == case_id]
     if len(selection) != 1:
         raise ValueError(f"未登记或重复的用例 {case_id}")
@@ -70,7 +78,15 @@ def services(device, out):
     try:
         start(
             "ik",
-            [os.environ["IK_PYTHON"], "-P", "-u", "-m", "roz.tools.pyroki_service", "--socket", ik],
+            [
+                os.environ["IK_PYTHON"],
+                "-P",
+                "-u",
+                "-m",
+                "roz.tools.planning.single.pyroki_service",
+                "--socket",
+                ik,
+            ],
             CUDA_VISIBLE_DEVICES="",
             JAX_PLATFORMS="cpu",
         )
@@ -81,7 +97,7 @@ def services(device, out):
                 "-P",
                 "-u",
                 "-m",
-                "roz.tools.sam3_service",
+                "roz.tools.perception.common.sam3_service",
                 "--socket",
                 sam,
                 "--weights",

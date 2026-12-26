@@ -61,10 +61,14 @@ class ObservedCollisionWorld:
         ]
         # 用机械臂碰撞网格的支撑平面排除包围盒角部的远点。
         # 每个平面都包住完整碰撞网格，近点仍由原生 MuJoCo 计算实际距离。
-        axes = np.array([
-            direction for direction in product((-1, 0, 1), repeat=3)
-            if sum(value != 0 for value in direction) >= 2
-        ], dtype=float)
+        axes = np.array(
+            [
+                direction
+                for direction in product((-1, 0, 1), repeat=3)
+                if sum(value != 0 for value in direction) >= 2
+            ],
+            dtype=float,
+        )
         self.support_axes = axes / np.linalg.norm(axes, axis=1, keepdims=True)
         self.mesh_support = {}
         for gid in self.geoms:
@@ -74,7 +78,9 @@ class ObservedCollisionWorld:
                 end = start + self.model.mesh_vertnum[mesh]
                 vertices = self.model.mesh_vert[start:end]
                 local_center = self.model.geom_aabb[gid, :3]
-                self.mesh_support[gid] = ((vertices - local_center) @ self.support_axes.T).max(axis=0)
+                self.mesh_support[gid] = ((vertices - local_center) @ self.support_axes.T).max(
+                    axis=0
+                )
         self.scope = "whole moving robot CAD vs uncertainty-inflated RGB-D samples in observed occupied cells; unseen space and hidden payload UNKNOWN"
 
     def nearby(self, gid, carried_points):
@@ -97,7 +103,9 @@ class ObservedCollisionWorld:
             "gripper0_finger"
         ):
             # 只允许指腹夹持。即使该连杆附近没有静态体素，也要检查随动点与掌心及臂的距离。
-            yield from self.in_box(self.held.indices, carried_points, world_center, rotation, half, gid)
+            yield from self.in_box(
+                self.held.indices, carried_points, world_center, rotation, half, gid
+            )
 
     def intersecting_cells(self, center, extent):
         """先取能完整包住查询盒的球，再逐轴复核体素，保留原检查顺序。"""

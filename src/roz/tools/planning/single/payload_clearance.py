@@ -59,10 +59,10 @@ def separating_points(held, clearance, position, rotation, ids, gaps):
         return allowed
     visual = clearance.get("visual_trial", False)
     if visual:
-        minimum_gap = np.maximum(-.004, -held.margin[ids] / 2)
+        minimum_gap = np.maximum(-0.004, -held.margin[ids] / 2)
     else:
-        minimum_gap = .0001 if clearance.get("trial_retreat") else held.margin[ids] + .002
-    tolerance = .0007 if visual else .00025
+        minimum_gap = 0.0001 if clearance.get("trial_retreat") else held.margin[ids] + 0.002
+    tolerance = 0.0007 if visual else 0.00025
     for point in clearance["points"]:
         same = (held.points[ids] == point["xyz"]).all(axis=1)
         gap = gaps[:, point["face"]]
@@ -91,10 +91,12 @@ def trial_retreat(held):
     normals = held.planes[faces, :3] @ rotation.T
     angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
     horizontal = np.column_stack((np.cos(angles), np.sin(angles)))
-    directions = np.concatenate([
-        np.column_stack((horizontal * np.sqrt(1 - rise**2), np.full(len(angles), rise)))
-        for rise in (0.25, 0.40, 0.60, 0.80)
-    ])
+    directions = np.concatenate(
+        [
+            np.column_stack((horizontal * np.sqrt(1 - rise**2), np.full(len(angles), rise)))
+            for rise in (0.25, 0.40, 0.60, 0.80)
+        ]
+    )
     gain = -directions @ normals.T
     lengths = np.where(
         (gain >= 0.25).all(axis=1),
@@ -106,8 +108,10 @@ def trial_retreat(held):
         return None
     return {
         "trial_retreat": True,
-        "position": position.tolist(), "rotation": rotation.tolist(),
-        "direction": directions[best].tolist(), "distance_m": float(lengths[best]),
+        "position": position.tolist(),
+        "rotation": rotation.tolist(),
+        "direction": directions[best].tolist(),
+        "distance_m": float(lengths[best]),
         "points": [
             {"xyz": held.points[i].tolist(), "face": int(face), "gap_m": float(gap)}
             for i, face, gap in zip(ids, faces, initial, strict=True)
@@ -130,11 +134,16 @@ def visual_trial_clearance(held):
         return None
     faces = gaps.argmax(axis=1)
     signed = gaps[np.arange(len(ids)), faces]
-    if (signed < -.003).any() or (signed < -held.margin[ids] / 2).any():
+    if (signed < -0.003).any() or (signed < -held.margin[ids] / 2).any():
         return None
     return dict(
-        visual_trial=True, position=position.tolist(), rotation=rotation.tolist(),
-        direction=[0., 0., 1.], distance_m=.019,
-        points=[dict(xyz=held.points[i].tolist(), face=int(face), gap_m=float(gap))
-                for i, face, gap in zip(ids, faces, signed, strict=True)],
+        visual_trial=True,
+        position=position.tolist(),
+        rotation=rotation.tolist(),
+        direction=[0.0, 0.0, 1.0],
+        distance_m=0.019,
+        points=[
+            dict(xyz=held.points[i].tolist(), face=int(face), gap_m=float(gap))
+            for i, face, gap in zip(ids, faces, signed, strict=True)
+        ],
     )

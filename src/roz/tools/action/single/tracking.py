@@ -113,7 +113,12 @@ def track(motion, plan_id, gripper, max_steps, *, home, pace_check=False):
     try:
         check_approach_pace = pace_check and "preview_grasp" in plan and grip == -1
         state = follow(
-            motion, plan, grip, max_steps, home, pace_check=check_approach_pace,
+            motion,
+            plan,
+            grip,
+            max_steps,
+            home,
+            pace_check=check_approach_pace,
             step_bounds=free_pose_step_bounds(plan, grip, observation),
         )
         return summarize(r, plan, state, before, started)
@@ -237,12 +242,14 @@ def pose_errors(hardware, joints, target_pose):
     """跟踪和最终回执以同一独立正解衡量实际末端误差。"""
     import numpy as np
 
-    from roz.tools.planning import rotation_error
+    from roz.functions.kinematics.solver import rotation_error
     from roz.functions.kinematics.pose_ik import world_target
 
     goal, heading, _ = world_target(hardware, target_pose)
     position, rotation, _ = hardware.evaluate(joints)
-    return float(np.linalg.norm(position - goal)), float(np.linalg.norm(rotation_error(rotation, heading)))
+    return float(np.linalg.norm(position - goal)), float(
+        np.linalg.norm(rotation_error(rotation, heading))
+    )
 
 
 def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds=None):
@@ -296,9 +303,13 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
             status, reason = "UNKNOWN", "按已跟踪航点估算，接近轨迹很可能超出步数上限"
             stop_code = "pace_limit"
             r.event(
-                "tracking_pace_limit", plan_id=plan_id,
-                completed_waypoints=index, total_waypoints=count, actual_steps=used,
-                projected_steps=round(used * count / index), limit=max_steps,
+                "tracking_pace_limit",
+                plan_id=plan_id,
+                completed_waypoints=index,
+                total_waypoints=count,
+                actual_steps=used,
+                projected_steps=round(used * count / index),
+                limit=max_steps,
             )
             break
         best_error = float("inf")
@@ -317,7 +328,9 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
                 else:
                     collision.stats["encoder_updates"] += int(update_robot(r, fixed))
                 model = fixed
-            elif fixed is None or r.actions - last_view >= view_interval(r, plan, pose_tracking, grip):
+            elif fixed is None or r.actions - last_view >= view_interval(
+                r, plan, pose_tracking, grip
+            ):
                 collision.refreshed()
                 if trial_retreat and r.actions > before:
                     motion.capture_current(rim_view, finest=True)
@@ -362,7 +375,8 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
             max_error = max(max_error, error)
             final = index == count - 1
             clearance_boundary = (
-                clearance_waypoints and index + 1 == clearance_waypoints
+                clearance_waypoints
+                and index + 1 == clearance_waypoints
                 and not (plan.get("payload_clearance") or {}).get("visual_trial")
             )
             drift = (
@@ -372,7 +386,9 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
                 settled = drift is None or drift <= 0.0005
                 reached = error <= 0.0025
                 if visual and settled and error <= 0.012:
-                    distance, angle = pose_errors(model.hardware, model.current_q, plan["target_pose"])
+                    distance, angle = pose_errors(
+                        model.hardware, model.current_q, plan["target_pose"]
+                    )
                     reached = distance <= 0.003 and angle <= 0.02
                 if reached and settled:
                     if clearance_boundary:
@@ -397,11 +413,21 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
                 elif r.actions - last_progress >= 18:
                     status, reason = "UNKNOWN", "沿选定方向的位移停滞，请取图核对部件实际进度"
                     stop_code = "contact_stalled"
-                    r.event("tracking_stalled", plan_id=plan_id, waypoint=index, error_rad=error,
-                            axis_position_m=progress)
+                    r.event(
+                        "tracking_stalled",
+                        plan_id=plan_id,
+                        waypoint=index,
+                        error_rad=error,
+                        axis_position_m=progress,
+                    )
                     break
             # 接近位姿上的停滞只在自由空间控制中处理。接触及持物沿用原检查。
-            if pose_tracking and grip == -1 and not plan.get("contact_region") and not plan.get("held_profile"):
+            if (
+                pose_tracking
+                and grip == -1
+                and not plan.get("contact_region")
+                and not plan.get("held_profile")
+            ):
                 if best_error - error >= 0.0003:
                     best_error = error
                     last_progress = r.actions
@@ -409,7 +435,9 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
                     if stall_refreshed:
                         status, reason = "UNKNOWN", "跟踪误差持续未收敛，请调整当前轨迹"
                         stop_code = "stalled"
-                        r.event("tracking_stalled", plan_id=plan_id, waypoint=index, error_rad=error)
+                        r.event(
+                            "tracking_stalled", plan_id=plan_id, waypoint=index, error_rad=error
+                        )
                         break
                     stall_refreshed = True
                     last_progress = r.actions
@@ -417,7 +445,9 @@ def follow(motion, plan, grip, max_steps, home, *, pace_check=False, step_bounds
                     r.event("tracking_view_refresh", plan_id=plan_id, reason="跟踪停滞，原地复核")
                     continue
             command = (
-                waypoint if step_bounds is None else bounded_command(model.current_q, waypoint, step_bounds)
+                waypoint
+                if step_bounds is None
+                else bounded_command(model.current_q, waypoint, step_bounds)
             )
             checks = [] if visual else collision.sample(model, command)
             if any(checks):

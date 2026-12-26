@@ -7,7 +7,8 @@ def direct_view_path(address, model, pose, guard):
     """一次逆解和稠密的直接关节采样，禁止全局搜索和跨逆解分支。"""
     import numpy as np
 
-    from roz.tools.planning import plan_joint_path, rotation_error
+    from roz.functions.kinematics.solver import rotation_error
+    from roz.tools.planning.common.joint_path import plan_joint_path
     from roz.functions.kinematics.pose_ik import inverse_kinematics, world_target
 
     position, rotation, _ = model.hardware.evaluate(model.current_q)
@@ -37,11 +38,16 @@ def adjust_view(runtime, target_pose, camera, held_candidate_id=None, max_steps=
     state = Manipulation(runtime, "adjust_view", max_steps, require_segmenter=False)
     if not state.enabled or not isinstance(camera, str):
         return state.result("UNKNOWN", "admission", "需要非特权 RGB-D 关节控制和相机名称")
-    cameras = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"]).get("cameras", [])
+    cameras = runtime.access.observation(
+        runtime.backend.observe(), runtime.meta["instruction"]
+    ).get("cameras", [])
     if camera not in cameras:
         return state.result("UNKNOWN", "admission", "相机不在本会话观测列表中")
     try:
-        plan = state.note("adjust_plan", runtime.sensor_motion.plan_view_adjustment(target_pose, held_candidate_id))
+        plan = state.note(
+            "adjust_plan",
+            runtime.sensor_motion.plan_view_adjustment(target_pose, held_candidate_id),
+        )
     except (ValueError, TypeError, KeyError):
         return state.result("UNKNOWN", "adjust_plan", "微调需提供基座系或世界系位置和四元数")
     if plan["status"] != "PASS":

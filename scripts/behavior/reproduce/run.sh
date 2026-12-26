@@ -5,6 +5,7 @@ umask 077
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd "$ROOT"
 B="$ROOT/scripts/behavior"
+export PYTHONPATH="$ROOT/src:$B${PYTHONPATH:+:$PYTHONPATH}"
 case ${1:-} in
   plan) exec python3 -B "$B/run.py" plan ;;
   install|data|check|smoke|dev|formal|report) ;;
@@ -29,7 +30,7 @@ export PATH="$CUDA_HOME/bin:$P/sim62/bin:$PATH"
 export CPATH="$P/sim62/lib/python3.12/site-packages/nvidia/cu13/include${CPATH:+:$CPATH}"
 export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-8.9}" MAX_JOBS="${MAX_JOBS:-3}"
 export SETUPTOOLS_SCM_PRETEND_VERSION=0.7.8+78612f4
-export PYTHONPATH="$ROOT/src:$ROOT/scripts:${HARNESS:-$P/harness}/src:$P/b62/OmniGibson:$P/b62/bddl3:$P/lr62/src"
+export PYTHONPATH="$ROOT/src:$B:${HARNESS:-$P/harness}/src:$P/b62/OmniGibson:$P/b62/bddl3:$P/lr62/src"
 py="$P/sim62/bin/python"
 ulimit -c 0
 checkout() {
@@ -74,7 +75,7 @@ fi
 case $1 in
     data) exec "$py" "$B/reproduce/data.py" ;;
     check)
-        "$py" "$B/test_behavior.py"
+        "$py" "$ROOT/tests/native/behavior_protocol.py"
         "$py" -c 'import warp; warp.init(); import torch, omnigibson; from curobo.curobolib import geom_cu, lbfgs_step_cu; assert torch.cuda.is_available() and omnigibson.__version__=="3.9.3"'
         command -v codex >/dev/null
         codex --version

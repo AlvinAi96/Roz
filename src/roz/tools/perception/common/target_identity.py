@@ -30,10 +30,14 @@ def select_target(runtime, candidate_id, instruction_fragment, basis, reference_
         or instruction_fragment.strip().casefold() not in instruction.casefold()
         or not isinstance(basis, str)
         or not 1 <= len(basis.strip()) <= 500
-        or (reference_ids is not None and (
-            not isinstance(reference_ids, list) or len(reference_ids) > 12
-            or not all(isinstance(ref, str) for ref in reference_ids)
-        ))
+        or (
+            reference_ids is not None
+            and (
+                not isinstance(reference_ids, list)
+                or len(reference_ids) > 12
+                or not all(isinstance(ref, str) for ref in reference_ids)
+            )
+        )
     ):
         raise ValueError("需要任务原句中的片段、选择理由及可选的同帧参照候选")
     result = {"status": "UNKNOWN", "reason": "目标缺失或没有当前可用的三维观测"}
@@ -46,19 +50,28 @@ def select_target(runtime, candidate_id, instruction_fragment, basis, reference_
         return {"status": "UNKNOWN", "reason": "参照物必须来自同张原图且是独立候选"}
     target = sample(runtime, candidate_id, require_unique=False)
     selection = runtime.event(
-        "target_selected", status="PASS", target=target,
-        capture_evidence_event=item["capture_evidence_event"], instruction_fragment=instruction_fragment.strip(),
-        basis=basis.strip(), references=[ref["candidate_id"] for ref in references],
+        "target_selected",
+        status="PASS",
+        target=target,
+        capture_evidence_event=item["capture_evidence_event"],
+        instruction_fragment=instruction_fragment.strip(),
+        basis=basis.strip(),
+        references=[ref["candidate_id"] for ref in references],
         semantic_source="agent_visual_assessment",
     )
     target_id = selection["id"]
     measurements.identities[target_id] = {
         "branch": runtime.branch,
-        "samples": {candidate_id: "selected"}, "events": {},
+        "samples": {candidate_id: "selected"},
+        "events": {},
     }
-    return {"status": "PASS", "reason": "已记录本轮任务的视觉选取依据",
-            "target_id": target_id, "evidence_event": target_id,
-            "semantic_source": selection["semantic_source"]}
+    return {
+        "status": "PASS",
+        "reason": "已记录本轮任务的视觉选取依据",
+        "target_id": target_id,
+        "evidence_event": target_id,
+        "semantic_source": selection["semantic_source"],
+    }
 
 
 def _prediction(phase, before, current, maximum_opening, *, short_probe=False):
@@ -72,7 +85,7 @@ def _prediction(phase, before, current, maximum_opening, *, short_probe=False):
             raise ValueError("没有观察到夹爪闭合")
         if phase == "after_lift":
             rise = current["point"][2] - before["point"][2]
-            required_arm, required_object = (.015, .012) if short_probe else (.025, .020)
+            required_arm, required_object = (0.015, 0.012) if short_probe else (0.025, 0.020)
             if arm[2] < required_arm or rise < required_object:
                 raise ValueError("夹爪和物体均需有明显抬升，才能与留在原处的物体区分")
         if "rotation" in before and "rotation" in current:
@@ -103,8 +116,12 @@ def maximum_gripper_opening(runtime):
 def verified_samples(runtime, target_id, phases):
     """仅使用本分支中达到指定核对阶段的候选。"""
     record = runtime.measurements.identities.get(target_id)
-    if record is None or record["branch"] != runtime.branch or any(
-        record["samples"].get(candidate_id) != phase for candidate_id, phase in phases.items()
+    if (
+        record is None
+        or record["branch"] != runtime.branch
+        or any(
+            record["samples"].get(candidate_id) != phase for candidate_id, phase in phases.items()
+        )
     ):
         raise ValueError("缺少与该物体和阶段对应的目标核对证据")
 
@@ -113,7 +130,10 @@ def current_held_evidence(runtime, candidate_id):
     """证据可在同一版次跨程序复用。真正运动后必须重新测量并核对。"""
     runtime.measurements.for_planning(candidate_id)
     for identity in runtime.measurements.identities.values():
-        if identity["branch"] == runtime.branch and identity["samples"].get(candidate_id) in {"after_lift", "while_held"}:
+        if identity["branch"] == runtime.branch and identity["samples"].get(candidate_id) in {
+            "after_lift",
+            "while_held",
+        }:
             return identity["events"][candidate_id]
     raise ValueError("通用持物包络需要当前分支的同一实体随动证据")
 
@@ -146,14 +166,14 @@ def shared_stationary_surface(runtime, reference, candidate):
         return 0.0
     if min(len(first), len(second)) < 64:
         return 0.0
-    first_overlap = cKDTree(second).query(first)[0] <= .004
-    second_overlap = cKDTree(first).query(second)[0] <= .004
+    first_overlap = cKDTree(second).query(first)[0] <= 0.004
+    second_overlap = cKDTree(first).query(second)[0] <= 0.004
     support = float(min(first_overlap.mean(), second_overlap.mean()))
-    if support < .40:
+    if support < 0.40:
         return 0.0
     for cloud, overlap in ((first, first_overlap), (second, second_overlap)):
         common = cloud[overlap]
-        if len(common) < 32 or np.count_nonzero(np.ptp(common, axis=0) >= .015) < 2:
+        if len(common) < 32 or np.count_nonzero(np.ptp(common, axis=0) >= 0.015) < 2:
             return 0.0
     return support
 
@@ -165,7 +185,9 @@ def shared_held_surface(runtime, before, after):
 
     from roz.tools.perception.common.measurement import read_points
 
-    if before["target"] != after["target"] or any("rotation" not in item for item in (before, after)):
+    if before["target"] != after["target"] or any(
+        "rotation" not in item for item in (before, after)
+    ):
         return 0.0
     clouds = [
         (read_points(runtime, runtime.measurements.candidates[item["candidate_id"]]) - item["eef"])
@@ -176,9 +198,9 @@ def shared_held_surface(runtime, before, after):
         return 0.0
     fractions = []
     for cloud, other in (clouds, clouds[::-1]):
-        overlaps = cKDTree(other).query(cloud)[0] <= .006
+        overlaps = cKDTree(other).query(cloud)[0] <= 0.006
         matched = cloud[overlaps]
-        if len(matched) < 64 or np.count_nonzero(np.ptp(matched, axis=0) >= .02) < 2:
+        if len(matched) < 64 or np.count_nonzero(np.ptp(matched, axis=0) >= 0.02) < 2:
             return 0.0
         fractions.append(float(overlaps.mean()))
     return min(fractions)
@@ -194,9 +216,15 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
         "while_held": {"after_lift", "while_held"},
         "after_release": {"after_lift", "while_held", "after_release"},
     }
-    result = dict(status="UNKNOWN", reason="尚未核对目标连续性", phase=phase,
-                  task_target_identity="UNKNOWN", target_id=target_id,
-                  semantic_source="agent_visual_assessment", observations=[])
+    result = dict(
+        status="UNKNOWN",
+        reason="尚未核对目标连续性",
+        phase=phase,
+        task_target_identity="UNKNOWN",
+        target_id=target_id,
+        semantic_source="agent_visual_assessment",
+        observations=[],
+    )
     if phase not in transitions:
         raise ValueError("未知的目标核对阶段")
     try:
@@ -212,8 +240,10 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
         item = measurements.for_planning(candidate_id)
         if current["step"] < before["step"] or (
             current["step"] == before["step"]
-            and (phase in {"after_lift", "after_release"} or
-                 (phase == "while_held" and current["obs_id"] == before["obs_id"]))
+            and (
+                phase in {"after_lift", "after_release"}
+                or (phase == "while_held" and current["obs_id"] == before["obs_id"])
+            )
         ):
             raise ValueError("需要当前阶段新取的观测")
         if phase == "while_held" and abs(current["opening"] - before["opening"]) > 0.006:
@@ -221,7 +251,9 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
         maximum = maximum_gripper_opening(runtime) if phase != "before_grasp" else None
         from roz.tools.verification.common.grasp_check import visual_probe_present
 
-        short_probe = phase == "after_lift" and visual_probe_present(runtime, reference_id, candidate_id)
+        short_probe = phase == "after_lift" and visual_probe_present(
+            runtime, reference_id, candidate_id
+        )
         predicted, tolerance = _prediction(phase, before, current, maximum, short_probe=short_probe)
         reference = measurements.appearances[reference_id]
         if reference is None:
@@ -232,22 +264,34 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             if color is None or other["visible_reference"] is None:
                 return None
             displacement = np.subtract(other["visible_reference"], predicted)
-            distance = np.linalg.norm(displacement[:2] if phase == "after_release" else displacement)
+            distance = np.linalg.norm(
+                displacement[:2] if phase == "after_release" else displacement
+            )
             difference = np.abs(reference - color).sum() / 6
-            report = {"candidate_id": other["candidate_id"], "distance_m": float(distance),
-                      "appearance_distance": float(difference), "height_change_m": float(displacement[2])}
-            if (phase == "before_grasp" and before["camera"] != current["camera"]
-                and distance <= tolerance and 0.38 < difference <= 0.45):
+            report = {
+                "candidate_id": other["candidate_id"],
+                "distance_m": float(distance),
+                "appearance_distance": float(difference),
+                "height_change_m": float(displacement[2]),
+            }
+            if (
+                phase == "before_grasp"
+                and before["camera"] != current["camera"]
+                and distance <= tolerance
+                and 0.38 < difference <= 0.45
+            ):
                 report["cross_view_overlap"] = cross_view_overlap(runtime, before, other)
             if (
-                phase == "before_grasp" and before["camera"] == current["camera"]
-                and difference <= .25 and np.linalg.norm(displacement[:2]) <= tolerance
+                phase == "before_grasp"
+                and before["camera"] == current["camera"]
+                and difference <= 0.25
+                and np.linalg.norm(displacement[:2]) <= tolerance
                 and distance > tolerance
             ):
                 report["shared_stationary_surface"] = shared_stationary_surface(
                     runtime, measurements.candidates[reference_id], other
                 )
-            if phase == "while_held" and difference <= .38 and distance > tolerance:
+            if phase == "while_held" and difference <= 0.38 and distance > tolerance:
                 report["shared_held_surface"] = shared_held_surface(
                     runtime, before, sample(runtime, other["candidate_id"], require_unique=False)
                 )
@@ -258,7 +302,8 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
             raise ValueError("当前候选缺少可比较的外观或深度")
         group = item.get("measurement_group")
         peers = (
-            other for other in measurements.candidates.values()
+            other
+            for other in measurements.candidates.values()
             if other is not item and group and other.get("measurement_group") == group
         )
         alternatives = [compare(other) for other in peers]
@@ -267,46 +312,63 @@ def verify_target(runtime, target_id, reference_id, candidate_id, phase):
         if phase == "after_release" and anchor_group:
             for other in measurements.candidates.values():
                 if (
-                    other["candidate_id"] == reference_id or other.get("measurement_group") != anchor_group
+                    other["candidate_id"] == reference_id
+                    or other.get("measurement_group") != anchor_group
                     or other["visible_reference"] is None
-                    or np.linalg.norm(np.subtract(current["point"], other["visible_reference"])) > .025
+                    or np.linalg.norm(np.subtract(current["point"], other["visible_reference"]))
+                    > 0.025
                 ):
                     continue
                 old_color = measurements.appearances.get(other["candidate_id"])
-                if old_color is None or np.abs(old_color - reference).sum() / 6 <= .38:
+                if old_color is None or np.abs(old_color - reference).sum() / 6 <= 0.38:
                     preexisting.append(other["candidate_id"])
-        result.update(candidate=observed, alternatives=alternatives,
-                      preexisting_at_landing=preexisting,
-                      distance_mode="horizontal" if phase == "after_release" else "spatial",
-                      position_tolerance_m=tolerance, appearance_tolerance=0.38)
-        if phase in {"after_lift", "while_held"} and np.linalg.norm(
-            np.subtract(current["point"], current["eef"])
-        ) > 0.11:
+        result.update(
+            candidate=observed,
+            alternatives=alternatives,
+            preexisting_at_landing=preexisting,
+            distance_mode="horizontal" if phase == "after_release" else "spatial",
+            position_tolerance_m=tolerance,
+            appearance_tolerance=0.38,
+        )
+        if (
+            phase in {"after_lift", "while_held"}
+            and np.linalg.norm(np.subtract(current["point"], current["eef"])) > 0.11
+        ):
             result.update(status="FAIL", reason="候选表面远离闭合夹爪")
         elif (
             phase == "before_grasp"
-            and observed["appearance_distance"] <= 0.38 and observed["distance_m"] > tolerance
+            and observed["appearance_distance"] <= 0.38
+            and observed["distance_m"] > tolerance
             and observed.get("shared_stationary_surface", 0) == 0
             and np.linalg.norm(predicted[:2] - np.asarray(current["point"][:2])) <= tolerance
         ):
             result["reason"] = "平面位置相符但可见高度变化，需检查物体是否已停稳或补取共享表面"
         elif (
-            observed["distance_m"] > tolerance and not observed.get("shared_stationary_surface")
-            and observed.get("shared_held_surface", 0) < .50
+            observed["distance_m"] > tolerance
+            and not observed.get("shared_stationary_surface")
+            and observed.get("shared_held_surface", 0) < 0.50
         ) or (
             observed["appearance_distance"] > 0.38 and observed.get("cross_view_overlap", 0) < 0.80
         ):
             result.update(status="FAIL", reason="候选外观或位置与本轮选定实体不符")
         elif preexisting:
             result["reason"] = "释放前的同类候选已在落点附近，无法仅凭当前观测排除混淆"
-        elif any(other is None or (
-            (other["distance_m"] <= tolerance or other.get("shared_stationary_surface", 0) >= .40
-             or other.get("shared_held_surface", 0) >= .50)
-            and (other["appearance_distance"] <= 0.38
-            or other.get("cross_view_overlap", 0) >= 0.80)
-            and (phase != "after_release" or other["height_change_m"] <= .025)
-        )
-                 for other in alternatives):
+        elif any(
+            other is None
+            or (
+                (
+                    other["distance_m"] <= tolerance
+                    or other.get("shared_stationary_surface", 0) >= 0.40
+                    or other.get("shared_held_surface", 0) >= 0.50
+                )
+                and (
+                    other["appearance_distance"] <= 0.38
+                    or other.get("cross_view_overlap", 0) >= 0.80
+                )
+                and (phase != "after_release" or other["height_change_m"] <= 0.025)
+            )
+            for other in alternatives
+        ):
             result["reason"] = "同一观测中存在无法排除的其他候选"
         else:
             result.update(status="PASS", reason="当前可见证据与本轮选定实体连续一致")

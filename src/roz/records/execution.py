@@ -16,9 +16,11 @@ def execution_trace(events):
         declared = attempt["declared"].get(timing)
         return {
             "state": (
-                "undeclared" if declared == [] else
-                "recorded" if recorded and (declared is None or len(declared) == len(recorded)) else
-                "unavailable"
+                "undeclared"
+                if declared == []
+                else "recorded"
+                if recorded and (declared is None or len(declared) == len(recorded))
+                else "unavailable"
             ),
             "declared": declared,
             "checks": recorded,
@@ -29,24 +31,40 @@ def execution_trace(events):
         result = event["check"]
         evidence = result.get("evidence") or {}
         target_event = (
-            evidence.get("evidence_event") or evidence.get("capture_evidence_event")
+            evidence.get("evidence_event")
+            or evidence.get("capture_evidence_event")
             or predicate.get("measurement_event")
         )
-        return {"check_event": event["id"], "observation_event": target_event,
-                "predicate": predicate, "result": result}
+        return {
+            "check_event": event["id"],
+            "observation_event": target_event,
+            "predicate": predicate,
+            "result": result,
+        }
 
     for event in events:
         kind = event["kind"]
         sid = event.get("submission_id")
         if kind == "plan_updated":
-            plans.append({"event": event["id"], "branch": event["branch"],
-                          "step": event["env_step"], "stages": event["plan"]})
+            plans.append(
+                {
+                    "event": event["id"],
+                    "branch": event["branch"],
+                    "step": event["env_step"],
+                    "stages": event["plan"],
+                }
+            )
         elif kind == "segment_submitted":
             attempt = {
-                "id": event["id"], "branch": event["branch"], "stage": event["stage"],
-                "call_id": event.get("call_id"), "step": event["env_step"], "status": "submitted",
+                "id": event["id"],
+                "branch": event["branch"],
+                "stage": event["stage"],
+                "call_id": event.get("call_id"),
+                "step": event["env_step"],
+                "status": "submitted",
                 "declared": {"pre": event["preconditions"], "post": event["postconditions"]},
-                "pre": [], "post": [],
+                "pre": [],
+                "post": [],
             }
             submissions[event["id"]] = attempt
             attempts.append(attempt)
@@ -63,8 +81,12 @@ def execution_trace(events):
                     used = {check.get("evidence_event") for check in event.get("checks", [])}
                     earlier = [check for check in earlier if check["id"] in used]
                 attempt = {
-                    "id": event["id"], "branch": event["branch"], "stage": event.get("segment"),
-                    "call_id": event.get("call_id"), "step": event["env_step"], "declared": {},
+                    "id": event["id"],
+                    "branch": event["branch"],
+                    "stage": event.get("segment"),
+                    "call_id": event.get("call_id"),
+                    "step": event["env_step"],
+                    "declared": {},
                     "pre": [row(check) for check in earlier if check.get("segment_no") is None],
                     "post": [],
                 }
@@ -79,12 +101,17 @@ def execution_trace(events):
             attempt = active.pop((event["branch"], event.get("segment_no")), None)
             if attempt is not None:
                 earlier = pending_legacy_checks.pop(reference(event), [])
-                used = {item.get("evidence_event") for item in
-                        event["subtask"].get("evidence", {}).get("checks", [])}
+                used = {
+                    item.get("evidence_event")
+                    for item in event["subtask"].get("evidence", {}).get("checks", [])
+                }
                 attempt["post"].extend(row(check) for check in earlier if check["id"] in used)
-                attempt.update(status="finished", finish_event=event["id"],
-                               program_status=event["program"]["status"],
-                               subtask_status=event["subtask"]["status"])
+                attempt.update(
+                    status="finished",
+                    finish_event=event["id"],
+                    program_status=event["program"]["status"],
+                    subtask_status=event["subtask"]["status"],
+                )
 
     for attempt in attempts:
         attempt["preconditions"] = checks(attempt, "pre", attempt.pop("pre"))

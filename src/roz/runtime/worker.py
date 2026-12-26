@@ -58,20 +58,37 @@ def main():
             **({"resolution": resolution} if resolution is not None else {}),
         ),
         "basket_opening": lambda candidate_id: call("basket_opening", candidate_id=candidate_id),
-        "propose_relative_placement": lambda reference_id, candidate_id, relation,
-        second_reference_id=None: call(
-            "propose_relative_placement", reference_id=reference_id, candidate_id=candidate_id,
-            relation=relation, second_reference_id=second_reference_id,
+        "propose_relative_placement": lambda reference_id, candidate_id, relation, second_reference_id=None: (
+            call(
+                "propose_relative_placement",
+                reference_id=reference_id,
+                candidate_id=candidate_id,
+                relation=relation,
+                second_reference_id=second_reference_id,
+            )
         ),
         "placement_candidates": lambda reference_id, candidate_id, relation: call(
-            "placement_candidates", reference_id=reference_id, candidate_id=candidate_id, relation=relation
+            "placement_candidates",
+            reference_id=reference_id,
+            candidate_id=candidate_id,
+            relation=relation,
         ),
-        "check_place": lambda first_id, after_id, reference_id, relation_kind="inside", target_id=None: call(
-            "check_place", first_id=first_id, after_id=after_id,
-            reference_id=reference_id, relation_kind=relation_kind, target_id=target_id,
+        "check_place": lambda first_id, after_id, reference_id, relation_kind="inside", target_id=None: (
+            call(
+                "check_place",
+                first_id=first_id,
+                after_id=after_id,
+                reference_id=reference_id,
+                relation_kind=relation_kind,
+                target_id=target_id,
+            )
         ),
         "check_grasp": lambda before_id, after_id, lifted_id=None, target_id=None: call(
-            "check_grasp", before_id=before_id, after_id=after_id, lifted_id=lifted_id, target_id=target_id
+            "check_grasp",
+            before_id=before_id,
+            after_id=after_id,
+            lifted_id=lifted_id,
+            target_id=target_id,
         ),
         "grasp_candidates": lambda candidate_id, geometry="auto": call(
             "grasp_candidates", candidate_id=candidate_id, geometry=geometry
@@ -84,12 +101,18 @@ def main():
             "inspect_candidate", candidate_id=candidate_id
         ),
         "select_target": lambda candidate_id, instruction_fragment, basis, reference_ids=None: call(
-            "select_target", candidate_id=candidate_id, instruction_fragment=instruction_fragment,
-            basis=basis, reference_ids=reference_ids,
+            "select_target",
+            candidate_id=candidate_id,
+            instruction_fragment=instruction_fragment,
+            basis=basis,
+            reference_ids=reference_ids,
         ),
         "verify_target": lambda target_id, reference_id, candidate_id, phase: call(
-            "verify_target", target_id=target_id, reference_id=reference_id,
-            candidate_id=candidate_id, phase=phase,
+            "verify_target",
+            target_id=target_id,
+            reference_id=reference_id,
+            candidate_id=candidate_id,
+            phase=phase,
         ),
         "measure_color": lambda capture_id, color="red": call(
             "measure_color", capture_id=capture_id, color=color
@@ -98,8 +121,10 @@ def main():
             "measure_region", capture_id=capture_id, bbox_xyxy=bbox_xyxy, seed_xy=seed_xy
         ),
         "propose_contact_alignment": lambda part_event, support_event, phase="approach": call(
-            "propose_contact_alignment", part_event=part_event, support_event=support_event,
-            **({"phase": phase} if phase != "approach" else {})
+            "propose_contact_alignment",
+            part_event=part_event,
+            support_event=support_event,
+            **({"phase": phase} if phase != "approach" else {}),
         ),
         "triangulate": lambda capture_id_a, pixel_xy_a, capture_id_b, pixel_xy_b: call(
             "triangulate",
@@ -118,48 +143,71 @@ def main():
             measurement_event=measurement_event,
         ),
         "check_collision": lambda joints=None, plan_id=None: call(
-            "check_collision", joints=joints, **({"plan_id": plan_id} if plan_id is not None else {})
+            "check_collision",
+            joints=joints,
+            **({"plan_id": plan_id} if plan_id is not None else {}),
         ),
         "gripper": lambda command, max_steps=16, opening_m=None: call(
-            "gripper", command=command, max_steps=max_steps,
-            **({"opening_m": opening_m} if opening_m is not None else {})
+            "gripper",
+            command=command,
+            max_steps=max_steps,
+            **({"opening_m": opening_m} if opening_m is not None else {}),
         ),
         "execute": lambda plan_id, max_steps=300, gripper=0: call(
             "execute_joint_path", plan_id=plan_id, gripper=gripper, max_steps=max_steps
         ),
-        "plan_motion": lambda target_pose, held_candidate_id=None, preview_grasp=None,
-        straight=False, contact_measurement_event=None: call(
-            "plan_motion",
-            target_pose=target_pose,
-            held_candidate_id=held_candidate_id,
-            preview_grasp=preview_grasp,
-            straight=straight,
-            contact_measurement_event=contact_measurement_event,
+        "plan_motion": lambda target_pose, held_candidate_id=None, preview_grasp=None, straight=False, contact_measurement_event=None: (
+            call(
+                "plan_motion",
+                target_pose=target_pose,
+                held_candidate_id=held_candidate_id,
+                preview_grasp=preview_grasp,
+                straight=straight,
+                contact_measurement_event=contact_measurement_event,
+            )
         ),
         "plan_joint_path": lambda joints: call("plan_joint_path", joints=joints),
         "plan_candidates": lambda candidates: call("plan_candidates", candidates=candidates),
         "grasp_visible": lambda target_id, candidate_id, max_steps=600: call(
             "grasp_visible", target_id=target_id, candidate_id=candidate_id, max_steps=max_steps
         ),
-        "place_visible": lambda target_id, held_candidate_id, destination_id, relation, max_steps=500,
-        withdraw_after_release=True, second_reference_id=None: call(
-            "place_visible", second_reference_id=second_reference_id, target_id=target_id, held_candidate_id=held_candidate_id,
-            destination_id=destination_id, relation=relation, max_steps=max_steps,
-            withdraw_after_release=withdraw_after_release,
+        "place_visible": lambda target_id, held_candidate_id, destination_id, relation, max_steps=500, withdraw_after_release=True, second_reference_id=None: (
+            call(
+                "place_visible",
+                second_reference_id=second_reference_id,
+                target_id=target_id,
+                held_candidate_id=held_candidate_id,
+                destination_id=destination_id,
+                relation=relation,
+                max_steps=max_steps,
+                withdraw_after_release=withdraw_after_release,
+            )
         ),
-        "transfer_visible": lambda target_id, candidate_id, destination_id, relation, max_steps=1000,
-        withdraw_after_release=True: call(
-            "transfer_visible", target_id=target_id, candidate_id=candidate_id,
-            destination_id=destination_id, relation=relation, max_steps=max_steps,
-            withdraw_after_release=withdraw_after_release,
+        "transfer_visible": lambda target_id, candidate_id, destination_id, relation, max_steps=1000, withdraw_after_release=True: (
+            call(
+                "transfer_visible",
+                target_id=target_id,
+                candidate_id=candidate_id,
+                destination_id=destination_id,
+                relation=relation,
+                max_steps=max_steps,
+                withdraw_after_release=withdraw_after_release,
+            )
         ),
         "adjust_view": lambda target_pose, camera, held_candidate_id=None, max_steps=70: call(
-            "adjust_view", target_pose=target_pose, camera=camera,
-            held_candidate_id=held_candidate_id, max_steps=max_steps,
+            "adjust_view",
+            target_pose=target_pose,
+            camera=camera,
+            held_candidate_id=held_candidate_id,
+            max_steps=max_steps,
         ),
-        "translate_visible": lambda contact_measurement_event, displacement_world, max_steps=300: call(
-            "translate_visible", contact_measurement_event=contact_measurement_event,
-            displacement_world=displacement_world, max_steps=max_steps
+        "translate_visible": lambda contact_measurement_event, displacement_world, max_steps=300: (
+            call(
+                "translate_visible",
+                contact_measurement_event=contact_measurement_event,
+                displacement_world=displacement_world,
+                max_steps=max_steps,
+            )
         ),
         "execute_joint_path": lambda plan_id, gripper=-1.0, max_steps=300: call(
             "execute_joint_path", plan_id=plan_id, gripper=gripper, max_steps=max_steps

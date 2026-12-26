@@ -1,12 +1,79 @@
-# 示例程序
+# 运行示例
 
-| 示例 | 验证什么 |
-|---|---|
-| [first_step.py](first_step.py) | 读取状态、执行一步、比较步数。运行方式见[首页](../README.md) |
-| [can_to_basket.py](can_to_basket.py) | 单臂抓放接口与视觉检查，需要关节控制、SAM 3 和 PyRoki |
-| [evaluation-tabletop.json](evaluation-tabletop.json) | 用轻量夹具验证冻结与报告，见[评测说明](../docs/evaluation.md) |
-| [learned_probe.py](learned_probe.py) | 在 CPU 上训练小型控制器并检查闭环执行 |
-| [sensor_state_probe.py](sensor_state_probe.py) | 用原生仿真核验视觉状态估计 |
-| [libero_single_gpu.py](libero_single_gpu.py) | 固定示例，检查单卡运行 SAM 3、VLA 和 MuJoCo 的资源需求 |
+从仓库根目录执行，先按[首页](../README.md)安装 Roz。示例只供开发验证，和正式评测分开。
 
-示例用于调试，不进入在线模型的输入或正式成绩。
+## 1. 先跑一步
+
+[打开 Notebook](quickstart.ipynb)。选安装了 Roz 的 Python 内核，依次运行四个代码单元。预期两条记录均为 `completed 1 FAIL`。也可以在两个终端里逐步操作。
+
+终端 A 启动会话并保持运行。重复试跑请更换目录。
+
+```bash
+roz run --config configs/tabletop.yaml --run runs/first
+```
+
+终端 B 激活同一环境并执行。
+
+```bash
+source .venv/bin/activate
+roz observe --run runs/first
+roz exec examples/first_step.py --run runs/first
+roz finish --run runs/first
+roz report --run runs/first
+roz view --run runs/first --port 0
+```
+
+[first_step.py](first_step.py) 从 0 步走到 1 步。程序返回 `PASS`，抓取目标未完成，任务返回 `FAIL`。要同时核对两个初态，运行[首页命令](../README.md)中的 [evaluation-tabletop.json](evaluation-tabletop.json)。
+
+## 2. 测试独立模块
+
+[learned_probe.py](learned_probe.py) 用合成样本训练小控制器，检查闭环执行。只需 CPU。
+
+```bash
+python -m pip install -e '.[learning]'
+python examples/learned_probe.py --backend tabletop --run runs/controller
+```
+
+[sensor_state_probe.py](sensor_state_probe.py) 在原生仿真里核对抓取或释放后的视觉估计。按[安装说明](../docs/guides/installation.md)配置 Robosuite 和渲染器。
+
+```bash
+python examples/sensor_state_probe.py runs/held held
+python examples/sensor_state_probe.py runs/drop drop
+```
+
+## 3. 测试单臂控制
+
+以下两段由 `roz exec` 执行。先安装 LIBERO-PRO 和[外部服务](../docs/guides/installation.md)，填入对应的 socket 绝对路径。会话结束后用 `roz report --run 目录` 核对动作数。
+
+**[抓罐入篮](can_to_basket.py)** 需要 SAM 3 和 PyRoki。在[手动配置](../configs/libero/manual.yaml)填好地址。
+
+```bash
+# 终端 A
+roz run --config configs/libero/manual.yaml --run runs/can
+# 终端 B
+roz exec examples/can_to_basket.py --run runs/can
+roz finish --run runs/can
+```
+
+**[单卡联调](libero_single_gpu.py)** 需要在同一张卡上运行 SAM 3、VLA 和仿真。把以下内容保存为 `runs/vla.yaml`，用本机服务地址替换示例路径。
+
+```yaml
+backend: libero-swap-can
+agent: manual
+seed: 0
+sensors: rgbd
+sam3_socket: /tmp/roz/sam3.sock
+vla_socket: /tmp/roz/vla.sock
+render: {backend: egl, gpu: 0}
+limits: {actions: 1000, reserve: 50, programs: 16, seconds: 5400}
+```
+
+```bash
+# 终端 A
+roz run --config runs/vla.yaml --run runs/vla
+# 终端 B
+roz exec examples/libero_single_gpu.py --run runs/vla
+roz finish --run runs/vla
+```
+
+该程序检查 6 轮分割与动作是否全部执行，每轮 50 个策略步，另有 10 步初始化。

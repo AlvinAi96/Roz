@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from roz_dual.backend import RobotPort, score_final, start
+from roz.benchmarks.robotwin.backend import RobotPort, score_final, start
 
 
 class Movie:

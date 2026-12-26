@@ -1,6 +1,6 @@
 # 检查
 
-[工具总览](../README.md) · [common](common/README.md) · [single](single/README.md) · [扩展规范](../../../../docs/extension-guide.md)
+[工具总览](../README.md) · [common](common/README.md) · [single](single/README.md) · [扩展规范](../../../../docs/development/extension-guide.md)
 
 只解释当前证据。真值评分由宿主隔离。 common/alignment.py 使用三个可见点计算间距与横向偏差。深度缺失时要求重新选点。
 

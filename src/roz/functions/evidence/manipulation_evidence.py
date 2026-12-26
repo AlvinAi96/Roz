@@ -50,7 +50,11 @@ class Manipulation:
         if not available:
             return self.note(step, {"status": "UNKNOWN", "reason": "闭环动作预算已用完"})
         return self.call(
-            step, "execute_joint_path", plan_id=plan["plan_id"], gripper=grip, max_steps=available,
+            step,
+            "execute_joint_path",
+            plan_id=plan["plan_id"],
+            gripper=grip,
+            max_steps=available,
             **({"pace_check": True} if pace_check else {}),
         )
 
@@ -96,8 +100,18 @@ class Manipulation:
             return frame
         return self.call(step, "measure", obs_id=frame["obs_id"], target=target)
 
-    def match(self, target_id, reference_id, phase, camera, target, *, resolution=None,
-              alternate_view=False, prompt_fallback=False):
+    def match(
+        self,
+        target_id,
+        reference_id,
+        phase,
+        camera,
+        target,
+        *,
+        resolution=None,
+        alternate_view=False,
+        prompt_fallback=False,
+    ):
         measured = self.measure(phase, camera, target, reference_id, resolution=resolution)
         if measured["status"] != "PASS":
             return measured
@@ -106,11 +120,20 @@ class Manipulation:
             return match
         if alternate_view:
             runtime = self.runtime
-            observed = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
+            observed = runtime.access.observation(
+                runtime.backend.observe(), runtime.meta["instruction"]
+            )
             other = next((name for name in observed.get("cameras", ()) if name != camera), None)
             if other is not None:
-                other_match = self.match(target_id, reference_id, phase, other, target,
-                                         resolution=resolution, prompt_fallback=prompt_fallback)
+                other_match = self.match(
+                    target_id,
+                    reference_id,
+                    phase,
+                    other,
+                    target,
+                    resolution=resolution,
+                    prompt_fallback=prompt_fallback,
+                )
                 if other_match["status"] == "PASS" or not prompt_fallback:
                     return other_match
         if phase == "while_held":
@@ -127,7 +150,8 @@ class Manipulation:
             shortened = " ".join((words[0], words[-1])) if len(words) > 2 else words[-1]
             for prompt in dict.fromkeys((shortened, words[-1])):
                 retry = self.note(
-                    "target_prompt_retry", self.runtime.measurements.measure_with_prompt(
+                    "target_prompt_retry",
+                    self.runtime.measurements.measure_with_prompt(
                         measured["obs_id"], target, prompt
                     ),
                 )
@@ -189,10 +213,7 @@ class Manipulation:
         for candidate in measured["candidates"]:
             cid = candidate["candidate_id"]
             appearance = measurements.appearances[cid]
-            if (
-                not candidate["quality"]["usable_3d"]
-                or appearance is None
-            ):
+            if not candidate["quality"]["usable_3d"] or appearance is None:
                 continue
             color_error = np.abs(color - appearance).sum() / 6
             if color_error > 0.38:
@@ -272,7 +293,9 @@ def static_destination(runtime, anchor_id, candidate_ids):
         raise ValueError("当前观测未确认唯一的原目的地")
     if matches[0] in multiview:
         runtime.event(
-            "destination_cross_view_match", anchor_id=anchor_id, candidate_id=matches[0],
+            "destination_cross_view_match",
+            anchor_id=anchor_id,
+            candidate_id=matches[0],
             **multiview[matches[0]],
         )
     return matches[0]

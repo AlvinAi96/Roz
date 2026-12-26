@@ -17,17 +17,20 @@ def covered_rim(region, frames):
     supported = []
     for index, normal in enumerate(edges[:, :2]):
         along = relative @ np.array([-normal[1], normal[0]])
-        on_edge = (nearest == index) & (distance[:, index] <= .012)
+        on_edge = (nearest == index) & (distance[:, index] <= 0.012)
         for sign in (-1, 1):
-            side = surface[on_edge & (sign * along > .010)]
-            cells = np.unique(np.floor(side / .004), axis=0, return_index=True)[1]
+            side = surface[on_edge & (sign * along > 0.010)]
+            cells = np.unique(np.floor(side / 0.004), axis=0, return_index=True)[1]
             points = side[cells]
             agrees = np.zeros(len(points), dtype=bool)
             for frame in frames:
                 positive, contradiction = projection_agreement(
-                    points, frame["depth"], frame["metadata"], missing_contradiction=0.0,
+                    points,
+                    frame["depth"],
+                    frame["metadata"],
+                    missing_contradiction=0.0,
                 )
-                if contradiction > .01:
+                if contradiction > 0.01:
                     return None
                 agrees |= positive
             if agrees.sum() < max(8, len(points) / 4):
@@ -50,7 +53,7 @@ def reproject_mask(points, frame):
     available = (z > 0) & ((pixel >= 0) & (pixel < depth.shape[::-1])).all(axis=1)
     x, y = pixel[available].T
     observed = depth[y, x]
-    same = np.isfinite(observed) & (observed > 0) & (np.abs(observed - z[available]) <= .004)
+    same = np.isfinite(observed) & (observed > 0) & (np.abs(observed - z[available]) <= 0.004)
     mask = np.zeros(depth.shape, dtype=bool)
     mask[y[same], x[same]] = True
     return mask
@@ -80,19 +83,28 @@ def fresh_opening(points, region, frame, additional=()):
         current = placement_region(cloud, "inside")
     except ValueError:
         return None
-    center_change = float(np.linalg.norm(
-        np.subtract(current["center_xy_m"], region["center_xy_m"])
-    ))
+    center_change = float(
+        np.linalg.norm(np.subtract(current["center_xy_m"], region["center_xy_m"]))
+    )
     height_change = abs(current["height_m"] - region["height_m"])
-    edge_change = max(signed_edges(current["polygon_xy_m"], region).max(),
-                      signed_edges(region["polygon_xy_m"], current).max())
-    if max(center_change, height_change, edge_change) > .006:
+    edge_change = max(
+        signed_edges(current["polygon_xy_m"], region).max(),
+        signed_edges(region["polygon_xy_m"], current).max(),
+    )
+    if max(center_change, height_change, edge_change) > 0.006:
         return None
-    return mask, current, {"supported_rim_halves": edges,
-                           "observation_ids": [item[0]["metadata"]["obs_id"] for item in clouds],
-                           "candidate_obs_id": frame["metadata"]["obs_id"],
-                           "center_change_m": center_change, "height_change_m": height_change,
-                           "edge_change_m": float(edge_change)}
+    return (
+        mask,
+        current,
+        {
+            "supported_rim_halves": edges,
+            "observation_ids": [item[0]["metadata"]["obs_id"] for item in clouds],
+            "candidate_obs_id": frame["metadata"]["obs_id"],
+            "center_change_m": center_change,
+            "height_change_m": height_change,
+            "edge_change_m": float(edge_change),
+        },
+    )
 
 
 def stationary_opening_support(region, frames):
@@ -106,8 +118,8 @@ def stationary_opening_support(region, frames):
     supported = []
     covers = []
     for index, normal in enumerate(edges[:, :2]):
-        points = surface[(nearest == index) & (distances[:, index] <= .012)]
-        ids = np.unique(np.floor(points / .004), axis=0, return_index=True)[1]
+        points = surface[(nearest == index) & (distances[:, index] <= 0.012)]
+        ids = np.unique(np.floor(points / 0.004), axis=0, return_index=True)[1]
         points = points[ids]
         if len(points) < 24:
             continue
@@ -115,20 +127,23 @@ def stationary_opening_support(region, frames):
         cameras = set()
         for frame in frames:
             agrees, contradiction = projection_agreement(
-                points, frame["depth"], frame["metadata"], missing_contradiction=0.0,
+                points,
+                frame["depth"],
+                frame["metadata"],
+                missing_contradiction=0.0,
             )
-            if contradiction > .01:
+            if contradiction > 0.01:
                 return None
             matches |= agrees
             if agrees.sum() >= 12:
                 cameras.add(frame["metadata"]["camera"])
         tangent = np.array([-normal[1], normal[0]])
         along = points[matches, :2] @ tangent
-        if matches.sum() >= max(24, len(points) / 5) and np.ptp(along) >= .03:
+        if matches.sum() >= max(24, len(points) / 5) and np.ptp(along) >= 0.03:
             supported.append(index)
             covers.append(cameras)
     if len(supported) < 3 or len(set.union(*covers)) < 2:
         return None
-    if np.linalg.matrix_rank(edges[supported, :2], tol=.25) < 2:
+    if np.linalg.matrix_rank(edges[supported, :2], tol=0.25) < 2:
         return None
     return supported

@@ -214,7 +214,11 @@ class RunDatabase:
                     roles = ("reference", "current")
                 else:
                     request = event["result"].get("requested", {})
-                    roles = ("first", "after", "destination" if request.get("reference_id") else "basket")
+                    roles = (
+                        "first",
+                        "after",
+                        "destination" if request.get("reference_id") else "basket",
+                    )
                 for role, sample in zip(roles, event["result"]["observations"]):
                     db.execute(
                         "INSERT INTO check_observations VALUES (?,?,?,?)",

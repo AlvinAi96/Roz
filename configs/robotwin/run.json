@@ -1,0 +1,7 @@
+{
+  "start_seed": 2,
+  "limits": {
+    "seconds": 480,
+    "calls": 32
+  }
+}

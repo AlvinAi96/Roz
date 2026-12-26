@@ -92,7 +92,6 @@ def fingerprint(backends, environment, learned=False, codex=None, *, codex_model
         project / "AGENTS.md",
         project / "pyproject.toml",
         project / "LICENSE",
-        *sorted((project / ".agents/skills").rglob("*.md")),
     ]:
         if path.is_file():
             files[str(path)] = file_hash(path)
@@ -273,7 +272,9 @@ def evaluation_access(spec):
     """正式评测拒绝特权与跨题经验；仅本地桌面测试用例例外。"""
     access = AccessPolicy(**spec.get("information_access", {}))
     cases = spec.get("cases") or []
-    fixture = bool(cases) and all(isinstance(c, dict) and c.get("backend") == "tabletop" for c in cases)
+    fixture = bool(cases) and all(
+        isinstance(c, dict) and c.get("backend") == "tabletop" for c in cases
+    )
     if not fixture and (access.privileged or access.task_prior or access.trusted_code):
         from roz.checks.common.access import AccessConflict
 
@@ -389,12 +390,14 @@ def freeze(spec_path, output):
         or set(environment) - ENV_KEYS
         or any(not isinstance(v, str) for v in environment.values())
     ):
-        raise ValueError("only declared policy/renderer/resource environment variables are supported")
+        raise ValueError(
+            "only declared policy/renderer/resource environment variables are supported"
+        )
     enforced = {key: environment.get(key, os.environ.get(key)) for key in sorted(ENV_KEYS)}
-    from roz.runtime.policy import validate_mode
+    from roz.runtime.policy import validate_mode, mode
 
     selected = enforced["ROZ_POLICY_MODE"]
-    enforced["ROZ_POLICY_MODE"] = validate_mode("hybrid" if selected is None else selected)
+    enforced["ROZ_POLICY_MODE"] = mode() if selected is None else validate_mode(selected)
     backends = sorted({case["backend"] for case in normalized})
     learned_sources = spec.get("learned_policies", [])
     if not isinstance(learned_sources, list) or not all(

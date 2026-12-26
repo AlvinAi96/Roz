@@ -4,17 +4,26 @@
 def held_profile(runtime, hardware, candidate_id):
     """优先复用可靠的圆柱拟合。其余形状用已核对的实测点云建立包络。"""
     measurements = runtime.measurements
-    identity = next((
-        item for item in measurements.identities.values()
-        if item["branch"] == runtime.branch and item["samples"].get(candidate_id) in {"after_lift", "while_held"}
-    ), None)
+    identity = next(
+        (
+            item
+            for item in measurements.identities.values()
+            if item["branch"] == runtime.branch
+            and item["samples"].get(candidate_id) in {"after_lift", "while_held"}
+        ),
+        None,
+    )
     try:
         profile = _measured_profile(runtime, hardware, candidate_id)
     except ValueError:
         cached = (identity or {}).get("held_profile")
         if cached is None or not _same_grasp_surface(runtime, cached, candidate_id):
             raise
-        return {**cached, "candidate_id": candidate_id, "profile_reference_id": cached["candidate_id"]}
+        return {
+            **cached,
+            "candidate_id": candidate_id,
+            "profile_reference_id": cached["candidate_id"],
+        }
     if identity is not None:
         identity["held_profile"] = profile
     return profile
@@ -45,7 +54,9 @@ def _measured_profile(runtime, hardware, candidate_id):
         try:
             return surface_payload_profile(runtime, hardware, candidate_id)
         except ValueError as surface_error:
-            raise ValueError(f"{surface_error}；圆柱模型也不适用（{cylinder_error}）") from surface_error
+            raise ValueError(
+                f"{surface_error}；圆柱模型也不适用（{cylinder_error}）"
+            ) from surface_error
 
 
 def attach_payload(model, profile, opening, runtime=None, *, history=None):

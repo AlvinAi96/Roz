@@ -1,6 +1,6 @@
 # 在线策略执行
 
-[接口与验证规范](../../../../docs/policy-standard.md) · [适配器](../../benchmarks/README.md) · [上级](../README.md)
+[接口与验证规范](../../../../docs/development/policy-standard.md) · [适配器](../../benchmarks/README.md) · [上级](../README.md)
 
 [images.py](images.py) 只编码适配器交来的可见画面。三个双臂入口使用同一套无损 PNG 编码，压缩级别 1，保持原分辨率和像素。可选源文件和内联内容共用一份字节。更改后核对相机顺序、补发、新帧替换、落盘摘要和实际发送计数。
 

@@ -16,15 +16,14 @@ from roz.agent.queries import (
     query_batch,
     result_for_model,
 )
-from roz.benchmarks.libero_pro.adapter import (
+from roz.benchmarks.libero.adapter import (
     BASE,
-    SDK as SDK,
-    TOOL as TOOL,
+    model_tool,
+    enabled_tools,
     direct_tools,
     session_tools,
     instructions,
 )
-from roz.benchmarks.libero_pro.adapter import model_tool, enabled_tools
 from roz.runtime.policy import ObservationImages, mode
 from roz.records.accounting import redact
 from roz.records.store import atomic_json, dumps

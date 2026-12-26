@@ -27,8 +27,11 @@ def reference_frame(runtime, obs_id):
     from PIL import Image
 
     metadata = runtime.measurements.observations.get(obs_id)
-    if (metadata is None or metadata["branch"] != runtime.branch
-            or metadata["scene_revision"] > runtime.scene_revision):
+    if (
+        metadata is None
+        or metadata["branch"] != runtime.branch
+        or metadata["scene_revision"] > runtime.scene_revision
+    ):
         raise ValueError("缺少本分支的目的地参考帧")
     frame = runtime.sensing.captures.get(obs_id)
     if frame is not None:
@@ -161,7 +164,10 @@ class DestinationPreparation:
 
     def confirm_after_release(self, capture_id):
         """证明当前还有足够的静止周边，避免入篮后要求每一段口沿重新可见。"""
-        from roz.functions.geometry.destination_reprojection import reproject_mask, stationary_opening_support
+        from roz.functions.geometry.destination_reprojection import (
+            reproject_mask,
+            stationary_opening_support,
+        )
         from roz.tools.perception.common.measurement import visible_points
 
         runtime = self.runtime
@@ -185,18 +191,31 @@ class DestinationPreparation:
             if not quality["usable_3d"]:
                 continue
             fresh = runtime.measurements.save(
-                frame, mask, self.item["score"], "松爪后静止边缘复核", self.item["target"], 1,
+                frame,
+                mask,
+                self.item["score"],
+                "松爪后静止边缘复核",
+                self.item["target"],
+                1,
             )
             event = runtime.event(
-                "destination_continuity", reference_id=self.item["candidate_id"],
-                candidate_id=fresh["candidate_id"], prior_opening_event=reference_event,
-                supported_edges=edges, observations=[item["metadata"]["obs_id"] for item in frames],
+                "destination_continuity",
+                reference_id=self.item["candidate_id"],
+                candidate_id=fresh["candidate_id"],
+                prior_opening_event=reference_event,
+                supported_edges=edges,
+                observations=[item["metadata"]["obs_id"] for item in frames],
             )
             runtime.measurements.released_openings[fresh["candidate_id"]] = {
-                "anchor": self.item["candidate_id"], "branch": runtime.branch,
-                "revision": runtime.scene_revision, "region": region, "event": event["id"],
+                "anchor": self.item["candidate_id"],
+                "branch": runtime.branch,
+                "revision": runtime.scene_revision,
+                "region": region,
+                "event": event["id"],
             }
-            return dict(status="PASS", candidate_id=fresh["candidate_id"], evidence_event=event["id"])
+            return dict(
+                status="PASS", candidate_id=fresh["candidate_id"], evidence_event=event["id"]
+            )
         return None
 
     def other_views(self, frame):
@@ -207,7 +226,8 @@ class DestinationPreparation:
         for item in reversed(self.runtime.sensing.captures.values()):
             metadata = item["metadata"]
             if (
-                metadata["camera"] in seen or item["depth"] is None
+                metadata["camera"] in seen
+                or item["depth"] is None
                 or metadata["branch"] != current["branch"]
                 or metadata["scene_revision"] != current["scene_revision"]
             ):

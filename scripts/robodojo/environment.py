@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def validate(name):
-    expected = Path(__file__).with_name(name + ".txt").read_text().splitlines()
+    expected = (Path(__file__).parent / "protocol" / (name + ".txt")).read_text().splitlines()
     errors = []
     if sys.version_info[:2] != (3, 12):
         errors.append(f"Python 3.12 required, installed {sys.version.split()[0]}")

@@ -1,44 +1,46 @@
 # Roz 开发约定
 
-只做仿真。默认关闭 `privileged`、`task_prior` 和 `trusted_code`。ASPIRE 保持独立，引用时注明来源。
+## 开始修改
 
-## 修改前
-
-1. 看[扩展规范](docs/extension-guide.md)和目标目录的 README，确认基准、臂型、输入、输出和失败处理。
-2. 从实际调用点读到实现。单臂从 [CLI](src/roz/cli.py) 进入，其余入口见[评测脚本](scripts/README.md)。
-3. 改在线行为先过[信息接入检查](docs/information-access.md)。改请求或执行再看[混合策略](docs/policy-standard.md)。执行机器人任务先读[通用 Skill](.agents/skills/robot-use/SKILL.md)。
-
-## 代码放哪里
-
-| 修改内容 | 入口 | 原则 |
-|---|---|---|
-| 模型可选工具 | [tools](src/roz/tools/README.md) | 先分感知、规划、操作、验证，再分 common、single、multi |
-| 内部计算 | [functions](src/roz/functions/README.md) | 不注册给模型，不绕过工具读环境 |
-| 基准权限 | [benchmarks](src/roz/benchmarks/README.md) | 在目标 profile.json 声明，适配器校验，其他基准默认拒绝 |
-| 模型指引 | [Skill](docs/skill-standard.md) | 共性放主 Skill，差异放对应基准的 SKILL.md |
-| 自动检查 | [checks](docs/check-standard.md) | 公共判据放 checks/common，专属判据放基准 checks |
-| 执行与证据 | [runtime](src/roz/runtime/README.md) · [records](src/roz/records/README.md) | 动作经预算入口，记录实际执行量 |
-
-一个文件解决一类问题。优先复用已有实现。接口标识符使用英文，关键约束、状态变化和失败回退用中文说明。移除已替代的入口和无调用者的重复代码。
+1. 从[源码导航](src/roz/README.md)找到调用入口，阅读所在目录的 README。新增能力对照[扩展清单](docs/development/extension-guide.md)。
+2. 调整模型、预算或已有工具，先查[配置](configs/README.md)和 `roz config <基准名>`。新增操作才改适配器和实现。
+3. 调整模型交互时核对[混合策略](docs/development/policy-standard.md)和[技能规范](docs/development/skill-standard.md)。执行任务前读[主 Skill](src/roz/skills/common/SKILL.md)及本基准补充。
 
 ## 信息边界
 
-- 策略、工具、程序和在线页面只能使用任务原句、允许的传感器、机器人标定和本轮反馈。禁止仿真真值、隐藏任务标签、旧解法和按题目预填参数。
-- 模型自行决定结束。原生评分与策略隔离，禁止奖励、抓取判定、完成标记或检查点回流。程序、子任务和终局分别记录。
-- Checkpoint 仅供宿主调试。恢复不返还动作、程序或时间。若环境无法恢复，注明回放能验证什么。
+**开发完成后、启动评测前，必须按[可接入信息检查](docs/development/information-access.md)逐项复核。** 具体判断见[飞书原文](https://my.feishu.cn/docx/O7RgdG0bHoztBhxZrnhcSmfmnQg)。
 
-## 测试和评测
+- 仅使用任务原句、本轮获准的传感器、标定和执行回执。不得把仿真特权信息或任务先验用于模型决策、规划、执行或在线纠错。默认关闭 `privileged`、`task_prior`、`trusted_code`。
+- 检查提示、工具、内部函数、生成程序、网页和错误回执。固定公开输入，替换隐藏字段或让读取报错，复核声明、动作、预算和停止时机。
+- 模型依据可见反馈结束，宿主独立评分。终局、奖励、抓取真值、旧轨迹和检查点不得回流。恢复现场不返还时间或动作预算。
+- 运行下列边界测试，并在交付时说明检查过的路径与未覆盖项。
 
-1. 运行 `python -m unittest discover -s tests -v`。改检查后运行 `PYTHONPATH=src python -m roz.checks --write`。核对模型声明、越权拒绝、实际动作数和文档链接。跳过、未测和 UNKNOWN 分列。
-2. 排错优先用检查点或离线回放，验证后从干净初态重跑。保留失败和中断，记录原因与开销。禁止挑分重试。
-3. 正式评测固定模型、预算、权限、任务、种子和干净提交。运行源码、配置或 Skill 变化后重新验收。开发、正式、对照各用独立目录，录像和运行数据放在仓库外。
-4. 获准后从每套一题开始。默认串行，获准并发时遵守本次上限及独占锁。隔离设备、会话、端口和目录。检查额度、内存、显存和磁盘，遇到限流、断流或异常暂停补位。
-5. 逐题核验观测、决策、回执、原生判定、录像和完整耗时。记录模型往返、工具、程序、控制步、图片、输入输出 Token 与估价。缺回执记未知，估价与账单分开。
-6. 比较前核对版本、控制器、初态和并发条件。口径不同只作参考。说明已验证范围和未覆盖项，不能用计划或其他基准的成绩代替实测。
+```bash
+PYTHONPATH=src:tests:. python -m unittest -v agent.test_access agent.test_sensor_boundary benchmarks.test_evaluation_boundary benchmarks.test_tool_permissions
+```
 
-## 文档和提交
+## 代码与文档
 
-- 新增核心目录就写 README 并更新上级索引。能力增删或改名时同步所属 README、声明、指南和测试，逐项核对[更新清单](docs/extension-guide.md)。实验只进[实验目录](docs/benchmarks/README.md)。
-- 每页只回答一类问题。先写用途或结论，映射用表格，操作给可执行命令。删掉重复背景、过期成绩和本机路径。
-- 主动完成实现、验证与复核。遇到必须由负责人决定的授权、目标冲突或口径变化时，说明事实、影响和待决项，先继续独立工作。
-- Codex 新提交的作者和提交者均为 `codex <codex@openai.com>`。提交前检查 `git var GIT_AUTHOR_IDENT` 和 `git var GIT_COMMITTER_IDENT`，提交后检查 `git log -1 --format='%an <%ae> / %cn <%ce>'`。保留他人署名，不改历史或全局配置。[贡献记录](CONTRIBUTORS.md)只列实际贡献。
+- 只保留有调用方的实现。按[工具](src/roz/tools/README.md)、[函数](src/roz/functions/README.md)、[技能](src/roz/skills/README.md)和[适配器](src/roz/benchmarks/README.md)各自的职责扩展。复用相同逻辑，避免为单题增加分支。ASPIRE 保持独立，引用时注明来源。
+- 新建核心目录要有 README 和上级链接。新增、迁移或删除能力，同步配置、所属说明、示例、测试和打包清单。每个测试文件都要列在所在目录的 README。
+- 写清用途、入口、改法和验证命令。表格列名简短，长命令独立成段。实验结果只在[实验目录](docs/benchmarks/README.md)维护，首页引用摘要。
+- 提交前跑[测试](tests/README.md)，核对链接及安装包。变更检查项后执行 `python -m roz.checks --write`。调整 RoboDojo 执行代码后先审查差异，再按[协议](scripts/robodojo/README.md)更新摘要。
+
+## 评测与交付
+
+1. 固定干净提交、模型、预算、设备、权限、任务和初态。开发、正式和历史结果分目录保存。代码、配置或 Skill 有变动须用交付版本重新验收。
+2. 获准后每套先跑一题。比较最早全量记录的成功率、完整耗时和 Token，明显退化先定位。权限、控制器、任务或统计口径有差异时单列。
+3. 并发按本次授权与实际余量控制。基准独立补位，隔离显卡、会话、目录和端口。检查额度、显存、内存和磁盘。限流或断流时暂停受影响的队列。大文件放数据盘，校验后清理临时副本。
+4. 先用检查点或封存回放排错。保留所有中断、失败和开销。只对无有效终局的中断从同一初态补测，严禁挑分。首轮、有效终局与人工复核分别报告。
+5. 核对观测、决策、动作回执、录像和判定。记录模型请求、工具、程序、图片、控制步、耗时、输入输出 Token 和估价。缺失记未知，费用与实付区分。
+6. 已获授权的更新直接推到指定分支并回读校验。私有录像、原始运行记录、账号及云盘链接留在仓库外。只有目标冲突、权限不足或评测口径需改变时才请负责人决定。
+
+## 提交身份
+
+新提交的作者和提交者都用 `codex <codex@openai.com>`。保留他人署名，不改历史或全局配置。
+
+```bash
+git var GIT_AUTHOR_IDENT
+git var GIT_COMMITTER_IDENT
+git log -1 --format='%an <%ae> / %cn <%ce>'
+```

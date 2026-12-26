@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Callable
 from roz.benchmarks import Profile
+from roz import settings
 import base64
 import hashlib
 import json
@@ -16,7 +17,7 @@ from .program import ProgramError, run
 
 
 def mode():
-    return validate_mode(os.environ.get("ROZ_POLICY_MODE", "hybrid"))
+    return validate_mode(os.environ.get("ROZ_POLICY_MODE", settings.policy()["mode"]))
 
 
 def validate_mode(value):

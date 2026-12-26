@@ -344,7 +344,9 @@ class ProductClient:
                             None if last_tool_reply is None else received_at - last_tool_reply
                         ),
                     }
-                    entry = dict(tool=params["tool"], arguments=arguments, reply=record, timing=timing)
+                    entry = dict(
+                        tool=params["tool"], arguments=arguments, reply=record, timing=timing
+                    )
                     transcript.append(entry)
                     self.send({"id": value["id"], "result": reply})
                     last_tool_reply = time.monotonic()
@@ -354,7 +356,9 @@ class ProductClient:
                     entry["delivery"] = {
                         "images": sum(i["type"] == "inputImage" for i in items),
                         "text_bytes": sum(
-                            len(i["text"].encode("utf-8")) for i in items if i["type"] == "inputText"
+                            len(i["text"].encode("utf-8"))
+                            for i in items
+                            if i["type"] == "inputText"
                         ),
                     }
                 elif method in ("item/started", "item/completed"):
@@ -398,11 +402,13 @@ class ProductClient:
                     snapshot = params.get("tokenUsage") or {}
                     usage = snapshot.get("total")
                     # 逐请求回执仅用于离线成本审计，累计用量不重复计价。
-                    usage_events.append({
-                        "elapsed_s": time.monotonic() - start,
-                        "last": snapshot.get("last"),
-                        "total": usage,
-                    })
+                    usage_events.append(
+                        {
+                            "elapsed_s": time.monotonic() - start,
+                            "last": snapshot.get("last"),
+                            "total": usage,
+                        }
+                    )
                 elif method == "turn/completed":
                     turn = params.get("turn", {})
                     terminal_received = True
@@ -429,7 +435,9 @@ class ProductClient:
             elif not handling and isinstance(failure, TimeoutError):
                 incident = budget.check_time(deadline - time.monotonic())
             if incident and incident.rule == budget.DEADLINE:
-                incident = budget.DEADLINE.event(**incident.evidence, last_call_id=call_id, receipt=receipt)
+                incident = budget.DEADLINE.event(
+                    **incident.evidence, last_call_id=call_id, receipt=receipt
+                )
             status = "failed"
             error = type(failure).__name__ + ": " + str(failure)
         finally:

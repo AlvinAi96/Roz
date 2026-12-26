@@ -1,5 +1,6 @@
 """由实测表面拟合支撑区和容器开口，供候选生成和落点核对共用。"""
 
+
 def placement_region(points, relation):
     """拟合水平支撑面或大致水平的连续闭合口沿。覆盖有缺口则保留未知。"""
     try:
@@ -18,7 +19,12 @@ def _polygon_region(points, relation):
     from scipy.spatial import ConvexHull, QhullError
 
     points = np.asarray(points, dtype=float)
-    if len(points) < 48 or points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all():
+    if (
+        len(points) < 48
+        or points.ndim != 2
+        or points.shape[1] != 3
+        or not np.isfinite(points).all()
+    ):
         raise ValueError("目的地可见表面不足")
     if relation == "inside":
         height = float(np.quantile(points[:, 2], 0.95))
@@ -58,10 +64,16 @@ def _polygon_region(points, relation):
         horizontal = points[:, :2] @ hull.equations[:, :2].T + hull.equations[:, 2]
         if ((horizontal.max(axis=1) < -0.008) & (points[:, 2] < height - 0.012)).sum() < 12:
             raise ValueError("缺少开口内的低处表面证据")
-    return {"relation": relation, "model": "visible_polygon",
-            "height_m": height, "center_xy_m": center.tolist(),
-            "polygon_xy_m": polygon.tolist(), "edges": hull.equations.tolist(),
-            "support_points": surface, "margin_m": 0.006}
+    return {
+        "relation": relation,
+        "model": "visible_polygon",
+        "height_m": height,
+        "center_xy_m": center.tolist(),
+        "polygon_xy_m": polygon.tolist(),
+        "edges": hull.equations.tolist(),
+        "support_points": surface,
+        "margin_m": 0.006,
+    }
 
 
 def _rectangular_opening(points):
@@ -75,21 +87,27 @@ def _rectangular_opening(points):
     center = np.asarray(opening["center_base_m"])
     axes = np.asarray(opening["axes_xy"])
     half = np.asarray(opening["outer_half_m"])
-    near_top = points[np.abs(points[:, 2] - center[2]) <= .012]
+    near_top = points[np.abs(points[:, 2] - center[2]) <= 0.012]
     relative = (near_top[:, :2] - center[:2]) @ axes / half
     for axis in (0, 1):
         for sign in (-1, 1):
             side = sign * relative[:, axis]
-            along = relative[(side > .90) & (side < 1.07), 1-axis]
-            if min((along < -.32).sum(), (along > .32).sum()) < 3:
+            along = relative[(side > 0.90) & (side < 1.07), 1 - axis]
+            if min((along < -0.32).sum(), (along > 0.32).sum()) < 3:
                 raise ValueError("实测边缘不能支持四条直线")
     inner = np.asarray(opening["inner_half_m"])
     corners = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * inner
     polygon = corners @ axes.T + center[:2]
-    return {"relation": "inside", "model": "measured_rectangular_rim",
-            "height_m": float(center[2]), "center_xy_m": center[:2].tolist(),
-            "polygon_xy_m": polygon.tolist(), "edges": ConvexHull(polygon).equations.tolist(),
-            "support_points": near_top, "margin_m": .003}
+    return {
+        "relation": "inside",
+        "model": "measured_rectangular_rim",
+        "height_m": float(center[2]),
+        "center_xy_m": center[:2].tolist(),
+        "polygon_xy_m": polygon.tolist(),
+        "edges": ConvexHull(polygon).equations.tolist(),
+        "support_points": near_top,
+        "margin_m": 0.003,
+    }
 
 
 def signed_edges(points_xy, region):
@@ -116,11 +134,11 @@ def placement_relation(cloud, region):
     if region["relation"] == "inside":
         if not inside:
             return "uncertain"
-        if (z < -.005).mean() >= .9:
+        if (z < -0.005).mean() >= 0.9:
             return "inside"
         # 容器可比物体浅。要求当前实测低部也在边界内，并有足够的深度和空间覆盖。
-        lower = cloud[(z < -.012) & (distance < -margin)]
-        if len(lower) >= max(48, len(cloud) * .15) and np.ptp(lower[:, :2], axis=0).min() >= .015:
+        lower = cloud[(z < -0.012) & (distance < -margin)]
+        if len(lower) >= max(48, len(cloud) * 0.15) and np.ptp(lower[:, :2], axis=0).min() >= 0.015:
             return "inside"
         return "uncertain"
     bottom = float(np.quantile(z, 0.08))
@@ -181,11 +199,14 @@ def visual_release_region(points, region):
     elif signed_edges(target, region) >= 0:
         target = polygon.mean(axis=0)
     return dict(
-        status="PASS", reason="已生成可见释放参考点，净空与放置结果未检查",
-        clearance_status="NOT_CHECKED", region=public_region(region),
+        status="PASS",
+        reason="已生成可见释放参考点，净空与放置结果未检查",
+        clearance_status="NOT_CHECKED",
+        region=public_region(region),
         footprint_center_base_m=center.tolist(),
-        candidates=[dict(point_base_m=[*target.tolist(), region["height_m"]],
-                         point_kind="visual_release")],
+        candidates=[
+            dict(point_base_m=[*target.tolist(), region["height_m"]], point_kind="visual_release")
+        ],
     )
 
 
@@ -200,15 +221,22 @@ def placement_from_observation(runtime, reference_id, candidate_id, relation, pr
 
     from roz.tools.perception.common.measurement import read_points
 
-    result = {"status": "UNKNOWN", "candidates": [], "reference_id": reference_id,
-              "candidate_id": candidate_id, "relation": relation}
+    result = {
+        "status": "UNKNOWN",
+        "candidates": [],
+        "reference_id": reference_id,
+        "candidate_id": candidate_id,
+        "relation": relation,
+    }
     try:
         ref = runtime.measurements.for_planning(reference_id)
         item = runtime.measurements.for_planning(candidate_id)
         if ref is item:
             raise ValueError("物体与目的地须有独立的测量")
-        region = prepared_region if prepared_region is not None else placement_region(
-            read_points(runtime, ref), relation
+        region = (
+            prepared_region
+            if prepared_region is not None
+            else placement_region(read_points(runtime, ref), relation)
         )
         points = read_points(runtime, item)
         if getattr(runtime, "visual_execution", False):
@@ -244,17 +272,23 @@ def placement_from_observation(runtime, reference_id, candidate_id, relation, pr
         for index in np.argsort(-clearance, kind="stable")[:5]:
             if clearance[index] <= 0:
                 break
-            result["candidates"].append({
-                "point_base_m": [*grid[index].tolist(), region["height_m"]],
-                "point_kind": "opening_entry" if relation == "inside" else "support_contact",
-                "remaining_clearance_m": float(clearance[index]),
-            })
+            result["candidates"].append(
+                {
+                    "point_base_m": [*grid[index].tolist(), region["height_m"]],
+                    "point_kind": "opening_entry" if relation == "inside" else "support_contact",
+                    "remaining_clearance_m": float(clearance[index]),
+                }
+            )
         result["region"] = public_region(region)
         if result["candidates"]:
-            result.update(status="PASS", reason="按可见足迹与目的地区域找到候选。执行前检查可达与碰撞")
+            result.update(
+                status="PASS", reason="按可见足迹与目的地区域找到候选。执行前检查可达与碰撞"
+            )
         else:
             result["reason"] = "观测范围内未找到有足够净空的候选"
     except (ValueError, OSError, KeyError) as exc:
-        result["reason"] = str(exc) if isinstance(exc, ValueError) else "缺少可复核的目的地或物体测量"
+        result["reason"] = (
+            str(exc) if isinstance(exc, ValueError) else "缺少可复核的目的地或物体测量"
+        )
     event = runtime.event("placement_candidates", result=result)
     return {**result, "evidence_event": event["id"]}

@@ -43,9 +43,13 @@ class Budget:
         budget = self.snapshot()
         if event := check_time(budget["seconds_remaining"]):
             raise BudgetExceeded("wall-clock budget exhausted", event=event)
-        if event := check_steps(steps, budget["actions_remaining"], self.limits.reserve if reserve else 0):
+        if event := check_steps(
+            steps, budget["actions_remaining"], self.limits.reserve if reserve else 0
+        ):
             available = event.evidence["available_steps"]
-            raise BudgetExceeded(f"need {steps} actions; available {available} after reserve", event=event)
+            raise BudgetExceeded(
+                f"need {steps} actions; available {available} after reserve", event=event
+            )
 
     def debit_action(self, *, use_reserve=False):
         """派发前先计费。原生调用失败时无法排除环境已推进。"""

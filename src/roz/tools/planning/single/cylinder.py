@@ -107,17 +107,21 @@ def expand_approaches(poses, gripper, fit):
     if fit.get("support_clearance_m") is not None:
         raised = {
             tuple(pose["grasp_pose"]["quaternion_wxyz"]): pose["grasp_pose"]["position"][2]
-            for pose in poses if pose.get("contact_evidence") == "supported_edge_clearance"
+            for pose in poses
+            if pose.get("contact_evidence") == "supported_edge_clearance"
         }
         for pose in poses:
             target = pose["grasp_pose"]
             high = raised.get(tuple(target["quaternion_wxyz"]))
             if pose.get("contact_evidence") == "visible_top_outline" and high is not None:
                 x, y, low = target["position"]
-                original.append({
-                    **pose, "contact_evidence": "supported_mid_clearance",
-                    "grasp_pose": {**target, "position": [x, y, (low + high) / 2]},
-                })
+                original.append(
+                    {
+                        **pose,
+                        "contact_evidence": "supported_mid_clearance",
+                        "grasp_pose": {**target, "position": [x, y, (low + high) / 2]},
+                    }
+                )
     original.extend(poses)
     shorter = []
     if fit.get("support_clearance_m") is not None and offset < gripper["approach_offset_m"]:
@@ -178,6 +182,10 @@ def grasp_candidates(session, candidate_id, geometry="auto", *, expanded=False):
         result["reason"] = str(exc)
     except OSError:
         result["reason"] = "无法读取候选点云，请重新观测"
-    kind = "surface_grasps" if result.get("fit", {}).get("geometry") == "surface" else "cylinder_grasps"
+    kind = (
+        "surface_grasps"
+        if result.get("fit", {}).get("geometry") == "surface"
+        else "cylinder_grasps"
+    )
     event = session.event(kind, proposal=result)
     return {**result, "evidence_event": event["id"]}

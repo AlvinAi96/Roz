@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "roz-robot-use"
-version = "0.2.0"
-description = "Evidence-driven, segmented Code-as-Policy for robot research"
+version = "1.1.0"
+description = "Sensor-driven robot simulation with tool calling and code as policies"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6,<7"]
 
@@ -24,7 +24,7 @@ roz = "roz.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-roz = ["benchmarks/*/profile.json", "benchmarks/*/SKILL.md", "web/templates/*.html", "web/templates/*.css", "web/templates/*.js"]
+roz = ["skills/*/SKILL.md", "benchmarks/robodojo/joint/deploy.yml", "web/templates/*.html", "web/templates/*.css", "web/templates/*.js"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["README.md"]
@@ -32,5 +32,15 @@ roz = ["benchmarks/*/profile.json", "benchmarks/*/SKILL.md", "web/templates/*.ht
 [tool.ruff]
 line-length = 100
 
+# 这三个程序在受限解释器中执行，工具名由会话按权限注入。
+[tool.ruff.lint.per-file-ignores]
+"examples/first_step.py" = ["F821"]
+"examples/can_to_basket.py" = ["F821"]
+"examples/libero_single_gpu.py" = ["F821"]
+
 [tool.setuptools.data-files]
-"share/roz/robot-use" = [".agents/skills/robot-use/SKILL.md"]
+"share/roz/configs" = ["configs/policy.json", "configs/tabletop.yaml"]
+"share/roz/configs/libero" = ["configs/libero/*.json", "configs/libero/*.yaml"]
+"share/roz/configs/robotwin" = ["configs/robotwin/*.json"]
+"share/roz/configs/robodojo" = ["configs/robodojo/*.json"]
+"share/roz/configs/behavior" = ["configs/behavior/*.json"]

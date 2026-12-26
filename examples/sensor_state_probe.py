@@ -7,7 +7,6 @@ irreversible sealing, never as control feedback or a product-policy input.
 
 import json
 import math
-import time
 from pathlib import Path
 
 from roz.contracts import Limits
@@ -58,7 +57,6 @@ def run(root, held, drop=False):
             raise RuntimeError("sensor feedback target not reached")
 
         first = measure()
-        c = r.sensing.captures[first["capture_id"]]
         proposal = r.tool("propose_grasps", {"capture_id": first["capture_id"], "color": "red"})
         if proposal["status"] != "PASS":
             raise RuntimeError("no current candidate")

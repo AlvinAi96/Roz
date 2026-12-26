@@ -1,22 +1,39 @@
 """按可见支撑面或容器开口放置，复核持物身份和松爪后的稳定关系。"""
 
 from roz.functions.evidence.evidence import sample
-from roz.functions.evidence.manipulation_evidence import Manipulation, pose_from_sample, static_destination
+from roz.functions.evidence.manipulation_evidence import (
+    Manipulation,
+    pose_from_sample,
+    static_destination,
+)
 from roz.tools.perception.common.measurement import read_points
 from roz.tools.planning.common.relative_placement import RELATIONS, carry_relative, tangent_pose
 from roz.tools.perception.common.target_identity import verified_samples
 
 
 def place_visible(
-    runtime, target_id, held_candidate_id, destination_id, relation, *, max_steps=500,
-    withdraw_after_release=True, second_reference_id=None,
+    runtime,
+    target_id,
+    held_candidate_id,
+    destination_id,
+    relation,
+    *,
+    max_steps=500,
+    withdraw_after_release=True,
+    second_reference_id=None,
 ):
     from roz.functions.geometry.destination_preparation import DestinationPreparation
 
     if relation in RELATIONS:
         return place(
-            runtime, target_id, held_candidate_id, destination_id, relation, max_steps,
-            withdraw_after_release=withdraw_after_release, second_reference_id=second_reference_id,
+            runtime,
+            target_id,
+            held_candidate_id,
+            destination_id,
+            relation,
+            max_steps,
+            withdraw_after_release=withdraw_after_release,
+            second_reference_id=second_reference_id,
         )
     if second_reference_id is not None:
         raise ValueError("只有 between 需要第二参照")
@@ -28,7 +45,13 @@ def place_visible(
         pass
     try:
         return place(
-            runtime, target_id, held_candidate_id, destination_id, relation, max_steps, preparation,
+            runtime,
+            target_id,
+            held_candidate_id,
+            destination_id,
+            relation,
+            max_steps,
+            preparation,
             withdraw_after_release=withdraw_after_release,
         )
     finally:
@@ -37,8 +60,16 @@ def place_visible(
 
 
 def place(
-    runtime, target_id, held_candidate_id, destination_id, relation, max_steps, preparation=None,
-    *, withdraw_after_release=True, second_reference_id=None,
+    runtime,
+    target_id,
+    held_candidate_id,
+    destination_id,
+    relation,
+    max_steps,
+    preparation=None,
+    *,
+    withdraw_after_release=True,
+    second_reference_id=None,
 ):
     if type(withdraw_after_release) is not bool:
         raise ValueError("withdraw_after_release 须为布尔值")
@@ -50,7 +81,9 @@ def place(
     try:
         held = runtime.measurements.for_planning(held_candidate_id)
         destination = sample(runtime, destination_id, require_unique=False)
-        if held_candidate_id == destination_id or (not relative and held["target"] == destination["target"]):
+        if held_candidate_id == destination_id or (
+            not relative and held["target"] == destination["target"]
+        ):
             raise ValueError("目的地与持物须有独立的观测")
         identity = runtime.measurements.identities.get(target_id, {})
         phase = identity.get("samples", {}).get(held_candidate_id)
@@ -68,8 +101,12 @@ def place(
         if relative:
             step = "relative_placement"
             proposal = state.call(
-                step, "propose_relative_placement", reference_id=destination_id,
-                candidate_id=held_candidate_id, relation=relation, second_reference_id=second_reference_id,
+                step,
+                "propose_relative_placement",
+                reference_id=destination_id,
+                candidate_id=held_candidate_id,
+                relation=relation,
+                second_reference_id=second_reference_id,
             )
         else:
             destination_now = reacquire_destination(
@@ -82,7 +119,11 @@ def place(
 
                 view_retries += 1
                 recovered = adjust_placement_view(
-                    state, target_id, held, runtime.measurements.candidates[destination_id], held_obs,
+                    state,
+                    target_id,
+                    held,
+                    runtime.measurements.candidates[destination_id],
+                    held_obs,
                 )
                 if recovered is not None:
                     if recovered["status"] != "PASS":
@@ -102,15 +143,23 @@ def place(
         if plan["status"] != "PASS" and plan.get("start_blocked") and not tried_clearance:
             tried_clearance = True
             clearance = state.note(
-                "carry_start_clearance", runtime.sensor_motion.plan_payload_clearance(held_candidate_id)
+                "carry_start_clearance",
+                runtime.sensor_motion.plan_payload_clearance(held_candidate_id),
             )
             if clearance["status"] == "PASS":
                 escape = state.move("carry_start_clearance", clearance, 1, 40)
                 if escape["status"] != "PASS":
-                    return state.stop("carry_start_clearance", escape, held_candidate_id=held_candidate_id)
+                    return state.stop(
+                        "carry_start_clearance", escape, held_candidate_id=held_candidate_id
+                    )
                 at_escape = state.match(
-                    target_id, held_candidate_id, "while_held", held_obs["camera"], held["target"],
-                    alternate_view=True, prompt_fallback=True,
+                    target_id,
+                    held_candidate_id,
+                    "while_held",
+                    held_obs["camera"],
+                    held["target"],
+                    alternate_view=True,
+                    prompt_fallback=True,
                 )
                 if at_escape["status"] != "PASS":
                     return state.stop("while_held", at_escape)
@@ -126,16 +175,28 @@ def place(
             if moved["status"] != "PASS":
                 return state.stop("carry", moved, held_candidate_id=held_candidate_id)
             return release_and_check(
-                state, target_id, held_candidate_id, target_pose, destination_id,
-                destination, held_obs, relation, preparation,
+                state,
+                target_id,
+                held_candidate_id,
+                target_pose,
+                destination_id,
+                destination,
+                held_obs,
+                relation,
+                preparation,
                 withdraw_after_release=withdraw_after_release,
             )
         refresh_payload = payload_obstructed(moved)
         if moved["status"] != "PASS" and not moved.get("actual_steps") and not refresh_payload:
             return state.stop("carry", moved, held_candidate_id=held_candidate_id)
         at_goal = state.match(
-            target_id, held_candidate_id, "while_held", held_obs["camera"], held["target"],
-            alternate_view=True, prompt_fallback=True,
+            target_id,
+            held_candidate_id,
+            "while_held",
+            held_obs["camera"],
+            held["target"],
+            alternate_view=True,
+            prompt_fallback=True,
         )
         if at_goal["status"] != "PASS":
             return state.stop("while_held", at_goal)
@@ -146,8 +207,11 @@ def place(
             state.supporting_view(current_id)
             # 从实际停止处换路线。重复同一条路线会在下一次更新障碍图时撞到同一个约束。
             retry = state.note(
-                "carry_recheck", runtime.sensor_motion.plan_motion(
-                    target_pose=target_pose, held_candidate_id=current_id, elevated=True,
+                "carry_recheck",
+                runtime.sensor_motion.plan_motion(
+                    target_pose=target_pose,
+                    held_candidate_id=current_id,
+                    elevated=True,
                 ),
             )
             if retry["status"] != "PASS":
@@ -168,8 +232,13 @@ def place(
                                 "carry_clearance", retreat, held_candidate_id=current_id
                             )
                         at_goal = state.match(
-                            target_id, current_id, "while_held", held_obs["camera"], held["target"],
-                            alternate_view=True, prompt_fallback=True,
+                            target_id,
+                            current_id,
+                            "while_held",
+                            held_obs["camera"],
+                            held["target"],
+                            alternate_view=True,
+                            prompt_fallback=True,
                         )
                         if at_goal["status"] != "PASS":
                             return state.stop("while_held", at_goal)
@@ -178,8 +247,13 @@ def place(
             if not moved.get("actual_steps"):
                 break
             at_goal = state.match(
-                target_id, current_id, "while_held", held_obs["camera"], held["target"],
-                alternate_view=True, prompt_fallback=True,
+                target_id,
+                current_id,
+                "while_held",
+                held_obs["camera"],
+                held["target"],
+                alternate_view=True,
+                prompt_fallback=True,
             )
             if at_goal["status"] != "PASS":
                 return state.stop("while_held", at_goal)
@@ -208,7 +282,9 @@ def placement_proposal(state, candidate_id, relation, destination_now):
     """仅以复核后的当前口沿或支撑面提出释放区。"""
     if destination_now["status"] != "PASS":
         return "destination", destination_now
-    args = dict(reference_id=destination_now["candidate_id"], candidate_id=candidate_id, relation=relation)
+    args = dict(
+        reference_id=destination_now["candidate_id"], candidate_id=candidate_id, relation=relation
+    )
     prepared = destination_now.get("prepared_region")
     if prepared is None:
         return "placement_region", state.call("placement_region", "placement_candidates", **args)
@@ -241,7 +317,7 @@ def plan_carry(state, options, observed):
         and not plan.get("held_geometry_unavailable")
     ):
         offset = int(tried_first)
-        for index, option in enumerate(options[offset:offset + 2], start=offset):
+        for index, option in enumerate(options[offset : offset + 2], start=offset):
             elevated = state.note(
                 "carry_elevated_plan",
                 state.runtime.sensor_motion.plan_motion(**option, elevated=True),
@@ -270,10 +346,12 @@ def release_candidates(runtime, item, observed, proposal):
     for clearance in (0.018, 0.030):
         for candidate in proposal["candidates"][:3]:
             if proposal.get("relation") in RELATIONS:
-                options.append(dict(
-                    target_pose=tangent_pose(pose, points, proposal, candidate, clearance),
-                    held_candidate_id=item["candidate_id"],
-                ))
+                options.append(
+                    dict(
+                        target_pose=tangent_pose(pose, points, proposal, candidate, clearance),
+                        held_candidate_id=item["candidate_id"],
+                    )
+                )
                 continue
             target = np.array(candidate["point_base_m"])
             offset = np.r_[target[:2] - center, target[2] + clearance - height]
@@ -330,8 +408,17 @@ def reacquire_destination(state, reference_id, observation, current_obs_id, prep
 
 
 def release_and_check(
-    state, target_id, held_id, target_pose, anchor_id, destination, held_obs, relation, preparation=None,
-    *, withdraw_after_release=True,
+    state,
+    target_id,
+    held_id,
+    target_pose,
+    anchor_id,
+    destination,
+    held_obs,
+    relation,
+    preparation=None,
+    *,
+    withdraw_after_release=True,
 ):
     opened = state.hand("open")
     if opened["status"] != "PASS":
@@ -352,12 +439,23 @@ def release_and_check(
         retreat_status = retreat["status"]
     if getattr(state.runtime, "visual_execution", False):
         return state.result(
-            "PASS", "release", "松爪动作已完成，由 Agent 根据当前画面判断放置",
-            target_id=target_id, retreat_status=retreat_status, placement_status="NOT_CHECKED",
+            "PASS",
+            "release",
+            "松爪动作已完成，由 Agent 根据当前画面判断放置",
+            target_id=target_id,
+            retreat_status=retreat_status,
+            placement_status="NOT_CHECKED",
         )
     camera, target = held_obs["camera"], held_obs["target"]
-    first = state.match(target_id, held_id, "after_release", camera, target, alternate_view=True,
-                        prompt_fallback=True)
+    first = state.match(
+        target_id,
+        held_id,
+        "after_release",
+        camera,
+        target,
+        alternate_view=True,
+        prompt_fallback=True,
+    )
     if first["status"] != "PASS":
         return state.stop("after_release", first)
     runtime = state.runtime
@@ -368,12 +466,15 @@ def release_and_check(
     state.call(
         "settle", "step", action=runtime.backend.joint_action(actual["joints"], -1), repeat=6
     )
-    second = state.match(target_id, first["candidate_id"], "after_release", camera, target,
-                         prompt_fallback=True)
+    second = state.match(
+        target_id, first["candidate_id"], "after_release", camera, target, prompt_fallback=True
+    )
     if second["status"] != "PASS":
         return state.stop("release_stability", second)
     release_observation = sample(runtime, second["candidate_id"], require_unique=False)
-    current = reacquire_destination(state, anchor_id, destination, release_observation["obs_id"], preparation)
+    current = reacquire_destination(
+        state, anchor_id, destination, release_observation["obs_id"], preparation
+    )
     if current["status"] != "PASS" and preparation is not None and relation == "inside":
         continued = preparation.confirm_after_release(release_observation["obs_id"])
         if continued is not None:

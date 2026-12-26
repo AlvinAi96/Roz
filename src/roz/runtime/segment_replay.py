@@ -27,9 +27,11 @@ def restore(runtime, source, events, start, from_actions):
         receipt = load(path)
         state = receipt["snapshot"]
         if (
-            digest(state) != receipt["sha256"] or state["backend"] != backend.name
+            digest(state) != receipt["sha256"]
+            or state["backend"] != backend.name
             or state["submission_id"] != start["submission_id"]
-            or state["number"] != start["segment_no"] or state["branch"] != start["branch"]
+            or state["number"] != start["segment_no"]
+            or state["branch"] != start["branch"]
             or state["env_step"] != start["env_step"]
         ):
             raise ValueError("失败检查点摘要或来源对不上")
@@ -55,8 +57,9 @@ def restore(runtime, source, events, start, from_actions):
     if count != start["env_step"]:
         raise ValueError("已确认的动作数与目标起点不一致")
     observation = runtime.access.observation(backend.observe(), runtime.meta["instruction"])
-    last_action = next((e for e in reversed(events) if e["id"] < start["id"]
-                        and e["kind"] == "action"), None)
+    last_action = next(
+        (e for e in reversed(events) if e["id"] < start["id"] and e["kind"] == "action"), None
+    )
     if last_action and any(
         not close(observation.get(key), last_action["observation"].get(key))
         for key in ("eef", "joints", "gripper_qpos")
@@ -80,10 +83,14 @@ def import_preconditions(runtime, events, segment, start):
             or measurement.get("status") != "PASS"
         ):
             continue
-        event = runtime.event("replay_measurement", source_event=previous_id, measurement=measurement)
+        event = runtime.event(
+            "replay_measurement", source_event=previous_id, measurement=measurement
+        )
         predicate["measurement_event"] = event["id"]
         runtime.sensing.measurements[event["id"]] = {
-            **measurement, "branch": runtime.branch, "scene_revision": runtime.scene_revision,
+            **measurement,
+            "branch": runtime.branch,
+            "scene_revision": runtime.scene_revision,
             "evidence_event": event["id"],
         }
 
@@ -97,11 +104,15 @@ def replay(args):
     if "seed" not in meta:
         raise ValueError("缺少原运行的初态来源")
     events, _ = read_events(source / "events.jsonl")
-    start = next((event for event in events if event["kind"] == "segment_started"
-                 and event.get("segment_no") == args.segment), None)
-    if start is None or not any(
-        event["kind"] == "run_finished" for event in events
-    ):
+    start = next(
+        (
+            event
+            for event in events
+            if event["kind"] == "segment_started" and event.get("segment_no") == args.segment
+        ),
+        None,
+    )
+    if start is None or not any(event["kind"] == "run_finished" for event in events):
         raise ValueError("源记录须已经结束且包含该程序序号")
     segment = load(Path(args.request) if args.request else source / start["request"])
     limits = Limits(**meta["limits"])
@@ -109,7 +120,10 @@ def replay(args):
     runtime = server = None
     try:
         runtime = Runtime(
-            output, backend, limits, instruction=meta["instruction"],
+            output,
+            backend,
+            limits,
+            instruction=meta["instruction"],
             access=AccessPolicy(sensors=meta["information_access"]["sensors"]),
             sensor_noise=DepthNoise(**load(source / "private/sensor-profile.json")),
             segmenter=Sam3(args.sam3_socket) if args.sam3_socket else None,
@@ -123,10 +137,15 @@ def replay(args):
         method, prefix = restore(runtime, source, events, start, args.from_actions)
         runtime.sim_step = start["env_step"]
         receipt = {
-            "source": str(source), "source_submission": start["submission_id"],
-            "source_program": args.segment, "source_env_step": start["env_step"],
-            "method": method, "prefix_actions": prefix, "restore_s": time.monotonic() - started,
-            "revised": args.request is not None, "program_sha256": digest(segment["code"]),
+            "source": str(source),
+            "source_submission": start["submission_id"],
+            "source_program": args.segment,
+            "source_env_step": start["env_step"],
+            "method": method,
+            "prefix_actions": prefix,
+            "restore_s": time.monotonic() - started,
+            "revised": args.request is not None,
+            "program_sha256": digest(segment["code"]),
         }
         runtime.event("segment_replay", **receipt)
         runtime.records.artifact("private/replay-source.json", receipt)

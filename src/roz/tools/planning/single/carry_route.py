@@ -4,7 +4,7 @@
 def elevated_path(address, model, goal, target_pose, guard):
     import numpy as np
 
-    from roz.tools.planning import plan_joint_path
+    from roz.tools.planning.common.joint_path import plan_joint_path
     from roz.functions.kinematics.pose_ik import inverse_kinematics, world_target
 
     hardware = model.hardware
@@ -23,11 +23,16 @@ def elevated_path(address, model, goal, target_pose, guard):
         knots = [model.current_q]
         for point in (start_position, goal_position):
             world = np.array([*point[:2], height])
-            result = inverse_kinematics(address, hardware, {
-                "frame": "base",
-                "position": (base.T @ (world - origin)).tolist(),
-                "quaternion_wxyz": orientation.tolist(),
-            }, start=np.asarray(knots[-1]).tolist())
+            result = inverse_kinematics(
+                address,
+                hardware,
+                {
+                    "frame": "base",
+                    "position": (base.T @ (world - origin)).tolist(),
+                    "quaternion_wxyz": orientation.tolist(),
+                },
+                start=np.asarray(knots[-1]).tolist(),
+            )
             if result["status"] != "PASS":
                 attempts.append(result["reason"])
                 break
@@ -45,7 +50,16 @@ def elevated_path(address, model, goal, target_pose, guard):
             checks += section["collision_checks"]
             waypoints.extend(section["waypoints"][1:])
         else:
-            method = "checked elevated carry" if getattr(model, "check_collisions", True) else "elevated carry"
-            return dict(status="PASS", method=method, waypoints=waypoints,
-                        collision_checks=checks, transit_height_world_m=float(height))
+            method = (
+                "checked elevated carry"
+                if getattr(model, "check_collisions", True)
+                else "elevated carry"
+            )
+            return dict(
+                status="PASS",
+                method=method,
+                waypoints=waypoints,
+                collision_checks=checks,
+                transit_height_world_m=float(height),
+            )
     return dict(status="UNKNOWN", reason="两条抬高候选均无已验证净空", route_rejections=attempts)

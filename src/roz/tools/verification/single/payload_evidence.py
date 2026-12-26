@@ -211,7 +211,9 @@ def moved_trial_surface(runtime, motion, world, local, pending, scene=None):
     distance = cKDTree(motion["surface_gripper_m"]).query(local[ids], k=2)[0]
     ids = ids[(distance[:, 0] <= 0.003) & (distance[:, 1] <= 0.004)]
     depth = frame["depth"]
-    intrinsics, rotation, camera = validate_calibration(frame["metadata"]["calibration"], depth.shape)
+    intrinsics, rotation, camera = validate_calibration(
+        frame["metadata"]["calibration"], depth.shape
+    )
     x, y, neg_z = ((world.points[ids] - camera) @ rotation).T
     front = neg_z < -1e-6
     z = -neg_z[front]
@@ -226,15 +228,19 @@ def moved_trial_surface(runtime, motion, world, local, pending, scene=None):
         old_noise = 3 * float(noise.get("sigma_m", 0)) + float(noise.get("quantization_m", 0)) / 2
         for (name, rows_in_world), view in zip(scene.camera_slices, scene.views, strict=True):
             new_depth, new_intrinsics, new_rotation, new_camera, _, new_error = view
-            if (name == frame["metadata"]["camera"] and new_depth.shape == depth.shape
+            if (
+                name == frame["metadata"]["camera"]
+                and new_depth.shape == depth.shape
                 and np.allclose(new_intrinsics, intrinsics, atol=1e-8, rtol=0)
                 and np.allclose(new_rotation, rotation, atol=1e-7, rtol=0)
-                and np.allclose(new_camera, camera, atol=1e-6, rtol=0)):
+                and np.allclose(new_camera, camera, atol=1e-6, rtol=0)
+            ):
                 # 同一标定和像素的轴向深度可直接比较，不重复叠加空间投影误差。
                 same_ray = (ids >= rows_in_world.start) & (ids < rows_in_world.stop)
                 margin[same_ray] = max(0.009, old_noise + float(new_error))
-    patches = depth[rows[:, None, None] + np.arange(-1, 2)[:, None],
-                    cols[:, None, None] + np.arange(-1, 2)]
+    patches = depth[
+        rows[:, None, None] + np.arange(-1, 2)[:, None], cols[:, None, None] + np.arange(-1, 2)
+    ]
     free = np.isfinite(patches) & (patches < 10) & (patches > (z + margin)[:, None, None])
     result[ids[free[:, 1, 1] & (free.sum(axis=(1, 2)) >= 6)]] = True
     return result
@@ -267,7 +273,7 @@ def trial_closing_surface(runtime, profile, model, points, position):
 
     ids = profile.get("pre_contact_candidate_id"), profile.get("candidate_id")
     origin = profile.get("trial_origin")
-    if not all(ids) or not origin or np.linalg.norm(position - origin["position"]) > .003:
+    if not all(ids) or not origin or np.linalg.norm(position - origin["position"]) > 0.003:
         return np.zeros(len(points), dtype=bool)
     measures = runtime.measurements
     old, closed = (measures.candidates.get(item) for item in ids)
@@ -287,7 +293,7 @@ def trial_closing_surface(runtime, profile, model, points, position):
         cloud = read_points(runtime, item)
         if len(cloud) < 32:
             return np.zeros(len(points), dtype=bool)
-        supported &= (cKDTree(cloud).query(base_points, k=2)[0] <= .0035).all(axis=1)
+        supported &= (cKDTree(cloud).query(base_points, k=2)[0] <= 0.0035).all(axis=1)
     proven = np.zeros(len(points), dtype=bool)
     for other_id in scene_ids:
         other = frames.get(other_id)

@@ -1,6 +1,6 @@
 # 单臂环境适配
 
-`roz backends` 读取[注册表](registry.py)。启动任务时，[环境工厂](__init__.py)按名称创建实例，由 [threaded.py](threaded.py) 在所属线程访问模拟器。[现有任务和控制器](../../../docs/backends.md)
+`roz backends` 读取[注册表](registry.py)。启动任务时，[环境工厂](__init__.py)按名称创建实例，由 [threaded.py](threaded.py) 在所属线程访问模拟器。[现有任务和控制器](../../../docs/guides/backends.md)
 
 ## 增加环境
 

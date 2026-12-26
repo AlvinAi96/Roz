@@ -1,6 +1,6 @@
 # 操作
 
-[工具总览](../README.md) · [multi](multi/README.md) · [single](single/README.md) · [扩展规范](../../../../docs/extension-guide.md)
+[工具总览](../README.md) · [multi](multi/README.md) · [single](single/README.md) · [扩展规范](../../../../docs/development/extension-guide.md)
 
 所有下发都经过调用方预算入口。记录实际步数和中断位置。 single/gripper.py 操作单臂夹爪。multi/transport.py 为双臂持物生成指令，另一手持物时禁止盲目收回。
 

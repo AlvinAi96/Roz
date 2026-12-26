@@ -4,9 +4,9 @@ import math
 
 from roz.functions.evidence.evidence import sample
 
-MAX_SLICE_M = .010
-MAX_RESUME_M = .055
-MAX_VISUAL_DRIFT_M = .007
+MAX_SLICE_M = 0.010
+MAX_RESUME_M = 0.055
+MAX_VISUAL_DRIFT_M = 0.007
 
 
 def margin_only_warning(result):
@@ -15,7 +15,7 @@ def margin_only_warning(result):
     return bool(contacts) and all(
         item.get("source") == "RGB-D 占用体素内实测点"
         and item.get("robot_geom", "").startswith("gripper0_finger")
-        and 0 <= item.get("penetration_m", math.inf) <= min(.001, item.get("uncertainty_m", 0))
+        and 0 <= item.get("penetration_m", math.inf) <= min(0.001, item.get("uncertainty_m", 0))
         for item in contacts
     )
 
@@ -26,7 +26,10 @@ def resume_visual_descent(state, target_id, candidate_id, plan, stopped, camera,
 
     from roz.tools.planning.single.approach import descent_sensor_contact, recheck_contact
     from roz.functions.evidence.manipulation_evidence import pose_from_sample
-    from roz.tools.perception.common.target_identity import maximum_gripper_opening, verified_samples
+    from roz.tools.perception.common.target_identity import (
+        maximum_gripper_opening,
+        verified_samples,
+    )
 
     if not descent_sensor_contact(plan, stopped) or not margin_only_warning(stopped):
         return stopped, plan, candidate_id
@@ -49,14 +52,19 @@ def resume_visual_descent(state, target_id, candidate_id, plan, stopped, camera,
         if state.remaining() < 12:
             break
         visual = state.match(
-            target_id, candidate_id, "before_grasp", camera, target,
-            resolution=max(resolutions, default=None), alternate_view=True,
+            target_id,
+            candidate_id,
+            "before_grasp",
+            camera,
+            target,
+            resolution=max(resolutions, default=None),
+            alternate_view=True,
         )
         if visual["status"] != "PASS":
             return visual, latest, candidate_id
         candidate_id = visual["candidate_id"]
         observed = sample(runtime, candidate_id, require_unique=False)
-        if maximum is None or observed["opening"] < maximum - .005:
+        if maximum is None or observed["opening"] < maximum - 0.005:
             return {"status": "UNKNOWN", "reason": "视觉续接需确认夹爪仍全开"}, latest, candidate_id
         center = np.asarray(observed["point"])
         if anchor is None:
@@ -65,16 +73,22 @@ def resume_visual_descent(state, target_id, candidate_id, plan, stopped, camera,
             return {"status": "UNKNOWN", "reason": "目标移动，停止短下探"}, latest, candidate_id
         pose = pose_from_sample(observed)
         remaining = pose["position"][2] - intended[2]
-        if np.linalg.norm(np.subtract(pose["position"][:2], intended[:2])) > .008 or remaining > MAX_RESUME_M:
+        if (
+            np.linalg.norm(np.subtract(pose["position"][:2], intended[:2])) > 0.008
+            or remaining > MAX_RESUME_M
+        ):
             break
-        if latest is not plan and abs(remaining) <= .003:
+        if latest is not plan and abs(remaining) <= 0.003:
             return result, latest, candidate_id
         if remaining <= 0:
             break
         try:
             reference = plan["contact_region"]
-            verified_samples(runtime, target_id, {reference["candidate_id"]: "before_grasp",
-                                                  candidate_id: "before_grasp"})
+            verified_samples(
+                runtime,
+                target_id,
+                {reference["candidate_id"]: "before_grasp", candidate_id: "before_grasp"},
+            )
             region = recheck_contact(runtime, reference, candidate_id, plan["target_pose"])
         except (OSError, KeyError, ValueError) as exc:
             return {"status": "UNKNOWN", "reason": str(exc)}, latest, candidate_id
@@ -83,7 +97,9 @@ def resume_visual_descent(state, target_id, candidate_id, plan, stopped, camera,
         runtime.sensor_motion.capture_current(finest=True)
         latest = state.note(
             "visual_descent_plan",
-            runtime.sensor_motion._plan(None, target_pose=pose, checked_region=region, straight=True),
+            runtime.sensor_motion._plan(
+                None, target_pose=pose, checked_region=region, straight=True
+            ),
         )
         if latest["status"] != "PASS":
             return latest, plan, candidate_id

@@ -9,7 +9,21 @@ import subprocess
 import sys
 import time
 
-from protocol import ASSETS, TASKS, HARNESS, BEHAVIOR, plan, read, save, sha, verify, compare
+from protocol import (
+    ASSETS,
+    TASKS,
+    HARNESS,
+    BEHAVIOR,
+    LIMITS,
+    SEEDS,
+    SMOKE_SEED,
+    plan,
+    read,
+    save,
+    sha,
+    verify,
+    compare,
+)
 
 
 def check_disk():
@@ -40,9 +54,9 @@ def preflight(data):
             raise RuntimeError(directory)
         subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "."], cwd=directory, check=True)
     reg = BehaviorTaskRegistry()
-    for t, (prompt, *_) in TASKS.items():
+    for t, prompt in TASKS.items():
         m = reg.resolve(t)
-        if m.language != prompt or set(range(1, 27)) - set(reg.instance_ids(m, data)):
+        if m.language != prompt or set([*SEEDS, SMOKE_SEED]) - set(reg.instance_ids(m, data)):
             raise ValueError(t)
     for name, digest in ASSETS.items():
         if (data / name / ".verified").read_text().strip() != digest:
@@ -67,7 +81,7 @@ def launch(root, case, mode):
             cmd, cwd=root, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
         )
         try:
-            if p.wait(timeout=3000):
+            if p.wait(timeout=LIMITS["host_seconds"]):
                 raise RuntimeError(root / "host.log")
         except BaseException:
             if p.poll() is None:
@@ -127,12 +141,12 @@ def main():
         fingerprint = sha(frozen)
         if opt.mode == "formal":
             for task in TASKS:
-                test = read(batch.parent / "smoke" / f"{task}-26" / "result.json")
+                test = read(batch.parent / "smoke" / f"{task}-{SMOKE_SEED:02}" / "result.json")
                 if test["plan"] != fingerprint or test["status"] != "smoke":
                     raise RuntimeError("需通过同版开发检查")
         rows = []
-        cases = spec["cases"] if formal else [dict(task=t, seed=26) for t in TASKS]
-        for case in cases[:opt.max_cases]:
+        cases = spec["cases"] if formal else [dict(task=t, seed=SMOKE_SEED) for t in TASKS]
+        for case in cases[: opt.max_cases]:
             if opt.task and case["task"] != opt.task:
                 continue
             root = batch / f"{case['task']}-{case['seed']:02}"

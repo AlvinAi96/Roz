@@ -22,7 +22,7 @@ def contact_geometry(part, support):
         raise ValueError("部件未与相邻平面形成足够的可见突出")
     normal = normal if projection > 0 else -normal
     long_axis = part_axes[0] - (part_axes[0] @ normal) * normal
-    if np.linalg.norm(long_axis) < .85:
+    if np.linalg.norm(long_axis) < 0.85:
         raise ValueError("细长部件方向与相邻平面不一致")
     long_axis /= np.linalg.norm(long_axis)
     return tip, normal, long_axis
@@ -78,14 +78,24 @@ def propose_contact_alignment(runtime, part_event, support_event, phase="approac
         if not quaternion or maximum is None:
             return dict(status="UNKNOWN", reason="夹持入位需要当前末端朝向和夹爪开度标定")
         candidates, aperture = select_engagement(
-            candidates, orientation_pair, center, normal, long_axis, cross_axis,
-            part_points, quaternion, maximum,
+            candidates,
+            orientation_pair,
+            center,
+            normal,
+            long_axis,
+            cross_axis,
+            part_points,
+            quaternion,
+            maximum,
         )
         if not candidates:
             return dict(status="UNKNOWN", reason="夹爪开度不足，未得到有余量的夹持入位候选")
     result = dict(
-        status="PASS", candidates=candidates, outward_normal_world=normal.tolist(),
-        long_axis_world=long_axis.tolist(), visible_contact_center_world_m=center.tolist(),
+        status="PASS",
+        candidates=candidates,
+        outward_normal_world=normal.tolist(),
+        long_axis_world=long_axis.tolist(),
+        visible_contact_center_world_m=center.tolist(),
         source_events=[part_event, support_event],
         reason="可见几何支持接近朝向；可达性、接触与后续位移仍需核对",
     )
@@ -95,8 +105,9 @@ def propose_contact_alignment(runtime, part_event, support_event, phase="approac
     return result
 
 
-def select_engagement(candidates, orientation_pair, center, normal, long_axis, cross_axis,
-                      points, quaternion, maximum):
+def select_engagement(
+    candidates, orientation_pair, center, normal, long_axis, cross_axis, points, quaternion, maximum
+):
     """围绕实际腕部朝向，比较中间倾角及可见长轴上的不同入位点。"""
     import numpy as np
 
@@ -104,19 +115,21 @@ def select_engagement(candidates, orientation_pair, center, normal, long_axis, c
         return abs(np.dot(candidate["contact_pose"]["quaternion_wxyz"], quaternion))
 
     nominal = max(candidates, key=closeness)["tilt_degrees"]
-    tilts = (nominal * .7, nominal) if nominal else (0, 7.5, -7.5)
+    tilts = (nominal * 0.7, nominal) if nominal else (0, 7.5, -7.5)
     directions = [max(orientation_pair(tilt), key=closeness) for tilt in tilts]
-    opening = max(option["visible_jaw_span_m"] for option in directions) + .032
-    if opening >= maximum - .006:
+    opening = max(option["visible_jaw_span_m"] for option in directions) + 0.032
+    if opening >= maximum - 0.006:
         return [], None
-    spacing = .15 * np.ptp(np.quantile(points @ long_axis, [.05, .95]))
-    cross_offset = .25 * np.ptp(np.quantile(points @ cross_axis, [.05, .95]))
-    front = center + .006 * normal - cross_offset * cross_axis
+    spacing = 0.15 * np.ptp(np.quantile(points @ long_axis, [0.05, 0.95]))
+    cross_offset = 0.25 * np.ptp(np.quantile(points @ cross_axis, [0.05, 0.95]))
+    front = center + 0.006 * normal - cross_offset * cross_axis
     choices = []
     for offset in (0, -spacing, spacing):
         for orientation in directions:
             # 沿实测长轴轻微换抓点，外侧净空与可行性由正常运动规划决定。
-            pose = {**orientation["contact_pose"],
-                    "position": (front + offset * long_axis).tolist()}
+            pose = {
+                **orientation["contact_pose"],
+                "position": (front + offset * long_axis).tolist(),
+            }
             choices.append({**orientation, "contact_pose": pose})
     return choices[:6], float(opening)

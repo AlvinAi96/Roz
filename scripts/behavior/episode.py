@@ -10,17 +10,17 @@ import time
 
 import imageio_ffmpeg
 import numpy as np
-from single_env import Adapter as BehaviorAdapter
+from roz.benchmarks.behavior.single_env import Adapter as BehaviorAdapter
 from cap_harness.validation.evaluators.behavior_pickup import (
     BehaviorPickupWitness,
     _grasp_state_is_true,
 )
 from roz.agent.provider import ProductClient
-from astra_cost import costs
-from bridge import CAMERAS, Bridge
+from roz.records.pricing import costs
+from roz.benchmarks.behavior.bridge import CAMERAS, Bridge
 from roz.runtime.policy import Policy
 from roz.benchmarks.behavior.adapter import INTERFACE
-from protocol import MODEL, STEPS, TASKS, plan, read, save, sha
+from protocol import LIMITS, MODEL, SMOKE_SEED, STEPS, TASKS, plan, read, save, sha
 
 
 class Witness(BehaviorPickupWitness):
@@ -133,8 +133,12 @@ def policy(bridge):
         tempfile.tempdir = old
         session = Policy(INTERFACE, bridge.handle, bridge.root)
         info = client.run(
-            bridge.robot.metadata.language, session.instructions, [session.tool], session.handle,
-            timeout=1800, max_tools=INTERFACE.limit
+            bridge.robot.metadata.language,
+            session.instructions,
+            [session.tool],
+            session.handle,
+            timeout=LIMITS["seconds"],
+            max_tools=INTERFACE.limit,
         )
         info["policy_mode"] = session.mode
         save(bridge.root / "policy.json", info)
@@ -162,7 +166,7 @@ def main(root, task, seed, mode):
     if (
         read(frozen) != plan()
         or task not in TASKS
-        or (case not in plan()["cases"] if mode == "formal" else seed != 26)
+        or (case not in plan()["cases"] if mode == "formal" else seed != SMOKE_SEED)
     ):
         raise ValueError("plan mismatch")
     # 在 Kit 增加内置模块路径之前初始化同一版本的 Warp，避免混用两个版本的 APIC。

@@ -327,7 +327,9 @@ class Runtime:
                 if submission_id is not None
                 else {}
             )
-            event = self.event("check", level=level, predicate=predicate, check=check.json(), **reference)
+            event = self.event(
+                "check", level=level, predicate=predicate, check=check.json(), **reference
+            )
             self.persist()
             return {**check.json(), "evidence_event": event["id"]}
 

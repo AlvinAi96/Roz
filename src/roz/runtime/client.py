@@ -103,7 +103,9 @@ class Client:
                 isinstance(failure.get(k), str) for k in ("code", "message")
             ):
                 raise ValueError("错误格式不匹配")
-            raise SessionError(failure["code"], failure["message"], call_id, incident=failure.get("incident"))
+            raise SessionError(
+                failure["code"], failure["message"], call_id, incident=failure.get("incident")
+            )
         except (OSError, ValueError) as error:
             if sent:
                 raise SessionError(

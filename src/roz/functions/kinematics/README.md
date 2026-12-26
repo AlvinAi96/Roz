@@ -1,7 +1,9 @@
-# kinematics
+# 运动学函数
 
-[函数索引](../README.md) · [扩展规范](../../../../docs/extension-guide.md)
+| 文件 | 用途 |
+|---|---|
+| [hardware_fk.py](hardware_fk.py) | 根据机器人结构与关节读数计算正运动学 |
+| [solver.py](solver.py) | 计算旋转误差，迭代求解关节位置 |
+| [pose_ik.py](pose_ik.py) | 转换目标参考系，调用逆解服务并核对正解 |
 
-目标位姿须注明基座或世界坐标，逆解后用独立模型复核。 新增函数时更新此处索引，核对调用方和失败测试。
-
-[pose_ik](pose_ik.py)
+改动时核对长度、角度、关节顺序和参考系。见[规划测试](../../../../tests/tools/test_planning.py)和[相机标定测试](../../../../tests/native/test_camera_fk.py)。

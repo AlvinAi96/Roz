@@ -1,0 +1,21 @@
+# 模型与权限测试
+
+在仓库根目录运行。第一条跑本组，第二条只跑一个文件。
+
+```bash
+python -m unittest discover -s tests/agent -v
+python -m unittest discover -s tests/agent -p 'test_access.py' -v
+```
+
+| 文件 | 核对内容 |
+|---|---|
+| [test_access.py](test_access.py) | 固定公开输入，逐项切换权限并检查隐藏标记不会泄漏 |
+| [test_codex_policy.py](test_codex_policy.py) | 检查模型启动配置、工具回执、图像和用量记录 |
+| [test_experience.py](test_experience.py) | 核对经验来源、真实终局和可检索范围 |
+| [test_hybrid.py](test_hybrid.py) | 用同一请求比较三种模式，核对批量查询、程序和停止条件 |
+| [test_restricted.py](test_restricted.py) | 运行允许的闭环代码，拦截越权访问和资源超限 |
+| [test_sensor_boundary.py](test_sensor_boundary.py) | 用缺深度、过期图像和隐藏字段检查观测边界 |
+| [test_skill_admission.py](test_skill_admission.py) | 对比成对证据，检查经验准入与撤销 |
+| [test_unprivileged_memory.py](test_unprivileged_memory.py) | 过滤特权经验，检查普通会话如何绑定当前证据 |
+
+[返回测试导航](../README.md)

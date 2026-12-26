@@ -1,10 +1,10 @@
 # LIBERO-PRO 单题评测
 
-从[固定清单](../../configs/libero.json)取一个初态。默认只生成计划，加 `--run` 才启动在线模型。
+从[固定清单](../../configs/libero/run.json)取一个初态。默认只生成计划，加 `--run` 才启动在线模型。
 
 ## 运行
 
-先按[安装说明](../../docs/installation.md)准备 LIBERO-PRO、SAM 3、PyRoki 和 Codex CLI。设置 `SAM_PYTHON`、`IK_PYTHON` 和 `SAM_WEIGHTS` 为对应解释器和权重的绝对路径。
+先按[安装说明](../../docs/guides/installation.md)准备 LIBERO-PRO、SAM 3、PyRoki 和 Codex CLI。设置 `SAM_PYTHON`、`IK_PYTHON` 和 `SAM_WEIGHTS` 为对应解释器和权重的绝对路径。
 
 ```bash
 export PYTHONPATH="$PWD/src:$PWD" ROZ_POLICY_MODE=hybrid

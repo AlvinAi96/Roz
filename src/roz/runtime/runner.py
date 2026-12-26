@@ -29,8 +29,10 @@ def execute(runtime, segment):
             isinstance(p, dict) for p in segment[field]
         ):
             raise ValueError(f"{field} must be an explicit list of predicates")
-        if any(p.get("role", "required") not in ("diagnostic", "confirm", "required")
-               for p in segment[field]):
+        if any(
+            p.get("role", "required") not in ("diagnostic", "confirm", "required")
+            for p in segment[field]
+        ):
             raise ValueError("检查 role 须为 diagnostic、confirm 或 required")
     if not visual and not segment["postconditions"]:
         raise ValueError("at least one host-checked postcondition required")
@@ -55,19 +57,29 @@ def execute(runtime, segment):
             visual_execution=visual,
         )
         submission_id = submitted["id"]
-        pre = [] if visual else [
-            runtime.check(p, submission_id=submission_id, timing="pre") for p in segment["preconditions"]
-        ]
+        pre = (
+            []
+            if visual
+            else [
+                runtime.check(p, submission_id=submission_id, timing="pre")
+                for p in segment["preconditions"]
+            ]
+        )
         blockers = [
             predicate.get("role", "required")
             for predicate, check in zip(segment["preconditions"], pre)
-            if not visual and predicate.get("role") != "diagnostic" and check["status"] != Verdict.PASS
+            if not visual
+            and predicate.get("role") != "diagnostic"
+            and check["status"] != Verdict.PASS
         ]
         if blockers:
             decision = "confirm" if all(role == "confirm" for role in blockers) else "block"
             rejected = runtime.event(
-                "segment_rejected", submission_id=submission_id,
-                reason="preconditions not PASS", checks=pre, decision=decision,
+                "segment_rejected",
+                submission_id=submission_id,
+                reason="preconditions not PASS",
+                checks=pre,
+                decision=decision,
             )
             return {
                 "program": Check(
@@ -91,9 +103,11 @@ def execute(runtime, segment):
         (folder / "program.py").write_text(segment["code"])
         runtime.segment_token = secrets.token_urlsafe(32)
         runtime.visual_execution = visual
-        from roz.benchmarks.libero_pro.adapter import session_tools
+        from roz.benchmarks.libero.adapter import session_tools
 
-        allowed = session_tools(runtime.access.json(), vla=runtime.vla_socket, learned=runtime.learning.models)
+        allowed = session_tools(
+            runtime.access.json(), vla=runtime.vla_socket, learned=runtime.learning.models
+        )
 
         env = {
             **os.environ,
@@ -165,11 +179,17 @@ def execute(runtime, segment):
                 runtime.visual_execution = False
                 # A cancelled loop stops between native simulator steps.
                 runtime.cancelled.clear()
-        post = [] if visual else [
-            runtime.check(p, submission_id=submission_id, timing="post") for p in segment["postconditions"]
-        ]
+        post = (
+            []
+            if visual
+            else [
+                runtime.check(p, submission_id=submission_id, timing="post")
+                for p in segment["postconditions"]
+            ]
+        )
         statuses = [
-            check["status"] for predicate, check in zip(segment["postconditions"], post)
+            check["status"]
+            for predicate, check in zip(segment["postconditions"], post)
             if not visual and predicate.get("role") != "diagnostic"
         ]
         verdict = (
@@ -214,13 +234,14 @@ def execute(runtime, segment):
         runtime.records.artifact(f"artifacts/segments/{number:03d}/result.json", entry)
         finished = runtime.event("segment_finished", **entry)
         last_motion = runtime.motion.last_execution or {}
-        motion_failed = (
-            last_motion.get("scene_revision") == runtime.scene_revision
-            and last_motion.get("status") in (Verdict.FAIL, Verdict.UNKNOWN)
-        )
+        motion_failed = last_motion.get(
+            "scene_revision"
+        ) == runtime.scene_revision and last_motion.get("status") in (Verdict.FAIL, Verdict.UNKNOWN)
         runtime.failure_checkpoints.complete(
-            pending, failed=program.status != Verdict.PASS
-            or (bool(statuses) and verdict != Verdict.PASS) or motion_failed
+            pending,
+            failed=program.status != Verdict.PASS
+            or (bool(statuses) and verdict != Verdict.PASS)
+            or motion_failed,
         )
         pending = None
         # The source result artifact remains the canonical event payload. This

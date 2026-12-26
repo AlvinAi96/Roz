@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 
 from client_server.ws.model_server import PolicyServer, PolicyServerConfig
-from joint.planner import Planner
+from roz.benchmarks.robodojo.joint.planner import Planner
+from roz import settings
 
 
 class Probe(Planner):
@@ -23,7 +24,7 @@ async def main():
     if n == 0:
         model = Probe("", root)
     else:
-        row = json.loads(Path(__file__).with_name("instructions.json").read_text())[n - 1]
+        row = settings.read(settings.suite_dir("robodojo") / "tasks.json")[n - 1]
         assert root.name == row["task"]
         model = Planner(row["description"], root)
     server = PolicyServer(model, PolicyServerConfig(host="127.0.0.1", port=0))

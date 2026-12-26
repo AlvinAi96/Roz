@@ -1,11 +1,8 @@
-include AGENTS.md CONTRIBUTORS.md LICENSE
+include AGENTS.md LICENSE
 recursive-include configs *.json *.txt *.yaml *.md
-include .agents/skills/robot-use/SKILL.md
-include .agents/skills/robot-use/README.md
 recursive-include docs *.md
-recursive-include src README.md *.txt
+recursive-include src README.md SKILL.md *.txt *.yml
 recursive-include tests *.py *.md *.cjs
 recursive-include scripts *.py *.md *.json *.yml *.txt *.patch *.sh *.in *.gz .gitattributes
-recursive-include examples *.py *.json *.md
-recursive-include skills *.py *.json *.md
+recursive-include examples *.py *.json *.md *.ipynb
 global-exclude *.py[cod]

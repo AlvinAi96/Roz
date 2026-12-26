@@ -11,7 +11,11 @@ def width(observation):
 
 def gripper(session, command, max_steps=16, opening_m=None):
     """保持原关节目标，执行开合直至宽度稳定或用尽动作上限。"""
-    if command not in ("open", "close", "preset") or type(max_steps) is not int or not 1 <= max_steps <= 100:
+    if (
+        command not in ("open", "close", "preset")
+        or type(max_steps) is not int
+        or not 1 <= max_steps <= 100
+    ):
         raise ValueError("需要 open、close 或 preset，步数范围 1 到 100")
     if command != "preset" and opening_m is not None:
         raise ValueError("目标开度仅用于 preset")
@@ -62,25 +66,34 @@ def preset(session, observation, opening_m, max_steps):
     maximum = maximum_gripper_opening(session)
     if maximum is None:
         return dict(status="UNKNOWN", actual_steps=0, reason="缺少夹爪最大开度标定")
-    if type(opening_m) not in (float, int) or not isfinite(opening_m) or not .008 <= opening_m <= maximum - .006:
+    if (
+        type(opening_m) not in (float, int)
+        or not isfinite(opening_m)
+        or not 0.008 <= opening_m <= maximum - 0.006
+    ):
         raise ValueError("preset 需要夹爪标定范围内的中间开度（米）")
     session.guard(max_steps)
     start = observation["joints"]
     before = session.actions
     widths = [width(observation)]
-    while abs(widths[-1] - opening_m) > .006 and len(widths) + 6 <= max_steps:
+    while abs(widths[-1] - opening_m) > 0.006 and len(widths) + 6 <= max_steps:
         prior = widths[-1]
         pulse = 1 if prior > opening_m else -1
         for control in (pulse, 0, 0, 0, 0, 0, 0):
             observation = session.step(session.backend.joint_action(start, control))["observation"]
             widths.append(width(observation))
-        if abs(widths[-1] - prior) < .001:
+        if abs(widths[-1] - prior) < 0.001:
             break
-    reached = abs(widths[-1] - opening_m) <= .006
+    reached = abs(widths[-1] - opening_m) <= 0.006
     result = dict(
         status="PASS" if reached else "UNKNOWN",
-        command="preset", target_opening_m=opening_m, opening_m=widths[-1], widths_m=widths,
-        actual_steps=session.actions - before, actual=observation, budget=session.budget(),
+        command="preset",
+        target_opening_m=opening_m,
+        opening_m=widths[-1],
+        widths_m=widths,
+        actual_steps=session.actions - before,
+        actual=observation,
+        budget=session.budget(),
         joint_error_rad=max(abs(a - b) for a, b in zip(start, observation["joints"], strict=True)),
         reason="已达到预设开度" if reached else "开度未达到目标，请核对当前现场",
     )

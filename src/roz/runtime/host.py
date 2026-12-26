@@ -171,12 +171,13 @@ def main():
         if online:
             # 会话已经就绪。模型仅通过策略代理使用工具，浏览器只读。
             from roz.agent.codex import run
+            from roz.settings import model_config
             from roz.runtime.transport import start_thread
 
             thread = start_thread(server)
             status = "policy_error"
             try:
-                result = run(runtime.records.root)
+                result = run(runtime.records.root, model_config=model_config())
                 if result.get("status") != "completed" or not result.get("agent_finished"):
                     raise RuntimeError("在线策略未正常结束，请检查运行记录")
                 status = "completed"

@@ -3,7 +3,12 @@
 
 def evaluate(session, predicate):
     """只根据指定证据做一次判断，证据不足由对应工具返回 UNKNOWN。"""
-    if predicate.get("kind") in ("grasp_check", "place_check", "target_identity", "visual_progress"):
+    if predicate.get("kind") in (
+        "grasp_check",
+        "place_check",
+        "target_identity",
+        "visual_progress",
+    ):
         from roz.contracts import Check, Verdict
 
         result = session.measurements.outcomes.get(predicate["kind"])
@@ -20,7 +25,9 @@ def evaluate(session, predicate):
 
         check = relative_motion(session, predicate)
         session.measurements.outcomes["visual_progress"] = {
-            **check.json(), "branch": session.branch, "revision": session.scene_revision
+            **check.json(),
+            "branch": session.branch,
+            "revision": session.scene_revision,
         }
         return check
     if predicate.get("kind") == "not_declared":

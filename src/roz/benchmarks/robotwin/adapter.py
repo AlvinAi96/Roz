@@ -1,7 +1,9 @@
 from roz.runtime.policy import Interface
 from .checks.tracking import RULE
 from roz.benchmarks import load
+from roz.settings import run_config
 
+LIMITS = run_config("robotwin")["limits"]
 SUPPORTED = (
     "look",
     "measure",
@@ -27,63 +29,25 @@ PROFILE = load(
     private=(RULE,),
     sources=("steps", "remaining", "reserve", "arm", "error_mm", "error_deg", "executed_steps"),
 )
-TOOL = {
-    "type": "function",
-    "name": "dual",
-    "description": "Observe, measure head-camera pixels, move two arms, or finish.",
-    "inputSchema": {
-        "type": "object",
-        "properties": {
-            "op": {
-                "type": "string",
-                "enum": [op for _, ops in PROFILE.groups for op in ops],
-            },
-            "left": {"type": "array", "items": {"type": "number"}},
-            "right": {"type": "array", "items": {"type": "number"}},
-            "candidates": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        s: {"type": "array", "items": {"type": "number"}} for s in ("left", "right")
-                    },
-                    "additionalProperties": False,
-                },
-            },
-            "queries": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "label": {"type": "string"},
-                        "pixel": {"type": "array", "items": {"type": "integer"}},
-                    },
-                    "additionalProperties": False,
-                },
-            },
-            "item": {"type": "integer"},
-            "goal": {"type": "integer"},
-            "side": {"type": "string", "enum": ["left", "right", "both"]},
-            "point": {"type": "array", "items": {"type": "number"}},
-            "giver": {"type": "string", "enum": ["left", "right"]},
-            "pixels": {
-                "type": "array",
-                "items": {"type": "array", "items": {"type": "integer"}},
-            },
-        },
-        "required": ["op"],
-        "additionalProperties": False,
-    },
+# 机器人内部指令的字段。对模型的函数声明统一由 runtime.policy 生成。
+FIELDS = {
+    "op",
+    "left",
+    "right",
+    "candidates",
+    "queries",
+    "item",
+    "goal",
+    "side",
+    "point",
+    "giver",
+    "pixels",
 }
-BASE = PROFILE.instructions()
+NESTED = {"candidates": {"left", "right"}, "queries": {"label", "pixel"}}
 
 
 def validate(name, args):
-    if (
-        name != TOOL["name"]
-        or not isinstance(args, dict)
-        or args.keys() - TOOL["inputSchema"]["properties"].keys()
-    ):
+    if name != "dual" or not isinstance(args, dict) or args.keys() - FIELDS:
         raise ValueError
     op = args.get("op")
     PROFILE.require(op)
@@ -92,11 +56,10 @@ def validate(name, args):
     if "giver" in args and args["giver"] not in PROFILE.arms:
         raise ValueError
     # 预检和测量中的嵌套对象也必须遵守外层工具公布的字段。
-    for key in ("candidates", "queries"):
+    for key, fields in NESTED.items():
         items = args.get(key, [])
-        fields = TOOL["inputSchema"]["properties"][key]["items"]["properties"]
         if not isinstance(items, list) or any(
-            not isinstance(item, dict) or item.keys() - fields.keys() for item in items
+            not isinstance(item, dict) or item.keys() - fields for item in items
         ):
             raise ValueError("候选或测量参数无效")
     return op
@@ -117,5 +80,7 @@ def stop(data):
     )
 
 
-QUERIES = frozenset({"measure", "preview", "inspect", "compare", "alignment"})
-INTERFACE = Interface(PROFILE, prepare, {"op": "look"}, QUERIES, stop, 32, {"op": "finish"})
+QUERIES = frozenset({"measure", "preview", "inspect", "compare", "alignment"}) & PROFILE.operations
+INTERFACE = Interface(
+    PROFILE, prepare, {"op": "look"}, QUERIES, stop, LIMITS["calls"], {"op": "finish"}
+)

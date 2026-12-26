@@ -1,0 +1,24 @@
+# 会话与执行测试
+
+在仓库根目录运行。第一条跑本组，第二条只跑一个文件。
+
+```bash
+python -m unittest discover -s tests/runtime -v
+python -m unittest discover -s tests/runtime -p 'test_runtime.py' -v
+```
+
+| 文件 | 核对内容 |
+|---|---|
+| [test_accounting.py](test_accounting.py) | 模拟强制终止和末行损坏，核对步数与账本 |
+| [test_capture_resolution.py](test_capture_resolution.py) | 拒绝超范围图像尺寸，检查未触发渲染 |
+| [test_database.py](test_database.py) | 对照 SQLite、事件导出、分支与程序调用记录 |
+| [test_failure_replay.py](test_failure_replay.py) | 还原失败段，核对重放初态和可见运动 |
+| [test_host.py](test_host.py) | 启停独立宿主，验证空闲超时和主动结束 |
+| [test_ipc.py](test_ipc.py) | 模拟工作进程断开，避免重复下发已发送动作 |
+| [test_processes.py](test_processes.py) | 终止子进程，检查同一任务派生的进程能被回收 |
+| [test_runtime.py](test_runtime.py) | 向真实会话提交程序，核对前后置条件、预算和动作 |
+| [test_session_boundaries.py](test_session_boundaries.py) | 检查停止、封存和恢复的状态限制 |
+| [test_task_config.py](test_task_config.py) | 解析 YAML，启动两个本地会话并运行示例文件 |
+| [test_threaded_backend.py](test_threaded_backend.py) | 检查后端线程归属、调用顺序和异常传递 |
+
+[返回测试导航](../README.md)

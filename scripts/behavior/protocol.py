@@ -4,13 +4,15 @@ import hashlib
 import json
 from pathlib import Path
 
-TASKS = {
-    "picking_up_trash": ("pick up the blue can of soda", 18, 22),
-    "turning_on_radio": ("pick up the red radio", 14, 22),
-}
-SEEDS = range(1, 26)
-MODEL = {"model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
-STEPS = 6000
+from roz import settings
+
+CONFIG = settings.run_config("behavior")
+LIMITS = CONFIG["limits"]
+SEEDS = CONFIG["seeds"]
+SMOKE_SEED = CONFIG["smoke_seed"]
+TASKS = settings.read(settings.suite_dir("behavior") / "tasks.json")
+MODEL = settings.model_config()
+STEPS = LIMITS["steps"]
 HARNESS = "fa00f0ef2bc1d91d594b9aa502c22133c9f538f7"
 BEHAVIOR = "cd28eb2f978d3120c9ef8fd6ec0d4e3b25741def"
 ASSETS = {
@@ -40,28 +42,37 @@ def plan():
     """交错两个任务，保证每轮种子一致。"""
     sources = [
         *sorted(Path(__file__).parent.glob("*.py")),
+        ROOT / "configs/policy.json",
+        ROOT / "configs/behavior/run.json",
+        ROOT / "configs/behavior/tasks.json",
+        ROOT / "src/roz/settings.py",
         ROOT / "src/roz/agent/provider.py",
         *sorted((ROOT / "src/roz/runtime/policy").glob("*.py")),
         ROOT / "src/roz/runtime/restricted.py",
         ROOT / "src/roz/runtime/worker.py",
         *sorted((ROOT / "src/roz/checks").rglob("*.py")),
         *sorted((ROOT / "src/roz/benchmarks/behavior/checks").rglob("*.py")),
-        ROOT / "src/roz/agent/skill.py",
-        ROOT / ".agents/skills/robot-use/SKILL.md",
+        ROOT / "src/roz/skills/__init__.py",
+        ROOT / "src/roz/skills/common/SKILL.md",
         ROOT / "src/roz/benchmarks/__init__.py",
         ROOT / "src/roz/benchmarks/behavior/__init__.py",
         ROOT / "src/roz/benchmarks/behavior/adapter.py",
-        ROOT / "src/roz/benchmarks/behavior/profile.json",
-        ROOT / "src/roz/benchmarks/behavior/SKILL.md",
-        ROOT / "src/roz/hardware_fk.py",
-        ROOT / "scripts/astra_cost.py",
+        ROOT / "src/roz/benchmarks/behavior/bridge.py",
+        ROOT / "src/roz/benchmarks/behavior/single_env.py",
+        ROOT / "configs/behavior/tools.json",
+        ROOT / "src/roz/skills/behavior/SKILL.md",
+        ROOT / "src/roz/functions/kinematics/hardware_fk.py",
+        ROOT / "src/roz/records/pricing.py",
     ]
     from roz.runtime.policy import mode
+
     return dict(
         policy_mode=mode(),
         assets=ASSETS,
         model=MODEL,
         steps=STEPS,
+        limits=LIMITS,
+        smoke_seed=SMOKE_SEED,
         harness=HARNESS,
         behavior=BEHAVIOR,
         source={str(p.relative_to(ROOT)): sha(p) for p in sources},
@@ -131,27 +142,20 @@ def compare(rows):
         ):
             raise ValueError(key)
         seen.add(key)
-    result = {}
-    for t, (_, cap, aspire) in TASKS.items():
-        part = [r for r in rows if r["case"]["task"] == t]
-        n = len(part)
-        wins = sum(r["success"] for r in part)
-        result[t] = dict(
-            completed=n,
+
+    # 只统计当前计划。跨项目比较在报告中按相同口径单列。
+    def summarize(part, expected):
+        wins = sum(row["success"] for row in part)
+        return dict(
+            completed=len(part),
             wins=wins,
-            roz_pct=4 * wins if n == 25 else None,
-            cap_agent0_pct=4 * cap,
-            aspire_pct=4 * aspire,
-            delta_cap_pp=4 * (wins - cap) if n == 25 else None,
-            delta_aspire_pp=4 * (wins - aspire) if n == 25 else None,
+            roz_pct=100 * wins / expected if len(part) == expected else None,
         )
-    if len(rows) == 50:
-        pct = 2 * sum(r["success"] for r in rows)
-        result["overall"] = dict(
-            roz_pct=pct,
-            cap_agent0_pct=64,
-            aspire_pct=88,
-            delta_cap_pp=pct - 64,
-            delta_aspire_pp=pct - 88,
-        )
+
+    result = {
+        task: summarize([r for r in rows if r["case"]["task"] == task], len(SEEDS))
+        for task in TASKS
+    }
+    if len(rows) == len(TASKS) * len(SEEDS):
+        result["overall"] = summarize(rows, len(rows))
     return result

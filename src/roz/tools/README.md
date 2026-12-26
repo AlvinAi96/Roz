@@ -16,10 +16,10 @@
 ## 如何增加
 
 1. 先看能否复用[内部函数](../functions/README.md)。按操作的主要作用和臂型选目录。
-2. 为目标基准添加参数校验、处理函数和 `profile.json` 白名单。确认其他基准仍拒绝。
-3. 写明单位、坐标系、预算消耗和失败回执。更新上表、所属 README 和[调用示例](../../../docs/tool-guides.md)。
-4. 按[扩展规范](../../../docs/extension-guide.md)测试直接调用、批量查询和受限程序。
+2. 为目标基准添加参数校验、处理函数和 `tools.json` 白名单。确认其他基准仍拒绝。
+3. 写明单位、坐标系、预算消耗和失败回执。更新上表、所属 README 和[调用示例](../../../docs/guides/tool-guides.md)。
+4. 按[扩展规范](../../../docs/development/extension-guide.md)测试直接调用、批量查询和受限程序。
 
 ## 独立服务
 
-[SAM 3](sam3_service.py) 做分割，[PyRoki](pyroki_service.py) 算逆解，[VLA](vla_service.py) 返回候选动作。服务单独安装，控制指令统一经过宿主。见[安装](../../../docs/installation.md)。
+[SAM 3](perception/common/sam3_service.py) 做分割，[PyRoki](planning/single/pyroki_service.py) 算逆解，[VLA](action/single/vla_service.py) 返回候选动作。服务单独安装，控制指令统一经过宿主。见[安装](../../../docs/guides/installation.md)。

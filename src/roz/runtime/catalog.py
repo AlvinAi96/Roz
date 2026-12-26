@@ -1,14 +1,26 @@
 """按授权条件公开可用工具及其证据边界。"""
 
 CATALOG = [
-    dict(name="triangulate", category="perception_measurement",
-         description="Two agent-selected matching RGB pixels plus declared calibration; no rendered depth; baseline/reprojection/staleness gates"),
-    dict(name="propose_contact_alignment", category="perception_measurement",
-         description="用同帧可见细长部件与相邻平面的选区生成候选夹爪朝向和外法向"),
-    dict(name="select_target", category="perception_measurement",
-         description="以当前候选、指令原句片段和可见依据记录待核对的目标实体"),
-    dict(name="verify_target", category="state_result_check",
-         description="按抓取前、抬升后、持物、松爪后阶段核对本轮同一实体的可见证据"),
+    dict(
+        name="triangulate",
+        category="perception_measurement",
+        description="Two agent-selected matching RGB pixels plus declared calibration; no rendered depth; baseline/reprojection/staleness gates",
+    ),
+    dict(
+        name="propose_contact_alignment",
+        category="perception_measurement",
+        description="用同帧可见细长部件与相邻平面的选区生成候选夹爪朝向和外法向",
+    ),
+    dict(
+        name="select_target",
+        category="perception_measurement",
+        description="以当前候选、指令原句片段和可见依据记录待核对的目标实体",
+    ),
+    dict(
+        name="verify_target",
+        category="state_result_check",
+        description="按抓取前、抬升后、持物、松爪后阶段核对本轮同一实体的可见证据",
+    ),
     dict(
         name="basket_opening",
         category="perception_measurement",
@@ -19,10 +31,16 @@ CATALOG = [
         category="state_result_check",
         description="核对松爪后物体稳定性、位于支撑面上或进入测得的容器开口",
     ),
-    dict(name="propose_relative_placement", category="planning",
-         description="同帧主视图测量相对方向、可见足迹与支撑面，返回有序放置候选"),
-    dict(name="placement_candidates", category="planning",
-         description="按物体可见足迹及实测支撑面或容器开口，寻找有余量的放置参考点"),
+    dict(
+        name="propose_relative_placement",
+        category="planning",
+        description="同帧主视图测量相对方向、可见足迹与支撑面，返回有序放置候选",
+    ),
+    dict(
+        name="placement_candidates",
+        category="planning",
+        description="按物体可见足迹及实测支撑面或容器开口，寻找有余量的放置参考点",
+    ),
     dict(
         name="check_grasp",
         category="state_result_check",
@@ -196,7 +214,7 @@ def tool_catalog(access):
         "check_collision": "Whole moving robot CAD vs current observed occupied cells, plus TCP free-ray samples; unseen space and hidden payload UNKNOWN",
         "plan_joint_path": "Sampled joint path in an observed collision model; stale captures rejected, hidden geometry UNKNOWN",
     }
-    from roz.benchmarks.libero_pro.adapter import enabled_tools
+    from roz.benchmarks.libero.adapter import enabled_tools
 
     enabled = enabled_tools(access)
     for tool in CATALOG:

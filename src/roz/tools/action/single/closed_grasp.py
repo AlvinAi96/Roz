@@ -57,7 +57,11 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
         return state.stop("retry_clearance", cleared, target_id=target_id)
     ready = sample(runtime, cleared["candidate_id"], require_unique=False)
     result = grasp_attempt(
-        state, target_id, ready, rejected_pose=rejected_pose, allow_approach_recovery=False,
+        state,
+        target_id,
+        ready,
+        rejected_pose=rejected_pose,
+        allow_approach_recovery=False,
         earlier_rejected_poses=earlier_rejections,
     )
     if result["status"] == "PASS":
@@ -68,17 +72,30 @@ def grasp_visible(runtime, target_id, candidate_id, *, max_steps=600):
 
 
 def grasp_attempt(
-    state, target_id, observation, rejected_pose=None, *, allow_approach_recovery=True,
-    deeper_than=None, earlier_view_id=None, earlier_rejected_poses=(),
+    state,
+    target_id,
+    observation,
+    rejected_pose=None,
+    *,
+    allow_approach_recovery=True,
+    deeper_than=None,
+    earlier_view_id=None,
+    earlier_rejected_poses=(),
 ):
     from roz.tools.planning.single import approach_recovery
     from roz.tools.planning.single.cylinder import grasp_candidates
 
     runtime = state.runtime
-    allow_approach_recovery = allow_approach_recovery and not getattr(runtime, "visual_execution", False)
+    allow_approach_recovery = allow_approach_recovery and not getattr(
+        runtime, "visual_execution", False
+    )
     candidate_id = observation["candidate_id"]
     camera, target = observation["camera"], observation["target"]
-    if getattr(runtime, "visual_execution", False) and rejected_pose is None and deeper_than is None:
+    if (
+        getattr(runtime, "visual_execution", False)
+        and rejected_pose is None
+        and deeper_than is None
+    ):
         from roz.tools.planning.single.prepare import take_prepared
 
         prepared = take_prepared(runtime, candidate_id)
@@ -91,7 +108,9 @@ def grasp_attempt(
     resolutions = getattr(runtime.backend, "capture_resolutions", ())
     finer_used = False
     for approach in range(3):
-        proposals = state.note("grasp_geometry", grasp_candidates(runtime, candidate_id, expanded=True))
+        proposals = state.note(
+            "grasp_geometry", grasp_candidates(runtime, candidate_id, expanded=True)
+        )
         calibration = runtime.measurements.observations[observation["obs_id"]]["calibration"]
         current_size = calibration["height"]
         finest = max(resolutions, default=current_size)
@@ -111,11 +130,17 @@ def grasp_attempt(
         if proposals["status"] != "PASS":
             return state.stop("grasp_geometry", proposals, candidate_id=candidate_id)
         aligned, ranked = rank_grasps(
-            proposals["candidates"], observation, rejected_pose, earlier_rejected_poses=earlier_rejected_poses,
+            proposals["candidates"],
+            observation,
+            rejected_pose,
+            earlier_rejected_poses=earlier_rejected_poses,
         )
         if deeper_than is not None:
-            aligned = [choice for choice in aligned
-                       if choice["grasp_pose"]["position"][2] <= deeper_than - 0.003]
+            aligned = [
+                choice
+                for choice in aligned
+                if choice["grasp_pose"]["position"][2] <= deeper_than - 0.003
+            ]
         if not ranked:
             return state.result("UNKNOWN", "grasp_geometry", "当前观测没有其他接触位置")
         if aligned:
@@ -126,7 +151,12 @@ def grasp_attempt(
             )
             if descent["status"] == "PASS":
                 return close_and_lift(
-                    state, target_id, candidate_id, descent["plan"], camera, target,
+                    state,
+                    target_id,
+                    candidate_id,
+                    descent["plan"],
+                    camera,
+                    target,
                     earlier_view_id=earlier_view_id,
                 )
             if deeper_than is not None:
@@ -146,11 +176,16 @@ def grasp_attempt(
         plan = planned["plan"]
         cap = approach_recovery.initial_cap(state) if allow_approach_recovery else 400
         approached = state.move(
-            "approach", plan, -1, cap,
+            "approach",
+            plan,
+            -1,
+            cap,
             pace_check=allow_approach_recovery and approach_recovery.can_reserve(state, cap),
         )
-        if approached["status"] != "PASS" and allow_approach_recovery and approach_recovery.eligible(
-            state, approached
+        if (
+            approached["status"] != "PASS"
+            and allow_approach_recovery
+            and approach_recovery.eligible(state, approached)
         ):
             allow_approach_recovery = False
             approached, candidate_id, plan = approach_recovery.recover(
@@ -162,7 +197,9 @@ def grasp_attempt(
             return state.stop("approach", approached, candidate_id=candidate_id)
         if getattr(runtime, "visual_execution", False):
             return descend_visual(state, target_id, candidate_id, plan, camera, target)
-        same = state.match(target_id, candidate_id, "before_grasp", camera, target, alternate_view=True)
+        same = state.match(
+            target_id, candidate_id, "before_grasp", camera, target, alternate_view=True
+        )
         if same["status"] != "PASS":
             return state.stop("before_grasp", same, candidate_id=candidate_id)
         candidate_id = same["candidate_id"]
@@ -170,9 +207,7 @@ def grasp_attempt(
         camera = observation["camera"]
         descent = state.note(
             "rechecked_descent",
-            runtime.sensor_motion.plan_confirmed_descent(
-                plan["plan_id"], target_id, candidate_id
-            ),
+            runtime.sensor_motion.plan_confirmed_descent(plan["plan_id"], target_id, candidate_id),
         )
         if descent["status"] == "PASS":
             return close_and_lift(state, target_id, candidate_id, descent, camera, target)
@@ -204,13 +239,20 @@ def retry_deeper(state, target_id, result, observation):
     if opened["status"] != "PASS":
         return state.stop("retry_open", opened, target_id=target_id)
     current = state.match(
-        target_id, result["candidate_id"], "before_grasp", observation["camera"], observation["target"]
+        target_id,
+        result["candidate_id"],
+        "before_grasp",
+        observation["camera"],
+        observation["target"],
     )
     if current["status"] != "PASS":
         return state.stop("retry_observation", current, target_id=target_id)
     ready = sample(state.runtime, current["candidate_id"], require_unique=False)
     return grasp_attempt(
-        state, target_id, ready, deeper_than=result["rejected_height_m"],
+        state,
+        target_id,
+        ready,
+        deeper_than=result["rejected_height_m"],
         earlier_view_id=result["candidate_id"],
     )
 
@@ -219,7 +261,13 @@ def clear_rejected_grasp(state, target_id, reference_id, observation, *, descent
     """从停止处读取当前位姿，用新障碍图验证上撤并核对同一目标。"""
     camera, target = observation["camera"], observation["target"]
     current = state.match(
-        target_id, reference_id, "before_grasp", camera, target, alternate_view=True, prompt_fallback=True
+        target_id,
+        reference_id,
+        "before_grasp",
+        camera,
+        target,
+        alternate_view=True,
+        prompt_fallback=True,
     )
     if current["status"] != "PASS":
         return current
@@ -247,7 +295,7 @@ def retry_free_retreat(state, candidate_id):
     observed = sample(state.runtime, candidate_id, require_unique=False)
     pose = pose_from_sample(observed)
     position = np.asarray(pose["position"])
-    up = np.array([0., 0., .045])
+    up = np.array([0.0, 0.0, 0.045])
     straight_up = {**pose, "position": (position + up).tolist()}
     plan = state.note(
         "retry_linear_retreat",
@@ -256,16 +304,16 @@ def retry_free_retreat(state, candidate_id):
     if plan["status"] == "PASS":
         return plan
     rotation = np.asarray(observed["rotation"])
-    across = rotation[:2, 0] * .022
+    across = rotation[:2, 0] * 0.022
     for side in (across, -across):
-        shifted = {**pose, "position": (position + up + np.r_[side, 0.]).tolist()}
+        shifted = {**pose, "position": (position + up + np.r_[side, 0.0]).tolist()}
         plan = state.note(
             "retry_view_adjustment",
             state.runtime.sensor_motion.plan_view_adjustment(shifted, None),
         )
         if plan["status"] == "PASS":
             return plan
-    far = {**pose, "position": (position + [0., 0., .10]).tolist()}
+    far = {**pose, "position": (position + [0.0, 0.0, 0.10]).tolist()}
     return state.call("retry_retreat", "plan_motion", target_pose=far)
 
 
@@ -279,11 +327,12 @@ def rank_grasps(candidates, observation, rejected_pose=None, *, earlier_rejected
     q = np.asarray(current["quaternion_wxyz"])
     xyz = np.asarray(current["position"])
     ranked = []
+
     def same_contact(previous, pose):
         return (
             previous is not None
-            and np.linalg.norm(np.subtract(previous["position"][:2], pose["position"][:2])) < .015
-            and abs(np.dot(previous["quaternion_wxyz"], pose["quaternion_wxyz"])) >= np.cos(.125)
+            and np.linalg.norm(np.subtract(previous["position"][:2], pose["position"][:2])) < 0.015
+            and abs(np.dot(previous["quaternion_wxyz"], pose["quaternion_wxyz"])) >= np.cos(0.125)
         )
 
     for choice in candidates:
@@ -295,8 +344,13 @@ def rank_grasps(candidates, observation, rejected_pose=None, *, earlier_rejected
         rotation = 2 * np.arccos(np.clip(abs(q @ pose["quaternion_wxyz"]), 0, 1))
         planar = float(np.linalg.norm(offset[:2]))
         aligned = planar <= 0.005 and 0 < offset[2] <= 0.25 and rotation <= 0.05
-        ranked.append((choice, (known_rejection, weak_rim(choice), planar + 0.08 * rotation),
-                       aligned and not known_rejection))
+        ranked.append(
+            (
+                choice,
+                (known_rejection, weak_rim(choice), planar + 0.08 * rotation),
+                aligned and not known_rejection,
+            )
+        )
     ranked.sort(key=lambda row: row[1])
     return [item for item, _, aligned in ranked if aligned], [item for item, _, _ in ranked]
 
@@ -308,13 +362,22 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
         state.supporting_view(pre_contact_id)
     down = state.move("descend", plan, -1, 155)
     if descent_near_goal(plan, down) and state.remaining() > 12:
-        refreshed = state.match(target_id, candidate_id, "before_grasp", camera, target,
-                                alternate_view=True, prompt_fallback=True)
+        refreshed = state.match(
+            target_id,
+            candidate_id,
+            "before_grasp",
+            camera,
+            target,
+            alternate_view=True,
+            prompt_fallback=True,
+        )
         if refreshed["status"] == "PASS":
             settled = state.note(
                 "descend_settle",
                 runtime.sensor_motion.plan_descent_settle(
-                    plan["plan_id"], target_id, refreshed["candidate_id"],
+                    plan["plan_id"],
+                    target_id,
+                    refreshed["candidate_id"],
                 ),
             )
             if settled["status"] == "PASS":
@@ -323,11 +386,20 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
                     plan = settled
                     candidate_id = pre_contact_id = refreshed["candidate_id"]
     if descent_sensor_contact(plan, down) and state.remaining() >= 25:
-        from roz.tools.action.single.visual_descent import margin_only_warning, resume_visual_descent
+        from roz.tools.action.single.visual_descent import (
+            margin_only_warning,
+            resume_visual_descent,
+        )
 
         if margin_only_warning(down):
             down, plan, candidate_id = resume_visual_descent(
-                state, target_id, candidate_id, plan, down, camera, target,
+                state,
+                target_id,
+                candidate_id,
+                plan,
+                down,
+                camera,
+                target,
             )
             if down["status"] == "PASS":
                 pre_contact_id = candidate_id
@@ -336,10 +408,18 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
 
         resolutions = getattr(runtime.backend, "capture_resolutions", ())
         views = current_captures(runtime)
-        if resolutions and any(frame["metadata"]["calibration"]["height"] < max(resolutions) for frame in views):
+        if resolutions and any(
+            frame["metadata"]["calibration"]["height"] < max(resolutions) for frame in views
+        ):
             finer = state.match(
-                target_id, candidate_id, "before_grasp", camera, target,
-                resolution=max(resolutions), alternate_view=True, prompt_fallback=True,
+                target_id,
+                candidate_id,
+                "before_grasp",
+                camera,
+                target,
+                resolution=max(resolutions),
+                alternate_view=True,
+                prompt_fallback=True,
             )
             if finer["status"] == "PASS":
                 replanned = state.note(
@@ -357,31 +437,51 @@ def close_and_lift(state, target_id, candidate_id, plan, camera, target, *, earl
         contact = plan.get("target_pose")
         retry = down["status"] == "FAIL" and down.get("contacts") and contact
         return state.stop(
-            "descend", down, candidate_id=candidate_id,
+            "descend",
+            down,
+            candidate_id=candidate_id,
             **({"rejected_contact_pose": contact} if retry else {}),
         )
-    return finish_grasp(state, target_id, candidate_id, plan, camera, target,
-                        pre_contact_id=pre_contact_id, earlier_view_id=earlier_view_id)
+    return finish_grasp(
+        state,
+        target_id,
+        candidate_id,
+        plan,
+        camera,
+        target,
+        pre_contact_id=pre_contact_id,
+        earlier_view_id=earlier_view_id,
+    )
 
 
-def finish_grasp(state, target_id, candidate_id, plan, camera, target, *, pre_contact_id, earlier_view_id=None):
+def finish_grasp(
+    state, target_id, candidate_id, plan, camera, target, *, pre_contact_id, earlier_view_id=None
+):
     """夹爪到位后，按当前公开观测闭合、试抬并确认随动。"""
     closed = state.hand("close")
     if closed["status"] != "PASS":
         return state.stop("close", closed)
     if getattr(state.runtime, "visual_execution", False):
         runtime = state.runtime
-        observed = runtime.access.observation(runtime.backend.observe(), runtime.meta["instruction"])
+        observed = runtime.access.observation(
+            runtime.backend.observe(), runtime.meta["instruction"]
+        )
         position = list(observed["eef"])
         position[2] += 0.06
-        pose = dict(frame="world", position=position, quaternion_wxyz=observed["eef_quaternion_wxyz"])
+        pose = dict(
+            frame="world", position=position, quaternion_wxyz=observed["eef_quaternion_wxyz"]
+        )
         lift = state.note("lift_plan", runtime.sensor_motion.plan_trial_lift(pose, None))
         if lift["status"] != "PASS":
             return state.stop("lift_plan", lift, candidate_id=candidate_id)
         moved = state.move("lift", lift, 1, 130)
         return state.result(
-            moved["status"], "lift", moved["reason"], target_id=target_id,
-            candidate_id=candidate_id, grasp_status="NOT_CHECKED",
+            moved["status"],
+            "lift",
+            moved["reason"],
+            target_id=target_id,
+            candidate_id=candidate_id,
+            grasp_status="NOT_CHECKED",
         )
     region = plan.get("contact_region") or {}
     if (
@@ -390,14 +490,27 @@ def finish_grasp(state, target_id, candidate_id, plan, camera, target, *, pre_co
         and closed["opening_m"] <= 0.004
     ):
         return state.result(
-            "FAIL", "shallow_close", "浅抓开度接近闭空，只尝试已测得的更深接触位姿",
-            candidate_id=candidate_id, rejected_height_m=plan["target_pose"]["position"][2],
+            "FAIL",
+            "shallow_close",
+            "浅抓开度接近闭空，只尝试已测得的更深接触位姿",
+            candidate_id=candidate_id,
+            rejected_height_m=plan["target_pose"]["position"][2],
         )
-    return lift_closed_target(state, target_id, candidate_id, plan, camera, target,
-                              pre_contact_id=pre_contact_id, earlier_view_id=earlier_view_id)
+    return lift_closed_target(
+        state,
+        target_id,
+        candidate_id,
+        plan,
+        camera,
+        target,
+        pre_contact_id=pre_contact_id,
+        earlier_view_id=earlier_view_id,
+    )
 
 
-def lift_closed_target(state, target_id, candidate_id, plan, camera, target, *, pre_contact_id, earlier_view_id=None):
+def lift_closed_target(
+    state, target_id, candidate_id, plan, camera, target, *, pre_contact_id, earlier_view_id=None
+):
     """重新取证当前闭爪状态，只在短抬实际观察到随动后提交抓持通过。"""
     runtime = state.runtime
     contact = state.match(target_id, candidate_id, "before_grasp", camera, target)
@@ -424,11 +537,18 @@ def lift_closed_target(state, target_id, candidate_id, plan, camera, target, *, 
     lift = state.note(
         "trial_lift_plan", runtime.sensor_motion.plan_trial_lift(target_pose, profile)
     )
-    if lift["status"] != "PASS" and lift.get("contacts") and all(
-        contact.get("source") == "随动包络与实测障碍相交" for contact in lift["contacts"]
+    if (
+        lift["status"] != "PASS"
+        and lift.get("contacts")
+        and all(contact.get("source") == "随动包络与实测障碍相交" for contact in lift["contacts"])
     ):
-        shorter = {**target_pose, "position": [*target_pose["position"][:2], target_pose["position"][2] - .017]}
-        short_lift = state.note("short_trial_lift_plan", runtime.sensor_motion.plan_trial_lift(shorter, profile))
+        shorter = {
+            **target_pose,
+            "position": [*target_pose["position"][:2], target_pose["position"][2] - 0.017],
+        }
+        short_lift = state.note(
+            "short_trial_lift_plan", runtime.sensor_motion.plan_trial_lift(shorter, profile)
+        )
         if short_lift["status"] == "PASS":
             lift = short_lift
     before_obs_id = profile["observed_capture_ids"][0]
@@ -440,7 +560,9 @@ def lift_closed_target(state, target_id, candidate_id, plan, camera, target, *, 
     ):
         from roz.tools.action.single.trial_lift import visual_trial_lift
 
-        lift, moved = visual_trial_lift(state, target_id, candidate_id, camera, target, target_pose, profile)
+        lift, moved = visual_trial_lift(
+            state, target_id, candidate_id, camera, target, target_pose, profile
+        )
     else:
         moved = lift
     if moved["status"] != "PASS" and not moved.get("actual_steps"):
@@ -458,8 +580,12 @@ def lift_closed_target(state, target_id, candidate_id, plan, camera, target, *, 
         held_id = after["candidate_id"]
     else:
         after = state.call(
-            "after_visual_lift", "verify_target", target_id=target_id, reference_id=candidate_id,
-            candidate_id=held_id, phase="after_lift",
+            "after_visual_lift",
+            "verify_target",
+            target_id=target_id,
+            reference_id=candidate_id,
+            candidate_id=held_id,
+            phase="after_lift",
         )
         if after["status"] != "PASS":
             return state.stop("after_visual_lift", after, candidate_id=candidate_id)

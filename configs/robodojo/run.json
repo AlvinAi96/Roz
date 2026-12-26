@@ -1,0 +1,9 @@
+{
+  "limits": {
+    "seconds": 1800,
+    "calls": 250,
+    "host_seconds": 2400,
+    "action_wait": 360,
+    "frame_wait": 180
+  }
+}

@@ -31,12 +31,17 @@ class FailureCheckpoints:
                 }
         except Exception as error:
             runtime.event(
-                "failure_checkpoint_capture", submission_id=submission, status="UNKNOWN",
-                wait_s=time.monotonic() - started, error=type(error).__name__,
+                "failure_checkpoint_capture",
+                submission_id=submission,
+                status="UNKNOWN",
+                wait_s=time.monotonic() - started,
+                error=type(error).__name__,
             )
             return None
         runtime.event(
-            "failure_checkpoint_capture", submission_id=submission, status="PASS",
+            "failure_checkpoint_capture",
+            submission_id=submission,
+            status="PASS",
             wait_s=time.monotonic() - started,
         )
         return value
@@ -59,10 +64,15 @@ class FailureCheckpoints:
             status = "UNKNOWN"
             error = {"error": type(failure).__name__}
         runtime.records.event(
-            "failure_checkpoint_saved", value["branch"],
-            submission_id=value["submission_id"], segment_no=value["number"],
-            env_step=value["env_step"], status=status, queue_s=started - submitted,
-            write_s=time.monotonic() - started, **error,
+            "failure_checkpoint_saved",
+            value["branch"],
+            submission_id=value["submission_id"],
+            segment_no=value["number"],
+            env_step=value["env_step"],
+            status=status,
+            queue_s=started - submitted,
+            write_s=time.monotonic() - started,
+            **error,
         )
 
     def close(self):

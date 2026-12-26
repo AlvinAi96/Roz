@@ -104,13 +104,17 @@ def libero_profile(name):
     if number >= len(tasks):
         raise ValueError("上游任务清单中没有对应的 LIBERO 套件或任务编号")
     name = tasks[number]
-    if not (root / "bddl_files" / suite / (name + ".bddl")).is_file() or not (
-        root / "init_files" / suite / (name + ".pruned_init")
-    ).is_file():
+    if (
+        not (root / "bddl_files" / suite / (name + ".bddl")).is_file()
+        or not (root / "init_files" / suite / (name + ".pruned_init")).is_file()
+    ):
         raise ValueError("本地 LIBERO 缺少对应任务或发布初态文件")
     return {
-        "task": f"{suite}/{name}", "benchmark": suite, "task_id": number,
-        "robot": "Panda (task-configured mounting)", "gripper": "PandaGripper",
+        "task": f"{suite}/{name}",
+        "benchmark": suite,
+        "task_id": number,
+        "robot": "Panda (task-configured mounting)",
+        "gripper": "PandaGripper",
         "controller": {"osc": "OSC_POSE", "joint": "JOINT_POSITION"}[controller],
     }
 

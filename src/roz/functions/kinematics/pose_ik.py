@@ -3,7 +3,7 @@
 from roz.contracts import finite_vector
 from roz.envs.arm_chain import arm_chain
 from roz.runtime.client import Client, SessionError
-from roz.tools.planning import rotation_error
+from roz.functions.kinematics.solver import rotation_error
 
 
 def world_target(hardware, pose):

@@ -27,9 +27,10 @@ def can_reserve(state, primary_cap):
 
 def weak_rim(choice):
     """薄边两侧共同可见的接触长度不足时，保留候选但降低优先级。"""
-    return choice.get("contact_evidence") == "visible_local_rim" and choice.get(
-        "bilateral_support_m", 0
-    ) < 0.008
+    return (
+        choice.get("contact_evidence") == "visible_local_rim"
+        and choice.get("bilateral_support_m", 0) < 0.008
+    )
 
 
 def shortest_approaches(runtime, candidates):
@@ -92,13 +93,20 @@ def recover(state, target_id, observation, plan, *, rank_grasps):
     for choice in ranked:
         alternative = choice["approach_pose"]
         same_position = math.dist(failed_pose["position"], alternative["position"]) <= 0.015
-        same_rotation = abs(sum(
-            a * b for a, b in zip(failed_pose["quaternion_wxyz"], alternative["quaternion_wxyz"])
-        )) >= math.cos(0.125)
+        same_rotation = abs(
+            sum(
+                a * b
+                for a, b in zip(failed_pose["quaternion_wxyz"], alternative["quaternion_wxyz"])
+            )
+        ) >= math.cos(0.125)
         if not (same_position and same_rotation):
             choices.append({"target_pose": alternative, "preview_grasp": choice["grasp_pose"]})
     if not choices:
-        return {"status": "UNKNOWN", "reason": "原目标当前没有不同的可见接近位姿"}, candidate_id, None
+        return (
+            {"status": "UNKNOWN", "reason": "原目标当前没有不同的可见接近位姿"},
+            candidate_id,
+            None,
+        )
     planned = state.call("approach_retry_plan", "plan_candidates", candidates=choices[:3])
     if planned["status"] != "PASS":
         return planned, candidate_id, None

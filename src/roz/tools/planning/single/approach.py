@@ -12,10 +12,14 @@ def contact_region(runtime, hardware, target, *, approach=None):
     result = grasp_candidates(runtime, cid, geometry=target.get("geometry", "auto"), expanded=True)
     if result["status"] != "PASS":
         raise ValueError("抓取位姿已失效或被修改")
-    choice = next((
-        p for p in result["candidates"]
-        if p["grasp_pose"] == target and (approach is None or p["approach_pose"] == approach)
-    ), None)
+    choice = next(
+        (
+            p
+            for p in result["candidates"]
+            if p["grasp_pose"] == target and (approach is None or p["approach_pose"] == approach)
+        ),
+        None,
+    )
     if choice is None:
         raise ValueError("抓取位姿已失效或被修改")
     fit = result["fit"]
@@ -25,7 +29,9 @@ def contact_region(runtime, hardware, target, *, approach=None):
         )
         height = max(fit["visible_height_m"], fit.get("support_clearance_m") or 0)
         return dict(
-            candidate_id=cid, top_world=top.tolist(), height=height,
+            candidate_id=cid,
+            top_world=top.tolist(),
+            height=height,
             contact_evidence=choice.get("contact_evidence"),
             required_opening_m=choice["required_opening_m"],
         )
@@ -74,7 +80,7 @@ def bind_contact(world, runtime, region):
     if region.get("visual_jaw_margin_probe"):
         # 临边点需要当前目标表面支持，其他实测障碍沿用完整余量。
         world.visual_jaw_points = np.zeros(len(delta), dtype=bool)
-        world.visual_jaw_points[ids] = nearest <= .008
+        world.visual_jaw_points[ids] = nearest <= 0.008
 
 
 def read_current_region(runtime, measurement_event):
@@ -88,7 +94,8 @@ def read_current_region(runtime, measurement_event):
         raise ValueError("需提供本轮 RGB-D 选区的证据编号")
     measured = runtime.sensing.measurements.get(measurement_event)
     if (
-        not measured or measured["status"] != "PASS"
+        not measured
+        or measured["status"] != "PASS"
         or measured["scene_revision"] != runtime.scene_revision
         or measured["branch"] != runtime.branch
         or "bbox_xyxy" not in measured.get("quality", {})
@@ -116,13 +123,15 @@ def grip_patch(runtime, hardware, measurement_event):
     position, rotation, _ = hardware.evaluate(hardware.current_q)
     local = (points - position) @ rotation
     contact = local[
-        (np.abs(local[:, 0]) <= opening / 2 + 0.002)
-        & (np.linalg.norm(local, axis=1) <= 0.025)
+        (np.abs(local[:, 0]) <= opening / 2 + 0.002) & (np.linalg.norm(local, axis=1) <= 0.025)
     ]
     if len(contact) < 16:
         raise ValueError("当前选区没有足够的可见指间表面")
-    return dict(grip_patch_local=contact.tolist(), grip_opening_m=opening,
-                contact_measurement_event=measurement_event)
+    return dict(
+        grip_patch_local=contact.tolist(),
+        grip_opening_m=opening,
+        contact_measurement_event=measurement_event,
+    )
 
 
 def descent_near_goal(plan, execution):
@@ -202,11 +211,7 @@ def finger_contact(world, gid, index, distance):
     name = world.model.geom(gid).name
     if not name.startswith("gripper0_finger") or not name.endswith("_collision"):
         return False
-    if (
-        region.get("visual_jaw_margin_probe")
-        and distance >= 0
-        and world.visual_jaw_points[index]
-    ):
+    if region.get("visual_jaw_margin_probe") and distance >= 0 and world.visual_jaw_points[index]:
         return True
     if not world.contact_points[index]:
         return False
@@ -238,7 +243,7 @@ def linear_path(address, model, target, guard, *, contact=None):
     """保持当前朝向，在实测障碍图上直线平移并逐段复核逆解与碰撞。"""
     import numpy as np
 
-    from roz.tools.planning import rotation_error
+    from roz.functions.kinematics.solver import rotation_error
     from roz.functions.kinematics.pose_ik import inverse_kinematics, world_target
 
     hardware = model.hardware
@@ -252,16 +257,23 @@ def linear_path(address, model, target, guard, *, contact=None):
         return dict(status="UNKNOWN", reason=f"直线位移须保持朝向，长度在 0 至 {limit} 米内")
     contacts = model.collisions(model.current_q)
     if contacts:
-        return dict(status="FAIL", reason="直线位移起点存在实测碰撞或证据不足",
-                    collision_endpoint="start", contacts=contacts)
+        return dict(
+            status="FAIL",
+            reason="直线位移起点存在实测碰撞或证据不足",
+            collision_endpoint="start",
+            contacts=contacts,
+        )
     path = [model.current_q.tolist()]
     checked = getattr(model, "check_collisions", True)
     checks = int(checked)
     count = math.ceil(length / 0.01)
     for i in range(1, count + 1):
         guard()
-        waypoint = dict(frame="world", position=(start + (goal - start) * (i / count)).tolist(),
-                        quaternion_wxyz=pose[:4])
+        waypoint = dict(
+            frame="world",
+            position=(start + (goal - start) * (i / count)).tolist(),
+            quaternion_wxyz=pose[:4],
+        )
         solved = inverse_kinematics(address, hardware, waypoint, start=path[-1])
         if solved["status"] != "PASS":
             return solved
@@ -274,16 +286,21 @@ def linear_path(address, model, target, guard, *, contact=None):
             if contacts:
                 return dict(status="FAIL", reason="直线位移触发实测碰撞检查", contacts=contacts)
         path.append(b.tolist())
-    return dict(status="PASS", method="PyRoki 定向直线平移", waypoints=path,
-                collision_checks=checks, linear_distance_m=length,
-                linear_axis_world=((goal - start) / length).tolist())
+    return dict(
+        status="PASS",
+        method="PyRoki 定向直线平移",
+        waypoints=path,
+        collision_checks=checks,
+        linear_distance_m=length,
+        linear_axis_world=((goal - start) / length).tolist(),
+    )
 
 
 def vertical_path(address, model, target, guard, *, start_joints=None, lift=False):
     """保留原下降限制；试抬仅允许短距离直线上升。"""
     import numpy as np
 
-    from roz.tools.planning import rotation_error
+    from roz.functions.kinematics.solver import rotation_error
     from roz.functions.kinematics.pose_ik import inverse_kinematics, world_target
 
     hardware = model.hardware

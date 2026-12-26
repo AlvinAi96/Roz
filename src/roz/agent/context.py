@@ -48,8 +48,11 @@ def build_context(session):
         "vla_configured": bool(session.vla_socket),
         "learned_policies": [
             {
-                key: (list(dict.fromkeys(map(session.access.backend_label, model[key])))
-                      if key == "backends" else copy.deepcopy(model[key]))
+                key: (
+                    list(dict.fromkeys(map(session.access.backend_label, model[key])))
+                    if key == "backends"
+                    else copy.deepcopy(model[key])
+                )
                 for key in (
                     "id",
                     "kind",

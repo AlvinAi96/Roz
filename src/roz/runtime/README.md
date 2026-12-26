@@ -14,4 +14,4 @@
 
 从 [运行记录](../records/README.md) 找到失败程序。对照输入、前置检查、实际动作和结束条件。开发回放仅验证对应的动作前缀，正式评测从干净初态开始。检查点不交给模型。
 
-修改后运行 [运行时](../../../tests/test_runtime.py)、[进程通信](../../../tests/test_ipc.py)、[失败回放](../../../tests/test_failure_replay.py)和[原生恢复](../../../tests/test_native_checkpoint.py)测试。
+修改后运行 [运行时](../../../tests/runtime/test_runtime.py)、[进程通信](../../../tests/runtime/test_ipc.py)、[失败回放](../../../tests/runtime/test_failure_replay.py)和[原生恢复](../../../tests/native/test_native_checkpoint.py)测试。

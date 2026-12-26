@@ -1,6 +1,6 @@
 # 公共自动检查
 
-[完整清单](../README.md) · [编写规范](../../../../docs/check-standard.md) · [四套入口](../../benchmarks/README.md)
+[完整清单](../README.md) · [编写规范](../../../../docs/development/check-standard.md) · [四套入口](../../benchmarks/README.md)
 
 | 规则及入口 | 输入来源和边界 | 涉及基准 |
 |---|---|---|
@@ -13,4 +13,4 @@
 
 例如请求 6 步、余 7 步、预留 2 步时返回 REQUEST_TOO_LONG，可用 5 步。若此时时间已到，先按 DEADLINE_REACHED 暂停。BEHAVIOR 每次提交一个操作，桥接器没有整段步数输入，不声明这项预检。
 
-改动后在根目录运行 `PYTHONPATH=src:. python -m unittest discover -s tests -p 'test_checks.py'`，再运行 test_ipc.py、test_codex_policy.py 和四套基准的现场测试。更新 [registry.py](../registry.py)、受影响的 profile.json、当前策略摘要与生成清单。
+改动后在根目录运行 `PYTHONPATH=src:. python -m unittest discover -s tests -p 'test_checks.py'`，再运行 test_ipc.py、test_codex_policy.py 和四套基准的现场测试。更新 [registry.py](../registry.py)、受影响的 tools.json、当前策略摘要与生成清单。

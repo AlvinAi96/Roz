@@ -1,17 +1,22 @@
-"""冻结实际执行的源码和网页版本。"""
+"""记录可执行源码、模型指引、页面和生效配置。排除开发说明和历史结果。"""
 
 import hashlib
 from pathlib import Path
 
+from roz import settings
+
 
 def provenance():
     base = Path(__file__).parents[1]
-    manifest = {
-        str(p.relative_to(base)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted(base.rglob("*"))
-        if p.suffix in (".py", ".html", ".css", ".js") or p.name in {"profile.json", "SKILL.md"}
+    files = {
+        path.relative_to(base).as_posix(): path
+        for path in base.rglob("*")
+        if path.suffix in (".py", ".html", ".css", ".js", ".yml") or path.name == "SKILL.md"
     }
-    from roz.agent.skill import robot_skill
-
-    manifest["robot-use/SKILL.md"] = hashlib.sha256(robot_skill().encode()).hexdigest()
-    return manifest
+    for path in settings.ROOT.rglob("*"):
+        if path.suffix not in {".json", ".yaml"}:
+            continue
+        files["configs/" + path.relative_to(settings.ROOT).as_posix()] = path
+    return {
+        name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in sorted(files.items())
+    }

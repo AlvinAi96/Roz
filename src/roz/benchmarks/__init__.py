@@ -4,7 +4,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from roz.agent.skill import robot_skill
+from roz import settings
+from roz.skills import robot_skill
 from roz.checks.common.access import AccessConflict, Denied, denied
 from roz.checks.registry import Checks, bind
 
@@ -69,11 +70,11 @@ class Profile:
 def load(package, *, arms, supported, capabilities=(), private=(), sources=(), diagnostics=()):
     """用适配器支持的硬件和操作校验配置。所有必需项均须满足。"""
     folder = Path(package).parent
-    config = json.loads((folder / "profile.json").read_text(), object_pairs_hook=unique)
-    checks = bind(config.get("checks"), private, sources, diagnostics, supported)
+    config = settings.read(settings.suite_dir(folder.name) / "tools.json")
     keys = {"arms", "allow", "requires", "skill_requires", "checks"}
-    if set(config) != keys or config["arms"] != list(arms):
+    if not isinstance(config, dict) or set(config) != keys or config["arms"] != list(arms):
         raise ValueError("配置或机械臂与适配器不匹配")
+    checks = bind(config["checks"], private, sources, diagnostics, supported)
     if not isinstance(config["allow"], dict) or not config["allow"]:
         raise ValueError("缺少工具清单")
     for key in ("requires", "skill_requires"):
@@ -111,22 +112,6 @@ def load(package, *, arms, supported, capabilities=(), private=(), sources=(), d
         groups.append((key, tuple(available)))
     if not set(config["skill_requires"]) <= operations:
         raise ValueError("补充技能引用了未开放的操作")
-    supplement = (folder / "SKILL.md").read_text(encoding="utf-8").strip()
-    if not supplement:
-        raise ValueError("补充技能为空")
+    supplement = robot_skill(folder.name).strip()
     skill = f"{robot_skill().strip()}\n\n{supplement}"
     return Profile(folder.name, arms, frozenset(operations), skill, tuple(groups), checks)
-
-
-def program_tool(description):
-    return dict(
-        name="robot",
-        type="function",
-        description=description,
-        inputSchema=dict(
-            type="object",
-            properties={"goal": {"type": "string"}, "program": {"type": "string"}},
-            required=["goal", "program"],
-            additionalProperties=False,
-        ),
-    )

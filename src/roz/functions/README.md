@@ -1,6 +1,6 @@
 # 工具内部的共享函数
 
-[开发规范](../../../docs/extension-guide.md) · [工具入口](../tools/README.md)
+[开发规范](../../../docs/development/extension-guide.md) · [工具入口](../tools/README.md)
 
 - [几何](geometry/README.md) 处理观测区域和坐标变换。
 - [运动学](kinematics/README.md) 处理目标姿态和逆解复核。

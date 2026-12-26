@@ -17,7 +17,9 @@ def classify(before, after, lifted=None, *, tracked_opening=None, contact_points
         raise ValueError("需要同相机、同目标且按时间先后排列的测量")
     if lifted is not None:
         if (
-            classify(before, lifted, tracked_opening=tracked_opening, contact_points=contact_points)["status"]
+            classify(
+                before, lifted, tracked_opening=tracked_opening, contact_points=contact_points
+            )["status"]
             != "PASS"
             or lifted["step"] >= after["step"]
         ):
@@ -49,9 +51,13 @@ def classify(before, after, lifted=None, *, tracked_opening=None, contact_points
             )
             return result
     held = (
-        all(0.012 < x["opening"] < 0.075 for x in (before, after))
-        and abs(before["opening"] - after["opening"]) <= 0.006
-    ) if tracked_opening is None else after["opening"] < tracked_opening - 0.005
+        (
+            all(0.012 < x["opening"] < 0.075 for x in (before, after))
+            and abs(before["opening"] - after["opening"]) <= 0.006
+        )
+        if tracked_opening is None
+        else after["opening"] < tracked_opening - 0.005
+    )
     following = arm[2] >= 0.04 and movement[2] >= 0.03 and error <= 0.025 and held
     nearby = all(np.linalg.norm(np.subtract(x["point"], x["eef"])) <= 0.07 for x in (before, after))
     if (
@@ -100,17 +106,21 @@ def short_lift_surface(runtime, before, after, result, *, visual_probe=False):
     from roz.functions.geometry.surface_payload import near_fingers
 
     min_arm, min_object, min_lower, min_overlap = (
-        (.015, .012, .012, .90) if visual_probe else (.024, .020, .018, .80)
+        (0.015, 0.012, 0.012, 0.90) if visual_probe else (0.024, 0.020, 0.018, 0.80)
     )
     if (
-        not min_arm <= result["eef_rise_m"] < 0.04 or result["object_rise_m"] < min_object
+        not min_arm <= result["eef_rise_m"] < 0.04
+        or result["object_rise_m"] < min_object
         or result["relative_error_m"] > 0.008
         or min(before["opening"], after["opening"]) < 0.008
         or abs(before["opening"] - after["opening"]) > 0.003
-        or "rotation" not in before or "rotation" not in after
+        or "rotation" not in before
+        or "rotation" not in after
     ):
         return None
-    old_item, new_item = (runtime.measurements.candidates[s["candidate_id"]] for s in (before, after))
+    old_item, new_item = (
+        runtime.measurements.candidates[s["candidate_id"]] for s in (before, after)
+    )
     old, new = (read_points(runtime, item) for item in (old_item, new_item))
     if min(len(old), len(new)) < 64:
         return None
@@ -119,8 +129,9 @@ def short_lift_surface(runtime, before, after, result, *, visual_probe=False):
     b = (new - after["eef"]) @ np.asarray(after["rotation"])
     if min(near_fingers(a, before["opening"]).sum(), near_fingers(b, after["opening"]).sum()) < 18:
         return None
-    overlap = float(min((cKDTree(a).query(b)[0] <= 0.004).mean(),
-                        (cKDTree(b).query(a)[0] <= 0.004).mean()))
+    overlap = float(
+        min((cKDTree(a).query(b)[0] <= 0.004).mean(), (cKDTree(b).query(a)[0] <= 0.004).mean())
+    )
     if height < min_lower or overlap < min_overlap:
         return None
     return {"surface_overlap": overlap, "lower_surface_rise_m": height}
@@ -135,7 +146,9 @@ def visual_probe_present(runtime, before_id, after_id):
 def record_visual_probe(runtime, before_id, after_id):
     """更短的试抬必须见到绝大部分物面同步移动和物体低部抬高。"""
     try:
-        before, after = (sample(runtime, item, require_unique=False) for item in (before_id, after_id))
+        before, after = (
+            sample(runtime, item, require_unique=False) for item in (before_id, after_id)
+        )
         result = classify(before, after)
         proof = short_lift_surface(runtime, before, after, result, visual_probe=True)
     except (KeyError, OSError, ValueError):
@@ -143,10 +156,17 @@ def record_visual_probe(runtime, before_id, after_id):
     if proof is None:
         return None
     event = runtime.event(
-        "visual_short_lift", target_before=before_id, target_after=after_id,
-        eef_rise_m=result["eef_rise_m"], object_rise_m=result["object_rise_m"], **proof,
+        "visual_short_lift",
+        target_before=before_id,
+        target_after=after_id,
+        eef_rise_m=result["eef_rise_m"],
+        object_rise_m=result["object_rise_m"],
+        **proof,
     )
-    runtime.measurements.visual_probe_pairs[before_id, after_id] = runtime.branch, runtime.scene_revision
+    runtime.measurements.visual_probe_pairs[before_id, after_id] = (
+        runtime.branch,
+        runtime.scene_revision,
+    )
     return event["id"]
 
 
@@ -156,9 +176,16 @@ def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
     maximum = None
     try:
         if target_id is not None:
-            from roz.tools.perception.common.target_identity import maximum_gripper_opening, verified_samples
+            from roz.tools.perception.common.target_identity import (
+                maximum_gripper_opening,
+                verified_samples,
+            )
 
-            verified_samples(runtime, target_id, {before_id: "before_grasp", (lifted_id or after_id): "after_lift"})
+            verified_samples(
+                runtime,
+                target_id,
+                {before_id: "before_grasp", (lifted_id or after_id): "after_lift"},
+            )
             maximum = maximum_gripper_opening(runtime)
             if maximum is None:
                 raise ValueError("没有声明足够的夹爪开度标定")
@@ -174,17 +201,25 @@ def check_grasp(runtime, before_id, after_id, lifted_id=None, target_id=None):
                 probe = visual_probe_present(runtime, before_id, after_id)
                 evidence = short_lift_surface(runtime, *samples, result, visual_probe=probe)
                 if evidence is not None:
-                    result.update(status="PASS", outcome="lifted", short_lift_evidence=evidence,
-                                  reason="短试抬前后实测表面一致并随夹爪抬高")
+                    result.update(
+                        status="PASS",
+                        outcome="lifted",
+                        short_lift_evidence=evidence,
+                        reason="短试抬前后实测表面一致并随夹爪抬高",
+                    )
     except (ValueError, TypeError, KeyError, IndexError, OSError):
         result = dict(
             status="UNKNOWN", outcome="uncertain", reason="目标不可见、观测过期或证据不完整"
         )
     result["observations"] = samples
-    result["requested"] = dict(before_id=before_id, after_id=after_id, lifted_id=lifted_id, target_id=target_id)
+    result["requested"] = dict(
+        before_id=before_id, after_id=after_id, lifted_id=lifted_id, target_id=target_id
+    )
     settled = record(runtime, "grasp_check", result)
     if (
-        target_id is not None and lifted_id is None and settled["status"] == "PASS"
+        target_id is not None
+        and lifted_id is None
+        and settled["status"] == "PASS"
         and settled["outcome"] == "lifted"
     ):
         remember_observed_lift(runtime, samples[0], after_id, settled["evidence_event"])
@@ -211,6 +246,7 @@ def remember_observed_lift(runtime, before, after_id, event_id):
     except (ValueError, OSError):
         return
     runtime.measurements.verified_lifts[after_id] = {
-        "before_obs_id": before["obs_id"], "grasp_event": event_id,
+        "before_obs_id": before["obs_id"],
+        "grasp_event": event_id,
         "surface_gripper_m": local.tolist(),
     }

@@ -17,23 +17,28 @@ def camera_offsets(runtime, held, destination, observed, frame_id):
     for item in (held, destination):
         center = np.median(read_points(runtime, item), axis=0)
         optical = (center - transform[:3, 3]) @ transform[:3, :3]
-        if optical[2] <= .025:
+        if optical[2] <= 0.025:
             return []
         projected.append(optical[:2] / optical[2])
     direction = transform[:2, :2] @ (projected[0] - projected[1])
     length = np.linalg.norm(direction)
-    if length <= .001:
+    if length <= 0.001:
         # 两个投影重合时，沿画面横向选择两个相反的候选。
         direction = transform[:2, 0]
         length = np.linalg.norm(direction)
-        if length <= .001:
+        if length <= 0.001:
             return []
-        magnitudes = (.035, -.035)
+        magnitudes = (0.035, -0.035)
     else:
-        magnitudes = (.035, .050)
+        magnitudes = (0.035, 0.050)
     pose = pose_from_sample(observed)
     return [
-        {**pose, "position": (np.asarray(pose["position"]) + np.r_[direction / length * size, .0]).tolist()}
+        {
+            **pose,
+            "position": (
+                np.asarray(pose["position"]) + np.r_[direction / length * size, 0.0]
+            ).tolist(),
+        }
         for size in magnitudes
     ]
 
@@ -50,11 +55,20 @@ def adjust_placement_view(state, target_id, held, destination, observed):
         if remaining < 10:
             break
         adjusted = state.call(
-            "placement_view_adjustment", "adjust_view", target_pose=pose, camera=camera,
-            held_candidate_id=held["candidate_id"], max_steps=min(70, remaining),
+            "placement_view_adjustment",
+            "adjust_view",
+            target_pose=pose,
+            camera=camera,
+            held_candidate_id=held["candidate_id"],
+            max_steps=min(70, remaining),
         )
         if adjusted["actual_steps"]:
             return reacquire_held_from_view(
-                state, target_id, held["candidate_id"], adjusted.get("observation_id"), camera, held["target"],
+                state,
+                target_id,
+                held["candidate_id"],
+                adjusted.get("observation_id"),
+                camera,
+                held["target"],
             )
     return None

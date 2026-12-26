@@ -150,9 +150,12 @@ class RobotKinematics:
         visual = np.flatnonzero(self.model.geom_group == 1)
         padded_visual = np.ones(len(points), dtype=bool)
         candidates = np.arange(len(points))
-        if len(visual) and not np.isin(
-            self.model.geom_type[visual], (mj.mjtGeom.mjGEOM_PLANE, mj.mjtGeom.mjGEOM_HFIELD)
-        ).any():
+        if (
+            len(visual)
+            and not np.isin(
+                self.model.geom_type[visual], (mj.mjtGeom.mjGEOM_PLANE, mj.mjtGeom.mjGEOM_HFIELD)
+            ).any()
+        ):
             rotation = self.data.geom_xmat[visual].reshape(-1, 3, 3)
             local_center, local_extent = np.split(self.model.geom_aabb[visual], 2, axis=1)
             centers = self.data.geom_xpos[visual] + (rotation @ local_center[..., None])[..., 0]
@@ -226,9 +229,7 @@ class RobotKinematics:
                     10.0,
                 )
                 measured = hits[: len(indices)]
-                own[indices] = (measured > 0) & (
-                    np.abs(measured - length) < tol[indices]
-                )
+                own[indices] = (measured > 0) & (np.abs(measured - length) < tol[indices])
                 indices = indices[~own[indices]]
         # 额外剔除落在机械臂已占用碰撞体内部的点。遮挡区域仍保持未知。
         query = compile_distance_probe(self.source_xml)

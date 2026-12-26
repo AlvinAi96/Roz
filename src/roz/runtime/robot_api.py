@@ -7,8 +7,8 @@ class InvalidArguments(RuntimeError):
 
 def dispatch(session, name, arguments):
     """按会话权限选择规划器，传感器模式禁止访问仿真场景碰撞信息。"""
-    from roz.benchmarks.libero_pro.adapter import PROFILE
-    from roz.benchmarks.libero_pro.checks.coverage import coverage
+    from roz.benchmarks.libero.adapter import PROFILE
+    from roz.benchmarks.libero.checks.coverage import coverage
 
     PROFILE.require(name)
     if event := coverage(session.visual_execution, name):

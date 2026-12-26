@@ -27,14 +27,14 @@ hf download RoboDojo-Benchmark/RoboDojo --repo-type dataset \
 python3 -B "$RUN" assets
 uv venv --python 3.12.3 "$BASE/protocol"
 uv venv --python 3.12.3 "$BASE/sim"
-uv pip install --python "$PY" --no-deps -r scripts/robodojo/protocol.txt
+uv pip install --python "$PY" --no-deps -r scripts/robodojo/protocol/protocol.txt
 uv pip install --python "$SIM_PY" --no-deps --extra-index-url https://pypi.nvidia.com \
-  -r scripts/robodojo/sim.txt
+  -r scripts/robodojo/protocol/sim.txt
 uv pip check --python "$SIM_PY"
 "$PY" -B "$RUN" prepare
 ```
 
-`check` 离线核对代码和配置。`assets` 按摘要检查 15,018 份资产。`prepare` 核对两套环境共 221 个包版本和[上游提交](revisions.json)，在 `WORK` 中应用补丁。版本清单不包含二进制依赖。
+`check` 离线核对代码和配置。`assets` 按摘要检查 15,018 份资产。`prepare` 核对两套环境共 221 个包版本和[上游提交](protocol/revisions.json)，在 `WORK` 中应用补丁。版本清单不包含二进制依赖。
 
 ## 自检和运行
 
@@ -58,7 +58,7 @@ python3 -B scripts/robodojo/incident.py "$WORK/runs/fold_clothes"
 
 ## 维护
 
-- [调度](run.py)启动[策略服务](server.py)和[宿主](host.sh)。[执行桥](joint/deploy.py)每段最多 20 步，首次观察和执行动作后取三路新图，零步沿用原画面。
-- [双臂规划](joint/README.md)使用 URDF、关节反馈和相机标定。像素测量每次 1–12 组双视角对应点。移除预设桌面碰撞体，保留自碰撞检查。
-- 只在仿真子进程关闭 UJITSO。[相机检查](joint/base.py)核对几何流式加载已关闭、帧同步已开启。这里的物理与渲染可能和官方 5.1 环境不同。
-- 修改策略、接口或宿主后同步 [sensor_policy.json](sensor_policy.json)、[检查](../../src/roz/benchmarks/robodojo/checks/README.md)和测试。先运行 `check`，再用新目录自检。
+- [调度](run.py)启动[策略服务](server.py)和[宿主](host.sh)。[执行桥](../../src/roz/benchmarks/robodojo/joint/deploy.py)每段最多 20 步，首次观察和执行动作后取三路新图，零步沿用原画面。
+- [双臂规划](../../src/roz/benchmarks/robodojo/joint/README.md)使用 URDF、关节反馈和相机标定。像素测量每次 1–12 组双视角对应点。移除预设桌面碰撞体，保留自碰撞检查。
+- 只在仿真子进程关闭 UJITSO。[相机检查](../../src/roz/benchmarks/robodojo/joint/base.py)核对几何流式加载已关闭、帧同步已开启。这里的物理与渲染可能和官方 5.1 环境不同。
+- 修改策略、接口或宿主后同步 [sensor_policy.json](protocol/sensor_policy.json)、[检查](../../src/roz/benchmarks/robodojo/checks/README.md)和测试。先运行 `check`，再用新目录自检。

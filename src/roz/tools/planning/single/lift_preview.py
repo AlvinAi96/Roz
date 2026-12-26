@@ -37,17 +37,23 @@ def preview(runtime, model, region, grasp):
     upper = np.maximum(hi, origin + np.abs(axis) * 0.042)
 
     def overlaps(shift):
-        return bool(np.any(np.all(
-            (nearby >= lower + shift - 0.004) & (nearby <= upper + shift + 0.004), axis=1
-        )))
+        return bool(
+            np.any(
+                np.all(
+                    (nearby >= lower + shift - 0.004) & (nearby <= upper + shift + 0.004), axis=1
+                )
+            )
+        )
 
     for height in (0.015, 0.03, 0.045, 0.06):
         if overlaps((0, 0, height)):
             return {"status": "UNKNOWN", "reason": "试抬附近的实测点占用保守外框"}
     directions = (axis, -axis, np.cross([0, 0, 1], axis), np.cross(axis, [0, 0, 1]))
     lift = np.array([0, 0, 0.06])
-    count = sum(not any(overlaps(lift + direction * distance)
-                        for distance in (0.015, 0.03)) for direction in directions)
+    count = sum(
+        not any(overlaps(lift + direction * distance) for distance in (0.015, 0.03))
+        for direction in directions
+    )
     return {
         "status": "PASS" if count else "UNKNOWN",
         "reason": "按可见外框估计的试抬与短撤方向",

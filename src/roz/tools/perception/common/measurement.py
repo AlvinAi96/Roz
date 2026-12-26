@@ -147,8 +147,13 @@ class Measurements:
         ):
             raise ValueError("需要观测编号和 1 到 200 个字符的目标描述")
         frame = self.current(obs_id)
-        measurement_key = (self.session.branch, self.session.scene_revision, obs_id,
-                           target.strip(), prompt.strip())
+        measurement_key = (
+            self.session.branch,
+            self.session.scene_revision,
+            obs_id,
+            target.strip(),
+            prompt.strip(),
+        )
         if frame is not None and measurement_key in self.frame_measurements:
             self.frame_measurements.move_to_end(measurement_key)
             return {**self.frame_measurements[measurement_key], "reused_measurement": True}
@@ -168,14 +173,19 @@ class Measurements:
             try:
                 masks, source = (
                     self.segmenter.segment(frame["rgb"].copy(), prompt.strip())
-                    if cached is None else cached
+                    if cached is None
+                    else cached
                 )
             except (OSError, ValueError, RuntimeError, TimeoutError) as error:
                 result["reason"] = "分割调用失败，未确认目标是否存在"
                 result["error"] = type(error).__name__
             else:
-                result.update(source=source, status="PASS", duration_s=time.monotonic() - started,
-                              reused_segmentation=cached is not None)
+                result.update(
+                    source=source,
+                    status="PASS",
+                    duration_s=time.monotonic() - started,
+                    reused_segmentation=cached is not None,
+                )
                 group = uuid.uuid4().hex
                 for mask, score in masks:
                     item = self.save(frame, mask, score, source, target.strip(), len(masks))

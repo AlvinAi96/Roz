@@ -1,6 +1,6 @@
 # 本地回放页面
 
-用 `roz view --run "$RUN"` 看单例，用 `roz view --plan "$OUT/plan.json"` 看批次。[回放操作](../../../docs/replay.md)
+用 `roz view --run "$RUN"` 看单例，用 `roz view --plan "$OUT/plan.json"` 看批次。[回放操作](../../../docs/guides/replay.md)
 
 | 改动 | 入口 |
 |---|---|
@@ -12,4 +12,4 @@
 
 新字段先核对在线和封存后的可见范围。在线页面不得返回评分、检查点或私有文件。缺失的时长与用量保留为空。
 
-修改后从仓库根目录运行 `node --test tests/test_playback.cjs tests/test_timeline.cjs`。用一例带录像、一例无录像的记录检查跳转、暂停和异常提示。
+修改后从仓库根目录运行 `node --test tests/web/test_playback.cjs tests/web/test_timeline.cjs`。用一例带录像、一例无录像的记录检查跳转、暂停和异常提示。

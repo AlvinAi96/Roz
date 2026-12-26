@@ -46,9 +46,9 @@ def measure_held_projection(runtime, reference_id, obs_id):
         quality, cloud = visible_points(mask, frame["depth"], calib)
         if not quality["usable_3d"]:
             continue
-        forward = (expected.query(cloud)[0] <= .006).mean()
-        reverse = (cKDTree(cloud).query(current)[0] <= .006).mean()
-        if min(forward, reverse) >= .50:
+        forward = (expected.query(cloud)[0] <= 0.006).mean()
+        reverse = (cKDTree(cloud).query(current)[0] <= 0.006).mean()
+        if min(forward, reverse) >= 0.50:
             supported.append((mask, score, float(min(forward, reverse))))
     if len(supported) != 1:
         return None
@@ -56,8 +56,14 @@ def measure_held_projection(runtime, reference_id, obs_id):
     item = measurements.save(frame, mask, score, source, old["target"], 1)
     item["measurement_group"] = uuid.uuid4().hex
     result = dict(status="PASS", candidates=[item], obs_id=obs_id, overlap=overlap)
-    event = runtime.event("held_projection", reference_id=reference_id, observation_id=obs_id,
-                          candidate_id=item["candidate_id"], overlap=overlap, box=box)
+    event = runtime.event(
+        "held_projection",
+        reference_id=reference_id,
+        observation_id=obs_id,
+        candidate_id=item["candidate_id"],
+        overlap=overlap,
+        box=box,
+    )
     result["evidence_event"] = event["id"]
     return result
 
@@ -70,6 +76,11 @@ def reacquire_held_from_view(state, target_id, reference_id, obs_id, camera, tar
         if confirmed["status"] == "PASS":
             return confirmed
     return state.match(
-        target_id, reference_id, "while_held", camera, target,
-        alternate_view=True, prompt_fallback=True,
+        target_id,
+        reference_id,
+        "while_held",
+        camera,
+        target,
+        alternate_view=True,
+        prompt_fallback=True,
     )

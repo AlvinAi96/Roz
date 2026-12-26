@@ -1,0 +1,51 @@
+# 原生仿真测试
+
+未开启对应环境的用例会跳过。先看文末的启动方式。第一条运行本组可发现的用例，第二条只跑一个文件。
+
+```bash
+python -m unittest discover -s tests/native -v
+python -m unittest discover -s tests/native -p 'test_libero.py' -v
+```
+
+| 文件 | 核对内容 |
+|---|---|
+| [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂指令、实际反馈、原生判据及计划 |
+| [test_camera_fk.py](test_camera_fk.py) | 移动机械臂，用编码器核对世界与腕部相机标定 |
+| [test_libero.py](test_libero.py) | 校验任务与初态索引，拒绝不安全的初态文件 |
+| [test_native_can.py](test_native_can.py) | 在换物场景检查初态和重放一致性 |
+| [test_native_capture_resolution.py](test_native_capture_resolution.py) | 变更渲染尺寸，核对跨环境检查点恢复 |
+| [test_native_checkpoint.py](test_native_checkpoint.py) | 恢复存档并重放相同控制序列 |
+| [test_native_learned.py](test_native_learned.py) | 执行已训练控制器，核对回放和任务终局 |
+| [test_native_libero.py](test_native_libero.py) | 恢复 LIBERO 初态，比较 RGB-D 和动作结果 |
+| [test_native_motion.py](test_native_motion.py) | 运行逆解、避障、跟踪和重放 |
+| [test_native_perception.py](test_native_perception.py) | 经会话抓图，检查 RGB-D 标定与空间测量 |
+| [test_native_pose.py](test_native_pose.py) | 恢复预抓取状态，核对姿态重放 |
+| [test_native_profiles.py](test_native_profiles.py) | 在不同关节和机器人配置中核对动作定义 |
+| [test_native_robot_kinematics.py](test_native_robot_kinematics.py) | 仅用机器人结构验证正解、逆解与路径 |
+| [test_native_sensor_boundary.py](test_native_sensor_boundary.py) | 隔离仿真内部字段后执行传感器策略 |
+| [test_native_unprivileged_modules.py](test_native_unprivileged_modules.py) | 用默认权限运行恢复、感知和已训练控制器 |
+| [test_native_visual_feedback.py](test_native_visual_feedback.py) | 在真实仿真中核对空抓与物体随动 |
+| [test_sam3_native.py](test_sam3_native.py) | 用真实分割服务核对多实例、漏检与标定 |
+
+## 启用仿真用例
+
+按[安装说明](../../docs/guides/installation.md)准备 Robosuite、LIBERO-PRO、SAM 3 和 PyRoki。以下为物理 GPU 0 的示例，套接字要指向已就绪的服务。
+
+```bash
+ROZ_TEST_LIBERO=1 ROZ_TEST_ROBOSUITE=1 \
+ROZ_SAM3_SOCKET="$HOME/.local/run/roz/sam3.sock" \
+ROZ_PYROKI_SOCKET="$HOME/.local/run/roz/ik.sock" \
+MUJOCO_GL=egl PYOPENGL_PLATFORM=egl CUDA_VISIBLE_DEVICES=0 MUJOCO_EGL_DEVICE_ID=0 \
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json \
+python -m unittest discover -s tests/native -v
+```
+
+激活 [BEHAVIOR 的独立环境](../../scripts/behavior/reproduce/README.md)，保留其依赖路径，再执行以下两项。协议用例单独运行，无需启动模型。
+
+```bash
+export PYTHONPATH="$PWD/src:$PWD/scripts/behavior:$PWD/tests:$PWD:$PYTHONPATH"
+ROZ_TEST_BEHAVIOR=1 python -m unittest -v benchmarks.test_behavior_fk
+python -m unittest -v native.behavior_protocol
+```
+
+[返回测试导航](../README.md)

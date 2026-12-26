@@ -1,0 +1,27 @@
+# 基准、注册与判据测试
+
+在仓库根目录运行。第一条跑本组，第二条只跑一个文件。
+
+```bash
+python -m unittest discover -s tests/benchmarks -v
+python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
+```
+
+`test_behavior_fk.py` 需要独立环境。见[原生测试](../native/README.md)。
+
+| 文件 | 核对内容 |
+|---|---|
+| [test_behavior_fk.py](test_behavior_fk.py) | 根据关节和底盘指令核对正解，阻止读取仿真位姿 |
+| [test_benchmark_inventory.py](test_benchmark_inventory.py) | 核对四套任务数量、种子、单题冻结和服务隔离 |
+| [test_checks.py](test_checks.py) | 核对检查清单的生成、作用域、预算和触发位置 |
+| [test_evaluation_boundary.py](test_evaluation_boundary.py) | 固定传感器输入，检查评分与隐藏状态无法影响决策 |
+| [test_robodojo_interruptions.py](test_robodojo_interruptions.py) | 用中断日志区分有效终局、超时和主机异常 |
+| [test_robodojo_render_wait.py](test_robodojo_render_wait.py) | 模拟画面未到、内容变化和超时，核对同步行为 |
+| [test_robotwin_control.py](test_robotwin_control.py) | 核对选点、双臂轨迹、预检与跟踪异常停止 |
+| [test_robotwin_release.py](test_robotwin_release.py) | 校验归档摘要，重放关节动作并核对实际种子和判定 |
+| [test_robotwin_review.py](test_robotwin_review.py) | 检查协同搬运、松爪与无预算时的动作限制 |
+| [test_project_layout.py](test_project_layout.py) | 对照配置和 Skill 数量，检查测试索引与项目内部链接 |
+| [test_settings.py](test_settings.py) | 修改临时配置，核对实际预算、模式、任务和权限 |
+| [test_tool_permissions.py](test_tool_permissions.py) | 对照四套声明与分发，拒绝跨基准、错误臂型和未授权操作 |
+
+[返回测试导航](../README.md)

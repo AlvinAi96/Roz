@@ -1,0 +1,19 @@
+# 回放页面测试
+
+在仓库根目录运行。第一条跑本组的 Python 测试，第二条只跑一个文件。
+
+```bash
+python -m unittest discover -s tests/web -v
+python -m unittest discover -s tests/web -p 'test_viewer.py' -v
+```
+
+页面交互另外执行 `node --test tests/web/*.cjs`。单独执行时把通配符换成下表文件名。
+
+| 文件 | 核对内容 |
+|---|---|
+| [test_terminal_ui.py](test_terminal_ui.py) | 封存前隐藏终局，离线展示完整证据 |
+| [test_viewer.py](test_viewer.py) | 检查批次路由、视频分段读取和异常终止页面 |
+| [test_playback.cjs](test_playback.cjs) | 重建存档分支，跳过不可确认的画面 |
+| [test_timeline.cjs](test_timeline.cjs) | 验证计划修订、阶段归属和缺失耗时 |
+
+[返回测试导航](../README.md)

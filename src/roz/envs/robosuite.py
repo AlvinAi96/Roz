@@ -1,4 +1,4 @@
-"""Robosuite 1.4 和 MuJoCo 的操作环境适配。环境配置参考 ASPIRE，源码独立编写。来源见 docs/provenance.md。"""
+"""Robosuite 1.4 和 MuJoCo 的操作环境适配。环境配置参考 ASPIRE，源码独立编写。来源见 docs/development/provenance.md。"""
 
 import hashlib
 import io
