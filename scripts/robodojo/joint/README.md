@@ -1,5 +1,7 @@
 # RoboDojo 双臂控制程序
 
+[planner.py](planner.py) 将每次新观测的三路 RGB 交给 [inline_png](../../../src/roz/runtime/policy/images.py)。重看仅复用内存中的当前帧，下一次动作整体换帧。落盘图片只供审计。改动后用 test_robodojo_interruptions.py 核对顺序、像素、补发和取消。
+
 [自动检查](../../../src/roz/benchmarks/robodojo/checks/README.md)　hold 请求在入队前核对剩余步数。
 
 [本基准注册与技能](../../../src/roz/benchmarks/robodojo/README.md) · [信息接入检查](../../../docs/information-access.md)

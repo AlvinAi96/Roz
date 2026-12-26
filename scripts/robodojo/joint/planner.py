@@ -1,13 +1,14 @@
 """单题在线策略。独立模型会话与仿真通过逐段请求和观测同步。"""
+
 from roz.benchmarks.robodojo.adapter import INTERFACE, parse_program
-from roz.runtime.policy import Policy
-import base64
+from roz.runtime.policy import Policy, reply
+from roz.runtime.policy.images import inline_png
 import json
 import queue
 import threading
+import time
 from pathlib import Path
 
-import numpy as np
 from PIL import Image
 
 from roz.agent.provider import ProductClient
@@ -15,20 +16,34 @@ from .base import CAMERAS, public_observation
 from .motion import CAP, parse
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import check_steps, guard_deadline
-from .geometry import measure,flange,shift
+from .geometry import measure, flange, shift
 
 MODEL = dict(model="gpt-6.3-astra", model_reasoning_effort="medium")
 
+
 class MeteredClient(ProductClient):
     """保留逐次用量以便和最终累计回执对账。"""
+
     def read(self, deadline):
         event = super().read(deadline)
-        if event.get("method") in ("error","turn/completed","item/tool/call","thread/tokenUsage/updated"):
-            print(__import__("time").ctime(), event["method"], flush=True)
+        if event.get("method") in (
+            "error",
+            "turn/completed",
+            "item/tool/call",
+            "thread/tokenUsage/updated",
+        ):
+            print(time.ctime(), event["method"], flush=True)
         if event.get("method") == "error":
             from roz.agent.provider import describe_turn_error
-            params=event.get("params",{})
-            print("provider",describe_turn_error(params.get("error")),"retry",params.get("willRetry"),flush=True)
+
+            params = event.get("params", {})
+            print(
+                "provider",
+                describe_turn_error(params.get("error")),
+                "retry",
+                params.get("willRetry"),
+                flush=True,
+            )
         if event.get("method") == "thread/tokenUsage/updated":
             usage = event["params"]["tokenUsage"]
             with self.log.open("a") as f:
@@ -52,7 +67,15 @@ class Planner:
             raise RuntimeError("不允许重启策略")
 
     def update_obs(self, obs):
-        self.frames.put(dict(**public_observation(obs),feedback=obs["feedback"],fingers=obs["fingers"],cal=obs["cal"],remaining=obs["remaining"]))
+        self.frames.put(
+            dict(
+                **public_observation(obs),
+                feedback=obs["feedback"],
+                fingers=obs["fingers"],
+                cal=obs["cal"],
+                remaining=obs["remaining"],
+            )
+        )
         if self.thread is None:
             self.thread = threading.Thread(target=self._run, daemon=True)
             self.thread.start()
@@ -93,16 +116,27 @@ class Planner:
         client = MeteredClient(model_config=MODEL)
         client.cancel_event = self.cancel
         client.log = self.root / "usage.jsonl"
-        result = {"status":"interrupted"}
+        result = {"status": "interrupted"}
         try:
             client.open()
-            result = client.run(self.instruction, session.instructions, [session.tool], session.handle,
-                                timeout=1800, max_tools=INTERFACE.limit)
+            result = client.run(
+                self.instruction,
+                session.instructions,
+                [session.tool],
+                session.handle,
+                timeout=1800,
+                max_tools=INTERFACE.limit,
+            )
         finally:
             # 只有已执行过动作且模型正常收尾时，才允许宿主执行终局检查。
-            normal = (result.get("status") == "completed" and not result.get("protocol_violation")
-                      and not result.get("error") and not result.get("provider_error")
-                      and self.index >= 2 and not self.closed.is_set())
+            normal = (
+                result.get("status") == "completed"
+                and not result.get("protocol_violation")
+                and not result.get("error")
+                and not result.get("provider_error")
+                and self.index >= 2
+                and not self.closed.is_set()
+            )
             self.actions.put({"finish": True} if normal else None)
             if self.cancel.is_set():
                 result["status"] = "interrupted"
@@ -111,19 +145,17 @@ class Planner:
             client.close()
 
     def _handle(self, name, args):
-        def reply(data, images=(), ok=True):
-            text = dict(type="inputText", text=json.dumps(data, ensure_ascii=False))
-            return dict(success=ok, contentItems=[text, *images]), data
-
         if self.closed.is_set():
-            return reply({"closed":True})
+            return reply({"closed": True})
         try:
             program = parse_program(name, args)
             if not self.index and program != []:
                 raise ValueError("先用 [] 观察")
             if program != []:
-                if isinstance(program,dict) and set(program)=={"measure"}:
-                    return reply(dict(frame=self.index,measurements=measure(self.cal,program["measure"])))
+                if isinstance(program, dict) and set(program) == {"measure"}:
+                    return reply(
+                        dict(frame=self.index, measurements=measure(self.cal, program["measure"]))
+                    )
                 if set(program) == {"hold"} and type(program["hold"]) is int:
                     if event := check_steps(program["hold"], min(CAP, self.remaining)):
                         return reply(event.public(), ok=False)
@@ -134,12 +166,15 @@ class Planner:
                         return reply({"closed": True})
                     guard_deadline()
                     with (self.root / "segments.jsonl").open("a") as f:
-                        print(json.dumps(dict(frame=self.index, goal=args["goal"], actions=actions)), file=f)
+                        print(
+                            json.dumps(dict(frame=self.index, goal=args["goal"], actions=actions)),
+                            file=f,
+                        )
                     self.actions.put(actions)
         except Denied as error:
             return reply(error.event.public(), ok=False)
         except (ValueError, TypeError, KeyError, OverflowError):
-            return reply({"error":"程序校验失败，未执行"}, ok=False)
+            return reply({"error": "程序校验失败，未执行"}, ok=False)
         if not self.index or program != []:
             try:
                 obs = self.frames.get(timeout=180)
@@ -148,19 +183,35 @@ class Planner:
                 (self.root / "frame.timeout").touch()
                 raise TimeoutError("等待仿真观测超过 180 秒") from exc
             if obs is None:
-                return reply({"closed":True})
+                return reply({"closed": True})
             self.index += 1
-            self.feedback=obs["feedback"]
-            self.fingers=obs["fingers"]
-            self.cal=obs["cal"]
-            self.remaining=obs["remaining"]
-            self.state={k:shift(v) if k.endswith("_pose") else v.tolist() for k,v in obs["state"].items()}
-            if self.index==1:self.home=self.state
-            with (self.root/"cal.jsonl").open("a") as f:print(json.dumps(self.cal),file=f)
-            for cam in CAMERAS:
-                Image.fromarray(obs["vision"][cam]["color"]).save(self.root / f"{self.index}-{cam}.png")
-        images = []
-        for cam in CAMERAS:
-            raw = (self.root / f"{self.index}-{cam}.png").read_bytes()
-            images.append(dict(type="inputImage", imageUrl="data:image/png;base64,"+base64.b64encode(raw).decode()))
-        return reply(dict(frame=self.index, home=self.home,remaining=self.remaining,state=self.state,feedback=self.feedback,fingers_m=self.fingers), images)
+            self.feedback = obs["feedback"]
+            self.fingers = obs["fingers"]
+            self.cal = obs["cal"]
+            self.remaining = obs["remaining"]
+            self.state = {
+                k: shift(v) if k.endswith("_pose") else v.tolist() for k, v in obs["state"].items()
+            }
+            if self.index == 1:
+                self.home = self.state
+            with (self.root / "cal.jsonl").open("a") as f:
+                print(json.dumps(self.cal), file=f)
+            # 重看和补发仅复用当前帧。新观测到达后整组替换，存档不是在线输入。
+            self.images = [
+                inline_png(
+                    Image.fromarray(obs["vision"][cam]["color"]),
+                    self.root / f"{self.index}-{cam}.png",
+                )
+                for cam in CAMERAS
+            ]
+        return reply(
+            dict(
+                frame=self.index,
+                home=self.home,
+                remaining=self.remaining,
+                state=self.state,
+                feedback=self.feedback,
+                fingers_m=self.fingers,
+            ),
+            self.images,
+        )

@@ -4,7 +4,7 @@
   "joint/deploy.py": "be2344176334bb2405f658294af1de173a9335b8e2f6d0a26c23dbe01a1124bc",
   "joint/geometry.py": "43d39f2ab6341ba46737e99d99bf3c6a398157a5d58a9f059a3426bbcdceee05",
   "joint/motion.py": "63a8715d91c2549ed5a78ecf25c130bd500a7b7145dcf24c8adf5ff89236ffbe",
-  "joint/planner.py": "635db4952f54571748ac9b865c70ea1846c9aaab01fd0414bfb6927c68b92c7f",
+  "joint/planner.py": "655c971b50816f156ded7c89477da342b610813ba80ab951f76b79bfa0f12b97",
   "../../src/roz/hardware_fk.py": "5f938c23a7c11599992222a89ba8213a322c398594b258ee6b6ff1a0b36256ca",
   "host.sh": "596670cd485a575cff5d4046c5439b73bc97755e72af50d54f472148b3c45975",
   "../../src/roz/agent/provider.py": "1ec8a7edfcc2117416c079fa78bc69edf94d5ef9d85725075246c95dfd84e312",
@@ -33,5 +33,6 @@
   "../../src/roz/runtime/policy/__init__.py": "34c1a1fb7c3b65f083e96ab5c214244e96921f6483cf0241f1b192de88d7a82c",
   "../../src/roz/runtime/policy/program.py": "a5186c46153948f25ec9493e93cad7d249a1d66776dbb368aaf0037f7bfeeb28",
   "../../src/roz/runtime/policy/replay.py": "79a047f1f610ba3c8f518c64bb4ed4875e764736a9b067baaf64588de8d4b61a",
-  "../astra_cost.py": "e046d1943c0938cadf273a63c1a5ae833819eee648b8e268058e34b1cf57cefc"
+  "../astra_cost.py": "e046d1943c0938cadf273a63c1a5ae833819eee648b8e268058e34b1cf57cefc",
+  "../../src/roz/runtime/policy/images.py": "d16658040adad0c009614d312f296899ebf1474e0faa7192142b7f2022851819"
 }

@@ -4,8 +4,8 @@ from roz.benchmarks.behavior.adapter import parse_program
 from roz.benchmarks.behavior.checks.protocol import first_observation
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import guard_deadline
-import base64
-import io
+from roz.runtime.policy import reply
+from roz.runtime.policy.images import inline_png
 import json
 
 import numpy as np
@@ -135,15 +135,6 @@ class Bridge:
         if self.observer.error:
             raise RuntimeError("宿主记录中断")
 
-        def reply(data, imgs=(), ok=True):
-            return dict(
-                success=ok,
-                contentItems=[
-                    dict(type="inputText", text=json.dumps(data, allow_nan=False)),
-                    *imgs,
-                ],
-            ), data
-
         try:
             op = parse_program(name, args)
             if event := first_observation(self.obs is not None, op):
@@ -180,14 +171,5 @@ class Bridge:
                 self.observer.error = "planner exception"
                 raise RuntimeError(self.observer.error)
             data["reason"] = "无可行路径或未到达目标，请检查当前位姿、方向、操作距离和关节范围。"
-        images = []
-        for cam in CAMERAS:
-            buf = io.BytesIO()
-            Image.fromarray(self.obs.cameras[cam].rgb).save(buf, format="PNG")
-            images.append(
-                dict(
-                    type="inputImage",
-                    imageUrl="data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(),
-                )
-            )
+        images = [inline_png(Image.fromarray(self.obs.cameras[cam].rgb)) for cam in CAMERAS]
         return reply(data, images)

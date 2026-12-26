@@ -41,7 +41,9 @@ class Interruptions(unittest.TestCase):
         client.cancel_event = p.cancel
         with self.assertRaises(InterruptedError):
             client.read(0)
-        self.assertEqual(p._handle("robot", {"goal": "等待", "program": '{"hold":1}'})[1], {"closed": True})
+        self.assertEqual(
+            p._handle("robot", {"goal": "等待", "program": '{"hold":1}'})[1], {"closed": True}
+        )
         self.assertFalse((self.d / "segments.jsonl").exists())
 
     def test_abort_during_request_never_dispatches(self):
@@ -71,6 +73,37 @@ class Interruptions(unittest.TestCase):
         p.abort()
         self.assertIsNone(p.frames.get_nowait())
         self.assertTrue(p.cancel.is_set())
+
+    def test_inline_cameras_match_archive_without_readback(self):
+        import base64
+        import io
+        import numpy as np
+        from PIL import Image
+        from scripts.robodojo.joint.base import CAMERAS
+
+        p = Planner("", self.d)
+        observe = {"goal": "观察", "program": "[]"}
+        for index in (1, 2):
+            vision = {
+                cam: {"color": np.full((4, 5, 3), index * 10 + channel, dtype=np.uint8)}
+                for channel, cam in enumerate(CAMERAS)
+            }
+            p.frames.put(
+                dict(vision=vision, state={}, cal={}, fingers={}, feedback={}, remaining=10)
+            )
+            args = observe if index == 1 else {"goal": "等待", "program": '{"hold":1}'}
+            with patch.object(Path, "read_bytes", side_effect=AssertionError("不能回读存档")):
+                outer, record = p._handle("robot", args)
+                again, _ = p._handle("robot", observe)
+            self.assertEqual(record["frame"], index)
+            self.assertEqual(outer, again)
+            self.assertEqual(len(outer["contentItems"]), 4)
+            for cam, item in zip(CAMERAS, outer["contentItems"][1:]):
+                raw = base64.b64decode(item["imageUrl"].split(",")[1], validate=True)
+                self.assertEqual(raw, (self.d / f"{index}-{cam}.png").read_bytes())
+                np.testing.assert_array_equal(
+                    np.asarray(Image.open(io.BytesIO(raw))), vision[cam]["color"]
+                )
 
     def test_frame_timeout(self):
         p = Planner("", self.d)

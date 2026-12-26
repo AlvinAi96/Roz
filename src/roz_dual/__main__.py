@@ -1,8 +1,6 @@
 """从独立的 RoboTwin 工作目录启动一次无专家轨迹的在线试跑。"""
 
 import argparse
-import base64
-import io
 import json
 import time
 from pathlib import Path
@@ -14,6 +12,7 @@ from roz.checks.common.access import Denied
 from roz.checks.common.budget import check_steps, guard_deadline
 from roz.benchmarks.robotwin.adapter import INTERFACE, validate
 from roz.runtime.policy import Policy, mode
+from roz.runtime.policy.images import inline_png
 from .backend import task_names, first_stable, instruction, RobotPort, score_final
 from .control import measure
 from .completion import REVIEW, Review, carry, deposit, alignment
@@ -231,16 +230,7 @@ class Episode:
                 step=self.port.steps,
                 image=f"{self.count:03}.png",
             )
-            buf = io.BytesIO()
-            frame.save(buf, "PNG")
-            (self.out / info["image"]).write_bytes(buf.getvalue())
-            images.append(
-                {
-                    "type": "inputImage",
-                    "imageUrl": "data:image/png;base64,"
-                    + base64.b64encode(buf.getvalue()).decode(),
-                }
-            )
+            images.append(inline_png(frame, self.out / info["image"]))
         self.review.feedback(info)
         self.record({"reply": info})
         # 全量反馈保留在宿主记录，模型只需末端姿态和跟踪偏差。

@@ -1,5 +1,7 @@
 # BEHAVIOR 两项抓取子任务
 
+[bridge.py](bridge.py) 使用公共 [inline_png](../../src/roz/runtime/policy/images.py) 无损发送头部、左腕、右腕画面。策略原始回执、实际发送图片和录像采样帧分别计数。
+
 [自动检查](../../src/roz/benchmarks/behavior/checks/README.md)　首次观察前的操作由桥接器拒绝。
 
 [本基准注册与技能](../../src/roz/benchmarks/behavior/README.md) · [信息接入检查](../../docs/information-access.md)

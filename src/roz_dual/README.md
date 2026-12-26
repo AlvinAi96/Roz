@@ -1,5 +1,7 @@
 # RoboTwin 双臂开发入口
 
+头部画面用 [inline_png](../roz/runtime/policy/images.py) 编码一次，按调用号保存相同字节。回放时同时核验事件摘要和关节误差。
+
 [自动检查](../roz/benchmarks/robotwin/checks/README.md)　跟踪超差时取消剩余路点，按实测位姿重新规划。
 
 [本基准注册与技能](../roz/benchmarks/robotwin/README.md) · [信息接入检查](../../docs/information-access.md)
