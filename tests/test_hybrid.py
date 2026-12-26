@@ -104,6 +104,28 @@ class HybridTests(unittest.TestCase):
         actual = json.loads((self.root / "policy-events.jsonl").read_text().splitlines()[-1])
         self.assertEqual(actual["receipt"]["left"]["opening"], value)
 
+    def test_program_only_compacts_the_returned_sensor_reading(self):
+        value = 0.12345678901
+        self.receipt = {"state": {"finger": value}}
+        self.start(dojo)
+        raw = self.send("execute", code="result=call({'hold':1})")
+        visible = json.loads(self.outer["contentItems"][0]["text"])
+        self.assertEqual(visible["result"]["state"]["finger"], round(value, 6))
+        self.assertEqual(raw["result"]["state"]["finger"], value)
+        self.assertEqual(replay(self.root, 2)["output"], raw)
+        self.send("execute", code="m=call({'hold':1})\nresult={'state': m['state']['finger']}")
+        visible = json.loads(self.outer["contentItems"][0]["text"])
+        self.assertEqual(visible["result"]["state"], value)
+        self.assertEqual(visible["last"]["state"]["finger"], round(value, 6))
+        self.receipt["feedback"] = {"status": "partial"}
+        raw = self.send("execute", code="result=call({'hold':1})")
+        visible = json.loads(self.outer["contentItems"][0]["text"])
+        self.assertTrue(visible["stopped"])
+        self.assertEqual(visible["last"]["state"]["finger"], round(value, 6))
+        self.assertEqual(raw["last"]["state"]["finger"], value)
+        self.send("execute", code=f"result={{'state': {value}}}")
+        self.assertEqual(json.loads(self.outer["contentItems"][0]["text"])["result"]["state"], value)
+
     def test_single_observation_matches_only_identical_evidence(self):
         calibration = {"width": 512}
         state = {"eef": [1.0], "camera_calibration": calibration}

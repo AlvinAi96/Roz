@@ -8,6 +8,6 @@
 
 按 Policy.requests 与 Policy.used 分开记账。前者包括计划和被拒请求，后者按提交给控制器的每一项计数。临近两种上限或请求先耗尽时，外层回执提供 policy_budget。原生控制步预算保持独立。回放从请求号和操作号恢复两种计数。
 
-适配器可在 Interface.display_fields 登记仅供展示压缩的本体字段。单次调用时其浮点数显示到小数点后六位，程序、原始回执和动作参数保持原精度。不要登记状态码、阈值或证据编号。首次观察必须成功且包含画面，失败回执附图也不能解锁后续动作。
+适配器可在 Interface.display_fields 登记仅供展示压缩的本体字段。单次调用和程序附回的末次本体状态显示到小数点后六位。若 result 原样返回末次回执，按相同规则展示。程序内部读数、自定义结果、原始记录和动作参数保持原精度。不要登记状态码、阈值或证据编号。首次观察必须成功且包含画面，失败回执附图也不能解锁后续动作。
 
 [replay.py](replay.py) 只接受本地回执。示例 `python -m roz.runtime.policy.replay RUN 3`，数字取自 policy-events.jsonl 中 execute 行的 request。改程序时可以加 `--code proposed.py`。验证用 `python -m unittest discover -s tests -p test_hybrid.py`，涉及控制器时再跑对应原生测试和全套。

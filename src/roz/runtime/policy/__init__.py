@@ -107,10 +107,12 @@ def _display(value):
     return value
 
 
-def reply(data, images=(), ok=True, *, display_fields=()):
+def reply(data, images=(), ok=True, *, display_fields=(), state_key=None):
     visible = data
     if display_fields:
-        visible = {k: _display(v) if k in display_fields else v for k, v in data.items()}
+        state = data if state_key is None else data[state_key]
+        shown = {k: _display(v) if k in display_fields else v for k, v in state.items()}
+        visible = shown if state_key is None else {**data, state_key: shown}
     item = dict(
         type="inputText",
         text=json.dumps(visible, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
@@ -250,6 +252,13 @@ class Policy:
         count = 0
         goal = payload.get("goal", "") if isinstance(payload, dict) else ""
 
+        def program_reply(data, ok=False):
+            # 只处理宿主原样附回的本体状态。程序自行组装的结果即使同名也保持原精度。
+            if not last:
+                return reply(data, images, ok)
+            key = "last" if "last" in data else "result"
+            return reply(data, images, ok, display_fields=self.spec.display_fields, state_key=key)
+
         def prepare(op):
             try:
                 return self.spec.prepare(op, goal if isinstance(goal, str) else "", command)
@@ -320,18 +329,16 @@ class Policy:
                 data = dict(result=result, calls=count)
                 if last and last != result:
                     data["last"] = last
-                return reply(data, images)
+                return program_reply(data, ok=True)
             return reply(invoke(payload), images, display_fields=self.spec.display_fields)
         except _Stop as stopped:
             if command in ("execute", "batch"):
-                return reply(dict(stopped=True, last=last, calls=count), images, ok=False)
+                return program_reply(dict(stopped=True, last=last, calls=count))
             return reply(last, images, ok=stopped.args[0], display_fields=self.spec.display_fields)
         except Denied as exc:
-            return reply(
-                dict(incident=exc.event.public(), calls=count, last=last), images, ok=False
-            )
+            return program_reply(dict(incident=exc.event.public(), calls=count, last=last))
         except ProgramError as exc:
-            return reply(dict(error=str(exc), calls=count, last=last), images, ok=False)
+            return program_reply(dict(error=str(exc), calls=count, last=last))
 
 
 def json_operation(profile, initial, queries, *, simultaneous=False):
