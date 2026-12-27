@@ -9,7 +9,7 @@
 | 脚本名称 | 负责做什么 |
 |---|---|
 | [`__init__.py`](__init__.py) | 发送首帧，核对图像、命令、参数、计划和预算。 |
-| [`protocol.py`](protocol.py) | 整理模型回执。连续观察或确认未移动的直接调用可以省去重复图。 |
+| [`protocol.py`](protocol.py) | 整理模型回执，按适配器声明省去重复的参考值和未变化的图片。 |
 | [`operations.py`](operations.py) | 把单次调用、只读查询和短程序里的操作送到同一控制器。 |
 | [`program.py`](program.py) | 在隔离进程里解释短程序。每次 `call` 都回到宿主检查和执行。 |
 | [`images.py`](images.py) | 把允许发送的相机图像存成无损 PNG。 |

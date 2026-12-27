@@ -4,11 +4,13 @@ import copy
 import math
 import numpy as np
 from .base import vector
-from roz.robots.x5 import shift
+from roz.robots.x5 import PAD_DEPTH, TOOL_LENGTH, jaw_center, shift
 
 ARMS = ("left", "right")
 CAP = 20
 STEP = 0.05
+POSITION_MM = 12
+ANGLE_DEG = 6
 
 
 def parse(cmd):
@@ -48,6 +50,21 @@ def error(goal, actual):
     ]
 
 
+def off_target(errors):
+    return any(mm > POSITION_MM or deg > ANGLE_DEG for mm, deg in errors.values())
+
+
+def sweep_violation(start, target, points):
+    """以夹持中心的起终点为参照，检查本次要发出的关节路径。"""
+    axis = target - start
+    relative = points - start
+    fraction = np.clip((relative @ axis) / max(axis @ axis, 1e-12), 0, 1)
+    detour = np.linalg.norm(relative - fraction[:, None] * axis, axis=1).max()
+    dip = max(0.0, min(start[2], target[2]) - points[:, 2].min())
+    if dip > 2 * PAD_DEPTH or detour > TOOL_LENGTH:
+        return dict(dip_mm=round(1000 * float(dip), 1), detour_mm=round(1000 * float(detour), 1))
+
+
 def resample(paths):
     # 以累计最大轴变化参数化，保证每相邻目标之间的各轴变化有界。
     seq = {}
@@ -80,11 +97,12 @@ class Motion:
 
         return {s: as_pose(self.link(s, r.ee_link_name)) for s, r in self.robots.items()}
 
-    def link(self, side, name):
+    def link(self, side, name, joints=None):
         from roz.functions.kinematics.hardware_fk import fk, from_pose
 
         r = self.robots[side]
-        q = dict(zip(r.arm_joints_name, self.rm.get_joint(r)[0], strict=True))
+        readings = self.rm.get_joint(r)[0] if joints is None else joints
+        q = dict(zip(r.arm_joints_name, readings, strict=True))
         return from_pose(r.entity_origin_pose) @ fk(r.urdf_path, r.base_link, name, q)
 
     def fingers(self):
@@ -93,19 +111,37 @@ class Motion:
             for s, r in self.robots.items()
         }
 
+    def _solve(self, side, start, goal):
+        r = self.robots[side]
+        planner = self.rm.planner[r.robot_name]
+        # 只有显式要求回到本轮首帧姿态时，才用实测关节角消除逆解歧义。
+        initial, pose = self.home[side]
+        mm, deg = error(shift(goal), shift(pose))
+        if mm <= 1 and deg <= 0.1 and np.max(abs(start - initial)) > STEP:
+            sol = planner.plan_joint(start, initial.copy())
+            if sol.get("status") == "Success" and sol.get("position") is not None:
+                return sol
+        return planner.plan_path(start, goal, real_robot_pose=copy.deepcopy(r.entity_origin_pose))
+
+    def check_prefix(self, side, measured_pose, goal, path):
+        """从同帧的实测法兰位姿出发，只检查即将下发的采样点。"""
+        name = self.robots[side].ee_link_name
+        origin = np.asarray(shift(measured_pose)[:3])
+        target = np.asarray(shift(goal)[:3])
+        points = np.array([jaw_center(self.link(side, name, q)) for q in path[:CAP]])
+        return sweep_violation(origin, target, points)
+
     def plan(self, cmd, state):
         cmd = parse(cmd)
+        start = {s: np.array(self.rm.get_joint(r)[0], float) for s, r in self.robots.items()}
         if self.grip is None:
             self.grip = {s: float(np.clip(state[s + "_ee_joint_state"][0], 0, 1)) for s in ARMS}
-        start = {s: np.array(self.rm.get_joint(r)[0], float) for s, r in self.robots.items()}
+            self.home = {s: (start[s].copy(), state[s + "_ee_pose"].copy()) for s in ARMS}
         paths = {}
         for s, r in self.robots.items():
             if s not in cmd:
                 continue
-            planner = self.rm.planner[r.robot_name]
-            sol = planner.plan_path(
-                start[s], cmd[s], real_robot_pose=copy.deepcopy(r.entity_origin_pose)
-            )
+            sol = self._solve(s, start[s], cmd[s])
             if sol.get("status") != "Success" or sol.get("position") is None:
                 return [], dict(status="plan_rejected", arm=s, executed=0)
             q = np.asarray(sol["position"], float)
@@ -125,6 +161,9 @@ class Motion:
             n, arms = resample(paths)
         except ValueError as e:
             return [], dict(status=str(e), executed=0)
+        for s, path in arms.items():
+            if violation := self.check_prefix(s, state[s + "_ee_pose"], cmd[s], path):
+                return [], dict(status="path_rejected", arm=s, executed=0, **violation)
         jaws = max(
             [0]
             + [
@@ -164,7 +203,7 @@ class Motion:
 
         info["status"] = "complete" if len(actions) == info["planned"] else "partial"
         for i, a in enumerate(actions):
-            if i == n and n and any(mm > 12 or deg > 6 for mm, deg in errors().values()):
+            if i == n and n and off_target(errors()):
                 info["status"] = "jaw_deferred"
                 break
             self.env.take_action(a)
@@ -179,4 +218,6 @@ class Motion:
             grip_commands=self.grip.copy(),
             jaw_steps_done=max(0, info["executed"] - n),
         )
+        if info["status"] == "complete" and off_target(info["error_mm_deg"]):
+            info["status"] = "tracking_error"
         return info

@@ -100,3 +100,19 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 2. 在 [benchmarks](src/roz/benchmarks/README.md) 用 `spec.py` 校验参数，用 `adapter.py` 接入观测和动作。[本体](src/roz/robots/README.md)记录关节和夹爪约定。共用工具放 [tools](src/roz/tools/README.md)，基准专属说明放 [skills](src/roz/skills/README.md)。
 3. 在 [scripts](scripts/README.md) 用 `catalog.py` 列出任务与初态，用 `run.py` 执行单题和独立评分。更新[实验说明](docs/benchmarks/README.md)。
 4. 按[扩展规范](docs/development/extension-guide.md)完成注册与打包。通过[信息检查](docs/development/information-access.md)和[测试](tests/README.md)后，再跑首题。
+
+## 8. 用 Codex 开发和评测
+
+在仓库根目录打开 Codex。先让它读 [AGENTS.md](AGENTS.md)，再选一条提示词开始。
+
+**熟悉项目**
+
+> 在 CPU 上跑通入门示例。沿着一条指令，带我看观测从哪里来、动作在哪里执行、结果在哪里判定。不要调用在线模型。
+
+**开发工具**
+
+> 给双臂加一个只读工具，用当前传感器读数检查两手间距。先查能否复用已有函数，再改实现、配置、说明和测试。验证单臂看不到这个工具。
+
+**排错和复测**
+
+> 从我给的失败记录恢复到出错前，先解释原因，再用相同观测验证修复。禁止使用仿真真值和任务先验。验证通过后只复测原题，比较成功情况、耗时和 Token，保留新旧记录。

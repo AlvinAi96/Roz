@@ -12,14 +12,23 @@
 | [`base.py`](base.py) | 核对相机是否同步，只放行头部、左腕、右腕的图像以及允许公开的机器人状态。 |
 | [`planner.py`](planner.py) | 在模型和仿真之间传递请求与反馈。等待超时后取消本次调用，防止迟到动作进入队列。 |
 | [`geometry.py`](geometry.py) | 用相机标定和选定的对应像素估计三维位置，返回误差。 |
-| [`motion.py`](motion.py) | 检查双臂目标位姿和夹爪开度，规划动作并报告实际走了几步。 |
+| [`motion.py`](motion.py) | 检查两只夹爪沿途经过的位置，再下发关节指令，报告实际步数和到位误差。 |
 
 [deploy.yml](deploy.yml) 是加载这套控制程序的配置。
 
-## 为什么夹爪还没闭合
+## 为什么目标可达，手臂却停了
 
-一次最多执行 20 个控制步。手臂先移动，夹爪指令随后执行。看到 `partial` 时检查实际位置，看到 `jaw_deferred` 时检查夹爪指令是否已发出。不要把目标开度当成实测开度。
+关节转动时，夹爪可能绕远。控制器用机器人结构和本轮关节读数预测接下来最多 20 步的夹持中心。若低于较低端点超过 30 毫米，或偏离起终点线段超过 150.1 毫米，双臂整段都不执行。这两个阈值分别取两倍指面深度和一段工具长度。障碍物仍需根据画面判断。
+
+| 回执 | 下一步 |
+|---|---|
+| `path_rejected` | 查看下探量 `dip_mm` 和偏离量 `detour_mm`。若有明显绕行，分开平移和转腕。 |
+| `partial` | 只走了前 20 步。看当前位置，剩余路径已经丢弃。 |
+| `jaw_deferred` | 手臂误差超过 12 毫米或 6 度，夹爪指令还没发出。 |
+| `tracking_error` | 指令已发完，但实测仍超差。程序停下，等待模型复查。 |
+
+模型明确要求回到本轮起始姿态时，优先规划到首帧测得的关节角，仍执行相同的路径检查。其他目标由位姿规划器求解。
 
 重复观察只返回当前帧。新动作产生新观测后，三路画面一起更新。出现中断时，先对照 `host.json`、`receipt.json` 和[中断记录](../../../../../scripts/robodojo/incident.py)。
 
-[基准入口](../README.md) · [相机与中断测试](../../../../../tests/benchmarks/test_robodojo_interruptions.py) · [授权范围](../../../../../docs/development/information-access.md)
+[基准入口](../README.md) · [路径测试](../../../../../tests/benchmarks/test_robodojo_motion.py) · [中断测试](../../../../../tests/benchmarks/test_robodojo_interruptions.py) · [授权范围](../../../../../docs/development/information-access.md)

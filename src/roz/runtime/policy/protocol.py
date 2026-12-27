@@ -44,11 +44,15 @@ def _display(value):
     return value
 
 
-def reply(data, images=(), ok=True, *, display_fields=(), state_key=None):
+def reply(data, images=(), ok=True, *, display_fields=(), state_key=None, omit_fields=()):
     visible = data
-    if display_fields:
+    if display_fields or omit_fields:
         state = data if state_key is None else data[state_key]
-        shown = {k: _display(v) if k in display_fields else v for k, v in state.items()}
+        shown = {
+            k: _display(v) if k in display_fields else v
+            for k, v in state.items()
+            if k not in omit_fields
+        }
         visible = shown if state_key is None else {**data, state_key: shown}
     item = dict(
         type="inputText",

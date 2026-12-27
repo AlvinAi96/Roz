@@ -20,6 +20,13 @@ python -m scripts.benchmarks robotwin
 
 评测默认使用 `medium` 推理强度。开发会话的 Fast 设置不会传给评测进程。见[配置隔离测试](../tests/agent/test_codex_policy.py)。
 
+### 换模型
+
+1. 在 [policy.json](policy.json) 里把 `model` 改成当前 Codex 账号可用、能看图和调用工具的模型名。需要调整推理强度时改 `model_reasoning_effort`。
+2. 执行 `roz config robodojo`，检查输出中的 `policy`。这个命令只读配置。用新目录试跑一题，核对实际模型回执。不同模型的成绩和用量分开统计。
+
+### 改单套基准
+
 | 基准 | 预算和初态 | 任务 | 工具授权 |
 |---|---|---|---|
 | LIBERO-PRO | [动作、程序、时间、GPU](libero/run.json) | [用例与种子](libero/tasks.json) | [单臂](libero/tools.json) |

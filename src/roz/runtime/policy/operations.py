@@ -31,6 +31,7 @@ class Interface:
     finish: dict | None = None
     display_fields: frozenset[str] = frozenset()
     no_motion: Callable[[dict], bool] | None = None
+    observation_fields: frozenset[str] = frozenset()
 
     @property
     def default_operations(self):
@@ -88,12 +89,24 @@ class Interface:
         count = 0
         goal = payload.get("goal", "") if isinstance(payload, dict) else ""
 
+        def state_reply(data, ok=True, key=None):
+            # 只省略自动附送的固定参考值。显式观察和程序主动返回的结果保留。
+            omit = () if command == "observe" or key == "result" else self.observation_fields
+            return reply(
+                data,
+                images,
+                ok,
+                display_fields=self.display_fields,
+                state_key=key,
+                omit_fields=omit,
+            )
+
         def program_reply(data, ok=False):
             # 只处理宿主原样附回的本体状态。程序自行组装的结果即使同名也保持原精度。
             if not last:
                 return reply(data, images, ok)
             key = "last" if "last" in data else "result"
-            return reply(data, images, ok, display_fields=self.display_fields, state_key=key)
+            return state_reply(data, ok, key)
 
         def prepare(op):
             try:
@@ -155,11 +168,11 @@ class Interface:
                 if last and last != result:
                     data["last"] = last
                 return program_reply(data, ok=True)
-            return reply(invoke(payload), images, display_fields=self.display_fields)
+            return state_reply(invoke(payload))
         except _Stop as stopped:
             if command in ("execute", "batch"):
                 return program_reply(dict(stopped=True, last=last, calls=count))
-            return reply(last, images, ok=stopped.args[0], display_fields=self.display_fields)
+            return state_reply(last, ok=stopped.args[0])
         except Denied as exc:
             return program_reply(dict(incident=exc.event.public(), calls=count, last=last))
         except ProgramError as exc:

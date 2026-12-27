@@ -16,7 +16,7 @@ python -m unittest discover -s tests/agent -p 'test_access.py' -v
 | [test_access.py](test_access.py) | 固定公开输入，逐项切换权限并检查隐藏标记不会泄漏 |
 | [test_codex_policy.py](test_codex_policy.py) | 检查首帧权限、相机顺序、图文一起发送、回合确认、用量和断线处理 |
 | [test_experience.py](test_experience.py) | 核对经验来源、真实终局和可检索范围 |
-| [test_hybrid.py](test_hybrid.py) | 核对三种调用模式、程序停止、重复图像与补发 |
+| [test_hybrid.py](test_hybrid.py) | 核对三种调用模式、程序停止、起始姿态与重复图片的处理 |
 | [test_restricted.py](test_restricted.py) | 运行允许的闭环代码，拦截越权访问和资源超限 |
 | [test_sensor_boundary.py](test_sensor_boundary.py) | 用缺深度、过期图像和隐藏字段检查观测边界 |
 | [test_skill_admission.py](test_skill_admission.py) | 对比成对证据，检查经验准入与撤销 |

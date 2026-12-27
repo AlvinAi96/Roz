@@ -45,4 +45,5 @@ INTERFACE = Interface(
     LIMITS["calls"],
     no_motion=no_motion,
     display_fields=frozenset({"home", "state", "fingers_m"}),
+    observation_fields=frozenset({"home"}),
 )

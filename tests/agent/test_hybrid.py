@@ -266,6 +266,35 @@ class HybridTests(unittest.TestCase):
         self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
         self.assertEqual((self.p.used, self.p.requests), (4, 4))
 
+    def test_dojo_reference_survives_observation_replay_and_program_access(self):
+        self.receipt = {"home": {"x": 0.123456789}, "state": {"x": 3}}
+
+        def visible():
+            return json.loads(self.outer["contentItems"][0]["text"])
+
+        self.start(dojo)
+        self.assertEqual(visible()["home"]["x"], 0.123457)
+        raw = self.send("tool", left=1)
+        self.assertEqual(raw["home"], self.receipt["home"])
+        self.assertNotIn("home", visible())
+        self.assertEqual(visible()["state"], self.receipt["state"])
+        code = "x=call({'left':1})\nresult=x['home']"
+        result = self.send("execute", code=code)
+        self.assertEqual(visible()["result"], self.receipt["home"])
+        self.assertNotIn("home", visible()["last"])
+        self.assertEqual(replay(self.root, 3)["output"], result)
+        self.send("observe", resend=True)
+        self.assertIn("home", visible())
+
+    def test_dojo_tracking_error_stops_program_with_actual_feedback(self):
+        self.start(dojo)
+        self.receipt = {"feedback": {"status": "tracking_error", "executed": 3}}
+        data = self.send("execute", code="call({'left':1})\nresult=call({'left_grip':0})")
+        self.assertTrue(data["stopped"])
+        self.assertEqual(data["last"]["feedback"], self.receipt["feedback"])
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
+
     def test_movement_unknown_feedback_and_program_always_send_images(self):
         self.start(dojo)
         for feedback in (
