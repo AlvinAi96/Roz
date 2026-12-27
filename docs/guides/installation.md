@@ -1,11 +1,13 @@
 # 安装
 
-在 Linux 上使用 Python 3.12。运行数据、模型和外部仓库放在项目外。若只想试一条指令，见[首页](../../README.md)。
+在 Linux 上准备 Git、[uv](https://docs.astral.sh/uv/) 和 Python 3.12。运行数据、模型和外部仓库放在项目外。只想试一条指令时，先跑[首页示例](../../README.md#4-示例运行)。
 
 ## 单臂仿真
 
+从 Roz 根目录运行。已有 `.venv` 时，直接从激活环境那行开始。
+
 ```bash
-python3.12 -m venv .venv
+uv venv --python 3.12 --seed .venv
 source .venv/bin/activate
 python -m pip install -e '.[agent,robosuite,learning]'
 roz backends

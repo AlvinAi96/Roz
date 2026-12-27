@@ -15,28 +15,33 @@ Roz 让模型读懂自然语言指令，观察仿真场景，再操控单臂、�
 
 [源码导航](src/roz/README.md) · [可用信息](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md) · [文档](docs/README.md)
 
-## 2. 硬件配置与依赖
+## 2. 最低运行要求与硬件选型
 
-下表为本机四套仿真评测的配置。只跑[入门示例](examples/README.md)用 CPU 即可。
+**跑通[入门示例](examples/README.md)** 只需 Linux、Python 3.12 和 CPU。单核已验证，建议给项目留 1 GiB 内存和 1 GiB 磁盘。无需显卡、仿真资产或模型账号。
 
-| 项目 | 本机配置 |
-|---|---|
-| 服务器 | Ubuntu 24.04，双路 Xeon Gold 6133，共 40 核、80 线程 |
-| 内存 | 系统可用容量约 251 GiB |
-| 显卡 | 4 张 NVIDIA RTX 4090，每张 24 GB。不同基准可分卡运行 |
-| 硬盘 | 数据盘分区 879 GiB，主要依赖、仿真环境和资产合计约 155 GiB |
-| 模型 | [gpt-6.3-astra](configs/policy.json)，推理强度 `medium`，通过已登录的 Codex CLI 调用 |
+**跑仿真** 可以只装一套，单卡逐题运行。下表按一次跑一题给出建议预留量，已在 RTX 4090 上验证，未逐档测试更小显存的卡。
 
-安装四套环境建议先留出 **200 GiB 以上**，完整评测的录像、检查点和临时文件另留空间。单套按需安装，实际用量会随资产和缓存变化。
+| 基准 | 哪些组件使用 GPU | 建议显存 | 数据盘 |
+|---|---|---:|---:|
+| [LIBERO-PRO](scripts/libero/README.md) | MuJoCo 渲染、SAM 3 分割 | 16 GiB | 20 GiB |
+| [RoboTwin](scripts/robotwin/README.md) | SAPIEN 渲染、SAM 3 分割 | 16 GiB | 25 GiB |
+| [RoboDojo](scripts/robodojo/README.md) | Isaac Sim 渲染、cuRobo 规划 | 16 GiB | 100 GiB |
+| [BEHAVIOR](scripts/behavior/README.md) | OmniGibson 渲染、物理和手臂规划 | 24 GiB | 100 GiB |
+
+数据盘按本仓库的任务范围估算，含环境、模型和资产。录像、检查点和临时文件另留空间。
+
+- **决策模型** 通过 Codex CLI 在线调用 `gpt-6.3-astra`，推理强度为 `medium`，不占本机显存。[如何换模型](configs/README.md#换模型)
+- **分割与规划** 表中已为 SAM 3 预留 8 GiB 显存。PyRoki 逆解使用 CPU。
+- **可选的 [π₀.₅](docs/guides/installation.md#可选服务)** 用两组模拟输入单独推理，显存峰值约 7.3 GiB。权重和环境另留 16 GiB 磁盘。四套默认评测均未启用。
 
 ## 3. 环境搭建
 
-从 Linux 终端执行。基础安装支持查看配置、导出任务清单和离线试跑。
+先准备 Git 和 [uv](https://docs.astral.sh/uv/)。基础安装就能查看配置、导出任务清单和离线试跑。
 
 ```bash
 git clone --branch roz1.1 https://github.com/AlvinAi96/Roz.git
 cd Roz
-python3.12 -m venv .venv
+uv venv --python 3.12 --seed .venv
 source .venv/bin/activate
 python -m pip install -e .
 roz config
@@ -46,6 +51,20 @@ python -m scripts.benchmarks
 四套仿真依赖不同，分别按[环境安装说明](docs/guides/installation.md)和第 6 节的基准指南准备。模型、资产和运行记录放在仓库外。
 
 ## 4. 示例运行
+
+### 先用 CPU 验证安装
+
+打开 [Notebook](examples/quickstart.ipynb) 依次运行，或从仓库根目录执行以下命令。
+
+```bash
+mkdir -p runs "$HOME/roz-runs"
+OUT="$HOME/roz-runs/quickstart-$(date +%s)"
+roz evaluate freeze --spec examples/evaluation-tabletop.json --out "$OUT"
+roz evaluate run --plan "$OUT/plan.json"
+roz evaluate report --plan "$OUT/plan.json" --summary
+```
+
+两条样例都只移动一步。预期执行状态为 `completed`，任务判定为 `FAIL`，用来核对程序能否区分“执行完毕”和“完成目标”。
 
 ### 在 LIBERO-PRO 中把黑碗放到盘子上
 
@@ -70,7 +89,7 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 3. 机器人执行后返回新的观测。模型检查放置结果，选择继续或结束。
 4. 查看终端最后一行的任务编号、`PASS` 或 `FAIL` 和用时。`completed` 只说明程序已结束。
 
-已有开发记录时，`DEV` 要指向实际开发目录，以检查初态是否重复。想先看流程又不调用模型，可以跑 [CPU Notebook](examples/quickstart.ipynb)。
+已有开发记录时，`DEV` 要指向实际开发目录，以检查初态是否重复。
 
 ## 5. 评测结果
 
