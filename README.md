@@ -13,7 +13,7 @@ Roz 让模型读懂自然语言指令，观察仿真场景，再操控单臂、�
 - **决策与评分分开。** 模型根据当前画面和机器人反馈行动。仿真器的隐藏状态、成功标记和历史解法不参与标准评测决策。
 - **每个回合可以追查。** 对照任务指令、图像、工具参数、实际动作和最终判定，定位失误发生在哪一步。
 
-[源码导航](src/roz/README.md) · [可用信息](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md) · [文档](docs/README.md)
+[技术导读](docs/architecture.md) · [源码导航](src/roz/README.md) · [可用信息](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md) · [文档](docs/README.md)
 
 ## 2. 最低运行要求与硬件选型
 
@@ -23,7 +23,7 @@ Roz 让模型读懂自然语言指令，观察仿真场景，再操控单臂、�
 
 | 基准 | 使用 GPU 的组件 | 实测峰值 | 建议显存 | 数据盘 |
 |---|---|---:|---:|---:|
-| [LIBERO-PRO](scripts/libero/README.md) | MuJoCo 渲染、SAM 3 分割 | 6.9 GiB | 16 GiB | 20 GiB |
+| [LIBERO-PRO](scripts/libero/README.md) | MuJoCo 渲染、SAM 3 分割 | 7.1 GiB | 16 GiB | 20 GiB |
 | [RoboTwin](scripts/robotwin/README.md) | SAPIEN 渲染、SAM 3 分割 | 8.9 GiB | 16 GiB | 25 GiB |
 | [RoboDojo](scripts/robodojo/README.md) | Isaac Sim 渲染、cuRobo 规划 | 10.1 GiB | 16 GiB | 100 GiB |
 | [BEHAVIOR](scripts/behavior/README.md) | OmniGibson 渲染、物理和手臂规划 | 13.5 GiB | 24 GiB | 100 GiB |
@@ -89,18 +89,24 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 3. 机器人执行后返回新的观测。模型检查放置结果，选择继续或结束。
 4. 查看终端最后一行的任务编号、`PASS` 或 `FAIL` 和用时。`completed` 只说明程序已结束。
 
+**本次实跑**　[第 001 题](docs/benchmarks/libero.md#逐题结果)通过，用时 187.7 秒。抓取程序连续执行 6 项操作后回传一张图。模型单独调用 `measure` 测量，收到测量结果，没有附图。接着用一段程序执行 9 项放置与检查操作，收到一张图后结束。
+
 已有开发记录时，`DEV` 要指向实际开发目录，以检查初态是否重复。
 
 ## 5. 评测结果
 
-结果按基准分别报告。下表列出固定清单，整套通过核验后填写成功率。各套样本量、初态和判分方法与官方协议有差异，成绩仅供参考。
+使用 [d1d4120](https://github.com/AlvinAi96/Roz/commit/d1d41206aed76b02aab9bd4e5d56b907243ef810) 和 `gpt-6.3-astra`，推理强度 `medium`。四套共 134 个回合，按各自判据分别统计。
 
-| 基准 | 机器人 | 评测范围 | 成功率 |
-|---|---|---|---|
-| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 待核验 |
-| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 待核验 |
-| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent Track 34 题，固定布局 | 待核验 |
-| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标各 5 个实例 | 待核验 |
+| 基准 | 机器人 | 范围 | 通过率 | 平均秒 | 平均 Token |
+|---|---|---|---:|---:|---:|
+| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 35/40（87.5%） | 285.6 | 923,418 |
+| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 35/50（70.0%） | 153.8 | 282,778 |
+| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent Track 34 题，固定布局 | 27/34（79.4%） | 598.3 | 2,279,298 |
+| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取，各 5 例 | 10/10（100.0%） | 431.3 | 439,262 |
+
+每题从启动到退出计时，Token 为全部输入与输出之和，包含缓存命中。本轮正式评测没有中断或补测。RoboDojo 仅作工程对照，未参榜。BEHAVIOR 只测两个抓取子目标，采用本地判据。四套评测范围与官方协议有差异，成绩仅供参考。
+
+[逐题记录、首轮结果、时间和用量对照](docs/benchmarks/README.md)
 
 ## 6. 怎么复现评测
 

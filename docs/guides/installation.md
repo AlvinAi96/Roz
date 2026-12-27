@@ -18,10 +18,10 @@ nvidia-smi --query-gpu=index,name,memory.free,memory.total --format=csv
 
 | 基准 | 回合 | 仿真与规划 | SAM 3 | 主存 | 安装 |
 |---|---:|---:|---:|---:|---:|
-| LIBERO-PRO | 7 | 0.9 GiB | 6.0 GiB | 7.3 GiB | 13.2 GiB |
-| RoboTwin | 10 | 2.9 GiB | 6.0 GiB | 7.1 GiB | 16.0 GiB |
-| RoboDojo | 4 | 10.1 GiB | 未用 | 10.0 GiB | 69.4 GiB |
-| BEHAVIOR | 5 | 13.5 GiB | 未用 | 9.3 GiB | 66.4 GiB |
+| LIBERO-PRO | 40 | 1.1 GiB | 6.0 GiB | 7.3 GiB | 13.2 GiB |
+| RoboTwin | 50 | 2.9 GiB | 6.0 GiB | 7.3 GiB | 16.0 GiB |
+| RoboDojo | 34 | 10.1 GiB | 未用 | 11.0 GiB | 69.4 GiB |
+| BEHAVIOR | 10 | 13.5 GiB | 未用 | 9.3 GiB | 66.4 GiB |
 
 - **显存**　用 NVML 每秒左右采样一次，只统计本题进程树。前两套的仿真列只统计同时识别到 SAM 3 的样本，总量含所有样本。多卡环境中，部分进程还会在其他卡建立上下文，单张副卡最高约 0.4 GiB。
 - **主存**　约每 8 秒合计一次进程的 PSS，共享页按比例分摊。未计整台服务器的文件缓存和其他作业。
