@@ -88,13 +88,31 @@
 
 ## 同类项目
 
-以下为作者报告值，协议不同，仅供参考。
+下列数据来自论文、项目仓库或官方榜单，核对日期为 2026-12-27。训练、输入和采样方式有差异，仅供参考。
 
-| 方法 | 作者报告成功率 | 评测口径 |
-|---|---:|---|
-| [RPent 工具基线 / PyRUA-Lean](https://arxiv.org/html/2610.01939v1) | 60.0% / 69.2% | 表 2，50 题，每题 5 个种子，GPT-6 Astra high 配 LingBot-VLA |
-| [ACT / DP](https://arxiv.org/html/2506.18088v1) | 9.4% / 35.1% | 官方论文表 6，13 题 Easy 子集，每题 100 次 |
-| [RDT / π₀](https://arxiv.org/html/2506.18088v1) | 47.8% / 64.9% | 同一 13 题子集 |
+**使用工具和程序的智能体**　[PyRUA-Lean 表 2、3](https://arxiv.org/html/2610.01939v1)用 GPT-6 Astra high 测了 50 题，每题 5 个种子。下表是 250 回合的成功率。
+
+| 允许的能力 | RPent 工具调用 | PyRUA-Lean 程序 |
+|---|---:|---:|
+| LingBot-VLA 和操作指南 | 60.0% | 69.2% |
+| 去掉这两项 | 60.4% | 66.4% |
+
+[开源实现](https://github.com/DAGroup-PKU/PyRUA-Lean)的论文仅在双方都成功的回合比较输入 Token。Roz 同时开放工具和受限程序，每题一次，用量含失败回合和输出 Token。
+
+**模仿学习和 VLA**　[官方榜单](https://robotwin-platform.github.io/leaderboard.html)的 [2026-12-02 数据](https://robotwin-platform.github.io/data/robotwin_leaderboard.json)。每题 50 条 Clean 示范。50 题在两种场景下各测 100 次。下列方法均未标记需要深度输入，Roz 使用头部 RGB-D，只测 Clean。
+
+| 方法 | 训练 | Clean | Randomized |
+|---|---|---:|---:|
+| ACT | 每题微调 | 29.74% | 1.74% |
+| DP | 每题微调 | 28.04% | 0.64% |
+| RDT | 每题微调 | 34.50% | 13.72% |
+| π0 | 每题微调 | 46.42% | 16.34% |
+| π0.5 | 多任务联合 | 70.66% | 46.00% |
+| [X-VLA](https://github.com/2toinf/X-VLA) | 多任务联合 | 67.96% | 20.95% |
+| GigaBrain-0.7 | 多任务联合 | 66.80% | 67.92% |
+| Noe-0-Preview | 多任务联合 | 94.30% | 87.44% |
+
+[基准论文表 6](https://arxiv.org/html/2506.18088v1)另列 13 题抽样结果，Easy 下 ACT 为 9.4%、DP 为 35.1%、RDT 为 47.8%、π₀ 为 64.9%。
 
 ## 复现
 

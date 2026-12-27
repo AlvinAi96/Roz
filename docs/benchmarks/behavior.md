@@ -48,14 +48,23 @@
 
 ## 同类项目
 
-以下为作者报告值，协议不同，仅供参考。
+下列数据来自论文、项目仓库或官方榜单，核对日期为 2026-12-27。训练、输入和采样方式有差异，仅供参考。
 
-| 方法 | 汽水罐 | 收音机 | 两项平均 | 评测口径 |
-|---|---:|---:|---:|---|
-| [CaP-Agent0](https://arxiv.org/html/2607.00272v1) | 72% | 56% | 64% | 表 4 的 Task 列，每项 25 个种子 |
-| [ASPIRE](https://arxiv.org/html/2607.00272v1) | 88% | 88% | 88% | 同表，使用开发实例积累的技能库 |
+**导航后抓取**　[ASPIRE 表 4](https://arxiv.org/html/2607.00272v1)的 Task 列。两项各测 25 个种子（1–25）。ASPIRE 的技能库来自种子 26–35。Roz 每项只测 5 个公开训练实例，夹住并抬高 5 毫米即达标，抓取判据和实例未逐一对齐。
 
-表中为导航后抓取的任务成功率。两项平均由表中数据计算。版本、技能库与抓取判据未逐项对齐。
+| 方法 | 汽水罐 | 收音机 | 两项平均 |
+|---|---:|---:|---:|
+| CaP-Agent0 | 72% | 56% | 64% |
+| ASPIRE | 88% | 88% | 88% |
+
+**完整活动**　[NeurIPS 2025 挑战赛](https://behavior.stanford.edu/challenge/archive/2025/index.html)含 50 个活动。下表取自[官方榜单](https://behavior.stanford.edu/challenge/archive/2025/leaderboard.html)的 Standard 赛道隐藏测试集。Q-score 允许部分得分，范围 0–1。
+
+| 方法 | 整项成功率 | Q-score |
+|---|---:|---:|
+| [Robot Learning Collective · π₀.₅](https://github.com/IliaLarchenko/behavior-1k-solution) | 12.40% | 0.2599 |
+| [Comet](https://github.com/mli0603/openpi-comet) | 11.40% | 0.2514 |
+
+[后续 π₀.₅ 研究](https://arxiv.org/abs/2610.37917)在 2025 公开测试集报告 Q-score 0.39。以上均为完整任务。Roz 只复测两个抓取子目标，没有测完整活动或 Q-score。另见 [BEHAVIOR-1K 原论文](https://proceedings.mlr.press/v205/li23a)和 [2026 规则](https://behavior.stanford.edu/challenge/evaluation.html)。
 
 ## 复现
 

@@ -78,13 +78,20 @@
 
 ## 同类项目
 
-以下为作者报告值，协议不同，仅供参考。
+下列数据来自论文、项目仓库或官方榜单，核对日期为 2026-12-27。训练、输入和采样方式有差异，仅供参考。
 
-| 方法 | 作者报告成功率 | 评测口径 |
+**LIBERO-PRO 扰动测试**　Roz 在四组基础任务中各取 10 题，每题只用一个初态。下表另外改变了场景或指令。
+
+| 方法 | 成功率 | 评测范围 |
 |---|---:|---|
-| [OpenVLA / π₀.₅](https://arxiv.org/html/2607.00272v1) | 0% / 13% | 表 2，物体、目标和空间三组，位置与任务扰动 |
-| [CaP-Agent0 / ASPIRE](https://arxiv.org/html/2607.00272v1) | 18% / 72% | 同表、同三组扰动 |
-| [RPent 工具基线 / PyRUA-Lean](https://arxiv.org/html/2610.01939v1) | 83.0% / 94.0% | 表 2，四组扰动共 40 题，每题 5 个种子，GPT-6 Astra high 配 π₀.₅ |
+| OpenVLA / π₀.₅ | 0% / 13% | [ASPIRE 表 2](https://arxiv.org/html/2607.00272v1)，物体、目标、空间三组，各测位置和任务扰动 |
+| CaP-Agent0 / ASPIRE | 18% / 72% | 同表。ASPIRE 使用留出的种子 1–50 |
+| RPent / PyRUA-Lean | 83% / 94% | [表 2](https://arxiv.org/html/2610.01939v1)，四组扰动，40 题 × 5 个种子，均可调用 π₀.₅ |
+| RPent / PyRUA-Lean | 74% / 82% | [表 3](https://arxiv.org/html/2610.01939v1)，同一批题，去掉 VLA 和操作指南 |
+
+[PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean) 使用 GPT-6 Astra high。论文只在两种方法都成功的样本统计输入 Token。Roz 统计全部回合的输入和输出，不能直接算节省比例。
+
+**标准 LIBERO**　[OpenVLA-OFT 论文表 I](https://arxiv.org/html/2502.19645v1)列出 OpenVLA 76.5%、π₀ 94.2%、OpenVLA-OFT 97.1%。OFT 每组 10 题 × 50 回合。另见 [RSS 2025](https://roboticsproceedings.org/rss21/p017.html)、[OFT 代码](https://github.com/moojink/openvla-oft)和 [X-VLA（ICLR 2026）](https://github.com/2toinf/X-VLA)公布的 98.1%。这些数字不能当作 PRO 扰动成绩。
 
 ## 复现
 

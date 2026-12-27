@@ -72,14 +72,31 @@
 
 ## 同类项目
 
-以下为作者报告值，协议不同，仅供参考。
+下列数据来自论文、项目仓库或官方榜单，核对日期为 2026-12-27。训练、输入和采样方式有差异，仅供参考。
 
-| 方法 | 成功率 | 平均分 | 评测口径 |
-|---|---:|---:|---|
-| [OpenVLA-OFT](https://arxiv.org/html/2607.04434v1) | 0.02% | 0.21 | 论文表 1，五维含 Open |
-| [π₀.₅](https://arxiv.org/html/2607.04434v1) | 6.91% | 11.41 | 同上 |
-| [Hy-Embodied-0.5-VLA](https://arxiv.org/html/2607.04434v1) | 8.80% | 13.07 | 同上 |
-| [PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean/blob/main/integrations/xpolicylab/evaluation/robodojo_summary_official.md) | 50.35% | 55.26 | RoboDojo 团队复测，42 题，种子 3，五维含 Open |
+**仿真 Agent 赛道**　[官方榜单](https://robodojo-benchmark.com/LeaderBoard)的 [2026-12-21 数据](https://robodojo-benchmark.com/data/leaderboard.generated.json)。泛化、精细操作、长程、记忆四类等权。阅读时看上文的四类等权结果。Roz 每题只跑一个布局，无法代表跨布局表现。
+
+| 方法 | 成功率 | 得分 / 100 |
+|---|---:|---:|
+| GPT-6-Astra | 20.36% | 27.63 |
+| PyRUA-Lean ※ | 48.37% | 53.94 |
+| Riemann-RUA | 54.34% | 62.16 |
+| RPent-HarnessVLA ※ | 71.81% | 76.85 |
+| PyRUA-REAL ※ | 76.75% | 81.42 |
+| HERON-WorldRUA | 82.81% | 85.87 |
+| HyperBrain-RSI ※ | 86.13% | 89.70 |
+
+※ [官方规则和附注](https://robodojo-benchmark.com/leaderboard/protocol?lang=en)标记了部分提交与当前规则的差异。具体限制因方法而异。这里按仿真赛道原值列示，未按观测或先验权限做排名。
+
+**五类等权，含开放任务**　[原论文表 1](https://arxiv.org/html/2607.04434v1)覆盖 42 题。保留论文发表时的数字，列顺序统一为成功率、得分。
+
+| 方法 | 成功率 | 得分 / 100 |
+|---|---:|---:|
+| OpenVLA-OFT | 0.02% | 0.21 |
+| π₀.₅ | 6.91% | 11.41 |
+| Hy-Embodied-0.5-VLA | 8.80% | 13.07 |
+
+[PyRUA-Lean 项目中的官方复测](https://github.com/DAGroup-PKU/PyRUA-Lean/blob/main/integrations/xpolicylab/evaluation/robodojo_summary_official.md)用种子 3 测了 42 题。计入开放任务后为 50.35%、55.26 分。上表 Agent 赛道只取四类，因此同一方法显示为 48.37%、53.94 分。
 
 ## 复现
 
