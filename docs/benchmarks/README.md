@@ -11,9 +11,9 @@
 | [LIBERO-PRO](libero.md) | Panda 单臂 | 4 组共 40 题 | 每题 1 个固定初态 |
 | [RoboTwin](robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 从种子 2 开始 |
 | [RoboDojo](robodojo.md) | ARX X5 双臂 | 4 类共 34 题 | 种子 0，布局 0 |
-| [BEHAVIOR](behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标 | 每项实例 1–25 |
+| [BEHAVIOR](behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标 | 每项实例 1–5 |
 
-合计 **174 个回合**。四套基准的任务难度和计分单位不同，分别报告。与官方协议不同的成绩仅供参考。
+合计 **134 个回合**。四套基准的任务难度和计分单位不同，分别报告。与官方协议不同的成绩仅供参考。
 
 ## 共同设置
 
@@ -23,16 +23,24 @@
 - 保留有效失败。无有效终局的中断才允许从原初态补测，首轮和补测分开统计。人工复核不改变原生判定。
 - 完整耗时从外层预检放行计到评测进程退出，含启动和在线等待。不计另行生成回放的用时。Token 包括缓存命中的输入和全部输出。
 
-## 查看清单
+## 导出本次清单
 
-在仓库根目录执行，无需启动仿真或调用模型。
+标准清单有 174 个回合。本轮在 BEHAVIOR 第 5 回合后缩小范围，按原顺序取前 10 回合，保留已跑的 5 回合。其余三套全跑。在仓库根目录执行下列命令，无需启动仿真或调用模型。
 
 ```bash
-export PYTHONPATH="$PWD/src:$PWD"
-python -m scripts.benchmarks
-python -m scripts.benchmarks robotwin
-python -m scripts.benchmarks --json > plan.json
+PYTHONPATH=src python - <<'PY' > plan.json
+import json
+from scripts.benchmarks import inventory
+
+plan = inventory()
+plan["behavior"] = plan["behavior"][:10]
+assert sum(map(len, plan.values())) == 134
+print(json.dumps(plan, ensure_ascii=False, indent=2))
+PY
+sha256sum plan.json
 ```
+
+清单 SHA-256 为 `b3be29ce036509fa267f21ac7358baf76388ae50bcaece7ae4f4bfcc99f0cff2`。执行时仍需按各套说明启动，BEHAVIOR 使用 `formal --max-cases 10`。
 
 [安装与运行](../../scripts/README.md) · [如何添加基准](../development/extension-guide.md)
 

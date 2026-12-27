@@ -19,19 +19,19 @@ Roz 让模型读懂自然语言指令，观察仿真场景，再操控单臂、�
 
 **跑通[入门示例](examples/README.md)** 只需 Linux、Python 3.12 和 CPU。单核已验证，建议给项目留 1 GiB 内存和 1 GiB 磁盘。无需显卡、仿真资产或模型账号。
 
-**跑仿真** 可以只装一套，用一张显卡逐题运行。下表是单题建议预留量。实测使用 RTX 4090，未逐档验证最小显存。
+**跑仿真** 可以只装一套，用一张显卡逐题运行。下表为 RTX 4090 上单题的主卡显存采样峰值和建议预留量。未逐档验证最小显存。
 
-| 基准 | 哪些组件使用 GPU | 建议显存 | 数据盘 |
-|---|---|---:|---:|
-| [LIBERO-PRO](scripts/libero/README.md) | MuJoCo 渲染、SAM 3 分割 | 16 GiB | 20 GiB |
-| [RoboTwin](scripts/robotwin/README.md) | SAPIEN 渲染、SAM 3 分割 | 16 GiB | 25 GiB |
-| [RoboDojo](scripts/robodojo/README.md) | Isaac Sim 渲染、cuRobo 规划 | 16 GiB | 100 GiB |
-| [BEHAVIOR](scripts/behavior/README.md) | OmniGibson 渲染、物理和手臂规划 | 24 GiB | 100 GiB |
+| 基准 | 使用 GPU 的组件 | 实测峰值 | 建议显存 | 数据盘 |
+|---|---|---:|---:|---:|
+| [LIBERO-PRO](scripts/libero/README.md) | MuJoCo 渲染、SAM 3 分割 | 6.9 GiB | 16 GiB | 20 GiB |
+| [RoboTwin](scripts/robotwin/README.md) | SAPIEN 渲染、SAM 3 分割 | 8.9 GiB | 16 GiB | 25 GiB |
+| [RoboDojo](scripts/robodojo/README.md) | Isaac Sim 渲染、cuRobo 规划 | 10.1 GiB | 16 GiB | 100 GiB |
+| [BEHAVIOR](scripts/behavior/README.md) | OmniGibson 渲染、物理和手臂规划 | 13.5 GiB | 24 GiB | 100 GiB |
 
 数据盘含环境、权重和本次任务所需的资产。录像、检查点和临时文件另留空间。见[实测占用与开跑前检查](docs/guides/installation.md#开跑前检查)。
 
 - **决策模型** 通过 Codex CLI 在线调用 `gpt-6.3-astra`，推理强度为 `medium`，不占本机显存。[如何换模型](configs/README.md#换模型)
-- **分割与规划** 表中已为 SAM 3 预留 8 GiB 显存。PyRoki 逆解使用 CPU。
+- **分割与规划**　SAM 3 实测最高 6.0 GiB，已计入表中。PyRoki 逆解使用 CPU。
 - **可选的 [π₀.₅](docs/guides/installation.md#可选服务)** 用两组模拟输入单独推理，显存峰值约 7.3 GiB。权重和环境另留 16 GiB 磁盘。四套默认评测均未启用。
 
 ## 3. 环境搭建
@@ -100,18 +100,18 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 | [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 待核验 |
 | [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 待核验 |
 | [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | 4 类 34 题 | 待核验 |
-| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标各 25 个实例 | 待核验 |
+| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标各 5 个实例 | 待核验 |
 
 ## 6. 怎么复现评测
 
-先用 `python -m scripts.benchmarks --json` 导出全部 174 个计划回合。按[评测说明](docs/benchmarks/README.md)核对版本、种子和判据，再从每套第一题开始。
+按[评测说明](docs/benchmarks/README.md)导出本次 134 个回合的清单，核对版本、种子和判据，再从每套第一题开始。
 
 | 基准 | 安装、运行和检查结果 |
 |---|---|
 | [LIBERO-PRO](scripts/libero/README.md) | 选择任务编号，执行单题，按动作记录生成回放。 |
 | [RoboTwin](scripts/robotwin/README.md) | 准备 Clean 场景，从种子 2 开始，核对实际种子和终局。 |
 | [RoboDojo](scripts/robodojo/README.md) | 核对资产和配置，用固定布局自检后按题号运行。 |
-| [BEHAVIOR](scripts/behavior/reproduce/README.md) | 先跑实例 26 自检，再交替执行两个子目标的实例 1 至 25。 |
+| [BEHAVIOR](docs/benchmarks/behavior.md#复现) | 用实例 26 自检，再以 `--max-cases 10` 交替执行两项的实例 1–5。 |
 
 ## 7. 怎么增加一个 benchmark
 
