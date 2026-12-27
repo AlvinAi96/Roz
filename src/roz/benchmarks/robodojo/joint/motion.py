@@ -54,6 +54,19 @@ def off_target(errors):
     return any(mm > POSITION_MM or deg > ANGLE_DEG for mm, deg in errors.values())
 
 
+def low_progress(start, goal, actual):
+    """小步平移时，横向滑动不计入沿指令方向的进度。输入均为夹持中心。"""
+    mm, angle = error(start, goal)
+    if not 3 <= mm <= POSITION_MM or angle > ANGLE_DEG:
+        return None
+    origin = np.asarray(start[:3])
+    axis = np.asarray(goal[:3]) - origin
+    travel = np.asarray(actual[:3]) - origin
+    fraction = float((travel @ axis) / (axis @ axis))
+    if fraction < 0.25:
+        return dict(requested_mm=mm, advanced_mm=round(mm * fraction, 3))
+
+
 def sweep_violation(start, target, points):
     """以夹持中心的起终点为参照，检查本次要发出的关节路径。"""
     axis = target - start
@@ -220,4 +233,12 @@ class Motion:
         )
         if info["status"] == "complete" and off_target(info["error_mm_deg"]):
             info["status"] = "tracking_error"
+        elif info["status"] == "complete" and not info["grip_steps"]:
+            for side in info["error_mm_deg"]:
+                progress = low_progress(
+                    shift(state[side + "_ee_pose"]), shift(cmd[side]), shift(log[-1]["pose"][side])
+                )
+                if progress:
+                    info.update(status="low_progress", arm=side, **progress)
+                    break
         return info

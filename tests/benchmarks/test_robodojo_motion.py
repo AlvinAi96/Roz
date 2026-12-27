@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from roz.benchmarks.robodojo.joint.motion import ARMS, CAP, Motion, sweep_violation
+from roz.benchmarks.robodojo.joint.motion import ARMS, CAP, Motion, low_progress, sweep_violation
 from roz.functions.kinematics.hardware_fk import from_pose
 from roz.robots.x5 import jaw_center, shift
 
@@ -38,6 +38,16 @@ class SweepTests(unittest.TestCase):
             with self.subTest(point=point):
                 violation = sweep_violation(a, b, np.array([point, b]))
                 self.assertEqual(violation[field], expected)
+
+    def test_progress_counts_forward_travel_only(self):
+        goal = pose(0, 0, -0.004)
+        alert = low_progress(pose(), goal, pose(0.002, 0, -0.0002))
+        self.assertEqual(alert, {"requested_mm": 4, "advanced_mm": 0.2})
+        self.assertLess(low_progress(pose(), goal, pose(0, 0, 0.001))["advanced_mm"], 0)
+        self.assertIsNone(low_progress(pose(), goal, pose(0.002, 0, -0.001)))
+        self.assertIsNone(low_progress(pose(), pose(0.002), pose()))
+        self.assertIsNone(low_progress(pose(), pose(0.02), pose()))
+        self.assertIsNone(low_progress(pose(), [0.004, 0, 0, 0.5, 0.5, 0.5, 0.5], pose()))
 
 
 class MotionTests(unittest.TestCase):
@@ -123,3 +133,14 @@ class MotionTests(unittest.TestCase):
                 self.assertEqual(feedback["status"], status)
                 self.assertEqual(feedback["jaw_steps_done"], 0)
                 self.assertEqual(feedback["executed"], 2)
+
+    def test_small_translation_pauses_but_deliberate_grip_still_records_execution(self):
+        self.solve("right", [0.006, 0, 0, 0, 0, 0])
+        info = self.execute(right=pose(0.006))
+        self.assertEqual((info["status"], info["arm"]), ("low_progress", "right"))
+        self.assertEqual((info["requested_mm"], info["advanced_mm"]), (6, 0))
+        self.assertEqual(info["executed"], 1)
+        grip = self.execute(right=pose(0.006), right_grip=0)
+        self.assertEqual(grip["status"], "complete")
+        self.assertEqual(grip["jaw_steps_done"], 6)
+        self.assertEqual(self.motion.grip["right"], 0)
