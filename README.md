@@ -103,16 +103,24 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 ## 8. 用 Codex 开发和评测
 
-在仓库根目录打开 Codex。先让它读 [AGENTS.md](AGENTS.md)，再选一条提示词开始。
+在仓库根目录打开 Codex，先让它读 [AGENTS.md](AGENTS.md)。下面的提示词可以直接复制，基准名和任务号按需替换。
 
 **熟悉项目**
 
-> 在 CPU 上跑通入门示例。沿着一条指令，带我看观测从哪里来、动作在哪里执行、结果在哪里判定。不要调用在线模型。
+> 按 [examples/README.md](examples/README.md) 在 CPU 上跑通入门示例，不调用在线模型。沿一条指令解释观测从哪里来、动作在哪里执行、结果在哪里判定。
 
 **开发工具**
 
-> 给双臂加一个只读工具，用当前传感器读数检查两手间距。先查能否复用已有函数，再改实现、配置、说明和测试。验证单臂看不到这个工具。
+> 按 [docs/development/extension-guide.md](docs/development/extension-guide.md) 和 [src/roz/tools/README.md](src/roz/tools/README.md)，给 RoboDojo 加一个只读工具，用两臂实测位姿计算夹爪间距。先查可复用的函数，只在该基准授权。补齐输入输出说明和测试，验证其他基准看不到它。
+
+**检查不可接入信息**
+
+> 对照 [docs/development/information-access.md](docs/development/information-access.md)，检查本次改动的提示词、工具、内部函数、程序和错误回执。追踪仿真真值、任务先验、历史轨迹或评分能否影响决策、纠错和停机。固定公开观测，替换隐藏字段再测。列出证据、违规位置和未覆盖项。
+
+**开展评测**
+
+> 按 [docs/benchmarks/robodojo.md](docs/benchmarks/robodojo.md) 的口径和 [scripts/robodojo/README.md](scripts/robodojo/README.md) 的步骤，先检查信息边界、显存和额度。记录提交、模型、预算与初态，在新目录自检后只跑第 1 题。保留录像和回执，报告原生判定、完整耗时和 Token。
 
 **排错和复测**
 
-> 从我给的失败记录恢复到出错前，先解释原因，再用相同观测验证修复。禁止使用仿真真值和任务先验。验证通过后只复测原题，比较成功情况、耗时和 Token，保留新旧记录。
+> 按 [docs/development/policy-standard.md](docs/development/policy-standard.md) 核对失败记录。用检查点或封存回放定位第一个异常动作，先离线验证修复，再从相同初态复测原题。保留新旧记录，比较成功情况、耗时和 Token。
