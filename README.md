@@ -48,7 +48,7 @@ roz config
 python -m scripts.benchmarks
 ```
 
-四套仿真依赖不同，分别按[环境安装说明](docs/guides/installation.md)和第 6 节的基准指南准备。模型、资产和运行记录放在仓库外。
+开发前先[安装测试依赖](tests/README.md#安装测试依赖)。跑仿真时，按[安装说明](docs/guides/installation.md)和第 6 节准备需要的基准。模型、资产和运行记录放在仓库外。
 
 ## 4. 示例运行
 

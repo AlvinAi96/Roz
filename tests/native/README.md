@@ -33,15 +33,20 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
 
 ## 启用仿真用例
 
-按[安装说明](../../docs/guides/installation.md)准备 Robosuite、LIBERO-PRO、SAM 3 和 PyRoki。以下为物理 GPU 0 的示例，套接字要指向已就绪的服务。
+按[安装说明](../../docs/guides/installation.md)准备 Robosuite、LIBERO-PRO、SAM 3 和 PyRoki。以下示例使用物理 GPU 0，两个服务需已启动。第二条测试命令补跑[圆柱抓取](../tools/test_cylinder.py)和[选区抓取](../tools/test_region_grasps.py)，只测本目录会漏掉这两项。
 
 ```bash
-ROZ_TEST_LIBERO=1 ROZ_TEST_ROBOSUITE=1 \
-ROZ_SAM3_SOCKET="$HOME/.local/run/roz/sam3.sock" \
-ROZ_PYROKI_SOCKET="$HOME/.local/run/roz/ik.sock" \
-MUJOCO_GL=egl PYOPENGL_PLATFORM=egl CUDA_VISIBLE_DEVICES=0 MUJOCO_EGL_DEVICE_ID=0 \
-__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json \
-python -m unittest discover -s tests/native -v
+(
+  set -e
+  export PYTHONPATH="$PWD/src:$PWD/tests:$PWD"
+  export ROZ_TEST_LIBERO=1 ROZ_TEST_ROBOSUITE=1
+  export ROZ_SAM3_SOCKET="$HOME/.local/run/roz/sam3.sock"
+  export ROZ_PYROKI_SOCKET="$HOME/.local/run/roz/ik.sock"
+  export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl CUDA_VISIBLE_DEVICES=0 MUJOCO_EGL_DEVICE_ID=0
+  export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
+  python -m unittest discover -s tests/native -t tests -v
+  python -m unittest -v tools.test_cylinder tools.test_region_grasps
+)
 ```
 
 激活 [BEHAVIOR 的独立环境](../../scripts/behavior/reproduce/README.md)，保留其依赖路径，再执行以下两项。协议用例单独运行，无需启动模型。

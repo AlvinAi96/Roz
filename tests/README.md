@@ -16,20 +16,32 @@
 
 每个目录列出测试文件、核对内容和单独运行命令。新增、迁移或移除测试时同步更新所在目录的 README。
 
-## 默认回归
+## 安装测试依赖
 
-在仓库根目录执行。需要 Python 3.12 和 Node.js，默认不请求模型。
+在仓库根目录激活[入门环境](../README.md#3-环境搭建)。以下命令用项目锁定的版本安装测试所需的库。SciPy 负责位姿计算，OpenCV 用于视觉跟踪，MuJoCo 用于几何检查。
 
 ```bash
-python -m pip install -e '.[agent,learning,perception]'
+python -m pip install -c configs/requirements-native.lock.txt \
+  -e '.[agent,learning,perception]' scipy opencv-python mujoco
 export PYTHONPATH="$PWD/src:$PWD"
+```
+
+## 默认回归
+
+需要 Python 3.12 和 Node.js。全程用 CPU，无需模型账户或仿真资产。
+
+```bash
 python -m unittest discover -s tests -v
 node --test tests/web/*.cjs
 python -m roz.checks
 python -m scripts.benchmarks
 ```
 
-记录通过、失败和跳过数量。按[原生说明](native/README.md)补测跳过项，同一用例只计一次。BEHAVIOR 协议在独立环境执行。
+最后两条命令检查规则和任务清单，不启动评测。
+
+**怎样读结果**　Roz 1.1 的干净环境中，Python 通过 462 项、跳过 27 项，网页通过 4 项。跳过的 24 项需要单臂仿真或配套服务，另 3 项需要 R1 Pro 环境。若跳过更多，先看每一项的原因。
+
+[原生测试](native/README.md#启用仿真用例)会补跑这 27 项。BEHAVIOR 另有 14 项协议测试，需单独执行。重复运行的用例只计一次。
 
 ## 验收
 

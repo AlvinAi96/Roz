@@ -4,14 +4,14 @@
 
 检查感知、规划、操作与验证工具的输入、返回值和失败行为。
 
-在仓库根目录运行。第一条跑本组，第二条只跑一个文件。
+先[安装测试依赖](../README.md#安装测试依赖)。在仓库根目录执行，第一条跑本组，第二条只跑测量测试。
 
 ```bash
 python -m unittest discover -s tests/tools -v
 python -m unittest discover -s tests/tools -p 'test_measurement.py' -v
 ```
 
-部分用例需要 NumPy 与 Pillow。明确使用对照权限的测试不会写入正式成绩。
+圆柱抓取和选区抓取各有一项需要[原生仿真](../native/README.md#启用仿真用例)。测试中的对照权限只用于验证实现。
 
 | 文件 | 核对内容 |
 |---|---|
