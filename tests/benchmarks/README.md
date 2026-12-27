@@ -16,7 +16,7 @@ python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 | 文件 | 核对内容 |
 |---|---|
 | [test_architecture.py](test_architecture.py) | 用同一套请求检查四个适配器的首帧、停机和隔离规则 |
-| [test_behavior_fk.py](test_behavior_fk.py) | 根据关节和底盘指令核对正解，阻止读取仿真位姿 |
+| [test_behavior_fk.py](test_behavior_fk.py) | 核对末端和相机位姿，检查三路选点只随深度与本体读数变化 |
 | [test_benchmark_inventory.py](test_benchmark_inventory.py) | 核对四套任务数量、种子、单题冻结和服务隔离 |
 | [test_checks.py](test_checks.py) | 核对检查清单的生成、作用域、预算和触发位置 |
 | [test_evaluation_boundary.py](test_evaluation_boundary.py) | 固定传感器输入，检查评分与隐藏状态无法影响决策 |

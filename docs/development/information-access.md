@@ -29,6 +29,7 @@ BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止�
 ### BEHAVIOR 怎么查
 
 - **指令**　[会话入口](../../scripts/behavior/episode.py)只取当前任务的 `metadata.language`。场景名、支撑物提示、资产标识和实例号留在宿主侧。
+- **选点**　固定相机标定、关节读数和指令里程，替换仿真底盘坐标和实例标签。三路相机的测量结果都应保持不变。再改变深度，检查返回点沿视线移动。深度失效时返回空值。见[选点测试](../../tests/benchmarks/test_behavior_fk.py)。
 - **动作**　[相机和末端](../../src/roz/benchmarks/behavior/backend.py)用编码器和安装标定换算。[手臂规划](../../src/roz/benchmarks/behavior/planner.py)将虚拟底盘关节归零，不加载场景障碍、物体排除清单或持物网格。
 - **评分**　记录器在每步后独立核对接触与抬升。即使已满足抓取判据，也不能向模型发出结束信号。检查 `witness.json` 的首次达标步和 `policy.json` 的结束请求。
 

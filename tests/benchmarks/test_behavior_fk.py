@@ -43,7 +43,7 @@ class LocalFrameTests(unittest.TestCase):
                 np.testing.assert_array_equal(obj._native_action(), np.zeros(3))
         robot.get_joint_positions.assert_not_called()
 
-    def test_no_simulator_pose_or_map(self):
+    def camera_adapter(self):
         import numpy as np
         from roz.benchmarks.behavior.backend import Adapter, CAMERA_LINKS
         from cap_harness.behavior.codec import BehaviorActionCodec
@@ -75,6 +75,13 @@ class LocalFrameTests(unittest.TestCase):
         obj._raw_step_settle(0, 0)
         obj._capture_frames()
         self.assertTrue(Path(obj._urdf).is_file())
+        return obj, q, frame
+
+    def test_no_simulator_pose_or_map(self):
+        import numpy as np
+        from roz.benchmarks.behavior.backend import CAMERA_LINKS
+
+        obj, q, _ = self.camera_adapter()
         np.testing.assert_allclose(obj.base_pose_odom(), [0, 0, 0], atol=1e-8)
 
         def poses():
@@ -92,3 +99,30 @@ class LocalFrameTests(unittest.TestCase):
         np.testing.assert_allclose(poses(), initial + [0.2, 0, 0], atol=1e-6)
         q[10] += 0.3
         self.assertGreater(np.max(abs(poses() - initial - [0.2, 0, 0])), 1e-4)
+
+    def test_pixel_queries_follow_depth_and_odometry(self):
+        import numpy as np
+        from roz.benchmarks.behavior.bridge import CAMERAS, measure
+
+        obj, q, frame = self.camera_adapter()
+        points = [[i, 0, 0] for i in range(len(CAMERAS))]
+
+        def query():
+            cameras = {name: obj._camera_observation(name) for name in CAMERAS}
+            return measure(SimpleNamespace(cameras=cameras), "pixels", points)["xyz"]
+
+        # 三路相机共用一张测试深度图，内参为单位阵，像素 (0, 0) 落在光轴上。
+        initial = np.array(query())
+        q[:6] = np.arange(6) + 101
+        np.testing.assert_allclose(query(), initial)
+        frame["seg_instance"] = np.full((4, 4), 37)
+        np.testing.assert_allclose(query(), initial)
+        obj._q_target[0] += 0.2
+        translated = np.array(query())
+        np.testing.assert_allclose(translated, initial + [0.2, 0, 0], atol=1e-4)
+
+        frame["depth_linear"][0, 0] = 2
+        along_ray = np.linalg.norm(np.array(query()) - translated, axis=1)
+        np.testing.assert_allclose(along_ray, 1, atol=2e-4)
+        frame["depth_linear"][0, 0] = 0
+        self.assertEqual(query(), [None] * len(CAMERAS))
