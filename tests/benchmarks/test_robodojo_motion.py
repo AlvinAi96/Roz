@@ -7,7 +7,15 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from roz.benchmarks.robodojo.joint.motion import ARMS, CAP, Motion, low_progress, sweep_violation
+from roz.benchmarks.robodojo.joint.motion import (
+    ARMS,
+    CAP,
+    Motion,
+    low_progress,
+    resample,
+    sweep_violation,
+    transit_ticks,
+)
 from roz.functions.kinematics.hardware_fk import from_pose
 from roz.robots.x5 import jaw_center, shift
 
@@ -17,6 +25,32 @@ def pose(x=0, y=0, z=0):
 
 
 class SweepTests(unittest.TestCase):
+    def test_every_transit_preserves_edges_and_joint_step_limit(self):
+        for count in range(1, 251):
+            ticks = transit_ticks(count)
+            self.assertLessEqual(len(ticks), count)
+            self.assertEqual(ticks[-1], count)
+            steps = np.diff(np.r_[0, ticks]) * 0.05
+            self.assertTrue((steps > 0).all())
+            self.assertLessEqual(max(steps), 0.08 + 1e-9)
+            np.testing.assert_allclose(steps[:2], 0.05)
+            np.testing.assert_allclose(steps[-2:], 0.05)
+
+    def test_same_transit_clock_preserves_two_arm_timing(self):
+        a = np.zeros((3, 6))
+        a[:, 3] = [0, 0.4, 0.8]
+        arms = {"left": a, "right": -a / 2}
+        n, slow = resample(arms)
+        k, fast = resample(arms, transit=True)
+        self.assertEqual((n, k), (16, 12))
+        np.testing.assert_allclose(fast["right"], -fast["left"] / 2)
+        for s in ARMS:
+            np.testing.assert_allclose(fast[s][:2], slow[s][:2])
+            np.testing.assert_allclose(fast[s][-3:], slow[s][-3:])
+        self.assertEqual(resample({}), (0, {}))
+        with self.assertRaisesRegex(ValueError, "path_too_long"):
+            resample({"left": a * 20}, transit=True)
+
     def test_jaws_use_tool_frame_once(self):
         for p in (pose(0.2), [0, 0.1, 0.6, 0.5, -0.5, 0.5, 0.5]):
             np.testing.assert_allclose(jaw_center(from_pose(p)), shift(p)[:3], atol=1e-10)
@@ -59,6 +93,7 @@ class MotionTests(unittest.TestCase):
                 entity_origin_pose=pose(),
                 ee_link_name="tool",
                 arm_joint_indices=0,
+                gripper_scale=(-0.01, 0.044),
             )
             for s in ARMS
         ]
@@ -103,10 +138,42 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(self.motion.grip, dict(left=1, right=1))
 
     def test_partial_checks_sent_prefix_and_never_closes_early(self):
-        self.solve("left", *[[0, 0, 0, q, 0, 0] for q in (0.4, 0.8, 1.2)], [0, 0, -0.2, 1.2, 0, 0])
+        self.solve(
+            "left", *[[0, 0, 0, q, 0, 0] for q in (0.4, 0.8, 1.2, 1.6)], [0, 0, -0.2, 1.6, 0, 0]
+        )
         feedback = self.execute(left=pose(0.05), left_grip=0)
         self.assertEqual((feedback["status"], feedback["executed"]), ("partial", CAP))
         self.assertTrue(all(s["action"]["left_ee_joint_state"] == [1] for s in self.log))
+
+    def test_faster_prefix_includes_newly_reachable_hazard(self):
+        self.solve("left", *[[0, 0, 0, q, 0, 0] for q in (0.4, 0.8, 1.2)], [0, 0, -0.2, 1.2, 0, 0])
+        self.assertEqual(self.execute(left=pose(0.05))["status"], "path_rejected")
+        self.env.take_action.assert_not_called()
+
+    def test_faster_interval_checks_midpoint(self):
+        def link(side, name, q):
+            return from_pose(pose(z=-0.04 if 0.08 < q[3] < 0.10 else 0))
+
+        self.motion.link = link
+        path = np.zeros((2, 6))
+        path[:, 3] = [0.05, 0.13]
+        risk = self.motion.check_prefix("left", pose(), pose(), path)
+        self.assertEqual(risk["dip_mm"], 40)
+
+    def test_transit_requires_command_and_measurement_on_each_moving_arm(self):
+        for s in ARMS:
+            self.solve(s, [0, 0, 0, 0.4, 0, 0], [0, 0, 0, 0.8, 0, 0])
+        pair = {"left": pose(), "right": pose(), "right_grip": 0}
+        actions, report = self.motion.plan(pair, self.state)
+        self.assertEqual((report["arm_steps"], report["grip_steps"]), (12, 6))
+        self.assertTrue(all(a["right_ee_joint_state"] == [1] for a in actions[:12]))
+        self.assertTrue(all(a["right_ee_joint_state"] == [0] for a in actions[12:]))
+        self.motion.grip["left"] = 0.8
+        self.assertEqual(self.motion.plan(pair, self.state)[1]["arm_steps"], 16)
+        self.motion.grip["left"] = 1
+        self.motion.fingers = lambda: {"left": [0.044, 0.02], "right": [0.044, 0.044]}
+        self.assertEqual(self.motion.plan(pair, self.state)[1]["arm_steps"], 16)
+        self.assertEqual(self.motion.plan({"right": pose()}, self.state)[1]["arm_steps"], 12)
 
     def test_reference_is_measured_once_and_only_for_requested_return(self):
         self.joints["right"][0] = 0.25

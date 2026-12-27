@@ -21,7 +21,7 @@ python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 | [test_checks.py](test_checks.py) | 核对检查清单的生成、作用域、预算和触发位置 |
 | [test_evaluation_boundary.py](test_evaluation_boundary.py) | 固定传感器输入，检查评分与隐藏状态无法影响决策 |
 | [test_robodojo_interruptions.py](test_robodojo_interruptions.py) | 用中断日志区分有效终局、超时和主机异常 |
-| [test_robodojo_motion.py](test_robodojo_motion.py) | 模拟下探、绕行和小步打滑，核对双臂停机、归位与夹爪时序 |
+| [test_robodojo_motion.py](test_robodojo_motion.py) | 核对空手移速、双臂同步、夹爪时序、沿途避险及受阻反馈 |
 | [test_robodojo_render_wait.py](test_robodojo_render_wait.py) | 模拟画面未到、内容变化和超时，核对同步行为 |
 | [test_robotwin_control.py](test_robotwin_control.py) | 核对选点、双臂轨迹、预检与跟踪异常停止 |
 | [test_robotwin_release.py](test_robotwin_release.py) | 校验归档摘要，重放关节动作并核对实际种子和判定 |

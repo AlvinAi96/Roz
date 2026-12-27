@@ -9,6 +9,7 @@ from roz.robots.x5 import PAD_DEPTH, TOOL_LENGTH, jaw_center, shift
 ARMS = ("left", "right")
 CAP = 20
 STEP = 0.05
+TRANSIT_STEP = 0.08
 POSITION_MM = 12
 ANGLE_DEG = 6
 
@@ -78,7 +79,16 @@ def sweep_violation(start, target, points):
         return dict(dip_mm=round(1000 * float(dip), 1), detour_mm=round(1000 * float(detour), 1))
 
 
-def resample(paths):
+def transit_ticks(count):
+    """下标从 1 开始。两端各保留两步，只压缩中间的等弧长采样。"""
+    middle = count - 4
+    if middle <= 0:
+        return np.arange(1, count + 1)
+    steps = math.ceil(middle * STEP / TRANSIT_STEP)
+    return np.r_[1, np.linspace(2, count - 2, steps + 1), count - 1, count]
+
+
+def resample(paths, *, transit=False):
     # 以累计最大轴变化参数化，保证每相邻目标之间的各轴变化有界。
     seq = {}
     for side, q in paths.items():
@@ -87,15 +97,21 @@ def resample(paths):
     count = max([1] + [int(math.ceil(s[-1] / STEP)) for s in seq.values()])
     if count > 250:
         raise ValueError("path_too_long")
+    samples = transit_ticks(count) if transit else np.arange(1, count + 1)
+    bound = TRANSIT_STEP if transit else STEP
     result = {}
     for side, q in paths.items():
         s = seq[side]
         ticks = np.linspace(0, s[-1], count + 1)[1:]
         y = np.column_stack([np.interp(ticks, s, v) for v in q.T])
-        if np.max(abs(np.diff(np.vstack([q[0], y]), axis=0))) > STEP + 1e-6:
+        if len(samples) < count:
+            # 在同一条已采样轨迹上同步调整两臂的时序。夹爪指令尚未加入。
+            base = np.arange(1, count + 1)
+            y = np.column_stack([np.interp(samples, base, v) for v in y.T])
+        if np.max(abs(np.diff(np.vstack([q[0], y]), axis=0))) > bound + 1e-6:
             raise ValueError("jump")
         result[side] = y
-    return count if paths else 0, result
+    return len(samples) if paths else 0, result
 
 
 class Motion:
@@ -124,6 +140,13 @@ class Motion:
             for s, r in self.robots.items()
         }
 
+    def open_for_transit(self, paths):
+        """仅当所有要移动的手都已发全开指令，且两指实测接近全开。"""
+        if not paths or any(self.grip[s] < 0.999 for s in paths):
+            return False
+        fingers = self.fingers()
+        return all(min(fingers[s]) >= 0.9 * self.robots[s].gripper_scale[1] for s in paths)
+
     def _solve(self, side, start, goal):
         r = self.robots[side]
         planner = self.rm.planner[r.robot_name]
@@ -141,8 +164,13 @@ class Motion:
         name = self.robots[side].ee_link_name
         origin = np.asarray(shift(measured_pose)[:3])
         target = np.asarray(shift(goal)[:3])
-        points = np.array([jaw_center(self.link(side, name, q)) for q in path[:CAP]])
-        return sweep_violation(origin, target, points)
+        points = []
+        for i, q in enumerate(path[:CAP]):
+            # 较长控制步补查中点，保持预检的关节采样间隔不超过 STEP。
+            if i and np.max(abs(q - path[i - 1])) > STEP + 1e-6:
+                points.append(jaw_center(self.link(side, name, (q + path[i - 1]) / 2)))
+            points.append(jaw_center(self.link(side, name, q)))
+        return sweep_violation(origin, target, np.asarray(points))
 
     def plan(self, cmd, state):
         cmd = parse(cmd)
@@ -171,7 +199,7 @@ class Motion:
                 return [], dict(status="path_rejected", arm=s, executed=0)
             paths[s] = q
         try:
-            n, arms = resample(paths)
+            n, arms = resample(paths, transit=self.open_for_transit(paths))
         except ValueError as e:
             return [], dict(status=str(e), executed=0)
         for s, path in arms.items():
