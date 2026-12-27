@@ -142,4 +142,4 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 **排错和复测**
 
-> 按 [docs/development/policy-standard.md](docs/development/policy-standard.md) 核对失败记录。用检查点或封存回放定位第一个异常动作，先离线验证修复，再从相同初态复测原题。保留新旧记录，比较成功情况、耗时和 Token。
+> 按[失败复核规则](docs/development/information-access.md#失败后怎么复核)对照原指令、录像和评分依据。只差未写明的判据时保留截图和时间，不改策略。确认执行有误后，按[混合策略规范](docs/development/policy-standard.md)用检查点验证通用修复，再从原初态复测，比较成功情况、耗时和 Token。
