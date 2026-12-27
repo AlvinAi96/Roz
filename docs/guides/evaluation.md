@@ -1,6 +1,14 @@
 # 冻结、评测与成本
 
-四套基准的运行入口见[脚本](../../scripts/README.md)，成绩和复现条件见[实验](../benchmarks/README.md)。下面的命令用于验证单臂批次流程。
+四套基准的运行入口见[脚本](../../scripts/README.md)，成绩和复现条件见[实验](../benchmarks/README.md)。文中 `roz evaluate` 命令只演示单臂批次流程。
+
+## 改完策略怎么测
+
+1. 先做[信息检查](../development/information-access.md)。用封存记录定位失败，区分动作没完成、指令有歧义和判据额外要求。后两类留录像复核，不据此改策略。
+2. 先测退步明显的基准。当前优先 RoboTwin、RoboDojo，再看 LIBERO-PRO，最后跑 BEHAVIOR。资源充足时可并行。修改移动底盘或夹爪时，在全测前先运行 [R1 Pro 专项测试](../../tests/native/README.md)。
+3. 先验证检查点，再用未参与调试的初态小批配对。保持模型、预算和观测权限一致，记录成功率、完整耗时和 Token。全测前冻结版本，开发结果不计入成绩。
+
+计划参加 RoboDojo 官方评测时，遵守 [Agent Track 规则](https://robodojo-benchmark.com/leaderboard/agent-rule)。本地布局的回放也不得用于调参、选择方案或迭代参赛代码。
 
 ## 本地走一遍
 
@@ -50,4 +58,4 @@ roz eval --config configs/libero/programs.yaml --out "$OUT" --resume
 
 适配器用 `roz model-call --run RUN --file CALL.json` 上报可见请求、回复、错误、耗时、用量和费用。[字段定义](../../src/roz/records/README.md)。每次重试使用新 `call_id`，同一 ID 只接受内容完全相同的重报。禁止记录凭据。
 
-在线策略必须声明 `model_versions`。未上报的费用留空，已知部分单列。估价见 [astra_cost.py](../../src/roz/records/pricing.py)。每成功一题的成本包含失败尝试，没有成功时留空。
+在线策略必须声明 `model_versions`。未上报的费用留空，已知部分单列。估价见 [pricing.py](../../src/roz/records/pricing.py)。每成功一题的成本包含失败尝试，没有成功时留空。

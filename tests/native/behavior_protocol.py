@@ -1,11 +1,17 @@
 """在独立环境测试，不启动 Isaac 或模型服务。"""
 
-import unittest
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Obj
+import unittest
+from unittest.mock import Mock, patch
+
 import numpy as np
-from roz.benchmarks.behavior.bridge import Bridge, pixels, command
-from cap_harness.contracts import Pose
-from episode import Witness
+from cap_harness.contracts import Observation, Pose
+from episode import Witness, policy
+from roz.benchmarks.behavior.bridge import Bridge, CAMERAS, pixels, command
 from roz.benchmarks.behavior.backend import (
     Adapter,
     SingleEnv,
@@ -99,8 +105,6 @@ class Tests(unittest.TestCase):
         self.assertIn(f"{GRIPPER_STEPS} 个控制步", PROFILE.skill)
 
     def test_arm_motion_keeps_gripper_target_and_measured_start(self):
-        from unittest.mock import Mock
-
         state = Obj(gripper_positions={"primary": 0.76, "secondary": 0.88})
         targets = {"primary": 1.0, "secondary": 0.0}
         robot = Mock(_q_target=targets)
@@ -180,6 +184,89 @@ class Tests(unittest.TestCase):
             w.after_step(None, Obj(ok=True))
             self.assertIs(w.success, expected)
         self.assertEqual(w.success_step, 3)
+
+
+class InformationBoundaryTests(unittest.TestCase):
+    def test_native_reward_and_done_do_not_finish_the_policy(self):
+        # 只换宿主判定，保持传感器和请求一致。两次动作都必须执行。
+        observer = Mock()
+        adapter = Adapter(run_observer=observer)
+        adapter._env = Mock()
+        adapter._layout = Obj()
+        adapter._codec = Obj(apply_action=lambda q, action: q)
+        adapter._q_target = np.zeros(28)
+        adapter._native_action = lambda: np.zeros(3)
+        adapter.get_observation = Mock(return_value=Mock(spec=Observation))
+        for success in (False, True):
+            adapter._env.step.return_value = ({}, float(success), success, False, {"win": success})
+            result = adapter.step(Obj(embodiment="behavior", arms={}))
+            self.assertTrue(result.ok)
+            self.assertIsNone(result.reward)
+            self.assertFalse(result.terminated)
+            self.assertNotIn("native_info", result.diagnostics)
+            self.assertEqual(observer.after_step.call_args.args[1].reward, float(success))
+        self.assertEqual(adapter._env.step.call_count, 2)
+        self.assertIsNone(adapter.success_observed_step)
+
+    def test_scene_metadata_and_witness_do_not_change_model_io(self):
+        """把隐藏字段换成标记串，检查任务、工具、预算、图像和报错是否完全相同。"""
+        import torch
+        from episode import MODEL
+
+        def run(secret, success):
+            pose = Pose(np.zeros(3), np.array([1.0, 0, 0, 0]), "odom")
+            arms = ("primary", "secondary")
+            state = Obj(
+                end_effector_poses=dict.fromkeys(arms, pose),
+                gripper_positions=dict.fromkeys(arms, 0.5),
+            )
+            frame = Obj(rgb=np.zeros((4, 4, 3), dtype=np.uint8))
+            meta = Obj(language="pick up the cup", target_scope=secret, support_prompt=secret)
+            obs = Obj(cameras=dict.fromkeys(CAMERAS, frame), robot_state=state, task_context=meta)
+            observer = Obj(error=None, count=0, witness=Obj(success=success))
+            robot = Obj(
+                metadata=meta,
+                robot=Obj(get_joint_positions=lambda: torch.zeros(4)),
+                layout=Obj(trunk=np.arange(4)),
+                get_base_pose=lambda: (0, 0, 0),
+                get_observation=lambda: obs,
+                navigate_to_pose=Mock(
+                    return_value=Obj(ok=False, error=Obj(message=secret, details={}))
+                ),
+            )
+            with TemporaryDirectory() as folder, patch.dict(os.environ, XDG_RUNTIME_DIR=folder):
+                with patch("episode.ProductClient") as client:
+                    client.return_value.run.return_value = dict(
+                        status="completed",
+                        error=None,
+                        protocol_violation=None,
+                        model=MODEL["model"],
+                        reasoning_effort=MODEL["model_reasoning_effort"],
+                    )
+                    policy(Bridge(robot, observer, Path(folder)))
+                    call = client.return_value.run.call_args
+                    prompt, instructions, tools, handle = call.args
+                    self.assertEqual(prompt, meta.language)
+                    replies = []
+                    for name, payload in (
+                        ("observe", {}),
+                        ("tool", {"base": [1, 0, 0]}),
+                        ("finish", {}),
+                    ):
+                        response, _ = handle("robot", dict(command=name, payload=payload))
+                        replies.append(response)
+                    self.assertTrue(replies[0]["success"])
+                    # 调用成功返回了状态，运动本身被拒绝。
+                    self.assertFalse(json.loads(replies[1]["contentItems"][0]["text"])["accepted"])
+                    self.assertTrue(replies[2]["success"])
+                    robot.navigate_to_pose.assert_called_once_with(1, 0, 0)
+                    self.assertIn(secret, (Path(folder) / "motion_errors.jsonl").read_text())
+                    return prompt, instructions, tools, call.kwargs, replies
+
+        first = run("HIDDEN_TARGET_1", False)
+        second = run("HIDDEN_TARGET_2", True)
+        self.assertEqual(first, second)
+        self.assertNotIn("HIDDEN_TARGET", str(first))
 
 
 if __name__ == "__main__":

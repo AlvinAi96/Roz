@@ -13,7 +13,7 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
 
 | 文件 | 核对内容 |
 |---|---|
-| [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂控制、局部规划、反馈和判据 |
+| [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂、局部规划和独立判分。替换隐藏字段，检查模型输入和停止条件 |
 | [test_camera_fk.py](test_camera_fk.py) | 移动机械臂，用编码器核对世界与腕部相机标定 |
 | [test_libero.py](test_libero.py) | 校验任务与初态索引，拒绝不安全的初态文件 |
 | [test_native_can.py](test_native_can.py) | 在换物场景检查初态和重放一致性 |
@@ -51,5 +51,7 @@ export PYTHONPATH="$PWD/src:$PWD/scripts/behavior:$PWD/tests:$PWD:$PYTHONPATH"
 ROZ_TEST_BEHAVIOR=1 python -m unittest -v benchmarks.test_behavior_fk
 python -m unittest -v native.behavior_protocol
 ```
+
+只查 BEHAVIOR 的信息边界时，运行 `python -m unittest -v native.behavior_protocol.InformationBoundaryTests`。测试会更换目标标识、支撑物提示、规划错误、奖励和成功标记，核对提示、动作和回执。
 
 [返回测试导航](../README.md)

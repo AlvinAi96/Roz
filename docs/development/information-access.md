@@ -26,6 +26,14 @@ Roz 根据任务指令、本轮观测和机器人标定决定动作。判断一�
 
 BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止用仿真世界坐标修正误差。
 
+### BEHAVIOR 怎么查
+
+- **指令**　[会话入口](../../scripts/behavior/episode.py)只取当前任务的 `metadata.language`。场景名、支撑物提示、资产标识和实例号留在宿主侧。
+- **动作**　[相机和末端](../../src/roz/benchmarks/behavior/backend.py)用编码器和安装标定换算。[手臂规划](../../src/roz/benchmarks/behavior/planner.py)将虚拟底盘关节归零，不加载场景障碍、物体排除清单或持物网格。
+- **评分**　记录器在每步后独立核对接触与抬升。即使已满足抓取判据，也不能向模型发出结束信号。检查 `witness.json` 的首次达标步和 `policy.json` 的结束请求。
+
+在[独立环境](../../tests/native/README.md)运行 `python -m unittest -v native.behavior_protocol.InformationBoundaryTests benchmarks.test_behavior_fk`，并设置 `ROZ_TEST_BEHAVIOR=1` 启用运动学测试。
+
 ## 不可用信息
 
 | 情形 | 禁止做法 | 可用做法 |
