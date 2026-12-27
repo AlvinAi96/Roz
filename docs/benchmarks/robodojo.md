@@ -6,7 +6,7 @@
 
 桌面双臂机器人需要完成折衣、拧螺母、整理桌面、记住并复现顺序等任务。
 
-[项目](https://github.com/RoboDojo-Benchmark/RoboDojo) · [论文](https://arxiv.org/html/2607.04434v1) · [评测规则](https://robodojo-benchmark.com/leaderboard/protocol?lang=en)
+[项目](https://github.com/RoboDojo-Benchmark/RoboDojo) · [论文](https://arxiv.org/html/2607.04434v1) · [评测规则](https://robodojo-benchmark.com/leaderboard/protocol)
 
 | 项目 | 说明 |
 |---|---|
@@ -17,15 +17,15 @@
 
 ## 评测方法
 
-**官方评测**　[论文第 5 节](https://arxiv.org/html/2607.04434v1)对 42 题各测 50 次，泛化类含常规和随机场景各 25 次。成功率和平均得分均按五个维度等权汇总。[Agent 赛道](https://robodojo-benchmark.com/leaderboard/protocol?lang=en)另列去掉开放任务后的四维指标。
+**官方评测**　[Agent Track](https://robodojo-benchmark.com/leaderboard/agent-rule)只计前四类，按类等权。只要求一个评测种子，仍要覆盖公开布局并由官方用隐藏布局复核。[原论文第 5 节](https://arxiv.org/html/2607.04434v1)另含开放任务，五类等权，每题测 50 次，泛化类含常规和随机场景各 25 次。
 
-**Roz 评测**　去掉 8 道开放任务。前四类共 34 题，每题 1 次。
+**Roz 评测**　覆盖 Agent Track 全部 34 题（12 + 8 + 8 + 6），每题只测一个固定布局，执行一次。8 道开放任务不计入该赛道。
 
 - **初态**　所有回合固定种子 0、布局 0。`align_blocks` 只做自检。
 - **上限**　外层请求和内部操作各 250 次，每段最多 20 个控制步，模型会话 1,800 秒。
 - **判分**　取上游 `success` 判断成败，部分进度 `score` 单列。主指标按 34 题等权，另报四类等权均值。见[核验入口](../../scripts/robodojo/run.py)。
 
-未覆盖开放任务和多次随机布局，仿真版本也有差异。结果仅供参考。
+**仅供工程参考。** [规则第 3 节](https://robodojo-benchmark.com/leaderboard/agent-rule)禁止根据本地或官方布局的试跑反馈迭代参赛方案。开发时用过折衣、烤面包和装箱的回放来改进通用夹爪与路径控制。正式测试前已固定执行代码，但开发过程不符合参榜限制，也未做隐藏布局核验。
 
 [任务清单](../../configs/robodojo/tasks.json) · [预算与初态](../../configs/robodojo/run.json) · [允许的工具](../../configs/robodojo/tools.json)
 
@@ -74,7 +74,7 @@
 
 下列数据来自论文、项目仓库或官方榜单，核对日期为 2026-12-27。训练、输入和采样方式有差异，仅供参考。
 
-**仿真 Agent 赛道**　[官方榜单](https://robodojo-benchmark.com/LeaderBoard)的 [2026-12-21 数据](https://robodojo-benchmark.com/data/leaderboard.generated.json)。泛化、精细操作、长程、记忆四类等权。阅读时看上文的四类等权结果。Roz 每题只跑一个布局，无法代表跨布局表现。
+**仿真 Agent 赛道**　[官方榜单](https://robodojo-benchmark.com/leaderboard)的 [2026-12-21 数据](https://robodojo-benchmark.com/data/leaderboard.generated.json)。泛化、精细操作、长程、记忆四类等权。阅读时看上文的四类等权结果。Roz 每题只跑一个布局，无法代表跨布局表现。
 
 | 方法 | 成功率 | 得分 / 100 |
 |---|---:|---:|
@@ -86,7 +86,7 @@
 | HERON-WorldRUA | 82.81% | 85.87 |
 | HyperBrain-RSI ※ | 86.13% | 89.70 |
 
-※ [官方规则和附注](https://robodojo-benchmark.com/leaderboard/protocol?lang=en)标记了部分提交与当前规则的差异。具体限制因方法而异。这里按仿真赛道原值列示，未按观测或先验权限做排名。
+※ 榜单标记了与[现行规则](https://robodojo-benchmark.com/leaderboard/agent-rule)有差异的提交。具体限制因方法而异。这里按仿真赛道原值列示，未按观测或先验权限做排名。
 
 **五类等权，含开放任务**　[原论文表 1](https://arxiv.org/html/2607.04434v1)覆盖 42 题。保留论文发表时的数字，列顺序统一为成功率、得分。
 

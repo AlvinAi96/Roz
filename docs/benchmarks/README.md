@@ -10,10 +10,10 @@
 |---|---|---|---|
 | [LIBERO-PRO](libero.md) | Panda 单臂 | 4 组共 40 题 | 每题 1 个固定初态 |
 | [RoboTwin](robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 从种子 2 开始 |
-| [RoboDojo](robodojo.md) | ARX X5 双臂 | 4 类共 34 题 | 种子 0，布局 0 |
+| [RoboDojo](robodojo.md) | ARX X5 双臂 | Agent Track 34 题 | 种子 0，布局 0 |
 | [BEHAVIOR](behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标 | 每项实例 1–5 |
 
-合计 **134 个回合**。四套基准的任务难度和计分单位不同，分别报告。与官方协议不同的成绩仅供参考。
+合计 **134 个回合**。四套基准的任务难度和计分单位不同，分别报告。与官方协议不同的成绩仅供参考。RoboDojo 开发中用过本地布局的试跑反馈，详见[参榜限制](robodojo.md#评测方法)。
 
 ## 共同设置
 

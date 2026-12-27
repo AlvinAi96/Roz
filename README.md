@@ -99,7 +99,7 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 |---|---|---|---|
 | [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 待核验 |
 | [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 待核验 |
-| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | 4 类 34 题 | 待核验 |
+| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent Track 34 题，固定布局 | 待核验 |
 | [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 个抓取子目标各 5 个实例 | 待核验 |
 
 ## 6. 怎么复现评测
