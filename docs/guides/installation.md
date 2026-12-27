@@ -2,6 +2,27 @@
 
 在 Linux 上准备 Git、[uv](https://docs.astral.sh/uv/) 和 Python 3.12。运行数据、模型和外部仓库放在项目外。只想试一条指令时，先跑[首页示例](../../README.md#4-示例运行)。
 
+## 开跑前检查
+
+只试[入门示例](../../examples/README.md)时跳过本节。跑仿真前，在准备存放数据的目录执行以下命令。
+
+```bash
+df -h .
+free -h
+nvidia-smi --query-gpu=index,name,memory.free,memory.total --format=csv
+```
+
+按[首页建议](../../README.md#2-最低运行要求与硬件选型)检查可用空间。多卡服务器上先确认其他训练是否会自动占用空闲卡。仿真刚启动时显存较低，开始渲染、分割或规划后还会增加。
+
+| 基准 | 主要安装内容 | 本机占用 |
+|---|---|---:|
+| LIBERO-PRO | 原生环境、任务、SAM 3、PyRoki | 13.2 GiB |
+| RoboTwin | 仿真环境、任务资产、SAM 3 | 16.0 GiB |
+| RoboDojo | Isaac Sim、X5 和场景资产、评测环境 | 69.4 GiB |
+| BEHAVIOR | OmniGibson、Kit、两项活动所需资产 | 66.4 GiB |
+
+用 `du` 分别统计各套主要目录的磁盘占用。两套共用的 SAM 3 各计一次。表中未计下载缓存和运行记录，安装完整数据集还需额外空间。
+
 ## 单臂仿真
 
 从 Roz 根目录运行。已有 `.venv` 时，直接从激活环境那行开始。
