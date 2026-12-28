@@ -1,6 +1,7 @@
 include AGENTS.md LICENSE
 recursive-include configs *.json *.txt *.yaml *.md
 recursive-include docs *.md
+include docs/assets/roz-banner.png
 recursive-include src README.md SKILL.md *.txt *.yml
 recursive-include tests *.py *.md *.cjs
 recursive-include scripts *.py *.md *.json *.yml *.txt *.patch *.sh *.in *.gz .gitattributes

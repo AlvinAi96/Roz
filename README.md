@@ -1,4 +1,6 @@
-# Roz
+<h1 align="center">
+  <img src="docs/assets/roz-banner.png" width="480" alt="Roz — An Open-Source Robot-Use Agent">
+</h1>
 
 ## 1. 项目介绍
 
