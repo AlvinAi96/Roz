@@ -1,8 +1,10 @@
-# 按程序段执行
+# 命令行脚本执行
 
 ## 模块职责
 
-这里执行开发者用 `roz exec` 提交的固定脚本，供桌面示例、Robosuite 和单臂手工调试。在线模型统一由[公共策略](../policy/README.md)执行。
+这里处理开发者从[命令行](../../../../docs/guides/api.md)提交的固定脚本。`roz exec` 读取 Python 文件，`roz execute` 读取单段 JSON。可用于桌面示例、Robosuite 和单臂手工调试。
+
+要查模型写的短程序，请看[统一执行器](../policy/operations.py)。四套评测的 `robot(command="execute", ...)` 都在那里逐项调用工具。
 
 ## 能力介绍
 
@@ -10,13 +12,13 @@
 |---|---|
 | [`program.py`](program.py) | 读取用户提交的代码、阶段编号和预计步数。 |
 | [`runner.py`](runner.py) | 核对预算和前置条件，管理临时令牌，隔离进程日志。 |
-| [`worker.py`](worker.py) | 运行获准的函数，返回结果或可供模型修正的简短错误。 |
+| [`worker.py`](worker.py) | 在独立进程运行脚本，按权限开放工具函数。 |
 | [`failure_checkpoint.py`](failure_checkpoint.py) | 动作前暂存状态，失败时保存用于排查的快照。 |
 | [`replay.py`](replay.py) | 在独立开发目录恢复快照，验证修改后的程序段。 |
 
 ## 程序报错时看哪里
 
-受限程序只把结果和简短诊断写入 `artifacts/segments/<编号>/`。例如，程序读取了不存在的 `plan_id`，模型会看到 `KeyError: 'plan_id'`。
+打开运行目录下的 `artifacts/segments/<编号>/`。先查 `result.json` 中的程序状态和子任务判定，再用 `request.json` 和 `program.py` 核对本次提交的参数和代码。
 
 原始进程输出和启动错误保存在 `private/segments/<编号>/`，供开发者排查。不要把这里的文件拼入模型回执。
 

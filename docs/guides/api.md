@@ -1,5 +1,7 @@
 # 本地会话接口
 
+这里介绍怎么在命令行手动发请求。要跟踪模型在四套评测中发出的 `robot` 请求，请看[请求执行流程](../architecture.md#宿主怎样执行请求)。
+
 先按[桌面示例](../../examples/README.md#1-先跑一步)用 [`tabletop.yaml`](../../configs/examples/tabletop.yaml) 启动本地会话。在另一个终端操作同一个运行目录。
 
 ```bash
