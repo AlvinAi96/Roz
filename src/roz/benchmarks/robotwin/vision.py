@@ -8,7 +8,7 @@ from roz.functions.geometry.visible_instances import unproject
 
 def visible_clearance(before, camera, tcp, rotation, arm):
     """从固定相机的两帧测量估算竖直余量。遮挡或证据太少时返回未知。"""
-    from scipy.ndimage import label
+    from scipy.ndimage import binary_erosion, label
     from scipy.spatial import cKDTree
 
     if before is None or camera is None:
@@ -25,7 +25,10 @@ def visible_clearance(before, camera, tcp, rotation, arm):
         delta = old[v, u] - new[v, u]
         # 仅比较足够靠近手部的新前景，以及两帧同一像素上重复可见的表面。
         changed = delta > 10
-        stable = abs(delta) < 5
+        # 夹爪移动后，原处可能恰好露出距离相近的另一面。上下左右也要稳定。
+        steady = np.zeros_like(valid)
+        steady[v, u] = abs(delta) < 5
+        stable = binary_erosion(steady)[v, u]
         if min(changed.sum(), stable.sum()) < 20:
             return None
         y, x = v[changed], u[changed]

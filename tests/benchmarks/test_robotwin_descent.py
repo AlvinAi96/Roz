@@ -65,6 +65,18 @@ class DescentTests(unittest.TestCase):
         for point in ([0, 0, 0.68], [0, 0, 0.602], [0, 0.03, 0.56]):
             self.assertIsNone(self.predict(target=point))
 
+    def test_isolated_depth_matches_inside_moving_foreground_are_not_support(self):
+        # 前景移动时，少数像素刚好读到相似深度。周围的测距都变了。
+        for frame in (self.before, self.now):
+            frame["depth"][42:60:3, 42:60:3] = 942
+        self.assertEqual(self.predict().evidence["clearance_mm"], 36)
+        # 同样的距离，若有一整块持续可见的凸起，仍应在运动前拦截。
+        for frame in (self.before, self.now):
+            frame["depth"][43:58, 71:80] = 942
+        hit = self.predict()
+        self.assertLess(hit.evidence["clearance_mm"], 0)
+        self.assertEqual(hit.evidence["executed_steps"], 0)
+
     def test_surface_in_finger_sweep_can_stop_before_first_step(self):
         # 模拟仅在张爪行程中会遇到的凸边，始终在画面中可见。
         for frame in (self.before, self.now):
