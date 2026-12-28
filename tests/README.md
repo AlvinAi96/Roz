@@ -29,7 +29,9 @@ python -m pip install -c configs/requirements-native.lock.txt \
 export PYTHONPATH="$PWD/src:$PWD"
 ```
 
-## 默认回归
+## 离线回归测试
+
+修改代码后，运行以下测试，检查已有功能是否仍然正常工作，及时发现新改动引入的问题。
 
 需要 Python 3.12 和 Node.js。全程用 CPU，无需模型账户或仿真资产。
 
