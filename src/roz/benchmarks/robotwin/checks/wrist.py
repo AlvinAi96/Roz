@@ -1,4 +1,4 @@
-"""用当前深度图检查张爪时的腕部路径和下探前的指尖横扫。"""
+"""用当前深度图检查张爪时的腕部路径和指尖横扫。"""
 
 from roz.checks.schema import Disposition, Rule
 
@@ -20,10 +20,10 @@ RULE = Rule(
 SWEEP_FIELDS = ("arm", "waypoint", "via_xyz", "executed_steps")
 FINGERS = Rule(
     "VISIBLE_FINGER_SWEEP",
-    "张爪下探前",
+    "张爪接近前",
     "指尖路径",
     SWEEP_FIELDS,
-    "指尖可能横扫两指之间的可见表面，换路后仍无法安全下探",
+    "指尖可能横扫两指之间的可见表面，沿接近轴换路后仍有风险",
     "STOP_SEGMENT",
     Disposition.CONTINUE,
     "指尖可能撞到目标，未移动。换接近方向或重新定位",
@@ -32,17 +32,21 @@ FINGERS = Rule(
 )
 
 
-def _sweep(arm, side, samples, points, target, start):
-    """只考虑竖直向下、全程张爪的单手接近。推、放、转运都保留原意。"""
+def _sweep(arm, side, joints, points, target, start):
+    """只检查向前接近且保持张爪的路径，不改变开合动作或运送路径。"""
     import numpy as np
+    from ..control import MAX_STEP_M
 
-    if target[4] != start[-1] or (len(target) == 6 and target[5] != 0):
+    if target[4] != start[-1]:
         return None
-    tcp, rot = arm.fk(samples[-1])
+    tcp, rot = arm.fk(joints[-1])
     origin, _ = arm.fk(start[:-1])
-    if origin[2] - tcp[2] <= arm.fingertip_reach:
+    axis = rot[:, 0]
+    if np.dot(tcp - origin, axis) <= arm.fingertip_reach:
         return None
-    if np.linalg.norm(rot[:, 0] + [0, 0, 1]) * arm.bias > arm.ik_tolerance:
+    tilt = np.deg2rad(target[5]) if len(target) == 6 else 0
+    actual = np.arccos(np.clip(-axis[2], -1, 1))
+    if abs(actual - tilt) * arm.bias > arm.ik_tolerance:
         return None
     # 只保留到位后本应处在两指之间的表面。无需识别物体或读取分割标签。
     x, y, z = ((points - tcp) @ rot).T
@@ -53,6 +57,11 @@ def _sweep(arm, side, samples, points, target, start):
     ]
     if len(region) < 8:
         return None
+    # 指尖比腕部薄。让平移采样间距不超过一半指厚，在关节空间插值。
+    spacing = (arm.open_half_span - arm.open_half_gap) / 2
+    count = int(np.ceil(MAX_STEP_M / spacing))
+    starts = np.vstack([start[:-1], joints[:-1]])
+    samples = np.linspace(starts, joints, count + 1, axis=1)[:, 1:].reshape(-1, joints.shape[1])
     previous = False
     for i, q in enumerate(samples):
         position, axes = arm.fk(q)
@@ -66,9 +75,15 @@ def _sweep(arm, side, samples, points, target, start):
         )
         overlap = np.count_nonzero(inside) >= 8
         if previous and overlap:
-            height = np.quantile(region[:, 2], 0.98) + arm.fingertip_reach
-            via = [*target[:2], round(float(height), 4)]
-            return FINGERS.event(arm=side, waypoint=(i - 1) // 2 + 1, via_xyz=via, executed_steps=0)
+            # 先退到可见近缘之外，预留一段指尖长度。竖直抓取时就是正上方。
+            near = np.quantile((region - tcp) @ axis, 0.02)
+            via = target[:3] - (arm.fingertip_reach - near) * axis
+            return FINGERS.event(
+                arm=side,
+                waypoint=(i - 1) // count + 1,
+                via_xyz=via.round(4).tolist(),
+                executed_steps=0,
+            )
         previous = overlap
     return None
 
@@ -102,7 +117,7 @@ def wrist_path(control, camera, targets, path):
         samples = np.stack((mid, joints), axis=1).reshape(-1, joints.shape[1])
         centers = np.array([arm.wrist_center(row) for row in samples])
         if np.any(np.linalg.norm(centers - start, axis=1) > arm.hand_radius - arm.wrist_radius):
-            routes[side] = centers, samples, q
+            routes[side] = centers, joints, q
     if not routes:
         return None
     points = surface_points(camera, tolerance_mm=15)
@@ -114,7 +129,7 @@ def wrist_path(control, camera, targets, path):
     if not len(points):
         return None
     tree = cKDTree(points)
-    for side, (centers, samples, start) in routes.items():
+    for side, (centers, _, _) in routes.items():
         radius = control.arms[side].wrist_radius
         overlap = tree.query_ball_point(centers, radius, return_length=True) >= 8
         sustained = np.flatnonzero(overlap[1:] & overlap[:-1])
@@ -126,5 +141,13 @@ def wrist_path(control, camera, targets, path):
                 wrist_xyz=centers[i].round(4).tolist(),
                 executed_steps=0,
             )
-        if targets[side] and sum(bool(t) for t in targets.values()) == 1:
-            return _sweep(control.arms[side], side, samples, points, targets[side], start)
+    # 双臂同时移动时，只有两边都指定了姿态且全程张开，才能单独改变一边的接近路径。
+    if all(targets.values()) and any(
+        len(t) != 6 or t[4] < 0.99 or t[4] != control.read(s)[-1] for s, t in targets.items()
+    ):
+        return None
+    for side, (_, joints, start) in routes.items():
+        if targets[side]:
+            event = _sweep(control.arms[side], side, joints, points, targets[side], start)
+            if event:
+                return event

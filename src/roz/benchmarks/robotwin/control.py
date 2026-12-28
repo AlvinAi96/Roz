@@ -10,10 +10,11 @@ from roz.tools.planning.multi.preview import preview
 from roz.robots.aloha import check_tilt, jaw_angles
 
 SIDES = ("left", "right")
+MAX_STEP_M = 0.025
 
 
 def approach(control, camera, targets, path):
-    """预览和执行使用同一条路径。仅在指尖横扫时尝试一次从上方接近。"""
+    """预览和执行使用同一条路径。指尖横扫时只尝试一次沿接近轴直进。"""
     from .checks.wrist import FINGERS, wrist_path
 
     notice = wrist_path(control, camera, targets, path)
@@ -24,21 +25,24 @@ def approach(control, camera, targets, path):
     side, via = notice.evidence["arm"], notice.evidence["via_xyz"]
     target = targets[side]
     start = control.arms[side].fk(control.read(side)[:-1])[0]
-    if not target[2] < via[2] < start[2]:
+    offset = np.subtract(target[:3], via)
+    if np.dot(via - start, offset) <= 0:
         return [], notice, None
-    middle = {s: [] for s in SIDES}
-    middle[side] = [*via, target[3], target[4], 0]
+    # 未指定倾角时，指尖检查只为已求得竖直解的手臂改道。
+    pose = [*target[3:5], target[5] if len(target) == 6 else 0]
+    middle = {**targets, side: [*via, *pose]}
     try:
         prefix = control.plan(middle)
         joints = dict(zip(SIDES, np.split(prefix[-1], 2)))
-        # 自动倾角也保持原解的竖直方向，不能因中转改变最终朝向。
-        end = {**targets, side: [*target[:5], 0]}
+        # 同步张爪接近时，另一只手已到原终点，最后一段保持不动。
+        end = {s: [] for s in SIDES}
+        end[side] = [*target[:3], *pose]
         alternate = prefix + control.plan(end, initial=joints)
     except ValueError:
         return [], notice, None
     if wrist_path(control, camera, targets, alternate):
         return [], notice, None
-    return alternate, None, via
+    return alternate, None, {"via_xyz": via, "via_arm": side}
 
 
 class Control:
@@ -179,8 +183,8 @@ class Control:
             angle = (rotations[0].inv() * rotations[1]).magnitude()
             distance = np.linalg.norm(np.asarray(target[:3]) - start)
             carrying = current[s][-1] < 0.5
-            stride, turn = (0.025, 10) if carrying else (0.025, 18)
-            n = max(n, int(np.ceil(max(distance / stride, angle / np.deg2rad(turn)))))
+            turn = 10 if carrying else 18
+            n = max(n, int(np.ceil(max(distance / MAX_STEP_M, angle / np.deg2rad(turn)))))
             goals[s] = (
                 start,
                 np.asarray(target[:3]),

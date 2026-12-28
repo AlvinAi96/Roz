@@ -145,6 +145,45 @@ class WristTests(unittest.TestCase):
         for camera in (None, {}, dict(self.camera, depth=self.camera["depth"] * 0)):
             self.assertNotIn("via_xyz", self.control.preview([pair], camera)[0])
 
+    def test_tilted_entry_advances_along_requested_axis_with_the_other_hand_open(self):
+        import numpy as np
+        from roz.benchmarks.robotwin.control import approach
+
+        # 左手斜着接近凸起，右手向空处移动。两个目标都给定了开度和倾角。
+        sin, cos = np.sin(np.deg2rad(60)), np.cos(np.deg2rad(60))
+        rotation = np.array([[0, 1, 0], [sin, 0, -cos], [-cos, 0, -sin]])
+        self.control.arms["left"].fk = lambda q: (q[:3], rotation)
+        self.q["left"][:3] = [-0.17, -0.218, 0.646]
+        pair = dict(left=[0, 0, 0.516, 0, 1, 60], right=[0.32, 0.16, 0.506, 0, 1, 0])
+        depth = self.camera["depth"]
+        depth[:] = 1200
+        depth[99:112, 90:111] = 1060
+        direct = self.control.plan(pair)
+        for noise in (-2, 0, 2):
+            camera = dict(self.camera, depth=depth.astype(float) + noise)
+            planned = self.control.preview([pair], camera)[0]
+            path, event, route = approach(self.control, camera, pair, direct)
+            self.assertIsNone(event)
+            self.assertEqual(planned["via_arm"], "left")
+            self.assertEqual(planned["via_xyz"], route["via_xyz"])
+            self.assertEqual(planned["waypoints"], len(path))
+            delta = np.subtract(pair["left"][:3], route["via_xyz"])
+            np.testing.assert_allclose(delta / np.linalg.norm(delta), rotation[:, 0], atol=0.002)
+            via = next(i for i, p in enumerate(path) if np.allclose(p[:3], route["via_xyz"]))
+            self.assertLess(via, len(path) - 1)
+            for q in path[via:]:
+                np.testing.assert_array_equal(q[7:], direct[-1][7:])
+            np.testing.assert_allclose(path[-1], direct[-1])
+            self.assertTrue(all(q[6] == q[-1] == 1 for q in path))
+
+        # 另一只手在携物或准备改变开度时，保持原同步动作。
+        for current, target in ((0, 0), (0, 1), (1, 0)):
+            self.q["right"][-1] = current
+            pair["right"][4] = target
+            planned = self.control.preview([pair], self.camera)[0]
+            self.assertNotIn("via_xyz", planned)
+            self.assertEqual(planned["waypoints"], len(self.control.plan(pair)))
+
     def test_sweep_detour_unreachable_or_blocked_stays_put(self):
         from unittest.mock import patch
 

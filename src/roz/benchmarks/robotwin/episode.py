@@ -144,7 +144,7 @@ class Episode:
                             if notice := check_steps(len(commands), self.port.remaining_steps):
                                 commands = []
                             else:
-                                info["via_xyz"] = via
+                                info.update(via)
                 if commands and op != "shift":
                     self.objects.held.clear()
                 active_plan = info.get("placement", {})

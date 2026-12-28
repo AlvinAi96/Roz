@@ -24,7 +24,7 @@ def preview(control, candidates, *, route=None):
                     continue
             result = {"waypoints": len(path)}
             if via is not None:
-                result["via_xyz"] = via
+                result.update(via)
             if jaws := control.planned_jaws(path[-1], targets):
                 result["jaw"] = jaws
             results.append(result)

@@ -14,7 +14,7 @@
 
 | 工具与源码 | 用途 | 输入 | 输出 |
 |---|---|---|---|
-| [`move`](../../../benchmarks/robotwin/control.py) | 移动一只手或同步移动双手 | `left`、`right` 中的一项或两项，省略侧保持原位 | 两手末端位置、夹爪指令和跟踪偏差。下探改道时附 `via_xyz` |
+| [`move`](../../../benchmarks/robotwin/control.py) | 移动一只手或同步移动双手 | `left`、`right` 中的一项或两项，省略侧保持原位 | 两手末端位置、夹爪指令和跟踪偏差。改道时附 `via_arm` 和 `via_xyz` |
 | [`trial`](../../../benchmarks/robotwin/control.py) | 原地闭爪后分两小步试提 | `side` 为 `left`、`right` 或 `both` | 试提后的末端位置、跟踪偏差和新图 |
 | [`shift`](../../../functions/geometry/object_pose.py) | 保持持物姿态移动单臂 | 已闭合的 `side` 和目标点 `point` | 实际末端位置和[暂停原因](../../../benchmarks/robotwin/checks/README.md) |
 | [`carry`](transport.py) | 每只手独立持物收回，优先让夹爪留在画面内 | `side` 为 `left`、`right` 或 `both` | 收回后的末端位置和跟踪结果，或不可达原因 |
