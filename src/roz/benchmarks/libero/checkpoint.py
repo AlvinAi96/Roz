@@ -99,6 +99,8 @@ def replay(branch):
         server = SessionServer(runtime, stop_host=lambda: None, standalone=False)
         runtime.records.artifact("host.json", {"session": server.path})
         bridge = Bridge(branch.out)
+        # 从程序中间恢复时，首项已经记过一次程序用量。
+        bridge.first = branch.ticket["position"] == 1
         return branch.run(
             interface(access), bridge, lambda: runtime.actions, before=runtime.budget()
         )

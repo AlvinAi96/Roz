@@ -1,6 +1,6 @@
 # 工具调用
 
-先读当前会话的操作清单。下列函数以 LIBERO-PRO 关节控制为例。其他基准的接口见[适配器](../../src/roz/benchmarks/README.md)。
+先读当前会话的操作清单。下列操作以 LIBERO-PRO 关节控制为例。其他基准的接口见[适配器](../../src/roz/benchmarks/README.md)。
 
 | 要解决的问题 | 操作 | 继续前看什么 |
 |---|---|---|
@@ -15,7 +15,13 @@
 ## 放置核验
 
 ```python
-result = check_place(first_id, after_id, reference_id, relation_kind="inside")
+result = call({
+    "op": "check_place",
+    "first_id": first_id,
+    "after_id": after_id,
+    "reference_id": reference_id,
+    "relation_kind": "inside"
+})
 ```
 
 `first_id` 和 `after_id` 是两次松爪后观测中的物体候选。`reference_id` 是目的地候选。三个值都来自当前会话。容器用 `inside`，支撑面用 `on`。相同画面不能作为两次证据。

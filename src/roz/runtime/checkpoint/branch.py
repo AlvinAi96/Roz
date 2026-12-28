@@ -153,7 +153,8 @@ class Branch:
         policy.observed = True
         policy.used, policy.requests = t["operation"] - 1, t["request"] - 1
         op = self.operation
-        if "command" in op:
+        # 单项操作也可能有 command 参数，例如夹爪的 open / close。
+        if "command" in op and "op" not in op:
             if set(op) != {"command", "payload"} or op["command"] not in ("execute", "tool"):
                 raise ValueError("调试请求仅支持 tool 和 execute")
             request = op

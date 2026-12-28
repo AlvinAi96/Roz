@@ -199,8 +199,9 @@ flowchart TD
   B -->|"execute"| D["隔离解释器运行短程序"]
   D -->|"每一次 call"| E
   E --> F["当前基准的 handler<br/>执行一项操作，记录实际步数和观测"]
+  F -->|"批量查询还有下一项"| C
   F -->|"程序可继续，传回公开数值"| D
-  F -->|"操作结束、受阻或预算不足"| H["返回公开结果与最近一组有效图片"]
+  F -->|"单项或批量已完成、受阻或预算不足"| H["返回公开结果与最近一组有效图片"]
   D -->|"程序结束"| H
   classDef policy fill:#e4f5ef,stroke:#328577,color:#102c24
   classDef control fill:#eaf2ff,stroke:#5980c1,color:#153269
@@ -210,7 +211,7 @@ flowchart TD
 
 上例的 5 次 `hold` 合起来算 1 次请求、5 项操作、100 个控制步。每段最多调用 6 次。[`Operations.execute`](../src/roz/runtime/policy/operations.py) 会把每次操作的公开数值返回给程序。遇到受阻或超限，先把控制权交还模型。
 
-例如在 [LIBERO-PRO](../src/roz/benchmarks/libero/README.md) 里，直接让夹爪闭合和在程序里调用一次闭爪，都会下发同一条 `gripper` 操作。夹爪走过的控制步由宿主逐步记账。换成本体或相机不同的机器人，只需在适配器里描述对应操作和回执。
+例如在 [LIBERO-PRO](../src/roz/benchmarks/libero/README.md) 里，直接让夹爪闭合和在程序里调用一次闭爪，都会下发同一条 `gripper` 操作。夹爪走过的控制步由宿主逐步记账。换用其他本体时，控制器负责关节、相机和坐标差异，适配器负责操作格式和回执。
 
 ### 机械臂运动规划与执行前检查
 
