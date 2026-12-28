@@ -78,17 +78,9 @@ roz evaluate report --plan "$OUT/plan.json" --summary
 
 ## 3. 测试独立模块
 
-[learned_probe.py](learned_probe.py) 用合成样本训练小控制器，检查闭环执行。只需 CPU。
+测试视觉模块能否结合相机画面和夹爪位置，判断红色方块是否被抓起、松爪后是否已脱离夹爪。
 
-```bash
-# 安装训练小型控制器所需的可选依赖。
-python -m pip install -e '.[learning]'
-
-# 用合成样本训练控制器，并在桌面环境中验证闭环执行。
-python examples/learned_probe.py --backend tabletop --run runs/controller
-```
-
-[sensor_state_probe.py](sensor_state_probe.py) 在原生仿真里核对抓取或释放后的视觉估计。按[安装说明](../docs/guides/installation.md)配置 Robosuite 和渲染器。
+运行 [sensor_state_probe.py](sensor_state_probe.py) 前，请按[单臂仿真](../docs/guides/installation.md#单臂仿真)的说明安装 robosuite 并配置渲染器。
 
 ```bash
 # 抓起红色方块，检查视觉估计能否识别方块随夹爪移动。
@@ -99,6 +91,8 @@ python examples/sensor_state_probe.py runs/drop drop
 ```
 
 ## 4. 测试单臂控制
+
+第一个示例测试单臂机器人能否抓起蓝罐并放入篮子，第二个示例测试图像分割、视觉语言动作模型（VLA）和仿真渲染能否在同一张显卡上配合运行。
 
 以下两段由 `roz exec` 执行。先安装 LIBERO-PRO 和[外部服务](../docs/guides/installation.md)，填入对应的 socket 绝对路径。会话结束后用 `roz report --run 目录` 核对动作数。
 

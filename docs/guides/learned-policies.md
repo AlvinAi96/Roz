@@ -2,22 +2,18 @@
 
 控制器根据末端位置误差和夹爪目标预测单步动作。支持 tabletop 四维动作和 Robosuite 的七维 OSC_POSE。关节位置控制不适用。仅用于仿真。
 
-## 试跑
-
-```bash
-python -m pip install -e '.[learning]'
-PYTHONPATH=src python examples/learned_probe.py --backend tabletop --run ../learned-fixture
-```
-
-[样例](../../examples/learned_probe.py) 用合成数据拟合并验证局部到位。抓取和整题成功另行判定。
-
 ## 训练并加载
+
+以下命令使用 `robosuite-lift`，请先按[单臂仿真](installation.md#单臂仿真)的说明安装依赖并配置渲染器。
 
 数据 JSON 包含 `source` 和 `examples`。每条样本提供世界坐标系下的 `error_xyz`（米）、`gripper`（−1 至 1）和完整 `action`。至少 10 条样本，五列特征须满秩。
 
 ```bash
+# 用准备好的样本训练控制器，将模型保存到 MODEL.json。
 roz policy fit --dataset DATA.json --out MODEL.json --id reach-v1 --backend robosuite-lift
+# 查看模型支持的仿真环境和训练信息。
 roz policy inspect --file MODEL.json
+# 启动仿真会话并加载训练好的控制器。
 roz host --backend robosuite-lift --run ../learned-host --learned-policy MODEL.json
 ```
 
