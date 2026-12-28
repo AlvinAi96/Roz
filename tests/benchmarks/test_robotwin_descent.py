@@ -41,21 +41,33 @@ class DescentTests(unittest.TestCase):
         self.now["depth"][40:61, 40:61] = 930
 
     def predict(self, side="left", target=(0, 0, 0.562)):
-        from roz.benchmarks.robotwin.checks.descent import descent_stop
+        from roz.benchmarks.robotwin.checks.descent import limit_descent
         from roz.functions.geometry.object_pose import shift
 
         path = shift(self.control, side, target)
-        return descent_stop(self.control, side, path, self.before, self.now)
+        return limit_descent(self.control, side, path, self.before, self.now)[1]
 
     def test_public_surface_only(self):
+        import numpy as np
+        from roz.functions.geometry.object_pose import shift
+        from roz.benchmarks.robotwin.checks.descent import limit_descent
+
         for side in self.q:
-            event = self.predict(side)
+            path = shift(self.control, side, [0, 0, 0.562])
+            rows, event = limit_descent(self.control, side, path, self.before, self.now)
             self.assertEqual(
-                event.evidence, dict(arm=side, drop_mm=40, clearance_mm=36, executed_steps=1)
+                event.evidence, dict(arm=side, drop_mm=40, clearance_mm=36, executed_steps=2)
             )
-            self.now.update(reward=1, object_pose=object(), contact=object(), task_id="hidden")
-            self.before["success"] = object()
-            self.assertEqual(self.predict(side), event)
+            hidden = dict(reward=1, object_pose=object(), contact=object(), task_id="hidden")
+            changed, again = limit_descent(
+                self.control,
+                side,
+                path,
+                dict(self.before, success=object()),
+                dict(self.now, **hidden),
+            )
+            np.testing.assert_array_equal(rows, changed)
+            self.assertEqual(again, event)
         # 只改变公开深度，两帧的支撑面都降低，允许同一路径通过。
         self.before["depth"][:] = 1100
         self.now["depth"][self.now["depth"] == 1000] = 1100
@@ -105,14 +117,61 @@ class DescentTests(unittest.TestCase):
 
     def test_exact_threshold_uses_unrounded_values(self):
         from roz.functions.geometry.object_pose import shift
-        from roz.benchmarks.robotwin.checks.descent import descent_stop
+        from roz.benchmarks.robotwin.checks.descent import limit_descent
 
         path = shift(self.control, "left", [0, 0, 0.562])
         last_drop = float(self.q["left"][2] - path[-1][2])
         for gap, stopped in ((last_drop, False), (last_drop - 1e-8, True)):
             with patch("roz.benchmarks.robotwin.vision.visible_clearance", return_value=gap):
-                event = descent_stop(self.control, "left", path, self.before, self.now)
+                _, event = limit_descent(self.control, "left", path, self.before, self.now)
                 self.assertEqual(bool(event), stopped)
+
+    def test_clipped_step_stays_inside_gap_and_preserves_the_other_arm(self):
+        import numpy as np
+        from roz.functions.geometry.object_pose import shift
+        from roz.benchmarks.robotwin.checks.descent import limit_descent
+
+        for side, start in (("left", 0), ("right", 7)):
+            self.q[side][-1] = 0.12
+            path = shift(self.control, side, [0, 0, 0.562])
+            original = np.array(path)
+            first = self.q[side][2] - path[0][start + 2]
+            # 首步已越界时原地停。恰好有一个完整路点时不重复该步。
+            for gap, count in ((0.016, 0), (first, 1), (0.036, 2), (0.059, 3)):
+                with patch("roz.benchmarks.robotwin.vision.visible_clearance", return_value=gap):
+                    rows, event = limit_descent(self.control, side, path, self.before, self.now)
+                    self.assertEqual(event.evidence["executed_steps"], count)
+                    self.assertEqual(len(rows), count)
+                    np.testing.assert_array_equal(path, original)
+                    if count:
+                        drop = self.q[side][2] - rows[-1][start + 2]
+                        self.assertLessEqual(drop, gap)
+                        self.assertAlmostEqual(drop, gap, delta=0.00001)
+                        self.assertEqual(rows[-1][start + 6], 0.12)
+                        other = slice(7 - start, 14 - start)
+                        np.testing.assert_array_equal(rows[-1][other], original[0][other])
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "图像依赖")
+    def test_tracking_failure_supersedes_planned_shortening(self):
+        from roz.benchmarks.robotwin.episode import Episode
+
+        sent = []
+        port = SimpleNamespace(
+            control=self.control,
+            steps=0,
+            remaining_steps=10,
+            submit=sent.append,
+            capture=lambda: self.now,
+        )
+        with TemporaryDirectory() as d:
+            episode = Episode(port, Path(d))
+            episode.before_motion = self.before
+            episode.camera = self.now
+            # 不更新编码器，第二步的实测误差超过跟踪阈值。
+            _, reply = episode.handle("dual", dict(op="shift", side="left", point=[0, 0, 0.562]))
+            self.assertEqual(len(sent), 2)
+            self.assertEqual(reply["incident"]["code"], "TRACKING_ERROR")
+            self.assertNotIn("DESCENT_CLEARANCE", Path(d, "events.jsonl").read_text())
 
     @unittest.skipUnless(importlib.util.find_spec("PIL"), "图像依赖")
     def test_program_stops_before_crossing_and_does_not_open(self):
@@ -157,7 +216,8 @@ class DescentTests(unittest.TestCase):
             self.assertEqual(output["calls"], 1)
             receipt = output["last"]["incident"]
             self.assertEqual(receipt["code"], "DESCENT_CLEARANCE")
-            self.assertEqual(receipt["executed_steps"], 1)
-            self.assertEqual(len(sent), start + 1)
+            self.assertEqual(receipt["executed_steps"], 2)
+            self.assertEqual(len(sent), start + 2)
+            self.assertAlmostEqual(sent[-1][2], 0.586, delta=0.00001)
             self.assertEqual(self.control.grips()["left"], 0)
             self.assertFalse(episode.closed)

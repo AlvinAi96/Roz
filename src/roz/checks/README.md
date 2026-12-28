@@ -108,7 +108,7 @@
 </details>
 
 <details>
-<summary><code>DESCENT_CLEARANCE</code>　下一路点的累计下降量超过两帧深度估算的可见间隙</summary>
+<summary><code>DESCENT_CLEARANCE</code>　原路点的累计下降量超过两帧深度估算的可见间隙</summary>
 
 - 适用范围　[robotwin](../benchmarks/robotwin/checks/README.md)，下发下降路点前
 - 系统处理　停止当前动作段（`STOP_SEGMENT`）

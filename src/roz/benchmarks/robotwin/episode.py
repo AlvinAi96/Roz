@@ -10,7 +10,7 @@ from roz.checks.common.budget import check_steps, guard_deadline
 from roz.runtime.policy.images import inline_png
 from roz.tools.perception.common.basket import measure_rim
 from .adapter import INTERFACE, validate
-from .checks.descent import descent_stop
+from .checks.descent import limit_descent
 from .control import measure
 from .completion import REVIEW, Review, carry, deposit, alignment
 
@@ -127,12 +127,17 @@ class Episode:
                 except (KeyError, ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
-                descent = None
+                notice = None
                 if op == "shift" and commands:
-                    descent = descent_stop(
-                        self.control, args["side"], commands, self.before_motion, previous
-                    )
-                    self.objects.remember(self.control, args["side"])
+                    # 先核对原请求，避免裁短的路径绕过整段预算。
+                    notice = check_steps(len(commands), self.port.remaining_steps)
+                    if notice:
+                        commands = []
+                    else:
+                        commands, notice = limit_descent(
+                            self.control, args["side"], commands, self.before_motion, previous
+                        )
+                        self.objects.remember(self.control, args["side"])
                 elif commands:
                     self.objects.held.clear()
                 active_plan = info.get("placement", {})
@@ -147,8 +152,6 @@ class Episode:
                     # 放置时可能重规划后缀。首次和替换后均检查完整剩余路径。
                     remaining = self.port.remaining_steps
                     event = check_steps(len(commands) - index + 1, remaining)
-                    if not event and descent and descent.evidence["executed_steps"] == index - 1:
-                        event = descent
                     if event:
                         info["incident"] = event.public()
                         info["executed_steps"] = index - 1
@@ -211,6 +214,12 @@ class Episode:
                         self.record({"alignment": correction, "step": self.port.steps})
                         if revised is not None:
                             commands[index:] = revised
+                else:
+                    # 跟踪失败、预算耗尽或会话关闭时，不覆盖实际的中断原因。
+                    if notice:
+                        info["incident"] = notice.public()
+                        info["executed_steps"] = len(commands)
+                        self.record({"call": self.count, "incident": notice.host()})
             self.objects.items.clear()
             self.objects.labels.clear()
             self.camera = self.port.capture()

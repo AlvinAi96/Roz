@@ -23,7 +23,7 @@
 
 用 [`preview`](../../tools/planning/multi/README.md) 比较几组目标，得到可行路径的点数。再调 [`move`](../../tools/action/multi/README.md) 选定左臂或右臂。省略的手臂保持原位。位置用米，角度用度。
 
-[动作暂停](checks/README.md)后，先看新画面和两手实际位置。`TRACKING_ERROR` 表示手臂偏离路径，`DESCENT_CLEARANCE` 表示继续下降可能挤压物体。转动或换手后，重新确认物体在夹爪中的偏移。
+[动作暂停](checks/README.md)后，先看新画面和两手实际位置。`TRACKING_ERROR` 表示手臂偏离路径。`DESCENT_CLEARANCE` 表示原请求超出估计间隙，最后一步可能已缩短，夹爪仍闭合。转动或换手后，重新确认物体在夹爪中的偏移。
 
 松爪和撤手也可能带动容器。再次放置前，可用 [`measure_rim`](../../tools/perception/common/README.md#robotwin) 在当前图像上重测圆形或椭圆形口沿。它只读当前深度，不能判断里面是否有空位。
 

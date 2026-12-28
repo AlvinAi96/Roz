@@ -182,7 +182,7 @@ flowchart TD
 假设模型想比较两条路线。它可以调用 [`preview`](../src/roz/tools/planning/multi/README.md)，一次给出 1 至 4 组目标。每组从当前关节读数开始试算。机器人保持原位，计一次工具调用。
 
 - **RoboDojo**　[Motion.preview](../src/roz/benchmarks/robodojo/joint/motion.py) 用机器人结构和关节限位求解。若返回 `planned=32`、`prefix_steps=20`，表示预计需要 32 步，只检查了即将下发的前 20 步。发动作时会重算。若腕部零件预计重叠，整段不发。转腕中若夹持中心跟不上本步目标，立即暂停并报告偏差。
-- **RoboTwin**　[Control.preview](../src/roz/benchmarks/robotwin/control.py) 返回路点数和可用的夹爪角度。真正下发闭爪下降动作时，[下降检查](../src/roz/benchmarks/robotwin/checks/README.md) 还会对比最近两帧深度。预计下一步会挤压物体时，程序暂停，夹爪保持闭合。
+- **RoboTwin**　[Control.preview](../src/roz/benchmarks/robotwin/control.py) 返回路点数和可用的夹爪角度。闭爪分步下降时，[下降检查](../src/roz/benchmarks/robotwin/checks/README.md) 用运动前后的两帧深度估算间隙。首步越界就原地停下，后续路点越界时尝试缩短这一步。夹爪保持闭合，模型看新画面再决定是否松手。
 
 这两条预检路径都不在模拟器里试走。挡在路上的物体仍要靠画面判断。在 RoboTwin 中，若容器在接触后移动了，模型可在新图中框选圆形或椭圆形开口，用 [`measure_rim`](../src/roz/tools/perception/common/basket.py) 重测中心和方向。外沿尺寸不能说明里面还剩多少空间。
 
