@@ -38,7 +38,7 @@
   "../../src/roz/settings.py": "e0e0d87f6fe3f24a23ebce52af48b0e9fe25daa158edf594881d8044e282d191",
   "../../src/roz/skills/__init__.py": "8a15bd00f4061b1138cb522e300d663c5074e1a79f11d1bcdbd05161ee56b26e",
   "../../src/roz/skills/common/SKILL.md": "c6bb0f315fa51c676d3cbe8983f7f506f44a535fca12798cac887eaf180602a7",
-  "../../src/roz/skills/robodojo/SKILL.md": "f60d4f8b4229fbdebf7ec4b4950a939aa59e17d161788acd17d50c1fe9341ec0",
+  "../../src/roz/skills/robodojo/SKILL.md": "bc61e07467a59a574e50db8465428364ded541a3363228f04a7cf92fb950beda",
   "../../src/roz/tools/planning/multi/preview.py": "b5c41cf3abf3ac7db4c5d1fdfbadb4ce8a45cbbb03921f8fa076765fb22ba48f",
   "catalog.py": "8285f48084920888bb6cdb77ebb40dfef84dbbaf02876abadb78d6a9c75b5db3",
   "guard.py": "fce6b70cc8ce29841be635377d7cd0e33dc623a71ed0eedb035acf50386ca53a",

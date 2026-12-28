@@ -6,11 +6,25 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
-from roz.robots.x5 import wrist_overlap
+from roz.functions.kinematics.hardware_fk import fk
+from roz.robots.x5 import jaw_center, wrist_overlap
 
 
 class WristGeometryTests(unittest.TestCase):
+    def test_last_joint_rotates_about_tool_x_through_the_jaw_center(self):
+        urdf = Path(os.environ["ASSETS"]) / "Robots/x5/X5A.urdf"
+        for bend, roll in [(0.0, 0.4), (0.7, -0.8), (-1.2, 0.3)]:
+            with self.subTest(bend=bend, roll=roll):
+                start, end = (
+                    fk(urdf, "link4", "link6", {"joint5": bend, "joint6": angle})
+                    for angle in (0.0, roll)
+                )
+                np.testing.assert_allclose(jaw_center(end), jaw_center(start), atol=1e-9)
+                change = Rotation.from_matrix(end[:3, :3] @ start[:3, :3].T)
+                np.testing.assert_allclose(change.as_rotvec(), roll * start[:3, 0], atol=1e-9)
+
     def test_static_hardware_only(self):
         urdf = Path(os.environ["ASSETS"]) / "Robots/x5/X5A.urdf"
         for sign in (-1, 1):
