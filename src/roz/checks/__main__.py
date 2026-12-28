@@ -41,7 +41,7 @@ INTRO = """# 运行时检查
 | 基准 | 遇到这种情况时看这里 |
 |---|---|
 | [LIBERO-PRO](../benchmarks/libero/checks/README.md) | 程序还在运动，抓取检查被跳过。 |
-| [RoboTwin](../benchmarks/robotwin/checks/README.md) | 手臂偏离预定路径，动作停在中途。 |
+| [RoboTwin](../benchmarks/robotwin/checks/README.md) | 手臂偏离路径，或下降时可能挤压物体。 |
 | [RoboDojo](../benchmarks/robodojo/checks/README.md) | 场景、种子或执行次数与计划不符。 |
 | [BEHAVIOR](../benchmarks/behavior/checks/README.md) | 还没取得第一张图，移动请求被拒绝。 |
 

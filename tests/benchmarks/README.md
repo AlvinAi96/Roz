@@ -24,6 +24,7 @@ python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 | [test_robodojo_motion.py](test_robodojo_motion.py) | 核对预检估步、双臂同步、夹爪时序、归位中转和下探保护 |
 | [test_robodojo_render_wait.py](test_robodojo_render_wait.py) | 核对预检不取图、不执行，验证画面同步和超时 |
 | [test_robotwin_control.py](test_robotwin_control.py) | 核对选点、双臂轨迹、预检与跟踪异常停止 |
+| [test_robotwin_descent.py](test_robotwin_descent.py) | 用合成深度图验证下降余量、缺测处理和自动停止，检查程序不会接着松爪 |
 | [test_robotwin_release.py](test_robotwin_release.py) | 校验归档摘要，重放关节动作并核对实际种子和判定 |
 | [test_robotwin_review.py](test_robotwin_review.py) | 检查协同搬运、松爪与无预算时的动作限制 |
 | [test_project_layout.py](test_project_layout.py) | 按配置核对工具表和 Skill，检查源码入口、测试索引与站内链接 |

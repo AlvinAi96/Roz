@@ -1,4 +1,5 @@
 from roz.runtime.policy import Interface
+from .checks.descent import RULE as DESCENT
 from .checks.tracking import RULE
 from roz.benchmarks import load
 from roz.settings import run_config
@@ -26,8 +27,18 @@ PROFILE = load(
     arms=("left", "right"),
     capabilities=("dual_arm",),
     supported=SUPPORTED,
-    private=(RULE,),
-    sources=("steps", "remaining", "reserve", "arm", "error_mm", "error_deg", "executed_steps"),
+    private=(RULE, DESCENT),
+    sources=(
+        "steps",
+        "remaining",
+        "reserve",
+        "arm",
+        "error_mm",
+        "error_deg",
+        "executed_steps",
+        "clearance_mm",
+        "drop_mm",
+    ),
 )
 # 机器人内部指令的字段。对模型的函数声明统一由 runtime.policy 生成。
 FIELDS = {

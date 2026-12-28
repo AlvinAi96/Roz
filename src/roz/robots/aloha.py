@@ -28,6 +28,11 @@ def jaw_angles(rotation):
 class AlohaArm:
     """平台专有参数仅放在 Aloha 适配层。"""
 
+    # AgileX 的 link7 相对 TCP 的外包尺寸（米，向外取整）。包含两指全部开合行程。
+    fingertip_reach = 0.036
+    open_half_span = 0.060
+    finger_half_width = 0.019
+
     @staticmethod
     def in_workspace(point):
         # 场景高度不参与筛选。可达性由后续 URDF 逆解和关节限位决定。

@@ -29,7 +29,7 @@
 | 基准 | 遇到这种情况时看这里 |
 |---|---|
 | [LIBERO-PRO](../benchmarks/libero/checks/README.md) | 程序还在运动，抓取检查被跳过。 |
-| [RoboTwin](../benchmarks/robotwin/checks/README.md) | 手臂偏离预定路径，动作停在中途。 |
+| [RoboTwin](../benchmarks/robotwin/checks/README.md) | 手臂偏离路径，或下降时可能挤压物体。 |
 | [RoboDojo](../benchmarks/robodojo/checks/README.md) | 场景、种子或执行次数与计划不符。 |
 | [BEHAVIOR](../benchmarks/behavior/checks/README.md) | 还没取得第一张图，移动请求被拒绝。 |
 
@@ -104,6 +104,16 @@
 - 系统处理　停止当前动作段（`STOP_SEGMENT`）
 - 模型提示　结合新画面和实测位姿重新规划。另返回 `arm`、`error_mm`、`error_deg`、`executed_steps`
 - 检查依据　双臂运动，读取 `arm`, `error_mm`, `error_deg`, `executed_steps`
+
+</details>
+
+<details>
+<summary><code>DESCENT_CLEARANCE</code>　下一路点的累计下降量超过两帧深度估算的可见间隙</summary>
+
+- 适用范围　[robotwin](../benchmarks/robotwin/checks/README.md)，下发下降路点前
+- 系统处理　停止当前动作段（`STOP_SEGMENT`）
+- 模型提示　保持闭爪，复查对齐和支撑，再决定调整、松开或小步接触。另返回 `arm`、`clearance_mm`、`drop_mm`、`executed_steps`
+- 检查依据　闭爪多步平移，读取 `arm`, `clearance_mm`, `drop_mm`, `executed_steps`
 
 </details>
 

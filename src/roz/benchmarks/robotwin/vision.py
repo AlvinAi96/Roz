@@ -1,8 +1,67 @@
-"""公开头部 RGB-D 的短时像素追踪。失配只返回未知，绝不判定抓持成功。"""
+"""用头部 RGB-D 追踪可见特征和估算表面间隙，无法据此判定抓持成功。"""
 
 import numpy as np
 
 from .control import measure
+from roz.functions.geometry.visible_instances import unproject
+
+
+def visible_clearance(before, camera, tcp, rotation, arm):
+    """从固定相机的两帧测量估算竖直余量。遮挡或证据太少时返回未知。"""
+    from scipy.ndimage import label
+    from scipy.spatial import cKDTree
+
+    if before is None or camera is None:
+        return None
+    try:
+        for key in ("intrinsic_cv", "extrinsic_cv"):
+            if not np.array_equal(before[key], camera[key]):
+                return None
+        old, new = (np.asarray(c["depth"], float).squeeze() for c in (before, camera))
+        if old.shape != new.shape or old.ndim != 2:
+            return None
+        valid = np.isfinite(old) & np.isfinite(new) & (old > 0) & (new > 0)
+        v, u = np.nonzero(valid)
+        delta = old[v, u] - new[v, u]
+        # 仅比较足够靠近手部的新前景，以及两帧同一像素上重复可见的表面。
+        changed = delta > 10
+        stable = abs(delta) < 5
+        if min(changed.sum(), stable.sum()) < 20:
+            return None
+        y, x = v[changed], u[changed]
+        moved = unproject(camera, y, x, new[y, x] / 1000)
+        sy, sx = v[stable], u[stable]
+        fixed = unproject(before, sy, sx, old[sy, sx] / 1000)
+    except (KeyError, IndexError, ValueError, TypeError, np.linalg.LinAlgError):
+        return None
+
+    distance = np.linalg.norm(moved - tcp, axis=1)
+    near = (distance < 0.12) & (moved[:, 2] < tcp[2] + 0.05)
+    mask = np.zeros(old.shape, bool)
+    mask[y, x] = near
+    ids = label(mask)[0][y, x]
+    seeds = ids[near & (distance < 0.045)]
+    if not seeds.size:
+        return None
+    load = moved[ids == np.bincount(seeds).argmax()]
+    if len(load) < 20:
+        return None
+    # 物体下沿和张爪区域任一处逼近表面，都需要停下复查。分位数排除孤立噪点。
+    extent = max(arm.fingertip_reach, tcp[2] - np.quantile(load[:, 2], 0.025))
+    low = load[load[:, 2] < tcp[2] - 0.5 * extent]
+    footprint = low if len(low) >= 15 else load
+    fixed = fixed[(fixed[:, 2] < tcp[2]) & (np.linalg.norm(fixed[:, :2] - tcp[:2], axis=1) < 0.16)]
+    close = cKDTree(footprint[:, :2]).query(fixed[:, :2])[0] < 0.012
+    _, across, width = ((fixed - tcp) @ rotation).T
+    fingers = (abs(across) < arm.open_half_span) & (abs(width) < arm.finger_half_width)
+    return min(
+        (
+            float(tcp[2] - reach - np.quantile(fixed[area, 2], 0.98))
+            for area, reach in ((close, extent), (fingers, arm.fingertip_reach))
+            if area.sum() >= 20
+        ),
+        default=None,
+    )
 
 
 def follow(previous, camera, pixels):

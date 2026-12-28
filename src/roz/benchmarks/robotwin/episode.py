@@ -1,6 +1,7 @@
 """单回合的传感器请求和双臂控制。终局判定由评测入口单独执行。"""
 
 import json
+from copy import copy
 
 from PIL import Image
 
@@ -8,6 +9,7 @@ from roz.checks.common.access import Denied
 from roz.checks.common.budget import check_steps, guard_deadline
 from roz.runtime.policy.images import inline_png
 from .adapter import INTERFACE, validate
+from .checks.descent import descent_stop
 from .control import measure
 from .completion import REVIEW, Review, carry, deposit, alignment
 
@@ -19,6 +21,7 @@ class Episode:
         self.closed = False
         self.end_reason = None
         self.camera = None
+        self.before_motion = None
         self.count = 0
         from .objects import Objects
 
@@ -120,7 +123,11 @@ class Episode:
                 except (KeyError, ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
+                descent = None
                 if op == "shift" and commands:
+                    descent = descent_stop(
+                        self.control, args["side"], commands, self.before_motion, previous
+                    )
                     self.objects.remember(self.control, args["side"])
                 elif commands:
                     self.objects.held.clear()
@@ -135,7 +142,10 @@ class Episode:
                 for index, command in enumerate(commands, 1):
                     # 放置时可能重规划后缀。首次和替换后均检查完整剩余路径。
                     remaining = self.port.remaining_steps
-                    if event := check_steps(len(commands) - index + 1, remaining):
+                    event = check_steps(len(commands) - index + 1, remaining)
+                    if not event and descent and descent.evidence["executed_steps"] == index - 1:
+                        event = descent
+                    if event:
                         info["incident"] = event.public()
                         info["executed_steps"] = index - 1
                         self.record({"call": self.count, "incident": event.host()})
@@ -150,6 +160,13 @@ class Episode:
                             break
                     guard_deadline()
                     self.record({"action": command.tolist(), "before": self.port.steps})
+                    if index == 1:
+                        # 相机可复用缓冲区。每次运动只保留它开始前的深度和标定。
+                        self.before_motion = {
+                            k: copy(previous[k])
+                            for k in ("depth", "intrinsic_cv", "extrinsic_cv")
+                            if previous is not None and k in previous
+                        }
                     closed = self.port.submit(command)
                     if op in ("open", "deposit") and index > release_index:
                         info["settle_steps"] = 1

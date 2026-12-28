@@ -13,7 +13,7 @@
 | [`backend.py`](backend.py) | 启动 Clean 场景，读取指令和传感器，执行动作，保留独立评分依据。 |
 | [`episode.py`](episode.py) | 处理一次工具请求，逐步下发动作，返回画面和跟踪偏差。 |
 | [`objects.py`](objects.py) | 为同一帧中的物体分配编号，计算抓取和放置位置。移动后需要重新定位。 |
-| [`vision.py`](vision.py) | 跟踪相邻画面中的选定像素，跟丢时报告未知。 |
+| [`vision.py`](vision.py) | 跟踪选定像素，比较前后两张深度图，估计夹爪下方的空间。 |
 | [`control.py`](control.py) | 为左右臂同步生成路径点，执行后核对目标位置与实际位置。 |
 | [`completion.py`](completion.py) | 在结束前提示核对未解决的动作，衔接持物收回与释放。 |
 
@@ -23,6 +23,6 @@
 
 用 [`preview`](../../tools/planning/multi/README.md) 比较几组目标，得到可行路径的点数。再调 [`move`](../../tools/action/multi/README.md) 选定左臂或右臂。省略的手臂保持原位。位置用米，角度用度。
 
-如果中途收到 [`TRACKING_ERROR`](checks/README.md)，先检查新画面和两手实际位置。物体转动或换手后，重新确认它在夹爪中的偏移。
+[动作暂停](checks/README.md)后，先看新画面和两手实际位置。`TRACKING_ERROR` 表示手臂偏离路径，`DESCENT_CLEARANCE` 表示继续下降可能挤压物体。转动或换手后，重新确认物体在夹爪中的偏移。
 
 [配置](../../../../configs/robotwin/tools.json) · [操作指引](../../skills/robotwin/SKILL.md) · [运行](../../../../scripts/robotwin/README.md) · [基准索引](../README.md)

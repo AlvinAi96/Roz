@@ -26,6 +26,11 @@ Roz 根据任务指令、本轮观测和机器人标定决定动作。判断一�
 
 BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止用仿真世界坐标修正误差。
 
+### 双臂规划怎么查
+
+- **RoboDojo**　[路径预检](../../src/roz/benchmarks/robodojo/joint/motion.py)只用机器人结构、关节测量、指令和本轮记录估计路点。核对预检前后的步数、夹爪状态和相机帧号，确认没有执行动作。通过预检也要看画面避开外物。
+- **RoboTwin**　[下降检查](../../src/roz/benchmarks/robotwin/checks/README.md)只取本轮前后两帧的深度、标定、手臂关节与指尖尺寸。固定这些输入并更换隐藏字段，提示和停止步应相同。改变可见表面的深度，间隙应随之变化。见[回归测试](../../tests/benchmarks/test_robotwin_descent.py)。
+
 ### BEHAVIOR 怎么查
 
 - **指令**　[会话入口](../../scripts/behavior/episode.py)只取当前任务的 `metadata.language`。场景名、支撑物提示、资产标识和实例号留在宿主侧。

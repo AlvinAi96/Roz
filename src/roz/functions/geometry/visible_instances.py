@@ -25,9 +25,14 @@ def cloud(camera, mask):
     good = np.isfinite(depth) & (depth > 0)
     if good.sum() < 12:
         raise ValueError("可见深度不足")
-    rays = np.linalg.solve(camera["intrinsic_cv"], np.stack((u, v, np.ones_like(u)))[:, good])
+    return unproject(camera, v[good], u[good], depth[good])
+
+
+def unproject(camera, v, u, depth_m):
+    """按输入的像素顺序返回世界坐标。调用方先过滤无效深度并转成米。"""
+    rays = np.linalg.solve(camera["intrinsic_cv"], np.stack((u, v, np.ones_like(u))))
     ext = camera["extrinsic_cv"]
-    points = (ext[:3, :3].T @ (rays * depth[good] - ext[:3, 3:4])).T
+    points = (ext[:3, :3].T @ (rays * depth_m - ext[:3, 3:4])).T
     if not np.isfinite(points).all():
         raise ValueError("相机标定无效")
     return points

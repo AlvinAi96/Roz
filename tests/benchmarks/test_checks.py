@@ -35,11 +35,14 @@ class CheckTests(unittest.TestCase):
         rules = {}
         for adapter in (single, mobile, dojo, twin):
             profile = adapter.PROFILE
+            private = {adapter.RULE}
+            if adapter is twin:
+                private.add(twin.DESCENT)
+            self.assertEqual(set(profile.checks.rules) - set(COMMON), private)
             for rule in profile.checks.rules:
-                self.assertIn(rule, (*COMMON, adapter.RULE))
                 rules[rule.code] = rule
                 self.assertEqual(rule.code in profile.instructions(), bool(rule.hint))
-        self.assertEqual(len(rules), 9)
+        self.assertEqual(len(rules), 10)
         guide = render()
         for code in rules:
             self.assertEqual(guide.count(f"<code>{code}</code>"), 1)
@@ -52,6 +55,8 @@ class CheckTests(unittest.TestCase):
         checks = twin.PROFILE.checks
         self.assertEqual(checks.active({"move"}, twin.RULE.stage), (twin.RULE,))
         self.assertNotIn(twin.RULE, checks.active({"look"}))
+        self.assertEqual(checks.active({"shift"}, twin.DESCENT.stage), (twin.DESCENT,))
+        self.assertNotIn(twin.DESCENT, checks.active({"move", "open", "look"}))
         self.assertNotIn("REQUEST_TOO_LONG", mobile.PROFILE.instructions())
 
     def test_dependencies_fail_closed(self):

@@ -34,6 +34,10 @@ a grasp-ready pose, trial side=left/right/both closes then raises in place. Insp
 For a closed hand use shift side=left/right point=[x,y,z] for TCP translation while preserving
 upright orientation. Prefer shift over move when carrying or clearing an occluded goal. If target
 is hidden by arm, immediately shift toward free space while querying both objects; do not repeat look.
+Near a constrained landing, line up above a clear opening before lowering with shift.
+On DESCENT_CLEARANCE the next waypoint may press into a visible surface. The distances are
+from the start of that shift. Check the new image, support and finger spread before opening.
+If blocked, lift and realign. Do not repeat the same descent. Occluded space is unknown.
 Use preview candidates=[{left:...,right:...},...] for up to 4 reachability tests before difficult moves.
 For a tilted approach, preview reports jaw by arm. An open move reports measured jaw in feedback.
 slope_deg is the angle of the closing axis above horizontal. For level side grasps use level_yaw_deg

@@ -12,7 +12,7 @@
 |---|---|---|---|
 | [`move`](../../../benchmarks/robotwin/control.py) | 移动一只手或同步移动双手 | `left`、`right` 中的一项或两项，省略侧保持原位 | 两手末端位置、夹爪指令和跟踪偏差 |
 | [`trial`](../../../benchmarks/robotwin/control.py) | 原地闭爪后分两小步试提 | `side` 为 `left`、`right` 或 `both` | 试提后的末端位置、跟踪偏差和新图 |
-| [`shift`](../../../functions/geometry/object_pose.py) | 保持持物姿态移动单臂 | 已闭合的 `side` 和目标点 `point` | 实际末端位置或姿态偏离的拒绝原因 |
+| [`shift`](../../../functions/geometry/object_pose.py) | 保持持物姿态移动单臂 | 已闭合的 `side` 和目标点 `point` | 实际末端位置和[暂停原因](../../../benchmarks/robotwin/checks/README.md) |
 | [`carry`](transport.py) | 单臂持物收回，或双臂各带一件物体收回 | `side` 为 `left`、`right` 或 `both` | 收回后的末端位置和跟踪结果，或不可达原因 |
 | [`place`](../../../benchmarks/robotwin/objects.py) | 按物体与支撑面的相对位置放置 | 持物侧 `side`、同帧中不同的物体 `item` 和目标 `goal` 编号 | 放置计划、执行中的位置修正或中断原因 |
 | [`deposit`](transport.py) | 移到指定末端坐标后松爪 | 持物侧 `side` 和释放点 `point` | 到位与松爪反馈。偏离释放点时报告 `release_blocked` |
