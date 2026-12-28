@@ -26,14 +26,14 @@ Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Cod
 
 **跑仿真** 可以只装一套，用一张显卡逐题运行。下表为 RTX 4090 上单题的主卡显存采样峰值和建议预留量。未逐档验证最小显存。
 
-| 基准 | 使用 GPU 的组件 | 实测峰值 | 建议显存 | 数据盘 |
+| 基准 | 使用 GPU 的组件 | 主卡显存峰值 | 建议预留显存 | 建议预留磁盘空间 |
 |---|---|---:|---:|---:|
 | [LIBERO-PRO](scripts/libero/README.md) | MuJoCo 渲染、SAM 3 分割 | 7.1 GiB | 16 GiB | 20 GiB |
 | [RoboTwin](scripts/robotwin/README.md) | SAPIEN 渲染、SAM 3 分割 | 8.9 GiB | 16 GiB | 25 GiB |
 | [RoboDojo](scripts/robodojo/README.md) | Isaac Sim 渲染、cuRobo 规划 | 10.1 GiB | 16 GiB | 100 GiB |
 | [BEHAVIOR](scripts/behavior/README.md) | OmniGibson 渲染、物理和手臂规划 | 13.5 GiB | 24 GiB | 100 GiB |
 
-数据盘含环境、权重和本次任务所需的资产。录像、检查点和临时文件另留空间。见[实测占用与开跑前检查](docs/guides/installation.md#开跑前检查)。
+建议预留的磁盘空间包含环境、权重和本次任务所需的资产。录像、检查点和临时文件另留空间。见[实测占用与开跑前检查](docs/guides/installation.md#开跑前检查)。
 
 - **决策模型** 通过 Codex CLI 在线调用 `gpt-6.3-astra`，推理强度为 `medium`，不占本机显存。[如何换模型](configs/README.md#换模型)
 - **分割与规划**　SAM 3 实测最高 6.0 GiB，已计入表中。PyRoki 逆解使用 CPU。
