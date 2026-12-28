@@ -20,7 +20,7 @@ flowchart TD
   F --> G["ProductClient<br/>发送指令、首帧和工具声明"]
   G --> H["模型决定下一步"]
   H -->|"robot 请求"| I["Policy.handle<br/>核对权限和预算"]
-  I -->|"查询或动作"| J["适配器调用工具或控制器"]
+  I -->|"查询或动作"| J["当前基准的处理函数调用工具或控制器"]
   J --> K["读取传感器或执行动作"]
   K -->|"筛选公开回执和图片"| H
   I -->|"确认结束"| L["宿主结束回合并独立判分"]
@@ -50,89 +50,88 @@ flowchart TD
 
 ## 2. 跟一次抓取
 
-以 [BEHAVIOR 第 001 题](benchmarks/behavior.md#逐题结果)为例，指令是 `pick up the blue can of soda`。这是一个移动抓取子目标。模型要找目标、驱动底盘接近、测位置、选一只手抓取并抬升。
+四套基准共用 [Policy](../src/roz/runtime/policy/__init__.py) 管理模型会话。`Policy.run` 启动会话，`Policy.handle` 接收模型请求。每套基准通过 `INTERFACE` 声明允许的操作和参数格式。权限、参数和预算检查通过后，Roz 把操作交给[当前基准的处理函数](#四套基准分别从哪里进入)（`handler`）。
 
-### 从调用处开始
+### BEHAVIOR 如何接入
 
-打开 [episode.py](../scripts/behavior/episode.py)，找到 `main` 和 `policy`。下面摘出两处调用，方便你在源码里搜索。
+以 [BEHAVIOR 第 001 题](benchmarks/behavior.md#逐题结果)“拿起蓝色汽水罐”为例。[episode.py](../scripts/behavior/episode.py) 负责运行 BEHAVIOR 的一个回合。下面从 `main` 和 `policy` 中摘出三处调用，省略了检查点参数。
+
+[adapter.py](../src/roz/benchmarks/behavior/adapter.py) 定义本轮的 `INTERFACE`。`robot` 是 [backend.py](../src/roz/benchmarks/behavior/backend.py) 中 `Adapter` 的实例，负责向仿真器下发指令、读取相机和关节数据。`rec` 是记录器，`root` 是输出目录。
 
 ```python
+# Bridge 保存最新观测，按请求读取测量值或调用 robot 执行动作。
 bridge = Bridge(robot, rec, root)
+
+# 把 bridge.handle 保存为 session.handler，收到操作请求时再调用。
 session = Policy(INTERFACE, bridge.handle, bridge.root)
+
+# 将任务指令和首帧发给模型，在时间预算内持续交互。
 info = session.run(client, bridge.robot.metadata.language, timeout=LIMITS["seconds"])
 ```
 
-- `robot` 是 [Adapter](../src/roz/benchmarks/behavior/backend.py) 的实例。脚本将它导入为 `BehaviorAdapter`，连接 R1 Pro 和模拟器。`rec` 是记录器，`root` 是本回合的输出目录。
-- `bridge` 是 [Bridge](../src/roz/benchmarks/behavior/bridge.py) 的实例。它保存上一次观测 `self.obs`，把测量和动作分开处理。
-- `INTERFACE` 来自 [adapter.py](../src/roz/benchmarks/behavior/adapter.py)，规定本轮能接哪些操作、怎样解释参数以及何时停止一段程序。
-- `session` 是 [Policy](../src/roz/runtime/policy/__init__.py) 的实例。构造函数把 `bridge.handle` 存入 `self.handler`。以后调用这个函数，里面的 `self` 仍指向原来的 `bridge`。
+下图对比 [Bridge.handle](../src/roz/benchmarks/behavior/bridge.py) 处理测量和动作的两条路径。
 
-### 读一次真实回合
+```mermaid
+sequenceDiagram
+    participant M as 模型
+    participant P as 会话管理（Policy）
+    participant B as 请求处理（Bridge）
+    participant R as 仿真接口（Adapter）
+    M->>P: 第 6 次，查询像素对应的三维位置
+    P->>B: 检查通过，调用 bridge.handle
+    B->>B: 从已有观测读取深度
+    B-->>P: 三维坐标
+    P-->>M: 只返回数值
+    M->>P: 第 19 次，闭合左夹爪
+    P->>B: 检查通过，调用 bridge.handle
+    B->>R: 调用 set_gripper
+    R-->>B: 执行结果和新的观测
+    B-->>P: 实测开度、步数和图像
+    P-->>M: 返回允许公开的反馈
+```
 
-| 外层调用号 | 发生了什么 |
-|---|---|
-| 1 | 宿主先执行 `observe`，随指令送出头部、左腕、右腕三张图 |
-| 2–5 | 模型调整底盘，每次执行后看新图，累计到第 148 个控制步 |
-| 6 | 调用 `pixels` 查询深度。沿用已有图像，没有运动，也没有新图片 |
-| 7–18 | 交替移动、测量和调整左臂，累计到第 469 步 |
-| 19 | 闭合左夹爪，执行 40 步，到第 509 步 |
-| 20–22 | 移动左臂并再次测量，累计到第 567 步 |
-| 23 | 模型调用 `finish`，结束本轮 |
+### 一次请求会执行多少个控制步
 
-一次请求、一次内部操作和一个控制步是三个计数。闭爪在这里占一次请求和一次操作，底层连续控制 40 步。记录器在第 516 步首次测到目标被夹住且抬高至少 5 毫米，模型没有收到这个信号。
+模型每调用一次 `robot` 工具就发出一条**请求**。一条请求可以只做一项**操作**，也可以用一段程序连续测量、移动手臂和闭合夹爪。
 
-### 读懂一次测量的输入和返回值
+在 BEHAVIOR 中，**一个控制步**就是把一组控制指令交给仿真器执行一次。每调用一次 `env.step(action)`，仿真时间就前进 1/30 秒（30 Hz）。机器人在这一步里可以移动，也可以保持原位。
 
-第 6 次请求节选如下，只保留第一个像素及其对应结果。数值仅用于读日志。
+| 本回合调用序号 | 执行内容 | 新增控制步 | 累计控制步 |
+|---|---|---:|---:|
+| 1 | 宿主先执行 `observe`，发送头部和双腕画面 | 0 | 0 |
+| 2–5 | 调整底盘，接近汽水罐 | 148 | 148 |
+| 6 | 用已有画面查询 7 个像素的三维位置 | 0 | 148 |
+| 7–18 | 交替测量、移动底盘和调整左臂 | 321 | 469 |
+| 19 | 闭合左夹爪 | 40 | 509 |
+| 20–22 | 抬起左臂并再次测量 | 58 | 567 |
+| 23 | 模型调用 `finish` 结束回合 | 0 | 567 |
+
+### 第 6 次请求 · 从像素查三维位置
+
+**输入**　模型用 `pixels` 查询头部相机（编号 `0`）画面中的 7 个点，这里只展示第一个点，横坐标为 `230`，纵坐标为 `269`。
 
 ```json
 {"command":"tool","payload":{"pixels":[[0,230,269]]}}
 ```
 
+**返回值**　Roz 将该像素对应的可见表面位置换算成里程坐标系中的三维坐标 `(x, y, z)`，单位为米。
+
 ```json
 {"xyz":[[0.3276,3.569,0.073]]}
 ```
 
-`0` 代表头部相机，后两项是像素横纵坐标。[measure 和 pixels](../src/roz/benchmarks/behavior/bridge.py) 先查该像素的深度，再用相机内参算视线方向，最后换算到本回合的里程坐标系，单位为米。深度无效时该项为 `null`。测到的是可见表面，物体中心仍需估计。
+坐标原点是机器人出发时的底盘中心，三个正方向依次为前、左、上。[测量函数](../src/roz/benchmarks/behavior/bridge.py) 用已有深度、相机内参和位姿计算表面点，深度无效时返回 `null`。底盘里程由速度指令推算，打滑会引入误差。
 
-下面对比本回合第 6 和第 19 次请求。中间的操作从略。
+### 第 19 次请求为什么用了 40 步
 
-```mermaid
-sequenceDiagram
-    participant M as 模型
-    participant P as Policy
-    participant B as Bridge
-    participant R as 相机和控制器
-    M->>P: 第 6 次，tool 查像素
-    P->>B: 核对后调用 handle
-    B->>B: measure 读取 self.obs
-    B-->>P: xyz 数值
-    P-->>M: 只返回测量结果
-    M->>P: 第 19 次，tool 闭合左夹爪
-    P->>B: 检查参数、权限和预算
-    B->>R: 执行动作
-    R-->>B: 当前观测和执行反馈
-    B->>B: 更新 self.obs
-    B-->>P: 实测开度、位姿、步数和图像
-    P-->>M: 公开回执和允许发送的图片
-```
+BEHAVIOR 的[夹爪操作](../src/roz/skills/behavior/SKILL.md#操作与检查)预设每次开合持续 40 个控制步。模型只发了一次 `{"left":0}`（闭合左夹爪），控制器在这 40 步里持续把目标开度设为 0。
 
-跟着代码读这两个分支。
+第 470、471 步的实测开度分别为全开的 86.85% 和 86.83%。夹爪几乎没动，仍计了两步。每个控制步包含 4 个物理步（120 Hz），40 个控制步共推进约 **1.33 秒仿真时间**。这次调用实际耗时约 **5.71 秒**。
 
-1. [Interface.dispatch](../src/roz/runtime/policy/operations.py) 把 `payload` 交给 `json_operation` 生成的函数。它检查操作名，再把参数编码为 JSON 文本，放进内部的 `program` 字段。这里的 `program` 只装一项操作。
-2. `Bridge.handle` 解码参数。第 6 次遇到 `pixels`，直接返回测量值，不调用电机。
-3. 第 19 次收到 `{"left":0}`。`command` 返回一个待执行的函数，`action()` 才让机器人把左夹爪合上。执行后重新采集观测，替换 `self.obs`。
+### 如何判断是否抓牢
 
-查看一次动作时，先看 `accepted` 和 `executed`，再核对开度、末端位姿和图像。收到工具回执只说明这次请求有了答复。运动可能被拒绝，也可能只走了一段。
-
-### 里程、关节和评分各走哪条路
-
-在第 516 步，模型能看到“已经抓住”这个判断吗？沿两条路径读就能分清楚。
-
-- **给模型的反馈**　在 [backend.py](../src/roz/benchmarks/behavior/backend.py) 中，`_native_action` 根据已下发的底盘速度和控制周期推算位移。这套里程以出发点为原点，遇到打滑会有偏差。`_link` 结合里程、躯干和手臂关节读数、机器人结构，算出连杆位置。`_camera_observation` 再加上相机安装偏移。模型可以看图、查询可见表面的深度、检查手臂和夹爪状态。
-- **留给评分的记录**　在 [episode.py](../scripts/behavior/episode.py) 中，`main` 把目标标识交给 `Witness`。`Recorder.after_step` 每步更新抓取和抬升判定，另外保存目标值、实际下发值和读数。模型没有收到判定。该回合在首次达标后还走了 51 步。
-
-扩展感知工具时，从 [Bridge.handle](../src/roz/benchmarks/behavior/bridge.py) 能拿到的公开观测出发。录制程序能读到某个值，并不意味着这个值可以用于动作决策。
+- **模型看执行反馈。** `accepted` 表示动作是否被接受，`executed` 是实际执行的控制步数。夹爪没完全合拢，可能夹住了罐子，也可能受阻。模型还要结合腕部画面和关节读数，看试提时罐子是否跟着夹爪移动。
+- **宿主独立评分。** [Recorder.after_step](../scripts/behavior/episode.py) 每步记录动作和读数。第 516 步首次满足“夹住指定物体且相对初始高度抬升至少 5 毫米”。模型没有收到这个判定，随后又执行了 51 步。
 
 ### 出问题先查哪条记录
 
@@ -146,7 +145,7 @@ sequenceDiagram
 | `rollout.mp4` | 动作前后画面里，物体是否真的跟着夹爪移动 |
 | `witness.json` | 独立检查何时满足条件。仅供评分和事后复核 |
 
-例如第 19 次调用从 469 步开始，对照 `steps.jsonl` 的 470–509 步。不要直接按文件行号拼接。查询可以没有控制步，一次请求也可以产生多条记录。
+例如第 19 次调用开始前已执行 469 步，查看 `steps.jsonl` 时按步号查找第 470–509 步。
 
 如果要试另一条动作，先用 `roz checkpoints --source "$RUN"` 找到动作前的[检查点](../src/roz/runtime/checkpoint/README.md)。仿真宿主在新目录恢复现场，按原有权限和剩余预算执行替换请求。物理存档和调试结果都不进入正式策略。
 
@@ -156,13 +155,13 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-  A["Policy.handle 校验 command 和 payload"] --> B{"本轮用哪个适配器"}
+  A["Policy.handle 校验 command 和 payload"] --> B{"本轮使用哪种请求接口"}
   B -->|"三套双臂基准"| C["Interface.dispatch"]
   B -->|"LIBERO-PRO"| D["SegmentInterface.dispatch"]
   C -->|"tool"| E["检查一项操作"]
   C -->|"execute"| F["每次 call 都回到宿主"]
   F --> E
-  E --> G["当前基准的 handler"]
+  E --> G["当前基准的处理函数（handler）"]
   D --> H["SegmentHost"]
   H -->|"只读查询"| I["本地会话"]
   H -->|"动作程序"| J["核对预计步数和剩余预算<br/>交给隔离进程"]
@@ -175,11 +174,9 @@ flowchart TD
   class F,J isolate
 ```
 
-- **三套双臂基准**　RoboTwin、RoboDojo 和 BEHAVIOR 由 [Policy.handle](../src/roz/runtime/policy/__init__.py) 检查请求，[Interface.dispatch](../src/roz/runtime/policy/operations.py) 将一项操作交给当前基准。支持 `batch` 的只读查询可以合并。
+- **三套双臂基准**　RoboTwin、RoboDojo 和 BEHAVIOR 通过 [Interface.dispatch](../src/roz/runtime/policy/operations.py) 逐项检查并执行操作。支持 `batch` 的只读查询可以合并。
 - **短程序**　[program.run](../src/roz/runtime/policy/program.py) 启动隔离进程，用[受限解释器](../src/roz/runtime/restricted.py)执行。三套双臂基准一段最多 6 个操作。程序中的 `call` 只拿到公开 JSON。宿主保留本段最近一次有图的回执中的图片，返回模型前还会做重复图像检查。动作受阻时宿主可以提前结束这段程序。
-- **LIBERO-PRO**　共用会话和请求检查。[SegmentInterface](../src/roz/benchmarks/libero/adapter.py) 将请求交给 [SegmentHost](../src/roz/benchmarks/libero/policy.py)。单臂动作段还要申报预计动作数，经[程序段执行器](../src/roz/runtime/segments/README.md)授权。这里不能直接套用双臂的 `call` 格式。
-
-图里两条线由启动时传入的 `INTERFACE` 决定。`Policy` 不判断基准名和臂数。两套控制器即使用相同的臂型，也可以有不同的动作格式和预算。
+- **LIBERO-PRO**　[SegmentInterface](../src/roz/benchmarks/libero/adapter.py) 将请求交给 [SegmentHost](../src/roz/benchmarks/libero/policy.py)。单臂动作段要申报预计动作数，经[程序段执行器](../src/roz/runtime/segments/README.md)授权。这里不能直接套用双臂的 `call` 格式。
 
 ### 规划时能知道什么
 
@@ -230,12 +227,14 @@ flowchart TD
 
 ### 四套基准分别从哪里进入
 
-| 入口 | 从模型请求追到动作 |
-|---|---|
-| [LIBERO-PRO](../scripts/libero/run.py) | [SegmentHost](../src/roz/benchmarks/libero/policy.py) → [本地会话](../src/roz/runtime/session.py) → [仿真后端](../src/roz/benchmarks/libero/backend.py) |
-| [RoboTwin](../scripts/robotwin/run.py) | [Episode.handle](../src/roz/benchmarks/robotwin/episode.py) → [Control](../src/roz/benchmarks/robotwin/control.py) → [RobotPort](../src/roz/benchmarks/robotwin/backend.py) |
-| [RoboDojo](../scripts/robodojo/run.py) | [Planner._handle](../src/roz/benchmarks/robodojo/joint/planner.py) → [仿真循环](../src/roz/benchmarks/robodojo/joint/deploy.py) → [Motion.execute](../src/roz/benchmarks/robodojo/joint/motion.py) |
-| [BEHAVIOR](../scripts/behavior/run.py) | [Bridge.handle](../src/roz/benchmarks/behavior/bridge.py) → [Adapter](../src/roz/benchmarks/behavior/backend.py) 和 [ArmPlanner](../src/roz/benchmarks/behavior/planner.py) |
+各基准的计步方式不同。下表按当前评测配置列出每步推进的仿真时间。
+
+| 启动脚本 | 处理函数（`handler`） | 动作执行路径 | 每步仿真时间 |
+|---|---|---|---|
+| [LIBERO-PRO](../scripts/libero/run.py) | [`SegmentHost.__call__`](../src/roz/benchmarks/libero/policy.py) | [本地会话](../src/roz/runtime/session.py) → [仿真后端](../src/roz/benchmarks/libero/backend.py) | 50 毫秒（20 Hz） |
+| [RoboTwin](../scripts/robotwin/run.py) | [`Episode.handle`](../src/roz/benchmarks/robotwin/episode.py) | [Control](../src/roz/benchmarks/robotwin/control.py) → [RobotPort](../src/roz/benchmarks/robotwin/backend.py) | 随轨迹变化。一次关节指令可跨多个物理步，物理频率为 250 Hz |
+| [RoboDojo](../scripts/robodojo/run.py) | [`Planner._handle`](../src/roz/benchmarks/robodojo/joint/planner.py) | [仿真循环](../src/roz/benchmarks/robodojo/joint/deploy.py) → [Motion.execute](../src/roz/benchmarks/robodojo/joint/motion.py) | 40 毫秒（25 Hz） |
+| [BEHAVIOR](../scripts/behavior/run.py) | [`Bridge.handle`](../src/roz/benchmarks/behavior/bridge.py) | [Adapter](../src/roz/benchmarks/behavior/backend.py)，手臂规划用 [ArmPlanner](../src/roz/benchmarks/behavior/planner.py) | 约 33.3 毫秒（30 Hz） |
 
 ### 其余模块什么时候用
 
@@ -260,8 +259,11 @@ flowchart TD
 在[安装好的环境](guides/installation.md)进入仓库根目录。下面的命令不启动仿真器，也不调用模型。
 
 ```bash
+# 核对 BEHAVIOR 启用的工具、权限和预算。
 roz config behavior
+# 列出 BEHAVIOR 的任务和初始场景。
 python -m scripts.benchmarks behavior
+# 检查各套基准能否拦截未授权的工具调用。
 PYTHONPATH=src:tests:. python -m unittest benchmarks.test_tool_permissions
 ```
 
