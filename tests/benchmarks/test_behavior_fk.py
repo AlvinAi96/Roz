@@ -12,6 +12,8 @@ class LocalFrameTests(unittest.TestCase):
         import sys
         from unittest.mock import Mock, patch
         import numpy as np
+        # 在替换模块表前加载 torch，避免退出补丁时卸掉它并重复初始化原生扩展。
+        import torch
         from roz.benchmarks.behavior.backend import Adapter
 
         xyz = np.array([0, 1, 5])
@@ -36,7 +38,9 @@ class LocalFrameTests(unittest.TestCase):
             for origin in (np.zeros(6), np.arange(6) + 50.0):
                 obj._q_target = origin.copy()
                 obj._raw_step_settle(0, 0)
-                np.testing.assert_array_equal(obj._native_action(), np.zeros(3))
+                initial = obj._native_action()
+                self.assertIsInstance(initial, torch.Tensor)
+                np.testing.assert_array_equal(initial, np.zeros(3))
                 obj._q_target[xyz] = [0.01, 0, 0.05]
                 np.testing.assert_allclose(obj._native_action(), [0.3, 0, 1])
                 np.testing.assert_allclose(obj.base_pose_odom(), [0.01, 0, 1 / 30])
