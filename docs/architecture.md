@@ -211,14 +211,16 @@ flowchart TD
 - **逐项执行**　RoboTwin、RoboDojo 和 BEHAVIOR 使用 [`Operations`](../src/roz/runtime/policy/operations.py)。[`program.run`](../src/roz/runtime/policy/program.py) 在隔离进程中运行[受限程序](../src/roz/runtime/restricted.py)，每段最多 6 次 `call`。上例的 5 次 `hold` 各占 1 次调用额度。每次 `call` 只拿到公开的 JSON，动作受阻时程序可以提前停止。
 - **交给本地会话**　LIBERO-PRO 通过 [`SessionTools`](../src/roz/benchmarks/libero/adapter.py) 注册会话能力。[`SegmentHost`](../src/roz/benchmarks/libero/policy.py) 将动作程序、阶段编号和预计动作步数交给[程序段执行器](../src/roz/runtime/segments/runner.py)。执行器先核对预算，按实际步数扣减额度，结束后撤销临时授权。
 
-### 规划时能知道什么
+### 机械臂运动规划与执行前检查
 
-假设模型想比较两条路线。它可以调用 [`preview`](../src/roz/tools/planning/multi/README.md)，一次给出 1 至 4 组目标。每组从当前关节读数开始试算。机器人保持原位，计一次工具调用。
+搬运物体时，**任务规划**决定先抓取、再搬运、最后放下。**运动规划**根据当前关节位置和目标位姿，计算每次移动时机械臂要走的路径。
 
-- **RoboDojo**　[Motion.preview](../src/roz/benchmarks/robodojo/joint/motion.py) 用机器人结构和关节限位求解。若返回 `planned=32`、`prefix_steps=20`，表示预计需要 32 步，只检查了即将下发的前 20 步。发动作时会重算。若腕部零件预计重叠，整段不发。转腕中若夹持中心跟不上本步目标，立即暂停并报告偏差。
-- **RoboTwin**　[Control.preview](../src/roz/benchmarks/robotwin/control.py) 返回路点数和可用的夹爪角度。闭爪分步下降时，[下降检查](../src/roz/benchmarks/robotwin/checks/README.md) 用运动前后的两帧深度估算间隙。首步越界就原地停下，后续路点越界时尝试缩短这一步。夹爪保持闭合，模型看新画面再决定是否松手。
+在 RoboDojo 和 RoboTwin 中，模型可以调用 [`preview`](../src/roz/tools/planning/multi/README.md) 试算 1 至 4 组候选目标。机器人保持原位，整批只计一次工具调用。
 
-这两条预检路径都不在模拟器里试走。挡在路上的物体仍要靠画面判断。在 RoboTwin 中，若容器在接触后移动了，模型可在新图中框选圆形或椭圆形开口，用 [`measure_rim`](../src/roz/tools/perception/common/basket.py) 重测中心和方向。外沿尺寸不能说明里面还剩多少空间。
+- **RoboDojo**　[Motion.preview](../src/roz/benchmarks/robodojo/joint/motion.py) 根据机器人结构和关节限位试算路径。例如 `planned=32`、`prefix_steps=20` 表示全程预计 32 个控制步，预检只覆盖前 20 步。执行时会重新规划。
+- **RoboTwin**　[Control.preview](../src/roz/benchmarks/robotwin/control.py) 返回路径点数和可用的夹爪角度，还可结合当前深度图[检查手腕和指尖的路径](../src/roz/benchmarks/robotwin/checks/README.md)。
+
+预检通过表示能算出路径。途中是否有障碍、机械臂能否跟上轨迹，仍要结合画面和执行反馈判断。
 
 ### 取了几次图，模型就会看到几次吗
 
@@ -241,12 +243,18 @@ flowchart TD
 以 BEHAVIOR 的“拿起蓝色汽水罐”为例。[`settings.py`](../src/roz/settings.py) 找到[工具配置](../configs/behavior/tools.json)，[`benchmarks.load`](../src/roz/benchmarks/__init__.py) 对照[适配器](../src/roz/benchmarks/behavior/adapter.py)核对硬件能力、可用操作和技能依赖。
 
 1. **拼接指引**　[`robot_skill`](../src/roz/skills/__init__.py) 读取[通用指引](../src/roz/skills/common/SKILL.md)和 [BEHAVIOR 补充](../src/roz/skills/behavior/SKILL.md)。前者提醒模型试提后看物体是否随夹爪移动，后者说明 `{"left":0}` 表示闭合左夹爪。[`Policy`](../src/roz/runtime/policy/__init__.py) 在这两段指引后依次附上操作清单、检查提示和当前模式的调用格式。
-2. **声明工具**　[`ProductClient`](../src/roz/agent/provider.py) 在 `thread/start` 中分别发送指引（`baseInstructions`）和 `robot` 工具声明（`dynamicTools`）。声明列出允许的命令，要求每次请求都带 `command` 和 `payload`。
+2. **创建 Codex 线程**　[`ProductClient`](../src/roz/agent/provider.py) 为每个回合独立启动 `codex app-server`。它通过 `thread/start` 创建临时线程（`ephemeral=true`），同时发送指引（`baseInstructions`）和 `robot` 工具声明（`dynamicTools`）。声明列出允许的命令，要求每次请求都带 `command` 和 `payload`。
 3. **发送首帧**　宿主先调用 `observe`，再通过 `turn/start` 把任务原句 `pick up the blue can of soda`、机器人状态和三张相机图（头部、左腕、右腕）一起发给模型。
 
-后续输入取决于操作。第 6 次[查像素](#第-6-次请求--从像素查三维位置)只返回坐标，第 19 次[闭爪](#第-19-次请求为什么用了-40-步)后返回实测开度、控制步数和新画面。
+后续工具调用和回执都在同一线程内。第 6 次[查像素](#第-6-次请求--从像素查三维位置)只返回坐标，第 19 次[闭爪](#第-19-次请求为什么用了-40-步)后返回实测开度、控制步数和新画面。
 
 [LIBERO-PRO](../src/roz/benchmarks/libero/policy.py) 把通用约束放在 `baseInstructions` 中，按本轮权限筛选的[操作说明](../src/roz/benchmarks/libero/adapter.py)随任务原句和初始上下文一起发送。
+
+### 在哪里查看 Codex 会话记录
+
+Roz 使用独立的临时配置目录，回合结束后关闭服务并清理该目录。临时线程不会出现在 ChatGPT 或 Codex App 的会话历史中。
+
+以 [BEHAVIOR](../scripts/behavior/episode.py) 为例，打开回合输出目录中的 `policy.json`，可在 `visible_messages` 中查看模型的文字回复，在 `tool_transcript` 中查看工具调用和回执。
 
 ### 按功能找代码
 
