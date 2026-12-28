@@ -68,7 +68,7 @@ python -m scripts.benchmarks
 
 ### 先用 CPU 验证安装
 
-打开 [Notebook](examples/quickstart.ipynb) 依次运行，或从仓库根目录执行以下命令。
+这个[批量示例](examples/README.md#2-批量执行任务)会运行两次同一个程序。两次试跑中，方块的起始位置不同。可以打开 [Notebook](examples/quickstart.ipynb) 依次运行，也可以从仓库根目录执行以下命令。
 
 ```bash
 # 创建开发记录目录 runs 和存放试跑结果的目录。
@@ -76,7 +76,7 @@ mkdir -p runs "$HOME/roz-runs"
 # 用时间戳为本次试跑指定独立的输出目录。
 OUT="$HOME/roz-runs/quickstart-$(date +%s)"
 
-# 将两个桌面初态、示例程序和执行预算固定到评测计划中。
+# 将两个场景的随机种子、示例程序和执行预算固定到评测计划中。
 roz evaluate freeze --spec examples/evaluation-tabletop.json --out "$OUT"
 # 在 CPU 上按计划执行两个单步用例。
 roz evaluate run --plan "$OUT/plan.json"

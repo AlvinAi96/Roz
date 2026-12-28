@@ -8,9 +8,7 @@
 
 ## 1. 先跑一步
 
-[打开 Notebook](quickstart.ipynb)，选择安装了 Roz 的 Python 内核，依次运行四个代码单元。预期两条记录均为 `completed 1 FAIL`。
-
-也可以用命令行逐步操作。本例中的 `roz run` 会在前台持续运行，等待操作指令，因此建议打开两个终端。请在两个终端中分别进入 Roz 仓库根目录，执行 `source .venv/bin/activate` 激活同一个虚拟环境。
+先手动控制夹爪移动一步，查看动作前后的步数。本例中的 `roz run` 会在前台持续运行，等待操作指令，因此建议打开两个终端。请在两个终端中分别进入 Roz 仓库根目录，执行 `source .venv/bin/activate` 激活同一个虚拟环境。
 
 - **终端 A** 启动并维持桌面仿真会话。
 - **终端 B** 连接该会话，获取观测、执行程序并查看结果。
@@ -49,23 +47,36 @@ roz view --run runs/first --port 0
 
 在浏览器中打开终端 B 输出的 `viewer` 地址。查看完毕后，在终端 B 按 `Ctrl+C` 停止回放服务。
 
-[first_step.py](first_step.py) 从 0 步走到 1 步。程序返回 `PASS`，抓取目标未完成，任务返回 `FAIL`。要同时核对两个初态，使用 [evaluation-tabletop.json](evaluation-tabletop.json)。
+[first_step.py](first_step.py) 返回动作前后的步数 `[0, 1]`。程序执行成功，返回 `PASS`。夹爪只移动了一步，尚未抓起方块，因此任务判定为 `FAIL`。
+
+## 2. 批量执行任务
+
+Roz 可以在不同的初始场景下批量执行同一个任务，并自动汇总评测结果。
+
+本例用 [evaluation-tabletop.json](evaluation-tabletop.json) 中的随机种子 `101` 和 `102` 生成两个桌面场景。夹爪的起始位置相同，方块的位置不同。Roz 在每个场景中各运行一次 [first_step.py](first_step.py)，让夹爪沿 X 轴正方向移动 1 cm。
+
+可以任选一种方式运行这个批次。
+
+- **Notebook**　[打开 Notebook](quickstart.ipynb)，选择安装了 Roz 的 Python 内核，依次运行四个代码单元。
+- **命令行**　在仓库根目录激活虚拟环境，执行以下命令。Roz 会依次启动和结束两个会话，只需一个终端。
 
 ```bash
-# 创建开发记录目录，供下一步检查初态是否重复。
+# 创建开发记录目录，供 Roz 检查这两个场景是否已用于开发。
 mkdir -p runs
 # 在新建的临时目录下指定本批次的输出路径。
 OUT=$(mktemp -d)/batch
 
-# 将两个桌面初态、示例程序和执行预算固定到评测计划中。
+# 将两个场景的随机种子、示例程序和执行预算固定到评测计划中。
 roz evaluate freeze --spec examples/evaluation-tabletop.json --out "$OUT"
-# 在 CPU 上按计划执行两个单步用例。
+# 在 CPU 上依次执行两个用例，每个用例只移动一步。
 roz evaluate run --plan "$OUT/plan.json"
-# 分别查看两个用例的执行状态和任务判定。
+# 汇总两个用例的执行状态和任务判定。
 roz evaluate report --plan "$OUT/plan.json" --summary
 ```
 
-## 2. 测试独立模块
+**预期结果**　报告中的 `fixture101` 和 `fixture102` 分别对应两个场景。两条记录的执行状态都是 `completed`，表示程序已运行完毕。两次都没有抓起方块，所以任务判定均为 `FAIL`。Notebook 最后会显示两行 `completed 1 FAIL`，其中 `1` 表示每个用例执行了 1 步。
+
+## 3. 测试独立模块
 
 [learned_probe.py](learned_probe.py) 用合成样本训练小控制器，检查闭环执行。只需 CPU。
 
@@ -87,7 +98,7 @@ python examples/sensor_state_probe.py runs/held held
 python examples/sensor_state_probe.py runs/drop drop
 ```
 
-## 3. 测试单臂控制
+## 4. 测试单臂控制
 
 以下两段由 `roz exec` 执行。先安装 LIBERO-PRO 和[外部服务](../docs/guides/installation.md)，填入对应的 socket 绝对路径。会话结束后用 `roz report --run 目录` 核对动作数。
 
