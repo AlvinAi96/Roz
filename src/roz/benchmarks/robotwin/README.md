@@ -30,6 +30,8 @@
 - `TRACKING_ERROR` 表示手臂已偏离路径。
 - `DESCENT_CLEARANCE` 表示下降量超过估计间隙。最后一步可能已缩短，夹爪仍闭合。
 
+普通放置后，若另一只手也在张开状态，`open` 和 `deposit` 会保持松爪一步再拍照。最后一次可用操作之后无法再取图，有余量时多保持一步。回执的 `settle_steps` 是实际保持步数，每步都计入预算。交接、跟踪异常和回合结束后都不会追加等待。
+
 松爪和撤手也可能带动容器。再次放置前，可用 [`measure_rim`](../../tools/perception/common/README.md#robotwin) 在当前图像上重测圆形或椭圆形口沿。它只读当前深度，不能判断里面是否有空位。
 
 [配置](../../../../configs/robotwin/tools.json) · [操作指引](../../skills/robotwin/SKILL.md) · [运行](../../../../scripts/robotwin/README.md) · [基准索引](../README.md)

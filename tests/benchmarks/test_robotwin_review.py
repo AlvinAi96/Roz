@@ -169,6 +169,84 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(info["settle_steps"], 1)
         self.assertEqual(self.port.submit.call_count, 2)
 
+    def test_last_open_waits_before_picture_without_extra_request(self):
+        import numpy as np
+        from roz.benchmarks.robotwin.adapter import INTERFACE
+        from roz.runtime.policy import Policy
+
+        policy = Policy(INTERFACE, self.ep.handle, Path(self.tmp.name), "hybrid")
+        policy.handle("robot", dict(command="observe", payload={}))
+        policy.used = self.ep.count = INTERFACE.limit - 1
+        self.control.grips.return_value = dict(left=1.0, right=0.0)
+        target = np.arange(14, dtype=float)
+        self.control.open_hand.return_value = [target]
+        self.control.tracking.return_value = ({}, False)
+        sequence = []
+
+        def step(cmd):
+            sequence.append("step")
+            np.testing.assert_array_equal(cmd, target)
+            self.port.steps += 1
+            self.port.remaining_steps -= 1
+            return False
+
+        def capture():
+            sequence.append("picture")
+            return dict(rgb=np.zeros((8, 8, 3), dtype=np.uint8))
+
+        self.port.submit.side_effect = step
+        self.port.capture.side_effect = capture
+        _, info = policy.handle(
+            "robot", dict(command="tool", payload=dict(op="open", side="right"))
+        )
+        self.assertEqual((info["settle_steps"], info["step"]), (2, 3))
+        self.assertEqual(sequence, ["step", "step", "step", "picture"])
+        self.assertEqual((policy.used, policy.requests), (INTERFACE.limit, 2))
+
+    def test_extra_hold_never_crowds_out_a_release(self):
+        import numpy as np
+        from roz.benchmarks.robotwin.adapter import INTERFACE
+
+        self.ep.count = INTERFACE.limit - 1
+        self.port.remaining_steps = 2
+        self.control.open_hand.return_value = [np.zeros(14)]
+        self.port.submit.side_effect = [False, True]
+        self.control.tracking.return_value = ({}, False)
+        _, info = self.ep.handle("dual", dict(op="open", side="left"))
+        self.assertEqual(info["settle_steps"], 1)
+        self.assertEqual(self.port.submit.call_count, 2)
+        self.assertEqual(self.ep.end_reason, "step_limit")
+
+    def test_last_operation_counts_only_executed_holds(self):
+        import numpy as np
+        from roz.benchmarks.robotwin.adapter import INTERFACE
+
+        self.ep.count = INTERFACE.limit - 1
+        self.control.open_hand.return_value = [np.zeros(14)]
+        self.port.submit.return_value = False
+        stop = {"left": {"receipt": {"code": "TRACKING_ERROR"}}}
+        self.control.tracking.side_effect = [({}, False), (stop, True)]
+        _, info = self.ep.handle("dual", dict(op="open", side="left"))
+        self.assertEqual(info["settle_steps"], 1)
+        self.assertTrue(info["tracking_stop"])
+        self.assertEqual(self.port.submit.call_count, 2)
+
+    def test_wait_starts_after_deposit_travel_and_open(self):
+        from unittest.mock import patch
+        import numpy as np
+        from roz.benchmarks.robotwin.adapter import INTERFACE
+
+        self.ep.count = INTERFACE.limit - 1
+        self.port.submit.return_value = False
+        self.control.tracking.return_value = ({}, False)
+        path = [np.zeros(14), np.ones(14)]
+        with patch("roz.benchmarks.robotwin.episode.deposit", return_value=path):
+            _, info = self.ep.handle(
+                "dual", dict(op="deposit", side="left", point=self.control.state()["left"])
+            )
+        self.assertEqual(info["settle_steps"], 2)
+        self.assertEqual(self.port.submit.call_count, 4)
+
     def test_native_stop_prevents_settle(self):
         import numpy as np
 
@@ -181,7 +259,9 @@ class ReviewTests(unittest.TestCase):
 
     def test_no_settle_while_other_grip_closed(self):
         import numpy as np
+        from roz.benchmarks.robotwin.adapter import INTERFACE
 
+        self.ep.count = INTERFACE.limit - 1
         self.control.grips.return_value["right"] = 0.0
         self.control.open_hand.return_value = [np.zeros(14)]
         self.port.submit.return_value = False

@@ -146,12 +146,18 @@ class Episode:
                     self.objects.held.clear()
                 active_plan = info.get("placement", {})
                 release_index = len(commands)
-                # 普通放下后维持张爪一拍，让物体脱离。交接或另一手持物时不延长动作。
+                # 交接不延时。普通放置后保持张爪，最后一次操作已无法再取图，
+                # 有余量时在同一次操作内多等一步再拍，避免只拍到刚脱手的瞬间。
                 if commands and op in ("open", "deposit"):
                     grips = self.control.grips()
                     hand = args["side"]
                     if grips[hand] < 0.5 and all(g >= 0.5 for s, g in grips.items() if s != hand):
                         commands.append(commands[-1].copy())
+                        if (
+                            self.count == INTERFACE.limit
+                            and len(commands) < self.port.remaining_steps
+                        ):
+                            commands.append(commands[-1].copy())
                 for index, command in enumerate(commands, 1):
                     # 放置时可能重规划后缀。首次和替换后均检查完整剩余路径。
                     remaining = self.port.remaining_steps
@@ -180,7 +186,7 @@ class Episode:
                         }
                     closed = self.port.submit(command)
                     if op in ("open", "deposit") and index > release_index:
-                        info["settle_steps"] = 1
+                        info["settle_steps"] = index - release_index
                     feedback, stop = self.control.tracking(command, executed_steps=index)
                     self.record({"call": self.count, "tracking": feedback, "stop": stop})
                     if stop:

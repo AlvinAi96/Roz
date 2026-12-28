@@ -26,7 +26,7 @@ python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 | [test_robotwin_control.py](test_robotwin_control.py) | 核对选点、双臂轨迹、预检与跟踪异常停止 |
 | [test_robotwin_descent.py](test_robotwin_descent.py) | 识别假支撑，验证首步拒绝、末步缩短、缺测处理和闭爪暂停 |
 | [test_robotwin_release.py](test_robotwin_release.py) | 校验归档摘要，重放关节动作并核对实际种子和判定 |
-| [test_robotwin_review.py](test_robotwin_review.py) | 检查口沿测量、协同搬运、松爪和预算用尽时的动作限制 |
+| [test_robotwin_review.py](test_robotwin_review.py) | 检查口沿测量、协同搬运、松爪后的实耗步数和停止条件 |
 | [test_robotwin_wrist.py](test_robotwin_wrist.py) | 用合成深度图检查腕部路径、误报、双臂停步和预检一致性 |
 | [test_project_layout.py](test_project_layout.py) | 核对工具表、源码入口和链接，防止内部文档直链和凭据文件误入仓库 |
 | [test_settings.py](test_settings.py) | 修改临时配置，核对预算、模式、任务和权限，检查复现记录排除个人配置 |

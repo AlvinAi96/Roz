@@ -21,6 +21,8 @@
 
 [执行入口](../../../benchmarks/robotwin/episode.py)负责下发路径、检查跟踪误差并回传画面。要先试算路径，可用 [`preview`](../../planning/multi/README.md)。
 
+`open` 和 `deposit` 松爪后，`settle_steps` 记录实际保持了几步。若这是最后一次可用操作且仍有控制步，最多保持两步再拍照。交接时用 `release`，不追加保持。见[松爪说明](../../../benchmarks/robotwin/README.md)。
+
 ## RoboDojo
 
 位姿写成 `[x, y, z, qw, qx, qy, qz]`，使用世界坐标和单位四元数。可在同一次调用里指定双臂和夹爪。先移动手臂，再执行夹爪指令。
