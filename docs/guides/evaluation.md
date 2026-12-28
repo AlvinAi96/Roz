@@ -2,11 +2,23 @@
 
 四套基准的运行入口见[脚本](../../scripts/README.md)，成绩和复现条件见[实验](../benchmarks/README.md)。文中 `roz evaluate` 命令只演示单臂批次流程。
 
+## 失败后怎么复核
+
+先对照任务原句、模型当时看到的画面和动作回执，确认机器人做到了哪一步，再查看仿真器的评分依据。保留原始判定，人工复核意见另记。
+
+| 分类 | 怎么判断 | 接下来做什么 |
+|---|---|---|
+| 判据差异 | 画面显示机器人已完成指令，但评分还要求特定朝向、距离或停机时机 | 标出录像时间，保存关键帧。不要把指令未说明的条件写进策略 |
+| 语义待定 | 指令指代不清，或画面看不出物体是否放稳 | 写明疑点，保留各个视角的画面供人工复核 |
+| 执行未完成 | 从画面或动作记录能确认抓错、漏做或中途掉落 | 用[检查点](../../src/roz/runtime/checkpoint/README.md)验证通用修复，再从原初态复测，保留修改前后的记录 |
+
+四套基准的失败分类和逐题记录见[实验结果](../benchmarks/README.md#失败回合怎么复核)。
+
 ## 改完策略怎么测
 
-1. 先做[信息检查](../development/information-access.md)。用封存记录定位失败，区分动作没完成、指令有歧义和判据额外要求。后两类留录像复核，不据此改策略。
+1. 先[检查是否使用了特权信息](../development/information-access.md#如何检查是否使用了特权信息)，确认策略没有借助仿真器的隐藏数据或评分来决定动作。
 2. 先测退步明显的基准。当前优先 RoboTwin、RoboDojo，再看 LIBERO-PRO，最后跑 BEHAVIOR。资源充足时可并行。修改移动底盘或夹爪时，在全测前先运行 [R1 Pro 专项测试](../../tests/native/README.md)。
-3. 先用[检查点](../../src/roz/runtime/checkpoint/README.md)验证修改，再用未参与调试的初态小批配对。保持模型、预算和观测权限一致，记录成功率、完整耗时和 Token。全测前冻结版本，开发结果不计入成绩。
+3. 另选一小批未参与调试的初态，让新旧策略各跑一次。保持模型、预算和观测权限一致，比较成功率、完整耗时和 Token。全测前冻结版本，检查点调试和开发复测结果不计入正式成绩。
 
 计划参加 RoboDojo 官方评测时，遵守 [Agent Track 规则](https://robodojo-benchmark.com/leaderboard/agent-rule)。本地布局的回放也不得用于调参、选择方案或迭代参赛代码。
 
@@ -15,12 +27,19 @@
 用轻量场景验证冻结、执行、封存和报告。无需模型或权重。`runs` 是样例声明的开发记录目录。
 
 ```bash
+# 创建样例配置中声明的开发记录目录。
 mkdir -p runs
+# 为本次评测分配独立的输出目录。
 OUT=$(mktemp -d)/tabletop
+# 固定任务、初态、代码版本和评测配置。
 roz evaluate freeze --spec examples/evaluation-tabletop.json --out "$OUT"
+# 核对当前环境和文件是否符合冻结计划。
 roz evaluate verify --plan "$OUT/plan.json"
+# 执行计划中的两条样例并封存结果。
 roz evaluate run --plan "$OUT/plan.json"
+# 汇总这批任务的执行状态和成绩。
 roz evaluate report --plan "$OUT/plan.json" --summary
+# 查看第一个样例的单回合报告。
 roz report --run "$OUT/cases/fixture101/run"
 ```
 
@@ -29,8 +48,11 @@ roz report --run "$OUT/cases/fixture101/run"
 运行 [LIBERO-PRO 固定程序批次](../../configs/examples/libero_programs.yaml)前，填写服务地址、权重摘要和真实开发记录目录。`policy.file` 和 `development_roots` 中的相对路径都以 YAML 所在目录为起点。先跑一题，核对回执后再续跑。修改配置后需换用新的输出目录。
 
 ```bash
+# 为本批 LIBERO-PRO 任务分配独立的输出目录。
 OUT=$(mktemp -d)/can
+# 先跑一题，核对观测、动作和回执。
 roz eval --config configs/examples/libero_programs.yaml --out "$OUT" --max-cases 1
+# 从同一目录继续运行剩余任务。
 roz eval --config configs/examples/libero_programs.yaml --out "$OUT" --resume
 ```
 

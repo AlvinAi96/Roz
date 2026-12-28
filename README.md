@@ -18,7 +18,7 @@ Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Cod
 - **采用模块化架构，支持按需扩展。** Roz 将智能体决策逻辑与仿真环境、机器人本体解耦，开发者可复用统一的[决策入口](src/roz/runtime/policy/README.md)，接入新的仿真基准和机器人本体，或按[扩展指南](docs/development/extension-guide.md)添加工具（Tool）、技能（Skill）和运行时检查（Check）。
 - **具备跨仿真平台、跨机器人本体的任务执行能力。** Roz 已在 LIBERO-PRO、RoboTwin、RoboDojo 和 BEHAVIOR 四套基准上完成 [134 个回合的评测](docs/benchmarks/README.md)，覆盖单臂、双臂和移动双臂机器人，分别分析任务成功率、Token 消耗和任务耗时。
 
-[技术导读](docs/architecture.md) · [源码导航](src/roz/README.md) · [可用信息](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md) · [文档](docs/README.md)
+**核心文档：**· [文档导读](docs/README.md) · [技术导读](docs/architecture.md) · [源码导航](src/roz/README.md) · [可用与不可用信息清单](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md)
 
 ## 2. 最低运行要求与硬件选型
 
@@ -166,9 +166,9 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 > 按 [docs/development/extension-guide.md](docs/development/extension-guide.md) 和 [src/roz/tools/README.md](src/roz/tools/README.md)，给 RoboDojo 加一个只读工具，用两臂实测位姿计算夹爪间距。先查可复用的函数，只在该基准授权。补齐输入输出说明和测试，验证其他基准看不到它。
 
-**检查不可接入信息**
+**检查是否使用了特权信息**
 
-> 对照 [docs/development/information-access.md](docs/development/information-access.md)，检查本次改动的提示词、工具、内部函数、程序和错误回执。追踪仿真真值、任务先验、历史轨迹或评分能否影响决策、纠错和停机。固定公开观测，替换隐藏字段再测。列出证据、违规位置和未覆盖项。
+> 对照[信息清单](docs/development/information-access.md)，检查本次改动是否让模型或控制器用到了仿真真值、任务先验或历史轨迹。用相同的相机画面、关节读数和操作请求做两次测试，只在第二次更改仿真器内部的评分。对比工具回执、动作指令和停止时机，列出发现的问题和未覆盖的情况。
 
 **开展评测**
 
@@ -176,4 +176,4 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 **排错和复测**
 
-> 按[失败复核规则](docs/development/information-access.md#失败后怎么复核)对照原指令、录像和评分依据。只差未写明的判据时保留截图和时间，不改策略。确认执行有误后，按[混合策略规范](docs/development/policy-standard.md)用检查点验证通用修复，再从原初态复测，比较成功情况、耗时和 Token。
+> 按[失败复核流程](docs/guides/evaluation.md#失败后怎么复核)对照任务原句、录像和动作记录，标出出错的时间点。确认执行有误后，用检查点验证通用修复，再从原初态复测，对比成功情况、耗时和 Token。
