@@ -37,6 +37,15 @@ flowchart TD
 
 **权限**决定模型能读取哪些传感器数据、调用哪些工具。**预算**规定每个回合的用时上限，并按基准限制工具调用次数、控制步数或程序提交次数。
 
+| 图中环节 | 输入 | 处理结果 |
+|---|---|---|
+| 启动回合 | 任务编号和初态 | 启动脚本选题，宿主把仿真环境重置到指定场景 |
+| 组装能力 | 工具配置、硬件能力和操作指引 | [`benchmarks.load`](../src/roz/benchmarks/__init__.py) 核对依赖，`adapter.py` 注册本轮可用的操作和执行方式 |
+| 启动会话 | 任务原句、[提示词和工具声明](#提示词和工具声明怎么组装) | `ProductClient` 通过 `observe` 获取首帧和机器人状态，随任务发给模型 |
+| 选择操作 | 当前观测和上次操作的反馈 | 模型通过 `robot` 请求测量、执行动作或结束回合 |
+| 检查与执行 | 请求参数、权限和剩余预算 | `Policy.handle` 校验请求，[`Interface.dispatch`](#宿主怎样执行请求) 分派操作，宿主回传公开数据和必要的图片 |
+| 独立评分 | 动作记录和判定证据 | 宿主按基准规则判分，结果仅供离线复核 |
+
 ### 根目录怎么读
 
 | 入口 | 打开后能找到什么 |
@@ -179,35 +188,28 @@ BEHAVIOR 的[夹爪操作](../src/roz/skills/behavior/SKILL.md#操作与检查)�
 
 ### 宿主怎样执行请求
 
-四套基准的 `adapter.py` 都注册一个 [Interface](../src/roz/runtime/policy/interface.py)。它的 `profile` 决定允许哪些操作，`batch` 列出可合并的只读查询，`control` 说明谁执行、怎么算预算。
+四套基准都用 [`Interface.dispatch`](../src/roz/runtime/policy/interface.py) 分派请求。每套基准在 `adapter.py` 中注册可用操作（`profile`）、可批量查询的项目（`batch`）和执行方式（`control`）。执行方式取决于控制器接收什么输入，与机械臂数量无关。
 
 ```mermaid
 flowchart TD
-  A["Policy.handle<br/>检查首帧、权限和请求格式"] --> B["Interface.dispatch"]
-  B --> C{"控制器接收什么"}
-  C -->|"逐项操作"| D["Operations.execute"]
-  D -->|"tool 或 batch"| E["逐项检查操作和参数"]
-  D -->|"短程序中的每次 call"| E
-  E --> F["调用当前基准的 handler"]
-  C -->|"完整会话命令"| G["由宿主接收请求"]
-  G -->|"查询"| H["读取本轮观测"]
-  G -->|"动作程序"| I["检查预计步数和临时授权"]
-  I --> J["隔离执行，结算实际步数"]
-  F --> K["返回公开数据和允许发送的图片"]
-  H --> K
-  J --> K
+  A["Policy.handle<br/>检查首帧、权限和请求格式"] --> B["Interface.dispatch<br/>按注册的 control 分派"]
+  B -->|"逐项执行"| C["Operations.execute"]
+  B -->|"交给本地会话"| D["SegmentHost"]
+  C -->|"单项操作或批量查询"| E["逐项检查参数和剩余次数<br/>调用当前基准的处理函数"]
+  C -->|"程序中的每次 call"| E
+  D -->|"只读查询"| F["读取观测或试算路径"]
+  D -->|"动作程序"| G["核对预计步数和预算<br/>临时授权并隔离执行"]
+  E --> H["返回公开结果和必要的图片"]
+  F --> H
+  G --> H
   classDef policy fill:#e4f5ef,stroke:#328577,color:#102c24
-  classDef isolate fill:#eaf2ff,stroke:#5980c1,color:#153269
-  class A,B,K policy
-  class D,I,J isolate
+  classDef control fill:#eaf2ff,stroke:#5980c1,color:#153269
+  class A,B,H policy
+  class C,D control
 ```
 
-- **逐项执行**　RoboTwin、RoboDojo 和 BEHAVIOR 使用 [Operations](../src/roz/runtime/policy/operations.py)。例如先测量再闭爪，模型可以只发一次 `execute`，程序中的两次 `call` 分别检查并计数。
-- **整段执行**　LIBERO-PRO 用 [SessionTools](../src/roz/benchmarks/libero/adapter.py) 登记本地会话能力。[SegmentHost](../src/roz/benchmarks/libero/policy.py) 收到 `execute` 后，把阶段编号、程序和预计动作数交给[程序段执行器](../src/roz/runtime/segments/README.md)。执行器先核预算，运行结束后撤销临时授权。
-
-这两种方式按控制器支持的输入选择。新接单臂机器人，如果控制器逐项接收操作，也可以用 `Operations`。
-
-[program.run](../src/roz/runtime/policy/program.py) 在隔离进程中启动[受限解释器](../src/roz/runtime/restricted.py)。逐项执行的程序最多调用 6 次 `call`。每次只返回公开 JSON，动作受阻时可以提前停止。宿主保留最近一次带图的回执，发给模型前检查图片是否重复。
+- **逐项执行**　RoboTwin、RoboDojo 和 BEHAVIOR 使用 [`Operations`](../src/roz/runtime/policy/operations.py)。[`program.run`](../src/roz/runtime/policy/program.py) 在隔离进程中运行[受限程序](../src/roz/runtime/restricted.py)，每段最多 6 次 `call`。上例的 5 次 `hold` 各占 1 次调用额度。每次 `call` 只拿到公开的 JSON，动作受阻时程序可以提前停止。
+- **交给本地会话**　LIBERO-PRO 通过 [`SessionTools`](../src/roz/benchmarks/libero/adapter.py) 注册会话能力。[`SegmentHost`](../src/roz/benchmarks/libero/policy.py) 将动作程序、阶段编号和预计动作步数交给[程序段执行器](../src/roz/runtime/segments/runner.py)。执行器先核对预算，按实际步数扣减额度，结束后撤销临时授权。
 
 ### 规划时能知道什么
 
@@ -220,7 +222,7 @@ flowchart TD
 
 ### 取了几次图，模型就会看到几次吗
 
-回到上面的传送带任务。每次采集都包括头部和两只腕部的图像。
+回到上面的传送带任务。每次采集包括头部和双腕三张图。宿主保留最近一次带图的回执，发给模型前检查图片是否重复。
 
 | 调用 | 宿主实际执行 | 这次模型收到的图片 |
 |---|---|---|
@@ -234,14 +236,19 @@ flowchart TD
 
 ## 4. 从模型能力找到代码
 
-### 工具为什么会出现在模型面前
+### 提示词和工具声明怎么组装
 
-以 [BEHAVIOR 工具配置](../configs/behavior/tools.json) 为例。
+以 BEHAVIOR 的“拿起蓝色汽水罐”为例。[`settings.py`](../src/roz/settings.py) 找到[工具配置](../configs/behavior/tools.json)，[`benchmarks.load`](../src/roz/benchmarks/__init__.py) 对照[适配器](../src/roz/benchmarks/behavior/adapter.py)核对硬件能力、可用操作和技能依赖。
 
-1. [settings.py](../src/roz/settings.py) 找到基准配置。[adapter.py](../src/roz/benchmarks/behavior/adapter.py) 声明这套机器人实际支持的操作。
-2. [benchmarks.load](../src/roz/benchmarks/__init__.py) 校验机械臂、硬件能力、操作清单和 Skill 依赖。配置写上一个新名字，还需要有对应实现。
-3. [robot_skill](../src/roz/skills/__init__.py) 读[通用指引](../src/roz/skills/common/SKILL.md)和[本基准补充](../src/roz/skills/behavior/SKILL.md)。`Profile` 保存指引、操作和检查规则。
-4. `Policy.__init__` 组装指引与本轮声明。[ProductClient.run](../src/roz/agent/provider.py) 把首帧和指令发给模型，收到请求后调用 `Policy.handle`。
+1. **拼接指引**　[`robot_skill`](../src/roz/skills/__init__.py) 读取[通用指引](../src/roz/skills/common/SKILL.md)和 [BEHAVIOR 补充](../src/roz/skills/behavior/SKILL.md)。前者提醒模型试提后看物体是否随夹爪移动，后者说明 `{"left":0}` 表示闭合左夹爪。[`Policy`](../src/roz/runtime/policy/__init__.py) 在这两段指引后依次附上操作清单、检查提示和当前模式的调用格式。
+2. **声明工具**　[`ProductClient`](../src/roz/agent/provider.py) 在 `thread/start` 中分别发送指引（`baseInstructions`）和 `robot` 工具声明（`dynamicTools`）。声明列出允许的命令，要求每次请求都带 `command` 和 `payload`。
+3. **发送首帧**　宿主先调用 `observe`，再通过 `turn/start` 把任务原句 `pick up the blue can of soda`、机器人状态和三张相机图（头部、左腕、右腕）一起发给模型。
+
+后续输入取决于操作。第 6 次[查像素](#第-6-次请求--从像素查三维位置)只返回坐标，第 19 次[闭爪](#第-19-次请求为什么用了-40-步)后返回实测开度、控制步数和新画面。
+
+[LIBERO-PRO](../src/roz/benchmarks/libero/policy.py) 把通用约束放在 `baseInstructions` 中，按本轮权限筛选的[操作说明](../src/roz/benchmarks/libero/adapter.py)随任务原句和初始上下文一起发送。
+
+### 按功能找代码
 
 | 代码放哪里 | 判断方法 |
 |---|---|
