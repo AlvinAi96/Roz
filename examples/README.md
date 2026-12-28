@@ -8,32 +8,46 @@
 
 ## 1. 先跑一步
 
-[打开 Notebook](quickstart.ipynb)。选安装了 Roz 的 Python 内核，依次运行四个代码单元。预期两条记录均为 `completed 1 FAIL`。也可以在两个终端里逐步操作。
+[打开 Notebook](quickstart.ipynb)，选择安装了 Roz 的 Python 内核，依次运行四个代码单元。预期两条记录均为 `completed 1 FAIL`。
 
-终端 A 启动会话并保持运行。重复试跑请更换目录。
+也可以用命令行逐步操作。本例中的 `roz run` 会在前台持续运行，等待操作指令，因此建议打开两个终端。请在两个终端中分别进入 Roz 仓库根目录，执行 `source .venv/bin/activate` 激活同一个虚拟环境。
+
+- **终端 A** 启动并维持桌面仿真会话。
+- **终端 B** 连接该会话，获取观测、执行程序并查看结果。
+
+**运行目录**　Roz 会自动创建 `--run` 指定的目录（本例为 `runs/first`），用于保存会话信息和执行记录。同一次试跑中，两个终端的 `--run` 必须指向同一个目录。
+
+**再次试跑**　Roz 会拒绝覆盖已有的运行记录。请留在仓库根目录，把终端 A 和 B 所有命令中的 `runs/first` 统一换成新路径，例如 `runs/second`。
+
+**终端 A · 启动仿真会话**
 
 ```bash
 # 启动桌面会话，在 runs/first 中保存本次操作记录。
 roz run --config configs/examples/tabletop.yaml --run runs/first
 ```
 
-终端 B 激活同一环境并执行。
+等终端 A 输出 `session`、`url` 和 `run` 等会话信息后，保持它运行，切换到终端 B。
+
+**终端 B · 执行任务并查看结果**
 
 ```bash
-# 激活与终端 A 相同的 Roz 虚拟环境。
-source .venv/bin/activate
 # 读取执行前的观测，确认当前步数。
 roz observe --run runs/first
+
 # 让机器人移动一步，返回移动前后的步数。
 roz exec examples/first_step.py --run runs/first
 
-# 结束会话，封存记录并关闭终端 A 中的宿主。
+# 结束会话并封存记录，终端 A 中的 roz run 随之退出。
 roz finish --run runs/first
+
 # 查看程序执行结果和任务判定。
 roz report --run runs/first
+
 # 自动选择空闲端口，启动本次会话的回放页。
 roz view --run runs/first --port 0
 ```
+
+在浏览器中打开终端 B 输出的 `viewer` 地址。查看完毕后，在终端 B 按 `Ctrl+C` 停止回放服务。
 
 [first_step.py](first_step.py) 从 0 步走到 1 步。程序返回 `PASS`，抓取目标未完成，任务返回 `FAIL`。要同时核对两个初态，使用 [evaluation-tabletop.json](evaluation-tabletop.json)。
 
