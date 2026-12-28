@@ -31,8 +31,8 @@
 | 基准 | 程序和反馈 |
 |---|---|
 | [LIBERO-PRO](../../src/roz/benchmarks/libero/README.md) | `tool` 传 `name` 和 `arguments`，`execute` 传 `segment`，保留阶段编号、估步和程序令牌 |
-| [RoboTwin](../../src/roz/benchmarks/robotwin/README.md) | 操作以 `op` 命名。跟踪超差或释放受阻时停止。结束前可复核一次 |
-| [RoboDojo](../../src/roz/benchmarks/robodojo/README.md) | 两臂目标可以同步下发。规划拒绝、部分执行或夹爪延迟时停止。`remaining` 表示控制步 |
+| [RoboTwin](../../src/roz/benchmarks/robotwin/README.md) | 操作用 `op` 命名。下降余量不足、跟踪超差或释放受阻时暂停当前程序 |
+| [RoboDojo](../../src/roz/benchmarks/robodojo/README.md) | `preview` 只读试算。动作被拒、部分执行或延迟开合时暂停。`remaining` 表示剩余控制步 |
 | [BEHAVIOR](../../src/roz/benchmarks/behavior/README.md) | 每次 `call` 只含一个操作键。导航后先核对新画面 |
 
 后三套的 `batch` 传 `calls`，`execute` 传 `goal` 和 `code`。每段程序最多六次 `call`。以 RoboTwin 量测为例，像素来自本轮画面。

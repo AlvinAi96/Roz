@@ -177,6 +177,15 @@ flowchart TD
 
 图里两条线由启动时传入的 `INTERFACE` 决定。`Policy` 不判断基准名和臂数。两套控制器即使用相同的臂型，也可以有不同的动作格式和预算。
 
+### 规划时能知道什么
+
+假设模型想比较两条路线。它可以调用 [`preview`](../src/roz/tools/planning/multi/README.md)，一次给出 1 至 4 组目标。每组从当前关节读数开始试算。机器人保持原位，计一次工具调用。
+
+- **RoboDojo**　[Motion.preview](../src/roz/benchmarks/robodojo/joint/motion.py) 用机器人结构和关节限位求解。若返回 `planned=32`、`prefix_steps=20`，表示预计需要 32 步，只检查了即将下发的前 20 步。发动作时会重算，收到 `partial` 后要看新回执再决定是否继续。
+- **RoboTwin**　[Control.preview](../src/roz/benchmarks/robotwin/control.py) 返回路点数和可用的夹爪角度。真正下发闭爪下降动作时，[下降检查](../src/roz/benchmarks/robotwin/checks/README.md) 还会对比最近两帧深度。预计下一步会挤压物体时，程序暂停，夹爪保持闭合。
+
+这两条预检路径都不在模拟器里试走。挡在路上的物体仍要靠画面判断。在 RoboTwin 中，若容器在接触后移动了，模型可在新图中框选圆形或椭圆形开口，用 [`measure_rim`](../src/roz/tools/perception/common/basket.py) 重测中心和方向。外沿尺寸不能说明里面还剩多少空间。
+
 ### 取了几次图，模型就会看到几次吗
 
 看 [RoboDojo 031](benchmarks/robodojo.md#逐题结果) 的传送带回合。`hold` 表示机器人保持当前目标，环境继续向前走。每次采集都包括头部和两只腕部的图像。
