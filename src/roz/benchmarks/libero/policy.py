@@ -23,7 +23,7 @@ from roz.benchmarks.libero.adapter import (
     instructions,
 )
 from roz.runtime.policy import Policy, reply
-from roz.records.accounting import redact
+from roz.records.redaction import redact
 from roz.records.store import atomic_json, dumps
 from roz.runtime.access import public_artifact
 from roz.runtime.client import MAX_REQUEST, SessionError, command

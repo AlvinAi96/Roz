@@ -68,6 +68,7 @@ def plan():
         ROOT / "src/roz/skills/behavior/SKILL.md",
         ROOT / "src/roz/functions/kinematics/hardware_fk.py",
         ROOT / "src/roz/records/pricing.py",
+        ROOT / "src/roz/records/redaction.py",
     ]
     from roz.runtime.policy import mode
 

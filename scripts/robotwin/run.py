@@ -18,6 +18,7 @@ from roz.benchmarks.robotwin.backend import (
 )
 from roz.benchmarks.robotwin.episode import Episode
 from roz.benchmarks.robotwin.checkpoint import capture
+from roz.records.redaction import redact
 from roz.runtime.checkpoint.record import recording
 from roz.runtime.policy import Policy, mode
 
@@ -96,8 +97,9 @@ def main():
     finally:
         client.close()
         summary["elapsed_s"] = time.monotonic() - t0
-        save(args.out / "result.json", summary)
-        print(summary, flush=True)
+        report = redact(summary)
+        save(args.out / "result.json", report)
+        print(report, flush=True)
     return 0 if summary["native"] == "PASS" else 1
 
 

@@ -79,5 +79,3 @@ python -m unittest discover -s tests/benchmarks -p 'test_*boundary.py' -v
 python -m unittest discover -s tests/benchmarks -p 'test_tool_permissions.py' -v
 python -m roz.checks
 ```
-
-依据[飞书原文](https://my.feishu.cn/docx/O7RgdG0bHoztBhxZrnhcSmfmnQg)整理。

@@ -451,13 +451,7 @@ class Runtime:
         started = time.monotonic()
         with self.tool_lock:
             self.guard()
-            from roz.records.accounting import redact
-
-            self.event(
-                "tool_started",
-                tool=name,
-                arguments=redact(arguments) if name == "record_model_call" else arguments,
-            )
+            self.event("tool_started", tool=name, arguments=arguments)
             try:
                 result = dispatch(self, name, arguments)
                 self.event(

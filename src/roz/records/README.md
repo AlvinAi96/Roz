@@ -12,8 +12,9 @@
 | [`database.py`](database.py) | 创建和查询 SQLite 数据库，按事件、调用和执行分支关联记录。 |
 | [`execution.py`](execution.py) | 从可公开的事件中还原计划、程序检查及实际执行顺序，供回放页使用。 |
 | [`accounting.py`](accounting.py) | 按调用编号去重，汇总动作数、模型用量和费用，保留未知值。 |
+| [`redaction.py`](redaction.py) | 识别嵌套凭据字段及文本中的认证头、密钥和带凭据的网址，返回脱敏副本。 |
 | [`pricing.py`](pricing.py) | 按每次模型请求的输入、缓存和输出 Token 估算等效 API 费用。 |
-| [`provenance.py`](provenance.py) | 记录当次使用的源码、配置和模型指引，供复现时比对。 |
+| [`provenance.py`](provenance.py) | 记录源码、随项目交付的配置和模型指引的摘要，跳过同目录内的个人配置。 |
 | [`terminal.py`](terminal.py) | 回合结束后读取独立评分结果，生成终局摘要。 |
 
 ## 查一次抓取
@@ -27,5 +28,13 @@
 | 恢复状态和评分依据，仅运行程序可读 | `checkpoints/`、`private/` |
 
 先找请求，再看下发记录和实测反馈。若断线前发出了请求，之后没有反馈，执行结果记为未知。估价和实付分开记录。
+
+## 共享记录前
+
+模型请求、响应和错误先脱敏，再计算摘要并写入归档。事件导出和 SQLite 使用同一份记录。四套基准的[策略入口](../runtime/policy/__init__.py)也会处理策略日志和会话结束后的模型回执。
+
+例如，服务把请求头中的令牌原样放进错误消息时，同一条记录里能识别的令牌及其回显都会显示为 `[REDACTED]`。匹配值只在处理这条记录时使用。Token 用量和费用照常统计。
+
+无明显特征的字符串可能无法识别。不要把凭据写入任务指令或程序。程序源码、仿真快照、原始进程输出、图像和录像可能保留原文，分享前须单独核对。旧运行目录不会被自动改写。见[脱敏测试](../../../tests/runtime/test_redaction.py)。
 
 [本地回放](../web/README.md) · [批次报告](../eval/README.md) · [可用信息](../../../docs/development/information-access.md)

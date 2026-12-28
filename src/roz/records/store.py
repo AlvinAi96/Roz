@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from roz.records.database import RunDatabase, journal_events
+from roz.records.redaction import redact
 
 
 def dumps(value):
@@ -96,6 +97,8 @@ class Records:
                 "branch": branch,
                 **data,
             }
+            # SQLite 索引与 JSONL 导出必须指向同一份记录。
+            entry = redact(entry)
             encoded = dumps(entry)
             self.database.append(entry, encoded)
             self.sequence = entry["id"]
@@ -106,6 +109,9 @@ class Records:
             return entry
 
     def artifact(self, relative, value):
+        # 只在这里处理运行摘要和工具异常。快照、程序源码还要供恢复和证据校验使用。
+        if relative in ("run.json", "state.json", "progress.json", "private/tool-error.json"):
+            value = redact(value)
         atomic_json(self.root / relative, value)
         if relative in ("run.json", "private/provenance.json", "private/terminal-grade.json"):
             with self.lock:

@@ -255,7 +255,10 @@ class InformationBoundaryTests(unittest.TestCase):
                 get_base_pose=lambda: (0, 0, 0),
                 get_observation=lambda: obs,
                 navigate_to_pose=Mock(
-                    return_value=Obj(ok=False, error=Obj(message=secret, details={}))
+                    return_value=Obj(
+                        ok=False,
+                        error=Obj(message=secret + " token=fixture-only-value", details={}),
+                    )
                 ),
             )
             with TemporaryDirectory() as folder, patch.dict(os.environ, XDG_RUNTIME_DIR=folder):
@@ -266,6 +269,7 @@ class InformationBoundaryTests(unittest.TestCase):
                         protocol_violation=None,
                         model=MODEL["model"],
                         reasoning_effort=MODEL["model_reasoning_effort"],
+                        visible_messages=["Bearer fixture-only-value"],
                     )
                     replies = []
 
@@ -294,7 +298,12 @@ class InformationBoundaryTests(unittest.TestCase):
                     self.assertFalse(json.loads(replies[1]["contentItems"][0]["text"])["accepted"])
                     self.assertTrue(replies[2]["success"])
                     robot.navigate_to_pose.assert_called_once_with(1, 0, 0)
-                    self.assertIn(secret, (Path(folder) / "motion_errors.jsonl").read_text())
+                    diagnostic = (Path(folder) / "motion_errors.jsonl").read_text()
+                    self.assertIn(secret, diagnostic)
+                    self.assertNotIn("fixture-only-value", diagnostic)
+                    self.assertNotIn(
+                        "fixture-only-value", (Path(folder) / "policy.json").read_text()
+                    )
                     return prompt, instructions, tools, call.kwargs, replies
 
         first = run("HIDDEN_TARGET_1", False)

@@ -5,6 +5,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
+from roz.records.redaction import redact
 from roz.records.store import dumps, read_events
 from roz.records.terminal import terminal_summary
 from roz.runtime.access import public_artifact
@@ -41,20 +42,19 @@ def make_server(runtime, port=0, *, standalone=False):
         def do_GET(self):
             path = urlsplit(self.path).path
             if path == "/api/state":
-                self.send(
-                    200,
-                    {
-                        **runtime.meta,
-                        "branch": runtime.branch,
-                        "budget": runtime.budget(),
-                        "plan": runtime.plan,
-                        "memory": runtime.memory,
-                        "task": runtime.task.json(),
-                        "healthy": runtime.healthy,
-                        "active": runtime.active,
-                        "scene_revision": runtime.scene_revision,
-                    },
-                )
+                # 这里直接读取内存，事件列表则已经在写入记录时处理过。
+                state = {
+                    **runtime.meta,
+                    "branch": runtime.branch,
+                    "budget": runtime.budget(),
+                    "plan": runtime.plan,
+                    "memory": runtime.memory,
+                    "task": runtime.task.json(),
+                    "healthy": runtime.healthy,
+                    "active": runtime.active,
+                    "scene_revision": runtime.scene_revision,
+                }
+                self.send(200, redact(state))
             elif path == "/api/terminal":
                 self.send(200, terminal_summary(runtime.records.root, runtime.finished))
             elif path == "/api/events":

@@ -40,7 +40,26 @@ line-length = 100
 
 [tool.setuptools.data-files]
 "share/roz/configs" = ["configs/policy.json", "configs/tabletop.yaml"]
-"share/roz/configs/libero" = ["configs/libero/*.json", "configs/libero/*.yaml"]
-"share/roz/configs/robotwin" = ["configs/robotwin/*.json"]
-"share/roz/configs/robodojo" = ["configs/robodojo/*.json"]
-"share/roz/configs/behavior" = ["configs/behavior/*.json"]
+"share/roz/configs/libero" = [
+    "configs/libero/run.json",
+    "configs/libero/tasks.json",
+    "configs/libero/tools.json",
+    "configs/libero/agent.yaml",
+    "configs/libero/manual.yaml",
+    "configs/libero/programs.yaml",
+]
+"share/roz/configs/robotwin" = [
+    "configs/robotwin/run.json",
+    "configs/robotwin/tasks.json",
+    "configs/robotwin/tools.json",
+]
+"share/roz/configs/robodojo" = [
+    "configs/robodojo/run.json",
+    "configs/robodojo/tasks.json",
+    "configs/robodojo/tools.json",
+]
+"share/roz/configs/behavior" = [
+    "configs/behavior/run.json",
+    "configs/behavior/tasks.json",
+    "configs/behavior/tools.json",
+]

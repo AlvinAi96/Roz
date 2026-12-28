@@ -5,18 +5,26 @@ from pathlib import Path
 
 from roz import settings
 
+# 只读取随项目交付的配置，不把同目录的账号文件名或摘要写入运行记录。
+CONFIG_FILES = (
+    "policy.json",
+    "tabletop.yaml",
+    "libero/agent.yaml",
+    "libero/manual.yaml",
+    "libero/programs.yaml",
+    *(f"{suite}/{name}.json" for suite in settings.SUITES for name in ("run", "tasks", "tools")),
+)
+
 
 def provenance():
     base = Path(__file__).parents[1]
     files = {
         path.relative_to(base).as_posix(): path
         for path in base.rglob("*")
-        if path.suffix in (".py", ".html", ".css", ".js", ".yml") or path.name == "SKILL.md"
+        if path.suffix in (".py", ".html", ".css", ".js") or path.name in ("SKILL.md", "deploy.yml")
     }
-    for path in settings.ROOT.rglob("*"):
-        if path.suffix not in {".json", ".yaml"}:
-            continue
-        files["configs/" + path.relative_to(settings.ROOT).as_posix()] = path
+    for name in CONFIG_FILES:
+        files["configs/" + name] = settings.ROOT / name
     return {
         name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in sorted(files.items())
     }

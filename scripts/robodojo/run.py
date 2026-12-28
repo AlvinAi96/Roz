@@ -80,6 +80,7 @@ def check(*, write_lock=False):
         "server.py",
         "incident.py",
         "../../src/roz/records/pricing.py",
+        "../../src/roz/records/redaction.py",
         "../../src/roz/runtime/restricted.py",
         *(
             "../../" + str(p.relative_to(ROOT))

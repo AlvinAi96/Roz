@@ -5,6 +5,7 @@ from pathlib import Path
 
 from roz.checks.common.access import denied
 from roz.checks.common.budget import guard_deadline
+from roz.records.redaction import redact
 from .operations import Interface, MAX_CALLS, json_operation
 from .protocol import ObservationImages, declaration, mode, reply, validate_mode
 
@@ -33,7 +34,7 @@ class Policy:
     def run(self, client, prompt, timeout, *, base_instructions=None):
         """从首帧开始。模型只收到同一个 robot 声明和当前会话的公开回执。"""
         budget = {} if self.spec.limit is None else {"max_tools": self.spec.limit}
-        return client.run(
+        result = client.run(
             prompt,
             self.instructions if base_instructions is None else base_instructions,
             [self.tool],
@@ -42,6 +43,8 @@ class Policy:
             initial_observation=True,
             **budget,
         )
+        # 四套基准各自归档这份终局回执。在线请求和工具回包保持原样。
+        return redact(result)
 
     def record(self, **event):
         # 请求与回执分开写入，断线后能区分已提交和已确认。文件只供宿主离线复核。
@@ -53,7 +56,7 @@ class Policy:
             **event,
         )
         with (self.root / "policy-events.jsonl").open("a", encoding="utf-8") as f:
-            print(json.dumps(row, ensure_ascii=False, allow_nan=False), file=f)
+            print(json.dumps(redact(row), ensure_ascii=False, allow_nan=False), file=f)
 
     def handle(self, name, args):
         # ProductClient 的上限按外层请求计，独立于实际操作上限。

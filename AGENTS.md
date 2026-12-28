@@ -8,7 +8,7 @@
 
 ## 信息边界
 
-**开发完成后、启动评测前，必须按[可接入信息检查](docs/development/information-access.md)逐项复核。** 具体判断见[飞书原文](https://my.feishu.cn/docx/O7RgdG0bHoztBhxZrnhcSmfmnQg)。
+**开发完成后、启动评测前，必须按[可接入信息检查](docs/development/information-access.md)逐项复核。**
 
 - 仅使用任务原句、本轮获准的传感器、标定和执行回执。不得把仿真特权信息或任务先验用于模型决策、规划、执行或在线纠错。默认关闭 `privileged`、`task_prior`、`trusted_code`。
 - 检查提示、工具、内部函数、生成程序、网页和错误回执。固定公开输入，替换隐藏字段或让读取报错，复核声明、动作、预算和停止时机。
@@ -18,6 +18,13 @@
 ```bash
 PYTHONPATH=src:tests:. python -m unittest -v agent.test_access agent.test_sensor_boundary benchmarks.test_evaluation_boundary benchmarks.test_tool_permissions
 ```
+
+## 凭据与脱敏
+
+- 仓库文档不放飞书内部链接。引用内部资料时，先对照当前代码、配置和测试，再把仍然适用的内容写进仓库，链接到对应实现。
+- 密钥、账号文件、私钥和原始运行目录留在仓库外。示例只用虚构值。新增敏感文件类型时同时检查 [Git 忽略规则](.gitignore)、[源码包](MANIFEST.in)和[安装包](pyproject.toml)。忽略规则对已跟踪的文件无效。
+- 写入模型回执、事件和诊断前，统一用 [redact](src/roz/records/redaction.py) 处理记录副本。先脱敏再计算记录摘要，保留调用编号、用量和费用。不得改动发给模型和控制器的请求或用于恢复的仿真状态。
+- 用[虚构凭据测试](tests/runtime/test_redaction.py)检查请求、响应和错误。提交前核对 `git diff --cached`，可用 `gitleaks git --pre-commit --staged --redact=100` 扫描暂存内容。分享前另查程序源码、原始输出、截图和录像。发现真实凭据时不要贴出原值，立即通知负责人撤销或轮换。
 
 ## 代码与文档
 

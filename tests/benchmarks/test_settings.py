@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from roz import settings
+from roz.records.provenance import CONFIG_FILES, provenance
 from roz.runtime.policy import mode
 from scripts import benchmarks
 from scripts.libero.run import specification
@@ -23,7 +24,10 @@ class SettingsTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
-        root = shutil.copytree(settings.ROOT, self.folder / "configs")
+        root = self.folder / "configs"
+        for name in CONFIG_FILES:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(settings.ROOT / name, root / name)
         for target in (
             patch.object(settings, "ROOT", root),
             patch.object(benchmarks, "ROOT", self.folder),
@@ -38,6 +42,13 @@ class SettingsTests(unittest.TestCase):
         data = settings.read(path)
         update(data)
         path.write_text(json.dumps(data))
+
+    def test_local_files_are_not_collected_for_provenance(self):
+        original = provenance()
+        # 如果尝试读取这两个文件，断开的链接会令测试失败。
+        for name in ("auth.json", "libero/credentials.json", "behavior/secrets.yaml"):
+            (settings.ROOT / name).symlink_to("missing-fixture")
+        self.assertEqual(provenance(), original)
 
     def test_invalid_values_fail_before_launch(self):
         for suite, update in [

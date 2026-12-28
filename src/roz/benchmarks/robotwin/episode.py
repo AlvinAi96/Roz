@@ -7,6 +7,7 @@ from PIL import Image
 
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import check_steps, guard_deadline
+from roz.records.redaction import redact
 from roz.runtime.policy.images import inline_png
 from roz.tools.perception.common.basket import measure_rim
 from .adapter import INTERFACE, validate
@@ -32,7 +33,7 @@ class Episode:
 
     def record(self, event):
         with (self.out / "events.jsonl").open("a") as f:
-            print(json.dumps(event, ensure_ascii=False, allow_nan=False), file=f)
+            print(json.dumps(redact(event), ensure_ascii=False, allow_nan=False), file=f)
 
     def handle(self, name, args):
         self.count += 1

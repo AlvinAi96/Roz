@@ -4,6 +4,7 @@ from roz.benchmarks.behavior.adapter import parse_program
 from roz.benchmarks.behavior.checks.protocol import first_observation
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import guard_deadline
+from roz.records.redaction import redact
 from roz.runtime.policy import reply
 from roz.runtime.policy.images import inline_png
 import json
@@ -155,7 +156,7 @@ class Bridge:
         before = self.observer.count
         request = dict(seq=self.calls, goal=args["goal"], program=op, start=before)
         with (self.root / "commands.jsonl").open("a") as f:
-            print(json.dumps(request, ensure_ascii=False), file=f, flush=True)
+            print(json.dumps(redact(request), ensure_ascii=False), file=f, flush=True)
         guard_deadline()
         res = action() if action else None
         self.obs = self.robot.get_observation()
@@ -166,7 +167,7 @@ class Bridge:
             error = getattr(res, "error", None)
             message = str(getattr(error, "message", ""))
             with (self.root / "motion_errors.jsonl").open("a") as f:
-                print(json.dumps({"seq": self.calls, "error": str(error)}), file=f)
+                print(json.dumps({"seq": self.calls, "error": redact(str(error))}), file=f)
             if "cuRobo raised" in message or "exception_type" in getattr(error, "details", {}):
                 self.observer.error = "planner exception"
                 raise RuntimeError(self.observer.error)

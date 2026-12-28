@@ -14,6 +14,7 @@ from pathlib import Path
 from PIL import Image
 
 from roz.agent.provider import ProductClient
+from roz.records.redaction import redact
 from .base import CAMERAS, public_observation
 from .motion import CAP, parse
 from roz.checks.common.access import Denied
@@ -55,7 +56,7 @@ class MeteredClient(ProductClient):
         if event.get("method") == "thread/tokenUsage/updated":
             usage = event["params"]["tokenUsage"]
             with self.log.open("a") as f:
-                print(json.dumps(usage), file=f)
+                print(json.dumps(redact(usage)), file=f)
         return event
 
 
@@ -183,7 +184,9 @@ class Planner:
                         with (self.root / "segments.jsonl").open("a") as f:
                             print(
                                 json.dumps(
-                                    dict(frame=self.index, goal=args["goal"], actions=actions)
+                                    dict(
+                                        frame=self.index, goal=redact(args["goal"]), actions=actions
+                                    )
                                 ),
                                 file=f,
                             )

@@ -1,9 +1,17 @@
-include AGENTS.md LICENSE
-recursive-include configs *.json *.txt *.yaml *.md
+include AGENTS.md LICENSE .gitignore
+# 运行配置由 pyproject.toml 的 data-files 列出，避免带入同目录的个人配置。
+include configs/README.md configs/requirements-native.lock.txt
 recursive-include docs *.md
 include docs/assets/roz-banner.png
-recursive-include src README.md SKILL.md *.txt *.yml
+recursive-include src README.md SKILL.md
+include src/roz/benchmarks/robodojo/joint/deploy.yml
 recursive-include tests *.py *.md *.cjs
-recursive-include scripts *.py *.md *.json *.yml *.txt *.patch *.sh *.in *.gz .gitattributes
-recursive-include examples *.py *.json *.md *.ipynb
-global-exclude *.py[cod]
+recursive-include scripts *.py *.md *.patch *.sh *.in *.gz .gitattributes
+include scripts/behavior/runtime-versions.txt scripts/robotwin/requirements.txt
+include scripts/robodojo/protocol/protocol.txt scripts/robodojo/protocol/sim.txt
+include scripts/robodojo/protocol/bench.json scripts/robodojo/protocol/compat.json
+include scripts/robodojo/protocol/layouts.json scripts/robodojo/protocol/revisions.json
+include scripts/robodojo/protocol/sensor_policy.json scripts/robodojo/protocol/tasks.json
+recursive-include examples *.py *.md *.ipynb
+include examples/evaluation-tabletop.json
+global-exclude *.py[cod] .env .env.* *.feishu.json

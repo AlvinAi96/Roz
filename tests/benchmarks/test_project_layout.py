@@ -1,7 +1,11 @@
 """检验开发入口与交付目录，避免改名后留下失效链接或重复注册。"""
 
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
 import unittest
 from urllib.parse import unquote, urlsplit
 
@@ -12,6 +16,48 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ProjectLayoutTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("git"), "需要 Git 验证忽略规则")
+    def test_local_credentials_and_run_artifacts_are_ignored(self):
+        private = {
+            ".env",
+            "local/.env.dev",
+            ".env.local",
+            "auth.json",
+            "credentials.json",
+            "configs/libero/credentials.json",
+            "id_rsa",
+            "id_ed25519",
+            "cert.pem",
+            "tls.key",
+            "case/artifacts/model_calls/a.json",
+            "case/private/codex-policy-result.json",
+            "events.jsonl",
+            "policy-events.jsonl",
+            "case/run.sqlite-wal",
+            "case/policy.json",
+        }
+        public = {
+            ".env.example",
+            "nested/.env.template",
+            "configs/policy.json",
+            "configs/robotwin/run.json",
+            "scripts/robodojo/protocol/sensor_policy.json",
+        }
+        with TemporaryDirectory() as folder:
+            shutil.copyfile(ROOT / ".gitignore", Path(folder) / ".gitignore")
+            env = {"PATH": os.environ["PATH"], "HOME": folder, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q", "--template="], cwd=folder, env=env, check=True)
+            result = subprocess.run(
+                ["git", "check-ignore", "--no-index", "--stdin"],
+                cwd=folder,
+                env=env,
+                check=True,
+                text=True,
+                capture_output=True,
+                input="\n".join(private | public) + "\n",
+            )
+            self.assertEqual(set(result.stdout.splitlines()), private)
+
     def test_one_skill_and_one_configuration_per_suite(self):
         home = ROOT / "src/roz/skills"
         self.assertEqual(
@@ -81,7 +127,14 @@ class ProjectLayoutTests(unittest.TestCase):
             pages.extend((ROOT / folder).rglob("*.md"))
         broken = []
         for page in pages:
-            text = re.sub(r"(?ms)^```.*?^```", "", page.read_text())
+            raw = page.read_text()
+            # 失败时只报告文件名，避免把内部地址复制到测试日志。
+            if re.search(
+                r"(?i)(?:feishu\.(?:cn|com)|larksuite\.com)/(?:docx?|wiki|sheets|base|drive|file)/",
+                raw,
+            ):
+                self.fail(f"请将内部文档链接替换成仓库说明：{page.relative_to(ROOT)}")
+            text = re.sub(r"(?ms)^```.*?^```", "", raw)
             for href in re.findall(r"\[[^]\n]*\]\(([^)\s]+)\)", text):
                 url = urlsplit(href)
                 if url.scheme or not url.path or url.netloc:

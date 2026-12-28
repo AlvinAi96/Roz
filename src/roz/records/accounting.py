@@ -7,31 +7,8 @@ import re
 from pathlib import Path
 
 from roz.records.database import terminal_status
+from roz.records.redaction import redact
 from roz.records.store import digest, read_events
-
-SENSITIVE = {
-    "authorization",
-    "api_key",
-    "x-api-key",
-    "access_token",
-    "refresh_token",
-    "client_secret",
-    "password",
-    "secret",
-    "cookie",
-    "set-cookie",
-}
-
-
-def redact(value):
-    if isinstance(value, dict):
-        return {
-            key: ("[REDACTED]" if str(key).casefold() in SENSITIVE else redact(child))
-            for key, child in value.items()
-        }
-    if isinstance(value, list):
-        return [redact(child) for child in value]
-    return value
 
 
 class Accounting:
@@ -93,8 +70,8 @@ class Accounting:
             "call_id": call_id,
             "provider": provider,
             "model": model,
-            "request": redact(request),
-            "response": redact(response),
+            "request": request,
+            "response": response,
             "error": error,
             "usage": usage,
             "cost_usd": cost_usd,
@@ -102,6 +79,8 @@ class Accounting:
             "status": "FAIL" if error is not None else "PASS",
             "provenance": "externally reported; not provider-attested; hidden reasoning not captured",
         }
+        # 归档、事件和去重校验使用同一份脱敏记录，包括失败回执和错误文本。
+        payload = redact(payload)
         fingerprint = digest(payload)
         existing = self.calls.get(call_id)
         if existing is not None:
@@ -115,7 +94,7 @@ class Accounting:
             "model_call", call=payload, artifact=relative, payload_hash=fingerprint
         )
         receipt = {
-            "call_id": call_id,
+            "call_id": payload["call_id"],
             "status": payload["status"],
             "artifact": relative,
             "evidence_event": event["id"],
