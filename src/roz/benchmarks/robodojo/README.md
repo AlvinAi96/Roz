@@ -17,7 +17,7 @@
 - [X5 本体](../../robots/x5.py)负责在法兰与夹爪中心之间转换位置。
 - [joint](joint/README.md) 负责相机测量、路径规划、控制器和模型之间的数据传递。
 - [场景检查](checks/README.md) 在启动前核对种子和布局，模型无法选择初态。
-- [路径预检](../../tools/planning/multi/README.md) 比较不同手臂和姿态的预计步数。目标明确时直接移动。若已有多条安全路线，可按 [Skill 示例](../../skills/robodojo/SKILL.md) 在一次请求中试算并选择一条。试算与移动分别计入操作次数。
+- [路径预检](../../tools/planning/multi/README.md) 在同一帧比较不同手臂和姿态的预计步数。试算与移动分别计入操作次数。
 - [操作工具](../../tools/action/multi/README.md) 说明 `left`、`right`、夹爪和等待指令的参数。
 
 ## 为什么抓取前要看接下来的动作

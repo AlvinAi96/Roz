@@ -295,11 +295,17 @@ class HybridTests(unittest.TestCase):
         self.assertEqual(len(self.sent), 2)
         self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
 
-    def test_dojo_skill_selects_a_single_affordable_route(self):
-        # 用实际发给模型的示例。拒绝和超出余量的候选都不能下发。
-        snippet = dojo.profile.skill.split("```python\n", 1)[1].split("```", 1)[0]
+    def test_dojo_program_selects_a_single_affordable_route(self):
+        # 验证程序能根据预检回执跳过受阻或超出余量的方案。
         options = [{"left": [0, 0, z, 1, 0, 0, 0]} for z in (0.2, 0.3, 0.4, 0.5)]
-        code = f"options={options!r}\n{snippet}"
+        code = f"""options={options!r}
+result = call({{"preview": options}})
+for i in range(len(options)):
+    path = result["paths"][i]
+    if path["status"] == "planned" and path["planned"] <= result["remaining"]:
+        result = call(options[i])
+        break
+"""
         paths = [
             {"status": "path_rejected"},
             {"status": "planned", "planned": 13},
