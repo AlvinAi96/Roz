@@ -212,6 +212,49 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(grip["jaw_steps_done"], 6)
         self.assertEqual(self.motion.grip["right"], 0)
 
+    def test_turn_drift_stops_both_arms_before_any_grip_change(self):
+        self.state["left_ee_joint_state"] = [0.2]
+        turn = [0, 0, 0, *np.sqrt([0.5, 0.5]), 0, 0]
+        self.solve("left", [0, 0, 0, 0.25, 0, 0])
+        self.solve("right", [0.06, 0, 0, 0, 0, 0])
+
+        def readings():
+            # 两个路点实测分别偏离 4、8 毫米。第二个路点之后禁止继续转腕。
+            return dict(left=pose(0, 0.004 * self.env.take_action.call_count), right=pose())
+
+        self.motion.feedback = readings
+        report = self.execute(left=turn, right=pose(0.06), left_grip=1, right_grip=0)
+        self.assertEqual(report["status"], "tracking_error")
+        self.assertEqual((report["arm"], report["turn_error_mm"]), ("left", 8))
+        self.assertEqual((report["executed"], report["jaw_steps_done"]), (2, 0))
+        self.assertEqual(self.env.take_action.call_count, len(self.log))
+        self.assertEqual(report["grip_commands"], {"left": 0.2, "right": 1})
+
+    def test_turn_check_excludes_open_hands_and_translations(self):
+        self.motion.grip = {"left": 0.2, "right": 1}
+        turn = [0, 0, 0, *np.sqrt([0.5, 0.5]), 0, 0]
+        for side, target in (
+            ("right", turn),
+            ("left", pose(0.004)),
+            ("left", [0.05, *turn[1:]]),
+        ):
+            with self.subTest(side=side, target=target):
+                self.assertFalse(list(self.motion._turning_arms({side: target}, self.state)))
+
+    def test_turn_check_compares_each_waypoint_not_the_final_pose(self):
+        self.state["right_ee_joint_state"] = [0.3]
+        turn = [0, 0, 0, *np.sqrt([0.5, 0.5]), 0, 0]
+        self.solve("right", [0.02, 0, 0, 0.12, 0, 0], [0, 0, 0, 0.24, 0, 0])
+        self.motion.feedback = lambda: dict(
+            left=pose(),
+            right=pose(*self.env.take_action.call_args.args[0]["right_arm_joint_state"][:3]),
+        )
+        report = self.execute(right=turn)
+        self.assertEqual(report["executed"], report["planned"])
+        self.assertNotIn("turn_error_mm", report)
+        # 位置跟上了，最终朝向仍有误差，原来的终点检查也要保留。
+        self.assertEqual(report["status"], "tracking_error")
+
     def test_preview_has_no_motion_or_first_action_side_effect(self):
         self.solve("left", [0.1, 0, 0, 0, 0, 0])
         self.solve("right", [0, 0, -0.1, 0, 0, 0], [0.1, 0, 0, 0, 0, 0])

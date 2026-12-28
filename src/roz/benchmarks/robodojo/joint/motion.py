@@ -282,6 +282,24 @@ class Motion:
             status="planned", planned=total, arm_steps=n, grip_steps=jaws, executed=0
         )
 
+    def _turning_arms(self, cmd, state):
+        """夹爪未全开，目标以原地转腕为主。只看指令，不猜物体是否在手中。"""
+        for side in ARMS:
+            if side in cmd and self.grip[side] < 0.999:
+                mm, deg = error(shift(state[side + "_ee_pose"]), shift(cmd[side]))
+                if mm <= POSITION_MM and deg > ANGLE_DEG:
+                    yield side
+
+    def _turn_drift(self, turning, step):
+        # 与刚发出的路点比，避免把正常转腕路径中的弧线当成偏移。
+        for side in turning:
+            joints = step["action"][side + "_arm_joint_state"]
+            planned = self.link(side, self.robots[side].ee_link_name, joints)
+            measured = shift(step["pose"][side])[:3]
+            drift = np.linalg.norm(jaw_center(planned) - measured)
+            if drift > PAD_DEPTH / 2:
+                return dict(arm=side, turn_error_mm=round(float(drift) * 1000, 3))
+
     def execute(self, cmd, state, log):
         from XPolicyLab.utils.action_chunks import validate_action_chunk
 
@@ -290,6 +308,7 @@ class Motion:
             return info
         validate_action_chunk(actions, self.env)
         n = info["arm_steps"]
+        turning = tuple(self._turning_arms(cmd, state))
 
         def errors():
             poses = self.feedback()
@@ -306,6 +325,9 @@ class Motion:
             log.append(dict(action=a, pose=self.feedback(), fingers=self.fingers()))
             if self.env.is_episode_end():
                 info["status"] = "closed"
+                break
+            if i < n and turning and (drift := self._turn_drift(turning, log[-1])):
+                info.update(status="tracking_error", **drift)
                 break
         info.update(
             error_mm_deg=errors(),
