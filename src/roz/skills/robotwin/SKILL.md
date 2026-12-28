@@ -27,11 +27,15 @@ On look, move, release, trial or inspect request queries=[{"label":"short object
 (up to 4, pixel optional) for current visible surface center, spans along major/minor/Z axes, axis degrees,
 and grasp_hints [x,y,z,yaw] to refine via depth. Use inspect on the current frame with labels and interior pixels together. Independent measurements can share a batch. If no mask, use a pixel alone for color patches. Reuse the current image until motion or new visual evidence is needed. Clipped estimates are partial. color_only is an unverified color patch, check box in image. Avoid repeating look. Act before budget runs out.
 earlier_plane_occluded is a flat surface seen earlier this episode and now occluded. Use only for
-stationary supports, not movable items. Inspect held object and flat destination together. Use op=place side=left OR right item=held ref goal=support
-ref to compensate grasp offset, carry, lower open and withdraw on a clear flat surface. If already holding and goal visible or stationary earlier plane, use place immediately without extra shifts. Use only if final yaw is unconstrained. Prefer this for centered
-placement on open flat supports, not containers or hooks. Verify after withdrawing. compare item,goal
-estimates XY overlap, vertical gap and alignment. Refs expire on new images. For a short test lift from
-a grasp-ready pose, trial side=left/right/both closes then raises in place. Inspect returned image.
+stationary supports, not movable items. Inspect the held object and destination together.
+For a clear flat surface and unconstrained final yaw, use op=place side=left OR right item=held ref
+goal=support ref. It compensates the offset, carries, lowers, opens and withdraws. Skip extra shifts.
+For openings and hooks, use staged moves instead.
+Verify after withdrawing. compare item,goal estimates XY overlap, vertical gap and alignment.
+Refs expire on new images.
+An off-center grasp can pivot under load. On a protruding part, prefer a firm upper junction
+close to the main body over the free end. Check clearance for both fingers. From a grasp-ready
+pose, trial side=left/right/both closes and lifts slightly. Check for rotation before transport.
 For a closed hand use shift side=left/right point=[x,y,z] for TCP translation while preserving
 upright orientation. Prefer shift over move when carrying or clearing an occluded goal. If target
 is hidden by arm, immediately shift toward free space while querying both objects; do not repeat look.

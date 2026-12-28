@@ -1,4 +1,18 @@
-"""由同一目标的当前三维表面为辅助相机提供分割提示。"""
+"""从相机标定估计目标在图中的位置和视野边界。"""
+
+
+def view_margin(camera, point):
+    """三维点到最近画面边界平面的有符号距离，单位米。正值在视野内，不保证无遮挡。"""
+    import numpy as np
+
+    height, width = camera["rgb"].shape[:2]
+    x, y, z = camera["intrinsic_cv"] @ camera["extrinsic_cv"][:3]
+    # 针孔投影的四个不等式。把平面法向量归一化后，距离可与夹爪尺寸比较。
+    planes = np.array([x, y, (width - 1) * z - x, (height - 1) * z - y])
+    norms = np.linalg.norm(planes[:, :3], axis=1)
+    if not np.isfinite(planes).all() or np.any(norms == 0):
+        raise ValueError("相机标定无效")
+    return float(np.min((planes @ np.r_[point, 1]) / norms))
 
 
 def project_target_box(points, calibration):

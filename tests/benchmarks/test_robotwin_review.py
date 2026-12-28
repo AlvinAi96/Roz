@@ -97,6 +97,46 @@ class ReviewTests(unittest.TestCase):
         self.assertLess(goals["left"][0], goals["right"][0])
         self.assertEqual([goals[s][4] for s in goals], [0.0, 0.0])
 
+    def test_carry_uses_only_calibration_and_keeps_both_hands_in_view(self):
+        import numpy as np
+        from roz.benchmarks.robotwin.completion import carry
+
+        class Camera(dict):
+            def __getitem__(self, key):
+                if key not in {"rgb", "intrinsic_cv", "extrinsic_cv"}:
+                    raise AssertionError(key)
+                return super().__getitem__(key)
+
+        camera = Camera(
+            rgb=np.zeros((401, 401, 3), np.uint8),
+            intrinsic_cv=np.array([[1000, 0, 200], [0, 1000, 200], [0, 0, 1]]),
+            extrinsic_cv=np.eye(4)[:3],
+        )
+        home = dict(left=[-0.72, 0, 1], right=[0.36, 0, 1])
+        self.control.state.return_value = dict(left=[0, 0, 1], right=[0, 0, 1])
+        self.control.grips.return_value = dict(left=0.123, right=0.123)
+        self.control.read.return_value[-1] = 0.123456
+        for arm in self.control.arms.values():
+            arm.open_half_span = 0.06
+
+        def targets():
+            carry(self.control, home, "both", camera)
+            return self.control.plan.call_args.args[0]
+
+        # 左手靠近画面边缘，双臂共用较短的行程。保留未舍入的开度。
+        short = targets()
+        self.assertAlmostEqual(short["left"][0], -0.12)
+        self.assertAlmostEqual(short["right"][0], 0.06)
+        self.assertEqual(short["left"][4], 0.123456)
+        camera["privileged"] = object()
+        self.assertEqual(targets(), short)
+        # 视野变宽，完整收回优先。首选不可达时仍有更短的候选。
+        camera["intrinsic_cv"][:2, :2] //= 2
+        self.assertAlmostEqual(targets()["left"][0], -0.24)
+        self.control.plan.side_effect = [ValueError(), [1]]
+        self.assertAlmostEqual(targets()["left"][0], -0.24 * 0.85)
+        self.port.submit.assert_not_called()
+
     def test_replan(self):
         review = self.ep.review
         review.feedback({"tracking_stop": True})

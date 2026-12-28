@@ -41,6 +41,16 @@ def relations(obj, goal):
 def level_target(arm, rot, point, *, max_tilt=75.0):
     """沿基座径向改变方位时保持俯仰和滚转，避免将侧抓变成顶抓。"""
     tilt = min(max_tilt, float(np.degrees(np.arccos(np.clip(-rot[2, 0], -1, 1)))))
+    if abs(tilt - 90) < 1:
+        # 89° 或 91° 的实测值可能落入水平奇点附近。把整个夹爪绕横轴
+        # 转回最近的可用姿态。只改倾角会放大指间轴的投影误差。
+        from scipy.spatial.transform import Rotation
+
+        safe = 89.0 if tilt <= 90 else 91.0
+        axis = np.cross(rot[:, 0], [0, 0, 1])
+        delta = np.deg2rad(safe - tilt) * axis / np.linalg.norm(axis)
+        rot = Rotation.from_rotvec(delta).as_matrix() @ rot
+        tilt = safe
     yaw = np.arctan2(rot[1, 1], rot[0, 1])
     if tilt > 3:
         approach = arm.frame([*point, 0], tilt)[:, 0]

@@ -39,7 +39,7 @@ python -m unittest discover -s tests/tools -p 'test_measurement.py' -v
 | [test_stereo.py](test_stereo.py) | 用已知对应点检验双视角几何和纯 RGB 输入 |
 | [test_support.py](test_support.py) | 核对水平支撑面和几何索引对应关系 |
 | [test_view_adjustment.py](test_view_adjustment.py) | 检查换视角轨迹、逆解复用和障碍余量 |
-| [test_visible_geometry.py](test_visible_geometry.py) | 核对表面区域、主轴、口沿拟合和局部跟踪 |
+| [test_visible_geometry.py](test_visible_geometry.py) | 核对视野边界、表面区域、主轴、口沿拟合和局部跟踪 |
 | [test_visual_descent.py](test_visual_descent.py) | 限制视觉下探过程中的指尖接触范围 |
 | [test_visual_feedback.py](test_visual_feedback.py) | 用图像反馈区分持物、空抓和不可见状态 |
 | [test_visual_release.py](test_visual_release.py) | 检查释放后覆盖范围和证据缺失 |

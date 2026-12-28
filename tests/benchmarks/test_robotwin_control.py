@@ -259,6 +259,27 @@ class FeedbackTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             arm.frame([0.4, 0, 0.6, 10], 90)
 
+    def test_level_holds_measured_roll_near_horizontal(self):
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+        from roz.functions.geometry.object_pose import level_target
+        from roz.robots.aloha import AlohaArm
+
+        arm = AlohaArm.__new__(AlohaArm)
+        arm.origin = np.eye(4)
+        arm.chain = [(np.zeros(3), np.eye(3), None)]
+        for angle, safe in [(89.7, 89), (90.3, 91), (90, 89)]:
+            # 从水平朝前的夹爪出发，保留明显的滚转。新目标在左侧。
+            rot = Rotation.from_euler("y", 90 - angle, degrees=True).as_matrix()
+            rot = rot @ Rotation.from_euler("x", 62, degrees=True).as_matrix()
+            yaw, tilt = level_target(arm, rot, [0, 0.4, 0.6], max_tilt=120)
+            self.assertEqual(tilt, safe)
+            actual = arm.frame([0, 0.4, 0.6, yaw], tilt)
+            expected = Rotation.from_euler("z", 90, degrees=True).as_matrix() @ rot
+            error = np.degrees(Rotation.from_matrix(expected.T @ actual).magnitude())
+            self.assertAlmostEqual(error, abs(safe - angle))
+            self.assertEqual(level_target(arm, rot, [0, 0.4, 0.6])[1], 75)
+
     def test_preview_reports_only_requested_arm_and_preserves_joint_state(self):
         import numpy as np
         from scipy.spatial.transform import Rotation

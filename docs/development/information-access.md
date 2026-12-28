@@ -31,6 +31,7 @@ BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止�
 - **RoboDojo**　[路径预检](../../src/roz/benchmarks/robodojo/joint/motion.py)只用机器人结构、关节测量、指令和本轮记录估计路点。核对预检前后的步数、夹爪状态和相机帧号，确认没有执行动作。通过预检也要看画面避开外物。
 - **转腕保护**　[X5](../../src/roz/robots/x5.py) 和 [Aloha](../../src/roz/robots/aloha.py) 用计划关节角和各自的两个固定零件检查干涉。[Aloha 测试](../../tests/native/robotwin_wrist.py)在没有场景的进程里运行。执行时比较当前路点与关节回读。不能查询抓取标志、场景接触或物体位置来决定是否暂停。
 - **RoboTwin**　[下降检查](../../src/roz/benchmarks/robotwin/checks/README.md)只取本轮两帧深度、标定、关节和指尖尺寸。缩短动作只用计划路点与正运动学。固定这些输入并更换隐藏字段，关节目标、提示和停止步应相同。改变可见表面的深度，间隙应随之变化。见[回归测试](../../tests/benchmarks/test_robotwin_descent.py)。
+- **持物收回**　[`carry`](../../src/roz/tools/action/multi/transport.py) 用初始手位、当前关节、夹爪尺寸、图像尺寸和标定选择行程。更换隐藏字段或图像颜色，目标应相同。收窄视野再查两臂的行程。见[收回测试](../../tests/benchmarks/test_robotwin_review.py)。
 - **口沿测量**　[选区测量](../../src/roz/tools/perception/common/basket.py)只用当前帧的深度和标定。旋转合成图中的长轴时，测量方向也应旋转。更换目标标识、位姿真值或评分时，结果应保持不变。见[几何测试](../../tests/tools/test_visible_geometry.py)。
 
 ### BEHAVIOR 怎么查

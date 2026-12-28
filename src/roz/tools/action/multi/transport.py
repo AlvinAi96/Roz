@@ -1,11 +1,12 @@
-"""双臂持物操作。依赖臂接口和初始编码器反馈。"""
+"""双臂持物操作。使用关节反馈、起始手位和当前相机标定。"""
 
 import numpy as np
 
 from roz.functions.geometry.object_pose import level_target
+from roz.functions.geometry.view_projection import view_margin
 
 
-def carry(control, home, side):
+def carry(control, home, side, camera=None):
     """按初始双手间距收回独立负载，整段预检，不改开度。"""
     sides = tuple(control.arms)
     active = sides if side == "both" else (side,)
@@ -23,15 +24,28 @@ def carry(control, home, side):
         goals[s] = np.array(
             [x / 3 if len(active) == 2 else x * 0.8, y / 2, max(z, now[s][2]) + 0.035]
         )
-    for fraction in (1.0, 0.85, 0.7, 0.5):
+    candidates = [
+        {s: now[s] + fraction * (goals[s] - now[s]) for s in active}
+        for fraction in (1.0, 0.85, 0.7, 0.5)
+    ]
+    if camera is not None:
+        # 同时照顾两只手。在画面内能容下夹爪时，优先保持原来的收回距离。
+        def clipping(points):
+            gaps = [
+                control.arms[s].open_half_span - view_margin(camera, p) for s, p in points.items()
+            ]
+            return max(0.0, *gaps)
+
+        candidates.sort(key=clipping)
+    for points in candidates:
         targets = {s: [] for s in sides}
-        for s in active:
-            xyz = now[s] + fraction * (goals[s] - now[s])
-            arm = control.arms[s]
-            _, rot = arm.fk(control.read(s)[:-1])
-            yaw, tilt = level_target(arm, rot, xyz)
-            targets[s] = [*xyz, yaw, grips[s], tilt]
         try:
+            for s, xyz in points.items():
+                arm = control.arms[s]
+                q = control.read(s)
+                _, rot = arm.fk(q[:-1])
+                yaw, tilt = level_target(arm, rot, xyz, max_tilt=120.0)
+                targets[s] = [*xyz, yaw, float(q[-1]), tilt]
             return control.plan(targets)
         except ValueError:
             continue

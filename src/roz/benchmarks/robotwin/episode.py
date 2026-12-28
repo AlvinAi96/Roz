@@ -111,7 +111,7 @@ class Episode:
                     elif op == "deposit":
                         commands = deposit(self.control, args.get("side"), args.get("point", []))
                     elif op == "carry":
-                        commands = carry(self.control, self.review.home, args.get("side"))
+                        commands = carry(self.control, self.review.home, args.get("side"), previous)
                     elif op == "trial":
                         commands = self.control.trial(args.get("side"))
                     elif op == "shift":

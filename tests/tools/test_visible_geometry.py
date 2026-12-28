@@ -18,6 +18,21 @@ class GeometryTests(unittest.TestCase):
             extrinsic_cv=np.eye(4),
         )
 
+    def test_view_margin_tracks_projection_not_pixel_values(self):
+        from roz.functions.geometry.view_projection import view_margin
+
+        self.assertAlmostEqual(view_margin(self.camera, [0.1, 0.2, 1]), 0.1)
+        self.assertAlmostEqual(view_margin(self.camera, [0.2, 0.4, 2]), 0.2)
+        self.camera["rgb"][:] = 0
+        self.assertAlmostEqual(view_margin(self.camera, [0.79, 0.2, 1]), 0.0)
+        self.assertLess(view_margin(self.camera, [0.2, 0.61, 1]), 0)
+        self.assertLess(view_margin(self.camera, [0, 0, -1]), 0)
+        self.camera["extrinsic_cv"][0, 3] = -0.3
+        self.assertAlmostEqual(view_margin(self.camera, [0.1, 0.2, 1]), -0.2)
+        self.camera["intrinsic_cv"][:] = 0
+        with self.assertRaisesRegex(ValueError, "标定"):
+            view_margin(self.camera, [0.1, 0.2, 1])
+
     def test_visible_rim_changes_with_sensor_only(self):
         import numpy as np
         from roz.tools.perception.common.basket import measure_rim

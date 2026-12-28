@@ -10,13 +10,14 @@
 
 - 常规动作允许 0 至 75 度。
 - 保持原闭爪指令时可选 0 至 89 度或 91 至 120 度。超过 90 度时指尖朝上。水平附近的方位不稳定，先用 [preview](../../planning/multi/README.md) 试算。
+- `shift` 和 `carry` 沿用实测倾角。若读数落在 89 至 91 度之间，保持手腕滚转，选最近的可用倾角。直接指定 90 度仍会被拒绝。
 
 | 工具与源码 | 用途 | 输入 | 输出 |
 |---|---|---|---|
 | [`move`](../../../benchmarks/robotwin/control.py) | 移动一只手或同步移动双手 | `left`、`right` 中的一项或两项，省略侧保持原位 | 两手末端位置、夹爪指令和跟踪偏差 |
 | [`trial`](../../../benchmarks/robotwin/control.py) | 原地闭爪后分两小步试提 | `side` 为 `left`、`right` 或 `both` | 试提后的末端位置、跟踪偏差和新图 |
 | [`shift`](../../../functions/geometry/object_pose.py) | 保持持物姿态移动单臂 | 已闭合的 `side` 和目标点 `point` | 实际末端位置和[暂停原因](../../../benchmarks/robotwin/checks/README.md) |
-| [`carry`](transport.py) | 单臂持物收回，或双臂各带一件物体收回 | `side` 为 `left`、`right` 或 `both` | 收回后的末端位置和跟踪结果，或不可达原因 |
+| [`carry`](transport.py) | 每只手独立持物收回，优先让夹爪留在画面内 | `side` 为 `left`、`right` 或 `both` | 收回后的末端位置和跟踪结果，或不可达原因 |
 | [`place`](../../../benchmarks/robotwin/objects.py) | 按物体与支撑面的相对位置放置 | 持物侧 `side`、同帧中不同的物体 `item` 和目标 `goal` 编号 | 放置计划、执行中的位置修正或中断原因 |
 | [`deposit`](transport.py) | 移到指定末端坐标后松爪 | 持物侧 `side` 和释放点 `point` | 到位与松爪反馈。偏离释放点时报告 `release_blocked` |
 | [`open`](../../../benchmarks/robotwin/control.py) | 普通放置后原地松开一只手 | `side` 为 `left` 或 `right` | 新的夹爪指令和画面 |
