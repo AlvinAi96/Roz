@@ -94,6 +94,11 @@ class Planner:
             raise RuntimeError("策略已停止，无可执行动作")
         return actions
 
+    def update_preview(self, paths):
+        from roz.tools.planning.multi.preview import public_steps
+
+        self.frames.put({"paths": [public_steps(item) for item in paths]})
+
     def abort(self):
         """仅异常退出使用。正常结束仍允许模型收到 closed 并封存。"""
         with self.dispatch_lock:
@@ -154,17 +159,24 @@ class Planner:
                 if set(program) == {"hold"} and type(program["hold"]) is int:
                     if event := check_steps(program["hold"], min(CAP, self.remaining)):
                         return reply(event.public(), ok=False)
-                actions = flange(parse(program))
+                preview = "preview" in program
+                if preview:
+                    actions = {"preview": [flange(parse(c)) for c in program["preview"]]}
+                else:
+                    actions = flange(parse(program))
                 # 解析期间也可能收到取消。把最后一次复核、记账和入队与关闭互斥。
                 with self.dispatch_lock:
                     if self.closed.is_set():
                         return reply({"closed": True})
                     guard_deadline()
-                    with (self.root / "segments.jsonl").open("a") as f:
-                        print(
-                            json.dumps(dict(frame=self.index, goal=args["goal"], actions=actions)),
-                            file=f,
-                        )
+                    if not preview:
+                        with (self.root / "segments.jsonl").open("a") as f:
+                            print(
+                                json.dumps(
+                                    dict(frame=self.index, goal=args["goal"], actions=actions)
+                                ),
+                                file=f,
+                            )
                     self.actions.put(actions)
         except Denied as error:
             return reply(error.event.public(), ok=False)
@@ -179,6 +191,8 @@ class Planner:
                 raise TimeoutError(f"等待仿真观测超过 {LIMITS['frame_wait']} 秒") from exc
             if obs is None:
                 return reply({"closed": True})
+            if "preview" in program:
+                return reply(dict(frame=self.index, remaining=self.remaining, paths=obs["paths"]))
             self.index += 1
             self.feedback = obs["feedback"]
             self.fingers = obs["fingers"]

@@ -11,6 +11,9 @@
       "observe",
       "measure"
     ],
+    "planning/multi": [
+      "preview"
+    ],
     "action/multi": [
       "left",
       "right",
@@ -22,6 +25,7 @@
   "skill_requires": [
     "observe",
     "measure",
+    "preview",
     "left",
     "right"
   ],

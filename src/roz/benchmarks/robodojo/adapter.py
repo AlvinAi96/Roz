@@ -2,9 +2,10 @@ from roz.runtime.policy import Interface, json_operation
 from .checks.scene import RULE
 from roz.benchmarks import load
 from roz.settings import run_config
+from roz.tools.planning.multi.preview import check_candidates
 
 LIMITS = run_config("robodojo")["limits"]
-SUPPORTED = ("observe", "measure", "left", "right", "left_grip", "right_grip", "hold")
+SUPPORTED = ("observe", "measure", "preview", "left", "right", "left_grip", "right_grip", "hold")
 PROFILE = load(
     __file__,
     arms=("left", "right"),
@@ -16,7 +17,19 @@ PROFILE = load(
 
 
 def parse_program(name, args):
-    return PROFILE.program(name, args, initial=[])
+    op = PROFILE.program(name, args, initial=[])
+    if "preview" in op:
+        if len(op) != 1:
+            raise ValueError("预检须单独使用")
+        check_candidates(op["preview"])
+        for candidate in op["preview"]:
+            if not candidate.keys() & {"left", "right"}:
+                raise ValueError("需要手臂目标")
+            for key in candidate:
+                PROFILE.require(key)
+                if key not in ("left", "right", "left_grip", "right_grip"):
+                    raise ValueError("预检只接受手臂和夹爪目标")
+    return op
 
 
 def stop(data):
@@ -35,7 +48,7 @@ def no_motion(receipt):
     )
 
 
-QUERIES = frozenset({"measure"}) & PROFILE.operations
+QUERIES = frozenset({"measure", "preview"}) & PROFILE.operations
 INTERFACE = Interface(
     PROFILE,
     json_operation(PROFILE, [], QUERIES, simultaneous=True),

@@ -211,3 +211,76 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(grip["status"], "complete")
         self.assertEqual(grip["jaw_steps_done"], 6)
         self.assertEqual(self.motion.grip["right"], 0)
+
+    def test_preview_has_no_motion_or_first_action_side_effect(self):
+        self.solve("left", [0.1, 0, 0, 0, 0, 0])
+        self.solve("right", [0, 0, -0.1, 0, 0, 0], [0.1, 0, 0, 0, 0, 0])
+        targets = [{"left": pose(0.1), "left_grip": 0}, {"right": pose(0.1)}]
+        a, b = self.motion.preview(targets, self.state)
+        self.assertEqual(
+            a, dict(status="planned", planned=8, arm_steps=2, grip_steps=6, prefix_steps=8)
+        )
+        self.assertEqual(b["status"], "path_rejected")
+        self.assertNotIn("prefix_steps", b)
+        self.assertIsNone(self.motion.grip)
+        self.assertFalse(hasattr(self.motion, "home"))
+        self.assertEqual(self.motion.departure, {})
+        self.env.take_action.assert_not_called()
+        self.assertEqual(len(self.motion.plan(targets[0], self.state)[0]), a["prefix_steps"])
+
+    def test_preview_shows_prefix_limit_and_excludes_private_plan(self):
+        self.solve("left", *[[0, 0, 0, q, 0, 0] for q in (0.4, 0.8, 1.2, 1.6)])
+        self.planners["left"].plan_path.return_value["scene"] = "hidden"
+        (result,) = self.motion.preview([{"left": pose()}], self.state)
+        self.assertGreater(result["planned"], CAP)
+        self.assertEqual(result["prefix_steps"], CAP)
+        self.assertNotIn("scene", result)
+        self.assertNotIn("position", result)
+        self.env.take_action.assert_not_called()
+
+    def test_return_only_for_explicit_empty_home_and_non_dipping_detour(self):
+        m = self.motion
+        m.plan({"hold": 1}, self.state)
+        self.joints["left"][0] = 0.15
+        first = {s: pose(0.15 if s == "left" else 0) for s in ARMS}
+        m._remember_departure(
+            {"left": pose(0.15)}, dict(status="complete", jaw_steps_done=0), {"pose": first}
+        )
+        self.joints["left"][0] = 0.25
+        self.state["left_ee_pose"] = pose(0.25)
+        self.motion.feedback = lambda: first
+
+        def test_path(start, target):
+            mid = [0.14, 0.24, 0, 0, 0, 0] if target[0] == 0 else target
+            return dict(status="Success", position=[mid, target])
+
+        planner = self.planners["left"]
+        planner.plan_joint.side_effect = test_path
+        cmd = {"left": pose(), "right": pose()}
+        self.solve("right", [0] * 6)
+        self.assertEqual(m.preview([cmd], self.state)[0]["via_departure"], "left")
+        self.assertFalse(self.env.take_action.called)
+        info = self.execute(**cmd)
+        self.assertEqual(info["status"], "partial")
+        self.assertEqual(info["via_departure"], "left")
+        self.assertTrue(all(not any(s["action"]["right_arm_joint_state"]) for s in self.log))
+        self.assertTrue(all(s["action"]["left_ee_joint_state"] == [1] for s in self.log))
+        self.assertEqual(m.plan({**cmd, "left_grip": 1}, self.state)[1]["status"], "path_rejected")
+        self.assertEqual(
+            m.plan({**cmd, "right": pose(0.2)}, self.state)[1]["status"], "path_rejected"
+        )
+        with patch.object(
+            m, "fingers", return_value={"left": [0.044, 0.044], "right": [0.01, 0.01]}
+        ):
+            self.assertEqual(m.plan(cmd, self.state)[1]["status"], "path_rejected")
+        with patch.object(m, "check_prefix", return_value=dict(dip_mm=45, detour_mm=240)):
+            planner.plan_joint.reset_mock()
+            self.assertEqual(m.plan(cmd, self.state)[1]["status"], "path_rejected")
+            self.assertEqual(planner.plan_joint.call_count, 1)
+
+    def test_departure_cannot_be_learned_after_closing(self):
+        m = self.motion
+        m.plan({"hold": 1}, self.state)
+        m._remember_departure({"left_grip": 0}, dict(status="complete", jaw_steps_done=1), {})
+        m._remember_departure({"left": pose()}, dict(status="complete", jaw_steps_done=0), {})
+        self.assertEqual(m.departure, {})

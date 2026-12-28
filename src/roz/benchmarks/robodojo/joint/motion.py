@@ -5,6 +5,7 @@ import math
 import numpy as np
 from .base import vector
 from roz.robots.x5 import PAD_DEPTH, TOOL_LENGTH, jaw_center, shift
+from roz.tools.planning.multi.preview import preview_steps
 
 ARMS = ("left", "right")
 CAP = 20
@@ -120,6 +121,8 @@ class Motion:
         self.rm = env.robot_manager
         self.robots = {s: self.rm.get_robot_by_arm_name(s + "_arm") for s in ARMS}
         self.grip = None
+        self.departure = {}
+        self.leaving = True
 
     def feedback(self):
         from roz.functions.kinematics.hardware_fk import as_pose
@@ -151,9 +154,8 @@ class Motion:
         r = self.robots[side]
         planner = self.rm.planner[r.robot_name]
         # 只有显式要求回到本轮首帧姿态时，才用实测关节角消除逆解歧义。
-        initial, pose = self.home[side]
-        mm, deg = error(shift(goal), shift(pose))
-        if mm <= 1 and deg <= 0.1 and np.max(abs(start - initial)) > STEP:
+        initial = self.home[side][0]
+        if self._home_target(side, goal) and np.max(abs(start - initial)) > STEP:
             sol = planner.plan_joint(start, initial.copy())
             if sol.get("status") == "Success" and sol.get("position") is not None:
                 return sol
@@ -172,17 +174,58 @@ class Motion:
             points.append(jaw_center(self.link(side, name, q)))
         return sweep_violation(origin, target, np.asarray(points))
 
+    def _remember_departure(self, cmd, info, last):
+        # 只记离开首帧、首次到位前的空爪动作。执行过夹爪指令即停止记录。
+        if not self.leaving or "hold" in cmd:
+            return
+        self.leaving = False
+        if info["status"] not in ("complete", "partial") or info["jaw_steps_done"]:
+            return
+        if not self.open_for_transit(ARMS):
+            return
+        for s, r in self.robots.items():
+            if s in cmd:
+                joints = np.array(self.rm.get_joint(r)[0], float)
+                self.departure[s] = joints, last["pose"][s].copy()
+        self.leaving = info["status"] == "partial"
+
+    def _home_target(self, side, goal):
+        mm, deg = error(shift(goal), shift(self.home[side][1]))
+        return mm <= 1 and deg <= 0.1
+
+    def _can_return(self, cmd, s, start):
+        if s not in self.departure or cmd.keys() - set(ARMS):
+            return False
+        if not self.open_for_transit(ARMS):
+            return False
+        if not all(self._home_target(side, goal) for side, goal in cmd.items()):
+            return False
+        return np.max(abs(start - self.departure[s][0])) > STEP
+
+    def preview(self, candidates, state):
+        """只读同帧传感器。候选不改初始参考，不保存轨迹供后续执行。"""
+        trial = copy.copy(self)
+        return preview_steps(lambda target: trial.plan(target, state), candidates)
+
     def plan(self, cmd, state):
         cmd = parse(cmd)
         start = {s: np.array(self.rm.get_joint(r)[0], float) for s, r in self.robots.items()}
         if self.grip is None:
             self.grip = {s: float(np.clip(state[s + "_ee_joint_state"][0], 0, 1)) for s in ARMS}
             self.home = {s: (start[s].copy(), state[s + "_ee_pose"].copy()) for s in ARMS}
+        return self._route(cmd, state, start)
+
+    def _route(self, cmd, state, start, via=None):
+        """只在直接归位被拒时试算一次中转，另一只手保持原位。"""
         paths = {}
         for s, r in self.robots.items():
-            if s not in cmd:
+            if s not in cmd or (via and via != s):
                 continue
-            sol = self._solve(s, start[s], cmd[s])
+            if via:
+                planner = self.rm.planner[r.robot_name]
+                sol = planner.plan_joint(start[s], self.departure[s][0].copy())
+            else:
+                sol = self._solve(s, start[s], cmd[s])
             if sol.get("status") != "Success" or sol.get("position") is None:
                 return [], dict(status="plan_rejected", arm=s, executed=0)
             q = np.asarray(sol["position"], float)
@@ -203,7 +246,17 @@ class Motion:
         except ValueError as e:
             return [], dict(status=str(e), executed=0)
         for s, path in arms.items():
-            if violation := self.check_prefix(s, state[s + "_ee_pose"], cmd[s], path):
+            origin = state[s + "_ee_pose"]
+            violation = self.check_prefix(s, origin, cmd[s], path)
+            if via and not violation:
+                violation = self.check_prefix(s, origin, self.departure[s][1], path)
+            if violation:
+                # 保留原目标的扫掠保护。中转段必须通过原目标与中转点两项检查。
+                if not via and violation["dip_mm"] == 0 and self._can_return(cmd, s, start[s]):
+                    alt, info = self._route(cmd, state, start, via=s)
+                    if alt:
+                        info["via_departure"] = s
+                        return alt, info
                 return [], dict(status="path_rejected", arm=s, executed=0, **violation)
         jaws = max(
             [0]
@@ -259,6 +312,11 @@ class Motion:
             grip_commands=self.grip.copy(),
             jaw_steps_done=max(0, info["executed"] - n),
         )
+        if s := info.get("via_departure"):
+            if info["status"] == "complete":
+                delta = error(shift(self.departure[s][1]), shift(log[-1]["pose"][s]))
+                info["status"] = "tracking_error" if off_target({s: delta}) else "partial"
+            return info
         if info["status"] == "complete" and off_target(info["error_mm_deg"]):
             info["status"] = "tracking_error"
         elif info["status"] == "complete" and not info["grip_steps"]:
@@ -269,4 +327,5 @@ class Motion:
                 if progress:
                     info.update(status="low_progress", arm=side, **progress)
                     break
+        self._remember_departure(cmd, info, log[-1])
         return info

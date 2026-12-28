@@ -42,7 +42,7 @@ uv pip check --python "$SIM_PY"
 
 ## 自检和运行
 
-仅在本人同意 Isaac Sim 许可后设置 `OMNI_KIT_ACCEPT_EULA=YES`。先运行不计分的 `align_blocks`，观察并等待 4 步。正式运行使用已登录的 Codex CLI，需要提前确认额度。
+仅在本人同意 Isaac Sim 许可后设置 `OMNI_KIT_ACCEPT_EULA=YES`。先运行不计分的 `align_blocks`，检查路径预检不改变帧号和剩余步数，再等待 4 步。正式运行使用已登录的 Codex CLI，需要提前确认额度。
 
 ```bash
 "$PY" -B "$RUN" smoke

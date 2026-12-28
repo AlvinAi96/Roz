@@ -138,3 +138,44 @@ class Interruptions(unittest.TestCase):
             runner.main()
         run.assert_called_once_with(7, "push_T", self.d / "runs" / "push_T")
         self.assertFalse((self.d / "waiting.txt").exists())
+
+    def test_preview_read_only_in_tool_batch_and_code(self):
+        from roz.runtime.policy import Policy
+        from roz.benchmarks.robodojo.adapter import INTERFACE
+
+        p = Planner("", self.d)
+        p.index, p.remaining = 1, 23
+        session = Policy(INTERFACE, p._handle, self.d, "hybrid")
+        session.observed = True
+        target = {"left": [0.2, 0.1, 1, 1, 0, 0, 0]}
+        query = {"preview": [target]}
+        paths = [dict(status="planned", planned=12, prefix_steps=12)]
+        for cmd, payload in (
+            ("tool", query),
+            ("batch", {"calls": [query]}),
+            ("execute", {"code": f"result=call({query!r})"}),
+        ):
+            p.update_preview([{**paths[0], "private": "hidden", "reward": 1}])
+            result, record = session.handle("robot", dict(command=cmd, payload=payload))
+            self.assertTrue(result["success"], record)
+            self.assertEqual(len(result["contentItems"]), 1)
+            self.assertIn("paths", str(record))
+            self.assertNotIn("hidden", str(record))
+            self.assertNotIn("reward", str(record))
+            self.assertAlmostEqual(p.actions.get_nowait()["preview"][0]["left"][0], 0.0499)
+        self.assertEqual((p.index, p.remaining, session.used), (1, 23, 3))
+        self.assertFalse((self.d / "segments.jsonl").exists())
+        p.frames.get = Mock(side_effect=AssertionError("无效请求不应等待观测"))
+        for invalid in (
+            [],
+            [None],
+            [{"hold": 4}],
+            [{"left_grip": 0}],
+            [target] * 5,
+            [{**target, "preview": [target]}],
+            [{**target, "private": 123}],
+            [target, {"right": [1]}],
+        ):
+            result, _ = session.handle("robot", dict(command="tool", payload={"preview": invalid}))
+            self.assertFalse(result["success"], invalid)
+        self.assertTrue(p.actions.empty())

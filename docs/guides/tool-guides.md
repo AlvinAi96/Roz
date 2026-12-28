@@ -20,6 +20,16 @@ result = check_place(first_id, after_id, reference_id, relation_kind="inside")
 
 `first_id` 和 `after_id` 是两次松爪后观测中的物体候选。`reference_id` 是目的地候选。三个值都来自当前会话。容器用 `inside`，支撑面用 `on`。相同画面不能作为两次证据。
 
+## 双臂怎样选方案
+
+[RoboDojo](../../src/roz/benchmarks/robodojo/joint/README.md) 可以用同一帧的测量结果生成两个候选姿态。这里的 `a` 和 `b` 是左右手各自的目标，包含位置和四元数。
+
+```python
+result = call({"preview": [{"left": a}, {"right": b}]})["paths"]
+```
+
+看每组的规划状态和预计步数，再根据画面检查路径。RoboTwin 使用 [`op=preview`](../../src/roz/tools/planning/multi/README.md)，返回路点数。
+
 ## 何时重新看图
 
 - 画面未变且需要多处独立测量，合并为只读批量查询。

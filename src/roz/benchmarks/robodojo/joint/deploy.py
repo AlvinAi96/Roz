@@ -60,6 +60,11 @@ def _run(TASK_ENV, model_client):
                 ),
             )
             cmd = model_client.call(func_name="get_action")
+            while set(cmd) == {"preview"}:
+                # 同一帧可比较多组目标。预检不推进仿真，也不产生动作回执。
+                paths = m.preview(cmd["preview"], obs["state"])
+                model_client.call(func_name="update_preview", obs=paths)
+                cmd = model_client.call(func_name="get_action")
             if cmd == {"finish": True}:
                 if not executed:
                     raise RuntimeError("尚未执行动作")

@@ -53,6 +53,9 @@ def check(*, write_lock=False):
     }
     files |= {
         "../../src/roz/functions/kinematics/hardware_fk.py",
+        "../../src/roz/tools/planning/multi/preview.py",
+        "../../configs/robodojo/tools.json",
+        "../../configs/robodojo/run.json",
         "../../src/roz/robots/__init__.py",
         "../../src/roz/robots/x5.py",
         "host.sh",
@@ -317,7 +320,7 @@ def check_settings(work, *, prepare):
 
 
 def main():
-    global D, R, A, sim
+    global D
     p = argparse.ArgumentParser()
     p.add_argument("action", choices=["check", "assets", "prepare", "smoke", "run", "summary"])
     group = p.add_mutually_exclusive_group()
@@ -325,6 +328,8 @@ def main():
     group.add_argument("--all", action="store_true")
     p.add_argument("--write-lock", action="store_true", help="仅 check 模式可更新源码摘要")
     a = p.parse_args()
+    if a.action == "run" and not (a.task or a.all):
+        p.error("choose --task N or --all")
     if a.write_lock and a.action != "check":
         p.error("--write-lock 只能与 check 一起使用")
     check(write_lock=a.write_lock)
@@ -335,8 +340,13 @@ def main():
     D = Path(os.environ["WORK"]).resolve()
     if a.action == "prepare":
         D.mkdir(parents=True)
-    lock = (D / "batch.lock").open("a")
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with (D / "batch.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        run_locked(a)
+
+
+def run_locked(a):
+    global R, A, sim
     check_settings(D, prepare=a.action == "prepare")
     if a.action == "summary":
         done = []
@@ -372,8 +382,6 @@ def main():
         return
     if os.environ.get("OMNI_KIT_ACCEPT_EULA") != "YES":
         raise SystemExit("Check Isaac Sim license first")
-    if a.action == "run" and not (a.task or a.all):
-        p.error("choose --task N or --all")
     numbers = [0] if a.action == "smoke" else range(1, 35) if a.all else [a.task]
     for n in numbers:
         task = rows[n - 1]["task"] if n else "align_blocks"

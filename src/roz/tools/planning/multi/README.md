@@ -2,13 +2,14 @@
 
 ## 模块职责
 
-RoboTwin 可以先比较几组左右臂目标，再用 [`move`](../../action/multi/README.md) 执行选中的一组。预检不会移动机器人。
+比较一到四组左右臂目标。预检不会移动机器人，执行时另发[动作](../../action/multi/README.md)。
 
 | 工具与源码 | 用途 | 输入 | 输出 |
 |---|---|---|---|
-| [`preview`](preview.py) | 试算一侧或两侧机械臂的路径 | `candidates`，含 1 至 4 组 `left`、`right` 目标，格式同 `move` | 每组的路径点数 `waypoints`，可用时附夹爪角度 `jaw`。无法规划时返回 `rejected` 原因 |
+| [`preview`](preview.py) | RoboTwin 比较可达性与夹爪角度 | `candidates` 内的左右臂目标，格式同 `move` | 路点数 `waypoints`、可用的角度 `jaw` 或拒绝原因 |
+| [`preview`](../../../benchmarks/robodojo/joint/motion.py) | RoboDojo 比较可达性与预计控制步数 | `preview` 内的左右臂目标，可附开度 | `paths` 依次给出预计步数、预检长度或拒绝原因 |
 
-每个目标写成 `[x, y, z, yaw, grip]`，可在末尾追加倾角。位置用米，角度用度。省略的一侧保持原位。
+RoboTwin 目标写成 `[x, y, z, yaw, grip]`，可在末尾追加倾角。位置用米，角度用度。[RoboDojo](../../../benchmarks/robodojo/joint/README.md) 目标使用米和四元数 `[x, y, z, qw, qx, qy, qz]`。省略的一侧保持原位。
 
 预检通过表示能生成路径。是否有障碍、机器人能否跟上轨迹，仍需结合当前画面和执行反馈判断。
 

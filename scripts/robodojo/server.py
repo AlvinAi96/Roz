@@ -12,8 +12,20 @@ from roz import settings
 class Probe(Planner):
     def _run(self):
         try:
-            for command in ([], {"hold": 4}):
-                self._handle("robot", dict(goal="offline check", program=json.dumps(command)))
+
+            def request(command):
+                response, record = self._handle(
+                    "robot", dict(goal="offline check", program=json.dumps(command))
+                )
+                assert response["success"]
+                return record
+
+            first = request([])
+            target = first["state"]["left_ee_pose"]
+            preview = request({"preview": [{"left": target}]})
+            assert preview["frame"] == first["frame"] and preview["remaining"] == first["remaining"]
+            assert len(preview["paths"]) == 1 and "status" in preview["paths"][0]
+            request({"hold": 4})
         finally:
             self.actions.put({"finish": True})
 

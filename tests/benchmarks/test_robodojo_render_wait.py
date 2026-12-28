@@ -39,6 +39,7 @@ class RenderWait(unittest.TestCase):
         env.get_obs.return_value = dict(state={}, vision={})
         client = Mock()
         motion = Mock()
+        motion.preview.return_value = [{"status": "plan_rejected"}]
         motion.feedback.return_value = {}
         motion.execute.side_effect = [dict(executed=0), dict(executed=1)]
         commands = iter(commands)
@@ -79,3 +80,18 @@ class RenderWait(unittest.TestCase):
         self.env.render.assert_not_called()
         self.motion.execute.assert_not_called()
         self.assertEqual(self.client.call.call_count, 3)
+
+    def test_preview_does_not_capture_again_or_send_a_control_step(self):
+        query = {"preview": [{"left": [0, 0, 0, 1, 0, 0, 0]}]}
+        self.exercise([query, query, {"hold": 1}, {"hold": 1}, {"finish": True}])
+        self.assertEqual(self.env.get_obs.call_count, 2)
+        self.assertEqual(self.motion.execute.call_count, 2)
+        self.assertEqual(self.motion.preview.call_count, 2)
+        self.assertEqual(
+            [
+                c.kwargs["obs"]
+                for c in self.client.call.call_args_list
+                if c.kwargs["func_name"] == "update_preview"
+            ],
+            [[{"status": "plan_rejected"}]] * 2,
+        )
