@@ -21,8 +21,9 @@ flowchart TD
   F --> G["ProductClient<br/>发送指令、首帧和工具声明"]
   G --> H["模型决定下一步"]
   H -->|"robot 请求"| I["Policy.handle<br/>核对权限和预算"]
-  I --> M["Interface.dispatch 分派请求"]
-  M -->|"查询或动作"| J["当前基准的处理函数调用工具或控制器"]
+  I --> M["Interface.dispatch<br/>分派请求"]
+  M -->|"查询或动作"| O["Operations.execute<br/>逐项核对并执行"]
+  O --> J["当前基准的处理函数"]
   J --> K["读取传感器或执行动作"]
   K -->|"筛选公开回执和图片"| H
   M -->|"确认结束"| L["宿主结束回合并独立判分"]
@@ -35,7 +36,7 @@ flowchart TD
 
 **实线**串起请求与反馈。**虚线**只用于记录与评分。达到步数或时间上限也可能结束回合。评分结果不能用来提醒模型重试或提前停止。
 
-**权限**决定模型能读取哪些传感器数据、调用哪些工具。**预算**规定每个回合的用时上限，并按基准限制工具调用次数、控制步数或程序提交次数。
+**权限**决定模型能读取哪些传感器数据、调用哪些工具。**预算**规定每个回合的用时上限，分别限制请求数、操作数和实际控制步数。具体上限见[配置](../configs/README.md)。
 
 | 图中环节 | 输入 | 处理结果 |
 |---|---|---|
@@ -64,6 +65,8 @@ flowchart TD
 四套基准共用 [Policy](../src/roz/runtime/policy/__init__.py) 管理模型会话。`Policy.run` 启动会话，`Policy.handle` 接收模型请求。每套基准通过 `INTERFACE` 声明允许的操作和参数格式。权限、参数和预算检查通过后，Roz 把操作交给[当前基准的处理函数](#四套基准分别从哪里进入)（`handler`）。
 
 ### BEHAVIOR 如何接入
+
+本节和传送带示例的请求编号取自[已归档的回合](https://github.com/AlvinAi96/Roz/commit/d1d41206aed76b02aab9bd4e5d56b907243ef810)。重新运行同一题时，模型可能选不同的操作，编号和步数也会变化。
 
 以 [BEHAVIOR 第 001 题](benchmarks/behavior.md#逐题结果)“拿起蓝色汽水罐”为例。[episode.py](../scripts/behavior/episode.py) 负责运行 BEHAVIOR 的一个回合。下面从 `main` 和 `policy` 中摘出三处调用，省略了检查点参数。
 
@@ -193,25 +196,28 @@ BEHAVIOR 的[夹爪操作](../src/roz/skills/behavior/SKILL.md#操作与检查)�
 ```mermaid
 flowchart TD
   A["Policy.handle<br/>检查首帧、权限和请求格式"] --> B["Interface.dispatch<br/>交给 Operations.execute"]
-  B -->|"tool 或 observe"| E["核对操作名、参数和剩余次数"]
+  B -->|"tool 或 observe"| E["核对名称、参数和余量"]
   B -->|"batch"| C["先校验整批只读查询"]
-  C -->|"按顺序逐项取出"| E
+  C --> Q["取出下一项查询"]
+  Q --> E
   B -->|"execute"| D["隔离解释器运行短程序"]
   D -->|"每一次 call"| E
-  E --> F["当前基准的 handler<br/>执行一项操作，记录实际步数和观测"]
-  F -->|"批量查询还有下一项"| C
+  E --> F["处理函数执行一项操作<br/>记录实际步数和观测"]
+  F -->|"批量查询尚未结束"| Q
   F -->|"程序可继续，传回公开数值"| D
-  F -->|"单项或批量已完成、受阻或预算不足"| H["返回公开结果与最近一组有效图片"]
+  F -->|"单项或批量已完成、受阻或预算不足"| H["返回公开结果和最近的图像"]
   D -->|"程序结束"| H
   classDef policy fill:#e4f5ef,stroke:#328577,color:#102c24
   classDef control fill:#eaf2ff,stroke:#5980c1,color:#153269
   class A,B,H policy
-  class C,D,E,F control
+  class C,D,E,F,Q control
 ```
 
 上例的 5 次 `hold` 合起来算 1 次请求、5 项操作、100 个控制步。每段最多调用 6 次。[`Operations.execute`](../src/roz/runtime/policy/operations.py) 会把每次操作的公开数值返回给程序。遇到受阻或超限，先把控制权交还模型。
 
 例如在 [LIBERO-PRO](../src/roz/benchmarks/libero/README.md) 里，直接让夹爪闭合和在程序里调用一次闭爪，都会下发同一条 `gripper` 操作。夹爪走过的控制步由宿主逐步记账。换用其他本体时，控制器负责关节、相机和坐标差异，适配器负责操作格式和回执。
+
+`plan` 只记录模型声明的阶段。`finish` 用于结束回合，是否通过由评测器判断。开发者用 `roz exec` 提交的本地脚本另见[命令行示例](../examples/README.md)，不参与上述模型决策。
 
 ### 机械臂运动规划与执行前检查
 
@@ -256,7 +262,16 @@ flowchart TD
 
 Roz 使用独立的临时配置目录，回合结束后关闭服务并清理该目录。临时线程不会出现在 ChatGPT 或 Codex App 的会话历史中。
 
-以 [BEHAVIOR](../scripts/behavior/episode.py) 为例，打开回合输出目录中的 `policy.json`，可在 `visible_messages` 中查看模型的文字回复，在 `tool_transcript` 中查看工具调用和回执。
+从单个回合的输出目录开始。先在模型记录里读 `visible_messages` 和 `tool_transcript`，再按请求号查逐项执行日志。
+
+| 基准 | 模型记录 | 逐项执行日志 |
+|---|---|---|
+| [LIBERO-PRO](../scripts/libero/README.md) | `run/private/codex-policy-result.json` | `run/policy-events.jsonl` |
+| [RoboTwin](../scripts/robotwin/README.md) | `agent.json` | `policy-events.jsonl` |
+| [RoboDojo](../scripts/robodojo/README.md) | `receipt.json` | `policy-events.jsonl` |
+| [BEHAVIOR](../scripts/behavior/README.md) | `policy.json` | `policy-events.jsonl` |
+
+四套日志都用 `request` 找一次模型请求，按 `operation` 把 `submitted` 和 `receipt` 配对。一次程序请求可能对应多项操作。要试改其中一个动作，用[动作前检查点](../src/roz/runtime/checkpoint/README.md)在新目录中恢复。
 
 ### 按功能找代码
 
@@ -275,7 +290,7 @@ Roz 使用独立的临时配置目录，回合结束后关闭服务并清理该�
 
 ### 四套基准分别从哪里进入
 
-`Interface.dispatch` 最终通过 `handler(名称, 参数)` 交付请求。下表按当前评测配置列出处理函数和每步推进的仿真时间。
+`Interface.dispatch` 把查询和动作交给 `Operations.execute`，每一项都调用一次 `handler(名称, 参数)`。下表按当前评测配置列出处理函数和每步推进的仿真时间。
 
 | 启动脚本 | 处理函数（`handler`） | 动作执行路径 | 每步仿真时间 |
 |---|---|---|---|
