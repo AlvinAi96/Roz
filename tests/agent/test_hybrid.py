@@ -295,6 +295,29 @@ class HybridTests(unittest.TestCase):
         self.assertEqual(len(self.sent), 2)
         self.assertEqual(self.outer["contentItems"][1:], [IMAGE])
 
+    def test_dojo_skill_selects_a_single_affordable_route(self):
+        # 用实际发给模型的示例。拒绝和超出余量的候选都不能下发。
+        snippet = dojo.profile.skill.split("```python\n", 1)[1].split("```", 1)[0]
+        options = [{"left": [0, 0, z, 1, 0, 0, 0]} for z in (0.2, 0.3, 0.4, 0.5)]
+        code = f"options={options!r}\n{snippet}"
+        paths = [
+            {"status": "path_rejected"},
+            {"status": "planned", "planned": 13},
+            {"status": "planned", "planned": 12},
+            {"status": "planned", "planned": 10},
+        ]
+        self.start(dojo)
+        self.receipt = {"remaining": 9, "paths": paths}
+        blocked = self.send("execute", code=code)
+        self.assertEqual(blocked["calls"], 1)
+        self.assertEqual(self.sent[1:], [{"preview": options}])
+        self.receipt["remaining"] = 12
+        chosen = self.send("execute", code=code)
+        self.assertEqual(chosen["calls"], 2)
+        self.assertEqual(self.sent[2:], [{"preview": options}, options[2]])
+        self.assertEqual((self.p.requests, self.p.used), (3, 4))
+        self.assertEqual(replay(self.root, 3)["output"], chosen)
+
     def test_movement_unknown_feedback_and_program_always_send_images(self):
         self.start(dojo)
         for feedback in (
