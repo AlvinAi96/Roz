@@ -55,7 +55,7 @@ roz replay-segment --source "$RUN" --segment 4 --run "$DEBUG-hold" --request fix
 ## 使用条件
 
 - LIBERO-PRO 沿用原渲染器和显卡编号。程序若要规划或分割，用 `--pyroki-socket`、`--sam3-socket` 指定已启动的服务。
-- RoboTwin 在原生工程目录运行。查询实例时沿用 `ROZ_DUAL_SAM3`。
+- RoboTwin 在原生工程目录运行。查询实例时沿用 `ROZ_DUAL_SAM3`。第 0 步的物理状态如果逐字节相同，跳过重复写入，避免重置接触缓存。其他情况写入后核验，所有恢复都核对关节。
 - RoboDojo 需要[准备好的工作目录](../../../../scripts/robodojo/README.md)，BEHAVIOR 需要同版数据。直接恢复时先复用原动作看到的传感器帧，另存 `rendered-*.png` 供比对。动作执行后读取新观测。
 - 旧版双臂回合没有快照索引。原目录内的图像、日志与 `private/` 需要一起保留。
 

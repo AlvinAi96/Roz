@@ -82,6 +82,82 @@ class WristTests(unittest.TestCase):
         self.assertIn("rejected", paths[0])
         self.assertIn("waypoints", paths[1])
 
+    def downward(self):
+        # 手腕能通过，斜着下探时指尖会扫过两指中间的凸起。
+        self.q["left"][2] = 0.64
+        self.camera["depth"][:] = 1200
+        self.camera["depth"][90:111, 90:111] = 1060
+        return dict(left=[0, 0, 0.516, 0, 1], right=[])
+
+    def test_sweep_reroutes_before_execution_and_rechecks_budget(self):
+        import numpy as np
+        from roz.benchmarks.robotwin.episode import Episode
+
+        goals = self.downward()
+        direct = self.control.plan(goals)
+        preview = self.control.preview([goals], self.camera)[0]
+        self.assertEqual(preview["via_xyz"], [0, 0, 0.576])
+        self.assertGreater(preview["waypoints"], len(direct))
+        camera = dict(
+            self.camera, reward=object(), pose=object(), contact=object(), task_id=object()
+        )
+        self.assertEqual(preview, self.control.preview([goals], camera)[0])
+        sent = []
+
+        def submit(action):
+            sent.append(action)
+            self.q.update(zip(("left", "right"), np.split(action, 2)))
+
+        port = SimpleNamespace(
+            control=self.control,
+            remaining_steps=len(direct),
+            steps=0,
+            submit=submit,
+            capture=lambda: self.camera,
+        )
+        with TemporaryDirectory() as d:
+            ep = Episode(port, Path(d))
+            ep.camera = self.camera
+            op = dict(op="move", **goals)
+            _, short = ep.handle("dual", op)
+            self.assertEqual(short["incident"]["code"], "REQUEST_TOO_LONG")
+            self.assertEqual(sent, [])
+            port.remaining_steps = preview["waypoints"]
+            _, full = ep.handle("dual", op)
+        self.assertEqual(full["via_xyz"], preview["via_xyz"])
+        self.assertEqual(len(sent), preview["waypoints"])
+        self.assertTrue(any(np.allclose(p[:3], preview["via_xyz"]) for p in sent))
+        np.testing.assert_allclose(sent[-1], direct[-1])
+        for p in sent:
+            self.assertEqual(p[6], 1)
+            np.testing.assert_equal(p[7:], direct[0][7:])
+
+    def test_sweep_does_not_redirect_other_actions(self):
+        pair = self.downward()
+        targets = [
+            dict(pair, right=[0.39, 0.21, 0.52, 0, 1]),
+            dict(pair, left=[0, 0, 0.516, 0, 0]),
+            dict(pair, left=[0, 0, 0.516, 0, 1, 15]),
+        ]
+        for goals, path in zip(targets, self.control.preview(targets, self.camera)):
+            self.assertEqual(path["waypoints"], len(self.control.plan(goals)))
+            self.assertNotIn("via_xyz", path)
+        for camera in (None, {}, dict(self.camera, depth=self.camera["depth"] * 0)):
+            self.assertNotIn("via_xyz", self.control.preview([pair], camera)[0])
+
+    def test_sweep_detour_unreachable_or_blocked_stays_put(self):
+        from unittest.mock import patch
+
+        goals = self.downward()
+        arm = self.control.arms["left"]
+        with patch.object(arm, "in_workspace", side_effect=lambda p: p[2] < 0.56):
+            event = self.probe(self.camera, goals)
+        self.assertEqual(event["code"], "VISIBLE_FINGER_SWEEP")
+        self.assertEqual(event["executed_steps"], 0)
+        # 中转路径上还有一个独立凸起，会挡住腕部。
+        self.camera["depth"][90:111, 42:57] = 906
+        self.assertEqual(self.probe(self.camera, goals), event)
+
     def test_budget_first_then_stop_both_arms_and_program(self):
         from roz.benchmarks.robotwin.adapter import INTERFACE
         from roz.benchmarks.robotwin.episode import Episode

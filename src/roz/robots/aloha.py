@@ -69,6 +69,7 @@ class AlohaArm:
 
     # AgileX 的 link7 相对 TCP 的外包尺寸（米，向外取整）。包含两指全部开合行程。
     fingertip_reach = 0.036
+    open_half_gap = 0.04765  # 张开时从中线到指内侧
     open_half_span = 0.060
     finger_half_width = 0.019
 

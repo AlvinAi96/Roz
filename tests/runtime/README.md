@@ -18,7 +18,7 @@ python -m unittest discover -s tests/runtime -p 'test_runtime.py' -v
 |---|---|
 | [test_accounting.py](test_accounting.py) | 模拟强制终止和末行损坏，核对步数与账本 |
 | [test_capture_resolution.py](test_capture_resolution.py) | 拒绝超范围图像尺寸，检查未触发渲染 |
-| [test_checkpoints.py](test_checkpoints.py) | 修改存档、替换动作，核对三套双臂接口的预算和信息隔离 |
+| [test_checkpoints.py](test_checkpoints.py) | 核对三套双臂接口的预算、信息隔离、相同初态和恢复后的关节 |
 | [test_database.py](test_database.py) | 对照 SQLite、事件导出、分支与程序调用记录 |
 | [test_failure_replay.py](test_failure_replay.py) | 恢复失败程序段，核对预算、原画面和测量编号，拒绝未来帧和篡改的点云 |
 | [test_host.py](test_host.py) | 启停独立宿主，验证空闲超时和主动结束 |

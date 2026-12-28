@@ -128,6 +128,16 @@
 </details>
 
 <details>
+<summary><code>VISIBLE_FINGER_SWEEP</code>　指尖可能横扫两指之间的可见表面，换路后仍无法安全下探</summary>
+
+- 适用范围　[robotwin](../benchmarks/robotwin/checks/README.md)，张爪下探前
+- 系统处理　停止当前动作段（`STOP_SEGMENT`）
+- 模型提示　指尖可能撞到目标，未移动。换接近方向或重新定位。另返回 `arm`、`waypoint`、`via_xyz`、`executed_steps`
+- 检查依据　指尖路径，读取 `arm`, `waypoint`, `via_xyz`, `executed_steps`
+
+</details>
+
+<details>
 <summary><code>SCENE_MISMATCH</code>　非单次执行、种子或布局不符</summary>
 
 - 适用范围　[robodojo](../benchmarks/robodojo/checks/README.md)，首次启动

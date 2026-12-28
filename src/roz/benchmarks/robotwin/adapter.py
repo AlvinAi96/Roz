@@ -1,7 +1,7 @@
 from roz.runtime.policy import Interface
 from .checks.descent import RULE as DESCENT
 from .checks.tracking import RULE
-from .checks.wrist import RULE as WRIST
+from .checks.wrist import FINGERS, RULE as WRIST
 from roz.benchmarks import load
 from roz.settings import run_config
 
@@ -29,7 +29,7 @@ PROFILE = load(
     arms=("left", "right"),
     capabilities=("dual_arm",),
     supported=SUPPORTED,
-    private=(RULE, DESCENT, WRIST),
+    private=(RULE, DESCENT, WRIST, FINGERS),
     sources=(
         "steps",
         "remaining",
@@ -42,6 +42,7 @@ PROFILE = load(
         "drop_mm",
         "waypoint",
         "wrist_xyz",
+        "via_xyz",
     ),
 )
 # 机器人内部指令的字段。对模型的函数声明统一由 runtime.policy 生成。

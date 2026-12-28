@@ -12,8 +12,7 @@ from roz.runtime.policy.images import inline_png
 from roz.tools.perception.common.basket import measure_rim
 from .adapter import INTERFACE, validate
 from .checks.descent import limit_descent
-from .checks.wrist import wrist_path
-from .control import measure
+from .control import approach, measure
 from .completion import REVIEW, Review, carry, deposit, alignment
 
 
@@ -123,9 +122,8 @@ class Episode:
                     elif op == "release":
                         commands = self.control.release(args.get("giver"))
                     else:
-                        commands = self.control.plan(
-                            {s: args.get(s, []) for s in ("left", "right")}
-                        )
+                        targets = {s: args.get(s, []) for s in ("left", "right")}
+                        commands = self.control.plan(targets)
                 except (KeyError, ValueError, TypeError) as exc:
                     info["rejected"] = str(exc)
                     commands = []
@@ -140,8 +138,13 @@ class Episode:
                             self.control, args["side"], commands, self.before_motion, previous
                         )
                         self.objects.remember(self.control, args["side"])
-                    elif notice := wrist_path(self.control, previous, commands):
-                        commands = []
+                    else:
+                        commands, notice, via = approach(self.control, previous, targets, commands)
+                        if via is not None:
+                            if notice := check_steps(len(commands), self.port.remaining_steps):
+                                commands = []
+                            else:
+                                info["via_xyz"] = via
                 if commands and op != "shift":
                     self.objects.held.clear()
                 active_plan = info.get("placement", {})

@@ -12,6 +12,35 @@ from roz.robots.aloha import check_tilt, jaw_angles
 SIDES = ("left", "right")
 
 
+def approach(control, camera, targets, path):
+    """预览和执行使用同一条路径。仅在指尖横扫时尝试一次从上方接近。"""
+    from .checks.wrist import FINGERS, wrist_path
+
+    notice = wrist_path(control, camera, targets, path)
+    if not notice:
+        return path, None, None
+    if notice.rule != FINGERS:
+        return [], notice, None
+    side, via = notice.evidence["arm"], notice.evidence["via_xyz"]
+    target = targets[side]
+    start = control.arms[side].fk(control.read(side)[:-1])[0]
+    if not target[2] < via[2] < start[2]:
+        return [], notice, None
+    middle = {s: [] for s in SIDES}
+    middle[side] = [*via, target[3], target[4], 0]
+    try:
+        prefix = control.plan(middle)
+        joints = dict(zip(SIDES, np.split(prefix[-1], 2)))
+        # 自动倾角也保持原解的竖直方向，不能因中转改变最终朝向。
+        end = {**targets, side: [*target[:5], 0]}
+        alternate = prefix + control.plan(end, initial=joints)
+    except ValueError:
+        return [], notice, None
+    if wrist_path(control, camera, targets, alternate):
+        return [], notice, None
+    return alternate, None, via
+
+
 class Control:
     def __init__(self, arms, read):
         self.arms, self.read = arms, read
@@ -70,9 +99,9 @@ class Control:
         return [np.concatenate(list(arms.values()))]
 
     def preview(self, candidates, camera=None):
-        from .checks.wrist import wrist_path
-
-        return preview(self, candidates, check=lambda path: wrist_path(self, camera, path))
+        return preview(
+            self, candidates, route=lambda goals, path: approach(self, camera, goals, path)
+        )
 
     def planned_jaws(self, command, targets):
         """仅计算候选所指定手臂的末端姿态，不查询场景或发送动作。"""

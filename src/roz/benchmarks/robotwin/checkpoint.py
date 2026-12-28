@@ -32,16 +32,19 @@ def restore(env, episode, branch):
     state, ticket = branch.state, branch.ticket
     sim = env.scene.physx_system
     blob = state["physics"]
+    current = sim.pack()
     if (
         env.step_lim != ticket["steps_limit"]
         or _layout(env.scene) != state["layout"]
         or not isinstance(blob, bytes)
-        or len(blob) != len(sim.pack())
+        or len(blob) != len(current)
     ):
         raise ValueError("场景结构、物理格式或步数上限已变")
-    sim.unpack(blob)
-    if sim.pack() != blob:
-        raise ValueError("物理状态未通过写回核验")
+    # 相同初态不重复写入物理引擎，避免刷新接触缓存。
+    if ticket["step"] != 0 or current != blob:
+        sim.unpack(blob)
+        if sim.pack() != blob:
+            raise ValueError("物理状态未通过写回核验")
     for side in SIDES:
         joints = state["joints"][side]
         # 夹爪的归一化目标属于控制器，不包含在 PhysX 刚体状态内。

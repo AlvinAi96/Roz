@@ -37,12 +37,12 @@ class CheckTests(unittest.TestCase):
             profile = adapter.PROFILE
             private = {adapter.RULE}
             if adapter is twin:
-                private.update((twin.DESCENT, twin.WRIST))
+                private.update((twin.DESCENT, twin.WRIST, twin.FINGERS))
             self.assertEqual(set(profile.checks.rules) - set(COMMON), private)
             for rule in profile.checks.rules:
                 rules[rule.code] = rule
                 self.assertEqual(rule.code in profile.instructions(), bool(rule.hint))
-        self.assertEqual(len(rules), 11)
+        self.assertEqual(len(rules), 12)
         guide = render()
         for code in rules:
             self.assertEqual(guide.count(f"<code>{code}</code>"), 1)
@@ -59,6 +59,7 @@ class CheckTests(unittest.TestCase):
         self.assertNotIn(twin.DESCENT, checks.active({"move", "open", "look"}))
         for command in ("move", "preview"):
             self.assertEqual(checks.active({command}, twin.WRIST.stage), (twin.WRIST,))
+            self.assertEqual(checks.active({command}, twin.FINGERS.stage), (twin.FINGERS,))
         self.assertNotIn(twin.WRIST, checks.active({"shift", "trial", "place", "open"}))
         self.assertNotIn("REQUEST_TOO_LONG", mobile.PROFILE.instructions())
 

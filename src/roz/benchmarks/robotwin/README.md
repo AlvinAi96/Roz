@@ -29,6 +29,7 @@
 [动作暂停](checks/README.md)后，先看新画面和两手实际位置。
 
 - `VISIBLE_WRIST_PATH` 估计手腕会穿过可见表面。双臂尚未移动，可以换一条路线。
+- `VISIBLE_FINGER_SWEEP` 表示指尖可能扫到目标，从上方接近也不可行。若改道成功，返回中转点 `via_xyz`。
 - `TRACKING_ERROR` 表示手臂已偏离路径。
 - `DESCENT_CLEARANCE` 表示下降量超过估计间隙。最后一步可能已缩短，夹爪仍闭合。
 

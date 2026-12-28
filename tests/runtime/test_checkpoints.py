@@ -80,6 +80,47 @@ class CheckpointTests(unittest.TestCase):
                     )
                 )
 
+    def test_twin_restore_preserves_identical_initial_state_and_checks_writes(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from roz.benchmarks.robotwin.checkpoint import capture, restore
+
+        sim = Mock()
+        sim.pack.return_value = b"seed"
+        scene = SimpleNamespace(
+            physx_system=sim, get_all_actors=lambda: [], get_all_articulations=lambda: []
+        )
+        env = SimpleNamespace(scene=scene, robot=SimpleNamespace(), step_lim=16, take_action_cnt=0)
+        arm = np.ones(7)
+        episode = SimpleNamespace(
+            control=SimpleNamespace(read=lambda side: arm),
+            count=3,
+            camera={},
+            before_motion=None,
+            review=Mock(),
+            objects=Mock(),
+        )
+        step, limit, state = capture(env, episode)
+        branch = SimpleNamespace(state=state, ticket=dict(step=step, steps_limit=limit))
+        restore(env, episode, branch)
+        sim.unpack.assert_not_called()
+        sim.pack.return_value = b"moved"  # 长度不同，拒绝恢复
+        with self.assertRaises(ValueError):
+            restore(env, episode, branch)
+        sim.unpack.assert_not_called()
+        sim.pack.return_value = b"diff"
+        with self.assertRaisesRegex(ValueError, "写回"):
+            restore(env, episode, branch)
+        sim.unpack.assert_called_once_with(b"seed")
+        sim.pack.return_value = b"seed"
+        branch.ticket["step"] = 1
+        restore(env, episode, branch)
+        self.assertEqual(sim.unpack.call_count, 2)
+        self.assertEqual(env.take_action_cnt, 1)
+        arm[0] = 0
+        with self.assertRaises(AssertionError):
+            restore(env, episode, branch)
+
     def test_change_program_without_refunding_calls(self):
         self.session(retries=6)
         # 原短程序已发出五个操作。只能再发一个，不能换程序重得六个名额。
