@@ -33,6 +33,15 @@ class AlohaArm:
     open_half_span = 0.060
     finger_half_width = 0.019
 
+    # AgileX link6 的壳体在工具轴 16.5–56 mm 处。只检查内缩后的核心，
+    # 不把指间抓取区域算进来。起始手部附近的深度可能来自机器人自身。
+    wrist_radius = 0.015
+    hand_radius = 0.140
+
+    def wrist_center(self, q):
+        position, rotation = self.fk(q)
+        return position - (self.bias - 0.036) * rotation[:, 0]
+
     @staticmethod
     def in_workspace(point):
         # 场景高度不参与筛选。可达性由后续 URDF 逆解和关节限位决定。

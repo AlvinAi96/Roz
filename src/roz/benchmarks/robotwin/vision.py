@@ -6,6 +6,23 @@ from .control import measure
 from roz.functions.geometry.visible_instances import unproject
 
 
+def surface_points(camera, tolerance_mm):
+    """只投影四邻域深度连续的内部像素。轮廓、孔洞和缺失标定不提供证据。"""
+    try:
+        depth = np.asarray(camera["depth"], float).squeeze()
+        if depth.ndim != 2 or min(depth.shape) < 3:
+            return None
+        center = depth[1:-1, 1:-1]
+        valid = np.isfinite(center) & (center > 0)
+        for neighbor in (depth[2:, 1:-1], depth[:-2, 1:-1], depth[1:-1, 2:], depth[1:-1, :-2]):
+            valid &= (neighbor > 0) & (abs(center - neighbor) < tolerance_mm)
+        v, u = np.nonzero(valid)
+        if v.size:
+            return unproject(camera, v + 1, u + 1, center[v, u] * 0.001)
+    except (KeyError, ValueError, IndexError, TypeError, np.linalg.LinAlgError):
+        return None
+
+
 def visible_clearance(before, camera, tcp, rotation, arm):
     """从固定相机的两帧测量估算竖直余量。遮挡或证据太少时返回未知。"""
     from scipy.ndimage import binary_erosion, label

@@ -118,6 +118,16 @@
 </details>
 
 <details>
+<summary><code>VISIBLE_WRIST_PATH</code>　连续两次采样均有多个可见点落在腕部内部</summary>
+
+- 适用范围　[robotwin](../benchmarks/robotwin/checks/README.md)，空爪移动前
+- 系统处理　停止当前动作段（`STOP_SEGMENT`）
+- 模型提示　腕部路径与当前可见表面重叠。未移动，换接近方向或用较高的中转点，再核对画面。另返回 `arm`、`waypoint`、`wrist_xyz`、`executed_steps`
+- 检查依据　张爪路径，读取 `arm`, `waypoint`, `wrist_xyz`, `executed_steps`
+
+</details>
+
+<details>
 <summary><code>SCENE_MISMATCH</code>　非单次执行、种子或布局不符</summary>
 
 - 适用范围　[robodojo](../benchmarks/robodojo/checks/README.md)，首次启动

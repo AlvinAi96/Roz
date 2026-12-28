@@ -11,6 +11,7 @@ from roz.runtime.policy.images import inline_png
 from roz.tools.perception.common.basket import measure_rim
 from .adapter import INTERFACE, validate
 from .checks.descent import limit_descent
+from .checks.wrist import wrist_path
 from .control import measure
 from .completion import REVIEW, Review, carry, deposit, alignment
 
@@ -72,7 +73,7 @@ class Episode:
                 info["error"] = str(exc)
         elif op == "preview":
             try:
-                info["paths"] = self.control.preview(args.get("candidates", []))
+                info["paths"] = self.control.preview(args.get("candidates", []), self.camera)
             except ValueError as exc:
                 info["error"] = str(exc)
         elif op == "alignment":
@@ -128,17 +129,19 @@ class Episode:
                     info["rejected"] = str(exc)
                     commands = []
                 notice = None
-                if op == "shift" and commands:
+                if op in ("shift", "move") and commands:
                     # 先核对原请求，避免裁短的路径绕过整段预算。
                     notice = check_steps(len(commands), self.port.remaining_steps)
                     if notice:
                         commands = []
-                    else:
+                    elif op == "shift":
                         commands, notice = limit_descent(
                             self.control, args["side"], commands, self.before_motion, previous
                         )
                         self.objects.remember(self.control, args["side"])
-                elif commands:
+                    elif notice := wrist_path(self.control, previous, commands):
+                        commands = []
+                if commands and op != "shift":
                     self.objects.held.clear()
                 active_plan = info.get("placement", {})
                 release_index = len(commands)

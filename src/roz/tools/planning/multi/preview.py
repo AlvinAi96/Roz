@@ -8,7 +8,7 @@ def check_candidates(candidates):
         raise ValueError("每组候选须给出手臂目标")
 
 
-def preview(control, candidates):
+def preview(control, candidates, *, check=None):
     """仅做双臂路径预检，不执行动作，也不把可达当作无碰撞。"""
     check_candidates(candidates)
     results = []
@@ -16,6 +16,9 @@ def preview(control, candidates):
         try:
             targets = {s: pair.get(s, []) for s in control.arms}
             path = control.plan(targets)
+            if check and (notice := check(path)):
+                results.append({"rejected": notice.public()})
+                continue
             result = {"waypoints": len(path)}
             if jaws := control.planned_jaws(path[-1], targets):
                 result["jaw"] = jaws

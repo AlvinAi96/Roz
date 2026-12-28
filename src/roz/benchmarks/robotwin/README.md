@@ -14,7 +14,7 @@
 | [`checkpoint.py`](checkpoint.py) | 恢复 PhysX、夹爪指令和相机缓存，继续调试一次动作。 |
 | [`episode.py`](episode.py) | 处理一次工具请求，逐步下发动作，返回画面和跟踪偏差。 |
 | [`objects.py`](objects.py) | 为同一帧中的物体分配编号，计算抓取和放置位置。移动后需要重新定位。 |
-| [`vision.py`](vision.py) | 跟踪选定像素，比较前后两张深度图，估计夹爪下方的空间。 |
+| [`vision.py`](vision.py) | 从深度图提取可见表面，跟踪选定像素，估计夹爪下方的空间。 |
 | [`control.py`](control.py) | 为左右臂同步生成路径点，执行后核对目标位置与实际位置。 |
 | [`completion.py`](completion.py) | 在结束前提示核对未解决的动作，衔接持物收回与释放。 |
 
@@ -24,7 +24,11 @@
 
 用 [`preview`](../../tools/planning/multi/README.md) 比较几组目标，得到可行路径的点数。再调 [`move`](../../tools/action/multi/README.md) 选定左臂或右臂。省略的手臂保持原位。位置用米，角度用度。
 
-[动作暂停](checks/README.md)后，先看新画面和两手实际位置。`TRACKING_ERROR` 表示手臂偏离路径。`DESCENT_CLEARANCE` 表示原请求超出估计间隙，最后一步可能已缩短，夹爪仍闭合。转动或换手后，重新确认物体在夹爪中的偏移。
+[动作暂停](checks/README.md)后，先看新画面和两手实际位置。
+
+- `VISIBLE_WRIST_PATH` 估计手腕会穿过可见表面。双臂尚未移动，可以换一条路线。
+- `TRACKING_ERROR` 表示手臂已偏离路径。
+- `DESCENT_CLEARANCE` 表示下降量超过估计间隙。最后一步可能已缩短，夹爪仍闭合。
 
 松爪和撤手也可能带动容器。再次放置前，可用 [`measure_rim`](../../tools/perception/common/README.md#robotwin) 在当前图像上重测圆形或椭圆形口沿。它只读当前深度，不能判断里面是否有空位。
 

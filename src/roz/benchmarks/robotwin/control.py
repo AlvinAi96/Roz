@@ -69,8 +69,10 @@ class Control:
         arms[giver][-1] = 1.0
         return [np.concatenate(list(arms.values()))]
 
-    def preview(self, candidates):
-        return preview(self, candidates)
+    def preview(self, candidates, camera=None):
+        from .checks.wrist import wrist_path
+
+        return preview(self, candidates, check=lambda path: wrist_path(self, camera, path))
 
     def planned_jaws(self, command, targets):
         """仅计算候选所指定手臂的末端姿态，不查询场景或发送动作。"""
