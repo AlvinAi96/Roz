@@ -53,6 +53,7 @@ def check(*, write_lock=False):
     }
     files |= {
         "../../src/roz/functions/kinematics/hardware_fk.py",
+        "../../src/roz/functions/kinematics/link_mesh.py",
         "../../src/roz/tools/planning/multi/preview.py",
         "../../configs/robodojo/tools.json",
         "../../configs/robodojo/run.json",

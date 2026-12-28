@@ -14,6 +14,7 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
 | 文件 | 核对内容 |
 |---|---|
 | [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂、局部规划和独立判分。替换隐藏字段，检查模型输入和停止条件 |
+| [robodojo_wrist.py](robodojo_wrist.py) | 用 X5 的两个零件核对转腕干涉，包含同一弯折角、不同转向的正反例 |
 | [test_camera_fk.py](test_camera_fk.py) | 移动机械臂，用编码器核对世界与腕部相机标定 |
 | [test_libero.py](test_libero.py) | 校验任务与初态索引，拒绝不安全的初态文件 |
 | [test_native_can.py](test_native_can.py) | 在换物场景检查初态和重放一致性 |
@@ -47,6 +48,12 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
   python -m unittest discover -s tests/native -t tests -v
   python -m unittest -v tools.test_cylinder tools.test_region_grasps
 )
+```
+
+按 [RoboDojo 环境说明](../../scripts/robodojo/README.md)设置 `SIM_PY` 和 `ASSETS` 后，单独检查 X5 腕部。不启动仿真器。
+
+```bash
+PYTHONPATH=src:tests:. "$SIM_PY" -B -m unittest -v native.robodojo_wrist
 ```
 
 激活 [BEHAVIOR 的独立环境](../../scripts/behavior/reproduce/README.md)，保留其依赖路径，再执行以下两项。协议用例单独运行，无需启动模型。

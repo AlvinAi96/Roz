@@ -15,6 +15,19 @@ HAS_NUMPY = importlib.util.find_spec("numpy") is not None
 
 @unittest.skipUnless(HAS_NUMPY, "optional numeric planning dependencies")
 class PlanningTests(unittest.TestCase):
+    def test_link_mesh_distinguishes_solid_from_empty_space_between_parts(self):
+        import numpy as np
+        from roz.functions.kinematics.link_mesh import LinkMesh
+
+        vertices = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        faces = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+        pieces = np.vstack([vertices, vertices + [2, 0, 0]])
+        mesh = LinkMesh(pieces, np.vstack([faces, faces + 4]))
+        self.assertFalse(mesh.contains_any(np.array([[1.5, 0.1, 0.1], [3.1, 0, 0]])))
+        self.assertTrue(mesh.contains_any(np.array([[1.5, 0.1, 0.1], [2.1, 0.1, 0.1]])))
+        self.assertTrue(mesh.contains_any(np.array([[0.1, 0.1, 0.1]])))
+        self.assertFalse(mesh.contains_any(np.empty((0, 3))))
+
     def test_collision_rejected_ik_keeps_contacts_without_claiming_unreachable(self):
         import numpy as np
 

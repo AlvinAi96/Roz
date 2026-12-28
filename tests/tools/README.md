@@ -26,7 +26,7 @@ python -m unittest discover -s tests/tools -p 'test_measurement.py' -v
 | [test_payload.py](test_payload.py) | 根据试提前后表面核对持物和碰撞范围 |
 | [test_perception.py](test_perception.py) | 检查分割、连通区域、颜色与像素反投影 |
 | [test_place_check.py](test_place_check.py) | 对照旋转容器和支撑面，核对放置证据 |
-| [test_planning.py](test_planning.py) | 用可达、不可达及碰撞目标测试逆解和轨迹 |
+| [test_planning.py](test_planning.py) | 测试逆解、路径可达性和零件间隙，检查控制步预算 |
 | [test_profiles.py](test_profiles.py) | 核查后端声明、控制器和硬件能力是否一致 |
 | [test_region_grasps.py](test_region_grasps.py) | 由选区生成抓取位姿，检查候选是否仍有效 |
 | [test_relative_placement.py](test_relative_placement.py) | 检查相对目标、边缘和接近失败时的处理 |

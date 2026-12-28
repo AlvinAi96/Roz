@@ -32,6 +32,7 @@ def public_steps(info):
         "arm",
         "dip_mm",
         "detour_mm",
+        "wrist_overlap",
         "planned",
         "arm_steps",
         "grip_steps",

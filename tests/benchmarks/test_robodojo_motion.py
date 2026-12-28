@@ -92,6 +92,7 @@ class MotionTests(unittest.TestCase):
                 robot_name=s,
                 entity_origin_pose=pose(),
                 ee_link_name="tool",
+                urdf_path="X5A.urdf",
                 arm_joint_indices=0,
                 gripper_scale=(-0.01, 0.044),
             )
@@ -159,6 +160,39 @@ class MotionTests(unittest.TestCase):
         path[:, 3] = [0.05, 0.13]
         risk = self.motion.check_prefix("left", pose(), pose(), path)
         self.assertEqual(risk["dip_mm"], 40)
+
+    def test_wrist_overlap_rejects_preview_and_motion_without_moving_either_arm(self):
+        self.joints["right"][4] = 1.5
+        self.solve("left", [0.05, 0, 0, 0, 0, 0])
+        self.solve("right", [0.05, 0, 0, 0, 1.8, 0])
+        request = dict(left=pose(0.05), right=pose(0.05), left_grip=0)
+        with patch(
+            "roz.benchmarks.robodojo.joint.motion.wrist_overlap",
+            side_effect=lambda path, q: q[4] > 1.7,
+        ):
+            preview = self.motion.preview([request], self.state)
+            self.assertEqual(
+                preview, [dict(status="path_rejected", arm="right", wrist_overlap=True)]
+            )
+            self.assertIsNone(self.motion.grip)
+            report = self.execute(**request)
+        self.assertEqual(report, dict(**preview[0], executed=0))
+        self.assertEqual(self.log, [])
+        self.env.take_action.assert_not_called()
+
+    def test_wrist_midpoint_and_prefix_boundary(self):
+        path = np.zeros((CAP + 1, 6))
+        path[:, 4] = 1.6
+        path[1, 4] = 1.68
+        path[-1, 4] = 1.9
+        with patch(
+            "roz.benchmarks.robodojo.joint.motion.wrist_overlap",
+            side_effect=lambda urdf, q: 1.63 < q[4] < 1.65,
+        ):
+            risk = self.motion.check_prefix("left", pose(), pose(), path)
+            self.assertEqual(risk, {"wrist_overlap": True})
+            path[1, 4] = 1.6
+            self.assertIsNone(self.motion.check_prefix("left", pose(), pose(), path))
 
     def test_transit_requires_command_and_measurement_on_each_moving_arm(self):
         for s in ARMS:

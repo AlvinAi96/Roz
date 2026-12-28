@@ -28,7 +28,7 @@ X5 双臂关节控制，头部、左腕、右腕相机已标定。
 
 - `partial` 只走了前一段，`jaw_deferred` 未发夹爪指令，`tracking_error` 跟踪超差。看实测状态和 `error_mm_deg`。若有 `turn_error_mm`，转腕中途已停，先核实夹持，再调整方向，勿重复整段。
 - `low_progress` 表示小步平移时，沿目标方向实际前进 `advanced_mm` 不足请求 `requested_mm` 的四分之一。检查接触点和受力方向，不要继续盲推。
-- `plan_rejected`、`path_rejected` 整段未执行。`dip_mm` 和 `detour_mm` 表示预计下探和偏离直线的距离。不要原样重试，改接近方向或用本轮已到达的空旷位姿中转。收到 `via_departure` 表示空爪归位只规划到本轮离开时的中转点，复查后再继续。
+- `plan_rejected`、`path_rejected` 整段未执行。`wrist_overlap` 表示腕部零件可能相撞，减小弯折或改变接近方向。`dip_mm` 和 `detour_mm` 表示预计下探和绕行距离，可用本轮已到达的空旷位姿中转。`via_departure` 表示空爪归位只规划到中转点，复查后再继续。
 - 收到 `closed` 后只回复结束。
 
 ## 验证证据

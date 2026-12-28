@@ -4,7 +4,7 @@ import copy
 import math
 import numpy as np
 from .base import vector
-from roz.robots.x5 import PAD_DEPTH, TOOL_LENGTH, jaw_center, shift
+from roz.robots.x5 import PAD_DEPTH, TOOL_LENGTH, jaw_center, shift, wrist_overlap
 from roz.tools.planning.multi.preview import preview_steps
 
 ARMS = ("left", "right")
@@ -163,15 +163,18 @@ class Motion:
 
     def check_prefix(self, side, measured_pose, goal, path):
         """从同帧的实测法兰位姿出发，只检查即将下发的采样点。"""
-        name = self.robots[side].ee_link_name
+        robot = self.robots[side]
         origin = np.asarray(shift(measured_pose)[:3])
         target = np.asarray(shift(goal)[:3])
-        points = []
+        samples = []
         for i, q in enumerate(path[:CAP]):
             # 较长控制步补查中点，保持预检的关节采样间隔不超过 STEP。
             if i and np.max(abs(q - path[i - 1])) > STEP + 1e-6:
-                points.append(jaw_center(self.link(side, name, (q + path[i - 1]) / 2)))
-            points.append(jaw_center(self.link(side, name, q)))
+                samples.append((q + path[i - 1]) / 2)
+            samples.append(q)
+        if any(wrist_overlap(robot.urdf_path, q) for q in samples):
+            return dict(wrist_overlap=True)
+        points = [jaw_center(self.link(side, robot.ee_link_name, q)) for q in samples]
         return sweep_violation(origin, target, np.asarray(points))
 
     def _remember_departure(self, cmd, info, last):
@@ -252,7 +255,7 @@ class Motion:
                 violation = self.check_prefix(s, origin, self.departure[s][1], path)
             if violation:
                 # 保留原目标的扫掠保护。中转段必须通过原目标与中转点两项检查。
-                if not via and violation["dip_mm"] == 0 and self._can_return(cmd, s, start[s]):
+                if not via and violation.get("dip_mm") == 0 and self._can_return(cmd, s, start[s]):
                     alt, info = self._route(cmd, state, start, via=s)
                     if alt:
                         info["via_departure"] = s
