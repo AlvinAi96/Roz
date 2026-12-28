@@ -1,6 +1,6 @@
 # 本地会话接口
 
-先按[首页](../../README.md)启动本地会话。在另一个终端操作同一个运行目录。
+先按[桌面示例](../../examples/README.md#1-先跑一步)用 [`tabletop.yaml`](../../configs/examples/tabletop.yaml) 启动本地会话。在另一个终端操作同一个运行目录。
 
 ```bash
 roz context --run runs/first

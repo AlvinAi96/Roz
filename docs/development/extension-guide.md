@@ -17,6 +17,7 @@
 configs/
   policy.json                         模式、模型和推理强度
   <基准>/{run,tasks,tools}.json        预算、任务、授权
+  examples/*.yaml                     本地会话和固定程序批次示例
 src/roz/
   settings.py                         登记基准名称，校验公共配置
   skills/
@@ -82,6 +83,7 @@ scripts/<基准>/
 
 | 变更 | 必须同步 |
 |---|---|
+| 新增或移动练习配置 | 同步[配置说明](../../configs/README.md#本地练习)、[示例命令](../../examples/README.md)、[配置摘要清单](../../src/roz/records/provenance.py)和[安装包文件清单](../../pyproject.toml)，检查 YAML 中的相对路径 |
 | 新增核心目录 | 写 README，列用途、入口、示例、失败处理和测试。补上级索引和本页导航 |
 | 工具增删或改名 | 所属 README、适配器、权限、[工具指南](../guides/tool-guides.md)、受影响的 Skill 和测试。删除旧导入和过期示例 |
 | 内部函数 | 调用方与单元测试。共享边界变化时更新模块 README |

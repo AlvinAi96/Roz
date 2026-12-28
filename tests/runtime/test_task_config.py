@@ -10,9 +10,10 @@ import unittest
 from pathlib import Path
 
 from roz.runtime.client import Client
-from roz.runtime.config import task_options
+from roz.runtime.config import load_yaml, task_options
 
 ROOT = Path(__file__).resolve().parents[2]
+EXAMPLES = ROOT / "configs/examples"
 
 
 class TaskConfigTests(unittest.TestCase):
@@ -22,12 +23,23 @@ class TaskConfigTests(unittest.TestCase):
         self.root = Path(temp.name)
 
     def test_device_and_task_resolve_without_model_startup(self):
-        path = ROOT / "configs/libero/agent.yaml"
-        settings = task_options(path)
+        settings = task_options(EXAMPLES / "libero_agent.yaml")
         self.assertEqual((settings.backend, settings.seed), ("libero-swap-can", 0))
         self.assertEqual(settings.agent, "codex")
         self.assertEqual(settings.render_env["MUJOCO_EGL_DEVICE_ID"], "0")
         self.assertEqual(settings.render_env["CUDA_VISIBLE_DEVICES"], "0")
+
+    def test_manual_and_fixed_program_examples_resolve_without_simulation(self):
+        manual = task_options(EXAMPLES / "libero_manual.yaml")
+        self.assertEqual((manual.agent, manual.backend), ("manual", "libero-swap-can-joint"))
+        spec = load_yaml(EXAMPLES / "libero_programs.yaml")
+        self.assertEqual(spec["policy"]["kind"], "restricted_program")
+        program = (EXAMPLES / spec["policy"]["file"]).resolve()
+        self.assertEqual(program, ROOT / "examples/can_to_basket.py")
+        self.assertTrue(program.is_file())
+        self.assertEqual(
+            [(EXAMPLES / path).resolve() for path in spec["development_roots"]], [ROOT / "runs"]
+        )
 
     def test_reject_ambiguous_or_invalid_config(self):
         path = self.root / "task.yaml"
@@ -51,7 +63,7 @@ class TaskConfigTests(unittest.TestCase):
                 "roz",
                 "run",
                 "--config",
-                str(ROOT / "configs/tabletop.yaml"),
+                str(EXAMPLES / "tabletop.yaml"),
                 "--run",
                 str(run),
             ],

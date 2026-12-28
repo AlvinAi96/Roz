@@ -2,7 +2,7 @@
 
 ## 模块职责
 
-在这里选择模型、任务、初态、预算和允许使用的工具。每套基准单独配置。
+在这里选择模型、任务、初态、预算和允许使用的工具。每套基准的 JSON 配置放在各自的目录中，[本地练习](#本地练习)用的 YAML 统一放在 [configs/examples/](examples/)。
 
 从仓库根目录执行。以下命令只读配置，不启动仿真或模型。
 
@@ -27,7 +27,7 @@ python -m scripts.benchmarks robotwin
 
 ### 改单套基准
 
-| 基准 | 预算和初态 | 任务 | 工具授权 |
+| 基准 | 预算和初态（`run.json`） | 任务（`tasks.json`） | 工具授权（`tools.json`） |
 |---|---|---|---|
 | LIBERO-PRO | [动作、程序、时间、GPU](libero/run.json) | [用例与种子](libero/tasks.json) | [单臂](libero/tools.json) |
 | RoboTwin | [双臂调用、起始种子](robotwin/run.json) | [任务顺序](robotwin/tasks.json) | [双臂](robotwin/tools.json) |
@@ -42,6 +42,13 @@ python -m scripts.benchmarks robotwin
 
 ## 本地练习
 
-[一步动作](tabletop.yaml) · [手动操作](libero/manual.yaml) · [固定程序](libero/programs.yaml) · [在线模型](libero/agent.yaml)
+以下 YAML 供本地会话或程序练习使用。见[示例](../examples/README.md)和[原生依赖](requirements-native.lock.txt)。开发建议用可编辑安装，修改仓库内的配置后重启命令即可。
 
-这些 YAML 供本地会话或程序练习使用。见[示例](../examples/README.md)和[原生依赖](requirements-native.lock.txt)。开发建议用可编辑安装，修改仓库内的配置后重启命令即可。
+| YAML 名称 | 一句话介绍 |
+|---|---|
+| [`tabletop.yaml`](examples/tabletop.yaml) | 无需显卡或在线模型即可练习启动会话和执行程序，修改 `seed` 和 `limits` 调整初态和执行预算。 |
+| [`libero_manual.yaml`](examples/libero_manual.yaml) | 手动操作 LIBERO-PRO 或逐段执行程序，按本机环境设置 `sam3_socket`、`pyroki_socket` 和 `render.gpu`。 |
+| [`libero_programs.yaml`](examples/libero_programs.yaml) | 在多个初态下评测固定的 Python 程序，修改 `cases`、`policy.file` 和 `devices` 指定用例、程序和运行设备。 |
+| [`libero_agent.yaml`](examples/libero_agent.yaml) | 由在线模型执行 LIBERO-PRO 任务，修改 `backend`、`seed` 和 `limits` 选择任务、初态和预算，运行会消耗模型额度。 |
+
+用 `roz run --config` 启动单个会话。固定程序批次用 [`roz eval --config`](../docs/guides/evaluation.md#本地走一遍)，修改配置后请新建批次，原批次只能按原配置续跑。

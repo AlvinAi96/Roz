@@ -39,14 +39,19 @@ line-length = 100
 "examples/libero_single_gpu.py" = ["F821"]
 
 [tool.setuptools.data-files]
-"share/roz/configs" = ["configs/policy.json", "configs/tabletop.yaml"]
+"share/roz/configs" = ["configs/policy.json"]
+"share/roz/configs/examples" = [
+    "configs/examples/tabletop.yaml",
+    "configs/examples/libero_agent.yaml",
+    "configs/examples/libero_manual.yaml",
+    "configs/examples/libero_programs.yaml",
+]
+# 保持 libero_programs.yaml 的 policy.file 相对路径在安装后仍然有效。
+"share/roz/examples" = ["examples/can_to_basket.py"]
 "share/roz/configs/libero" = [
     "configs/libero/run.json",
     "configs/libero/tasks.json",
     "configs/libero/tools.json",
-    "configs/libero/agent.yaml",
-    "configs/libero/manual.yaml",
-    "configs/libero/programs.yaml",
 ]
 "share/roz/configs/robotwin" = [
     "configs/robotwin/run.json",

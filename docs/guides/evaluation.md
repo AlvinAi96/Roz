@@ -26,12 +26,12 @@ roz report --run "$OUT/cases/fixture101/run"
 
 预期两例均为 `completed`，各走一步后终局为 `FAIL`。示例只检查动作、封存和统计。遇到 `policy_error` 先查用例目录中的 `policy-stderr.txt`。
 
-运行[固定程序](../../configs/libero/programs.yaml)前，填写服务地址、权重摘要和真实开发记录目录。先跑一题，核对回执后再续跑。
+运行 [LIBERO-PRO 固定程序批次](../../configs/examples/libero_programs.yaml)前，填写服务地址、权重摘要和真实开发记录目录。`policy.file` 和 `development_roots` 中的相对路径都以 YAML 所在目录为起点。先跑一题，核对回执后再续跑。修改配置后需换用新的输出目录。
 
 ```bash
 OUT=$(mktemp -d)/can
-roz eval --config configs/libero/programs.yaml --out "$OUT" --max-cases 1
-roz eval --config configs/libero/programs.yaml --out "$OUT" --resume
+roz eval --config configs/examples/libero_programs.yaml --out "$OUT" --max-cases 1
+roz eval --config configs/examples/libero_programs.yaml --out "$OUT" --resume
 ```
 
 ## 冻结什么

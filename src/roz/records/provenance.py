@@ -8,10 +8,10 @@ from roz import settings
 # 只读取随项目交付的配置，不把同目录的账号文件名或摘要写入运行记录。
 CONFIG_FILES = (
     "policy.json",
-    "tabletop.yaml",
-    "libero/agent.yaml",
-    "libero/manual.yaml",
-    "libero/programs.yaml",
+    "examples/tabletop.yaml",
+    "examples/libero_agent.yaml",
+    "examples/libero_manual.yaml",
+    "examples/libero_programs.yaml",
     *(f"{suite}/{name}.json" for suite in settings.SUITES for name in ("run", "tasks", "tools")),
 )
 

@@ -45,8 +45,13 @@ class SettingsTests(unittest.TestCase):
 
     def test_local_files_are_not_collected_for_provenance(self):
         original = provenance()
-        # 如果尝试读取这两个文件，断开的链接会令测试失败。
-        for name in ("auth.json", "libero/credentials.json", "behavior/secrets.yaml"):
+        # 如果尝试读取这些文件，断开的链接会令测试失败。
+        for name in (
+            "auth.json",
+            "libero/credentials.json",
+            "behavior/secrets.yaml",
+            "examples/local.yaml",
+        ):
             (settings.ROOT / name).symlink_to("missing-fixture")
         self.assertEqual(provenance(), original)
 

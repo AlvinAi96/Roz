@@ -4,7 +4,7 @@
 
 用可运行的小任务演示如何发指令、取得反馈和查看结果。
 
-从仓库根目录执行，先按[首页](../README.md)安装 Roz。示例只供开发验证，和正式评测分开。
+从仓库根目录执行，先按[首页](../README.md)安装 Roz。[本地练习配置](../configs/README.md#本地练习)放在 `configs/examples/`，本目录存放示例程序和 Notebook。示例只供开发验证，和正式评测分开。
 
 ## 1. 先跑一步
 
@@ -13,7 +13,7 @@
 终端 A 启动会话并保持运行。重复试跑请更换目录。
 
 ```bash
-roz run --config configs/tabletop.yaml --run runs/first
+roz run --config configs/examples/tabletop.yaml --run runs/first
 ```
 
 终端 B 激活同一环境并执行。
@@ -57,11 +57,11 @@ python examples/sensor_state_probe.py runs/drop drop
 
 以下两段由 `roz exec` 执行。先安装 LIBERO-PRO 和[外部服务](../docs/guides/installation.md)，填入对应的 socket 绝对路径。会话结束后用 `roz report --run 目录` 核对动作数。
 
-**[抓罐入篮](can_to_basket.py)** 需要 SAM 3 和 PyRoki。在[手动配置](../configs/libero/manual.yaml)填好地址。
+**[抓罐入篮](can_to_basket.py)** 需要 SAM 3 和 PyRoki。在[手动配置](../configs/examples/libero_manual.yaml)填好地址。
 
 ```bash
 # 终端 A
-roz run --config configs/libero/manual.yaml --run runs/can
+roz run --config configs/examples/libero_manual.yaml --run runs/can
 # 终端 B
 roz exec examples/can_to_basket.py --run runs/can
 roz finish --run runs/can
