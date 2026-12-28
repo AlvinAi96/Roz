@@ -29,6 +29,41 @@ class ReviewTests(unittest.TestCase):
     def finish(self):
         return self.ep.handle("dual", {"op": "finish"})[1]
 
+    @unittest.skipUnless(importlib.util.find_spec("cv2"), "视觉依赖")
+    def test_rim_measurement_is_read_only_in_all_modes(self):
+        import numpy as np
+        from roz.benchmarks.robotwin.adapter import INTERFACE
+        from roz.runtime.policy import Policy
+
+        v, u = np.indices((161, 161)) - 80
+        radius = np.hypot(v, u)
+        self.port.capture.return_value = dict(
+            rgb=np.zeros((161, 161, 3), np.uint8),
+            depth=np.where((radius > 50) & (radius < 55), 900, 1000),
+            intrinsic_cv=np.array([[1000, 0, 80], [0, 1000, 80], [0, 0, 1]]),
+            extrinsic_cv=np.diag([1, -1, -1, 1]),
+        )
+        query = dict(op="measure_rim", pixels=[[0, 0], [160, 160]])
+        policy = Policy(INTERFACE, self.ep.handle, Path(self.tmp.name), "hybrid")
+
+        def invoke(command, payload):
+            return policy.handle("robot", dict(command=command, payload=payload))[1]
+
+        invoke("observe", {})
+        one = invoke("tool", query)
+        self.assertIn("rim", one)
+        self.assertEqual(invoke("batch", dict(calls=[query]))["results"][0]["rim"], one["rim"])
+        self.assertEqual(
+            invoke("execute", dict(code=f"result=call({query})"))["result"]["rim"], one["rim"]
+        )
+        self.ep.camera["depth"][:] = 0
+        failed = invoke("execute", dict(code=f"call({query})\ncall({{'op':'open','side':'left'}})"))
+        self.assertTrue(failed["stopped"])
+        self.assertIn("error", failed["last"])
+        self.assertEqual(policy.used, 5)
+        self.port.capture.assert_called_once()
+        self.port.submit.assert_not_called()
+
     def test_once_no_automatic_motion(self):
         self.assertIn("review", self.finish())
         self.assertFalse(self.ep.closed)

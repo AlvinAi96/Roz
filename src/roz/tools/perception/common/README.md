@@ -27,7 +27,10 @@
 |---|---|---|---|
 | [`look`](../../../benchmarks/robotwin/episode.py) | 更新头部视角 | 可选 `queries` | 新图、末端位置、夹爪指令和可选候选 |
 | [`measure`](depth.py) | 将深度像素还原为三维点 | 当前帧 `pixels`，取前 64 点 | 世界系 `xyz` 列表，无有效深度处为 `null` |
+| [`measure_rim`](basket.py) | 重测圆形或椭圆形口沿 | 左上、右下两个像素 | 中心、外径、长轴角和可见范围 |
 | [`inspect`](../../../benchmarks/robotwin/objects.py) | 在当前帧查找物体 | 1–4 个 `queries`，给标签或像素 | 分组候选、引用 `ref` 和抓取建议 |
+
+例如 `{"op":"measure_rim","pixels":[[40,60],[165,186]]}`。选区尽量只框住一个口沿。中心在世界坐标系下，长度用米，长轴角用度。接近正圆时没有可靠的方向。口沿被挡时可能测不出来，外径也不能代表内部有多大空位。
 
 ## RoboDojo 与 BEHAVIOR
 

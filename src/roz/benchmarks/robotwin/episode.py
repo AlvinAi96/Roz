@@ -8,6 +8,7 @@ from PIL import Image
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import check_steps, guard_deadline
 from roz.runtime.policy.images import inline_png
+from roz.tools.perception.common.basket import measure_rim
 from .adapter import INTERFACE, validate
 from .checks.descent import descent_stop
 from .control import measure
@@ -79,11 +80,14 @@ class Episode:
                 info["alignment"] = alignment(self.camera, args.get("pixels", []))
             except (ValueError, IndexError, TypeError) as exc:
                 info["error"] = str(exc)
-        elif op == "measure":
+        elif op in ("measure", "measure_rim"):
             try:
                 if self.camera is None:
                     raise ValueError("先 look")
-                info["xyz"] = measure(self.camera, args["pixels"][:64])
+                if op == "measure_rim":
+                    info["rim"] = measure_rim(self.camera, args.get("pixels"))
+                else:
+                    info["xyz"] = measure(self.camera, args["pixels"][:64])
             except (IndexError, ValueError, KeyError, TypeError) as exc:
                 info["error"] = str(exc)
         else:

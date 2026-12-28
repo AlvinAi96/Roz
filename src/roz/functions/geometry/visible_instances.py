@@ -38,6 +38,46 @@ def unproject(camera, v, u, depth_m):
     return points
 
 
+def oval_rim(points):
+    """从可见点拟合水平圆形或椭圆形口沿。返回外轮廓，不推断内部可用空间。"""
+    import cv2
+
+    if len(points) < 128 or not np.isfinite(points).all():
+        raise ValueError("口沿区域的深度不足")
+    # 与矩形开口使用同一高度带。要求中间能看到更低的表面，排除实心顶面。
+    low, top = np.quantile(points[:, 2], [0.02, 0.98])
+    high = abs(points[:, 2] - top) <= 0.012
+    if top - low < 0.035 or high.sum() < 80:
+        raise ValueError("未看到明显高于内部的边缘")
+    try:
+        hull = cv2.convexHull(points[high, :2].astype(np.float32))
+        if len(hull) < 8:
+            raise ValueError("弧线不足")
+        center, (minor, major), angle = cv2.fitEllipse(hull)
+    except cv2.error as exc:
+        raise ValueError("口沿拟合失败，请重新选区") from exc
+    if not (np.isfinite([*center, minor, major, angle]).all() and 0 < minor <= major <= 5 * minor):
+        raise ValueError("轮廓过窄或不稳定")
+    yaw = (angle + 90) % 180
+    c, s = np.cos(np.deg2rad(yaw)), np.sin(np.deg2rad(yaw))
+    x, y = ((points[:, :2] - center) @ [[c, -s], [s, c]] / [major / 2, minor / 2]).T
+    radius = np.hypot(x, y)
+    band = high & (radius >= 0.8) & (radius <= 1.12)
+    if band.sum() < 0.75 * high.sum() or ((radius < 0.6) & (points[:, 2] < top - 0.018)).sum() < 20:
+        raise ValueError("口沿被挡或内部高度不明")
+    # 至少覆盖四分之三周，避免把一小段弧外推成完整目标。
+    counts, _ = np.histogram(np.arctan2(y[band], x[band]), bins=16, range=(-np.pi, np.pi))
+    sectors = int((counts >= 5).sum())
+    if sectors < 12:
+        raise ValueError("可见弧段不足，请换视角")
+    return dict(
+        center=[round(float(v), 4) for v in (*center, top)],
+        outer_span=[round(major, 4), round(minor, 4)],
+        axis_deg=round(yaw, 1) % 180 if major > 1.15 * minor else None,
+        visible_sectors=sectors,
+    )
+
+
 def describe(camera, mask):
     """主轴只表示可见轮廓，不推断物体正反面。"""
     xyz = cloud(camera, mask)

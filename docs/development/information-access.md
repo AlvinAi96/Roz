@@ -30,6 +30,7 @@ BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止�
 
 - **RoboDojo**　[路径预检](../../src/roz/benchmarks/robodojo/joint/motion.py)只用机器人结构、关节测量、指令和本轮记录估计路点。核对预检前后的步数、夹爪状态和相机帧号，确认没有执行动作。通过预检也要看画面避开外物。
 - **RoboTwin**　[下降检查](../../src/roz/benchmarks/robotwin/checks/README.md)只取本轮前后两帧的深度、标定、手臂关节与指尖尺寸。固定这些输入并更换隐藏字段，提示和停止步应相同。改变可见表面的深度，间隙应随之变化。见[回归测试](../../tests/benchmarks/test_robotwin_descent.py)。
+- **口沿测量**　[选区测量](../../src/roz/tools/perception/common/basket.py)只用当前帧的深度和标定。旋转合成图中的长轴时，测量方向也应旋转。更换目标标识、位姿真值或评分时，结果应保持不变。见[几何测试](../../tests/tools/test_visible_geometry.py)。
 
 ### BEHAVIOR 怎么查
 

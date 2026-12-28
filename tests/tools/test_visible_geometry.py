@@ -18,6 +18,56 @@ class GeometryTests(unittest.TestCase):
             extrinsic_cv=np.eye(4),
         )
 
+    def test_visible_rim_changes_with_sensor_only(self):
+        import numpy as np
+        from roz.tools.perception.common.basket import measure_rim
+
+        y, x = np.indices((151, 151)) - 75
+        camera = dict(
+            intrinsic_cv=np.array([[1000, 0, 75], [0, 1000, 75], [0, 0, 1]]),
+            extrinsic_cv=np.array([[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 1]]),
+        )
+        box = [[0, 0], [150, 150]]
+        for yaw, offset, short in [(0, 0, 32), (30, -6, 32), (90, 8, 32), (0, 0, 55)]:
+            c, s = np.cos(np.deg2rad(yaw)), np.sin(np.deg2rad(yaw))
+            radius = np.hypot(((x - offset) * c - y * s) / 55, ((x - offset) * s + y * c) / short)
+            camera["depth"] = np.where((radius >= 0.90) & (radius <= 1), 900, 1000)
+            a = measure_rim(camera, box)
+            np.testing.assert_allclose(a["center"], [offset * 0.0009, 0, 0.1], atol=0.001)
+            np.testing.assert_allclose(a["outer_span"], [0.099, short * 0.0018], atol=0.002)
+            self.assertEqual(a["visible_sectors"], 16)
+            if short == 55:
+                self.assertIsNone(a["axis_deg"])
+            else:
+                self.assertLess(abs((a["axis_deg"] - yaw + 90) % 180 - 90), 2)
+            camera.update(contact=False, object_pose=object(), reward=5)
+            self.assertEqual(measure_rim(camera, box), a)
+
+    def test_rim_rejects_solid_partial_or_invalid_observations(self):
+        import numpy as np
+        from roz.tools.perception.common.basket import measure_rim
+
+        camera = self.camera
+        camera["extrinsic_cv"] = np.diag([1, -1, -1, 1])
+        for corners in (
+            [],
+            [[2, 3], [2, 31]],
+            [[-1, 0], [15, 20]],
+            [[3, True], [17, 18]],
+            [[0, 0], [80, 60]],
+        ):
+            with self.assertRaises(ValueError):
+                measure_rim(camera, corners)
+        v, u = np.indices((60, 80))
+        d = np.hypot(u - 40, v - 30)
+        for mask in (d < 22, (d > 20) & (d < 24) & (u < 40), d < 0):
+            camera["depth"] = np.where(mask, 900, 1000)
+            with self.assertRaises(ValueError):
+                measure_rim(camera, [[0, 0], [79, 59]])
+        camera["depth"][:] = 0
+        with self.assertRaises(ValueError):
+            measure_rim(camera, [[0, 0], [79, 59]])
+
     def test_patch_and_axis(self):
         from roz.functions.geometry.visible_instances import instances
         from roz.functions.geometry.object_pose import grasps

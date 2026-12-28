@@ -9,7 +9,7 @@
 | 脚本名称 | 负责做什么 |
 |---|---|
 | [stereo.py](stereo.py) | 输入两台相机的标定和同一点的像素坐标，估计三维位置并检查误差。 |
-| [visible_instances.py](visible_instances.py) | 把深度像素换算成三维点，估计选中物体的中心和大小。 |
+| [visible_instances.py](visible_instances.py) | 把深度像素换算成三维点，估计物体大小或拟合圆形、椭圆形口沿。 |
 | [view_projection.py](view_projection.py) | 把已测得的物体表面投到另一台相机的画面上，给出查找范围。 |
 | [support.py](support.py) | 从深度点估计桌面高度，检查机械臂是否会穿过桌面。 |
 

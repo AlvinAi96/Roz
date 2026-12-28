@@ -1,4 +1,33 @@
-"""根据实测的顶部边框拟合水平矩形开口，不预设容器位置、尺寸或方向。"""
+"""根据当前可见表面测量口沿，不预设容器位置、尺寸或方向。"""
+
+
+def measure_rim(camera, pixels):
+    """按图中左上、右下两个像素选区，返回圆形或椭圆形口沿的世界坐标估计。"""
+    import numpy as np
+    from roz.functions.geometry.visible_instances import oval_rim, unproject
+
+    if (
+        camera is None
+        or not isinstance(pixels, list)
+        or len(pixels) != 2
+        or not all(
+            isinstance(p, list) and len(p) == 2 and all(type(k) is int for k in p) for p in pixels
+        )
+    ):
+        raise ValueError("先观察，再用两个整数像素框选口沿")
+    (left, top), (right, bottom) = pixels
+    depth = np.asarray(camera.get("depth"), float).squeeze()
+    if depth.ndim != 2 or not (
+        0 <= left < right < depth.shape[1] and 0 <= top < bottom < depth.shape[0]
+    ):
+        raise ValueError("口沿选区超出画面或角点顺序不对")
+    region = depth[top : bottom + 1, left : right + 1]
+    v, u = np.nonzero(np.isfinite(region) & (region > 0))
+    try:
+        points = unproject(camera, v + top, u + left, region[v, u] / 1000)
+    except (KeyError, TypeError, IndexError, ValueError, np.linalg.LinAlgError) as exc:
+        raise ValueError("无法用当前相机标定还原口沿") from exc
+    return oval_rim(points)
 
 
 def fit_opening(points):

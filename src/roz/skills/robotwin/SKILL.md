@@ -63,7 +63,11 @@ down on a clear stable surface toward the requested edge. Do not end mid-transpo
 Use deposit side=left/right point=[x,y,z] to translate at current height, lower
 and OPEN at the specified TCP. Verify clearance, grasp offset and support or open
 container first. Keep z near the observed pickup TCP height for same-level support.
-For multiple items plan the delivery route before pickup. Track remaining items.
+For multiple items plan the route before pickup. A destination can slide or rotate on contact.
+Once the hand clears it, recheck its pose and free space before the next delivery.
+For a visible round or oval rim use measure_rim pixels=[[left,top],[right,bottom]] around it.
+Read center XYZ, outer_span (major, minor) in metres and axis_deg (major axis, null for round).
+visible_sectors is out of 16. These estimates do not establish usable space. Check the image.
 Use the arm that reaches the destination. If transferring across the workspace, set
 the load down stably within both arms' reach before regrasping. Save calls by
 moving both arms concurrently only with separate clear paths.

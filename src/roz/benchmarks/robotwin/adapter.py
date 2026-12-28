@@ -8,6 +8,7 @@ LIMITS = run_config("robotwin")["limits"]
 SUPPORTED = (
     "look",
     "measure",
+    "measure_rim",
     "inspect",
     "preview",
     "move",
@@ -91,7 +92,10 @@ def stop(data):
     )
 
 
-QUERIES = frozenset({"measure", "preview", "inspect", "compare", "alignment"}) & PROFILE.operations
+QUERIES = (
+    frozenset({"measure", "measure_rim", "preview", "inspect", "compare", "alignment"})
+    & PROFILE.operations
+)
 INTERFACE = Interface(
     PROFILE, prepare, {"op": "look"}, QUERIES, stop, LIMITS["calls"], {"op": "finish"}
 )

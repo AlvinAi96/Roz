@@ -98,6 +98,11 @@ class RegistryTests(unittest.TestCase):
 
     def test_dual_declaration_matches_dispatch(self):
         self.assertEqual(set(twin.SUPPORTED), twin.PROFILE.operations)
+        self.assertIn("measure_rim", twin.QUERIES)
+        for adapter in (single, mobile, dojo):
+            self.assertNotIn("measure_rim", adapter.PROFILE.operations)
+            with self.assertRaises(ValueError):
+                adapter.PROFILE.require("measure_rim")
         for args in [
             dict(op="gripper"),
             dict(op="open", side="panda"),
