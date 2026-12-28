@@ -13,27 +13,41 @@
 终端 A 启动会话并保持运行。重复试跑请更换目录。
 
 ```bash
+# 启动桌面会话，在 runs/first 中保存本次操作记录。
 roz run --config configs/examples/tabletop.yaml --run runs/first
 ```
 
 终端 B 激活同一环境并执行。
 
 ```bash
+# 激活与终端 A 相同的 Roz 虚拟环境。
 source .venv/bin/activate
+# 读取执行前的观测，确认当前步数。
 roz observe --run runs/first
+# 让机器人移动一步，返回移动前后的步数。
 roz exec examples/first_step.py --run runs/first
+
+# 结束会话，封存记录并关闭终端 A 中的宿主。
 roz finish --run runs/first
+# 查看程序执行结果和任务判定。
 roz report --run runs/first
+# 自动选择空闲端口，启动本次会话的回放页。
 roz view --run runs/first --port 0
 ```
 
 [first_step.py](first_step.py) 从 0 步走到 1 步。程序返回 `PASS`，抓取目标未完成，任务返回 `FAIL`。要同时核对两个初态，使用 [evaluation-tabletop.json](evaluation-tabletop.json)。
 
 ```bash
+# 创建开发记录目录，供下一步检查初态是否重复。
 mkdir -p runs
+# 在新建的临时目录下指定本批次的输出路径。
 OUT=$(mktemp -d)/batch
+
+# 将两个桌面初态、示例程序和执行预算固定到评测计划中。
 roz evaluate freeze --spec examples/evaluation-tabletop.json --out "$OUT"
+# 在 CPU 上按计划执行两个单步用例。
 roz evaluate run --plan "$OUT/plan.json"
+# 分别查看两个用例的执行状态和任务判定。
 roz evaluate report --plan "$OUT/plan.json" --summary
 ```
 
@@ -42,14 +56,20 @@ roz evaluate report --plan "$OUT/plan.json" --summary
 [learned_probe.py](learned_probe.py) 用合成样本训练小控制器，检查闭环执行。只需 CPU。
 
 ```bash
+# 安装训练小型控制器所需的可选依赖。
 python -m pip install -e '.[learning]'
+
+# 用合成样本训练控制器，并在桌面环境中验证闭环执行。
 python examples/learned_probe.py --backend tabletop --run runs/controller
 ```
 
 [sensor_state_probe.py](sensor_state_probe.py) 在原生仿真里核对抓取或释放后的视觉估计。按[安装说明](../docs/guides/installation.md)配置 Robosuite 和渲染器。
 
 ```bash
+# 抓起红色方块，检查视觉估计能否识别方块随夹爪移动。
 python examples/sensor_state_probe.py runs/held held
+
+# 松开夹爪后再次测量，检查视觉估计能否识别方块已释放。
 python examples/sensor_state_probe.py runs/drop drop
 ```
 
@@ -60,10 +80,12 @@ python examples/sensor_state_probe.py runs/drop drop
 **[抓罐入篮](can_to_basket.py)** 需要 SAM 3 和 PyRoki。在[手动配置](../configs/examples/libero_manual.yaml)填好地址。
 
 ```bash
-# 终端 A
+# 在终端 A 启动 LIBERO-PRO 手动会话并保持运行。
 roz run --config configs/examples/libero_manual.yaml --run runs/can
-# 终端 B
+
+# 在终端 B 提交抓取罐子并放入篮子的程序。
 roz exec examples/can_to_basket.py --run runs/can
+# 在终端 B 结束会话并封存这次抓放的记录。
 roz finish --run runs/can
 ```
 
@@ -81,10 +103,12 @@ limits: {actions: 1000, reserve: 50, programs: 16, seconds: 5400}
 ```
 
 ```bash
-# 终端 A
+# 在终端 A 按单卡配置启动 LIBERO-PRO 会话并保持运行。
 roz run --config runs/vla.yaml --run runs/vla
-# 终端 B
+
+# 在终端 B 执行六轮图像分割和 VLA 控制，检查同卡运行情况。
 roz exec examples/libero_single_gpu.py --run runs/vla
+# 在终端 B 结束会话并封存单卡联调记录。
 roz finish --run runs/vla
 ```
 

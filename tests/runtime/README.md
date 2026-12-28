@@ -4,10 +4,13 @@
 
 检查程序从提交到执行的过程，覆盖会话隔离、预算、异常和恢复。
 
-先[安装测试依赖](../README.md#安装测试依赖)。在仓库根目录执行，第一条跑本组，第二条只跑 `test_runtime.py`。
+先[安装测试依赖](../README.md#安装测试依赖)，再从仓库根目录选择整组测试或单项检查。
 
 ```bash
+# 运行会话、程序执行、预算和检查点恢复测试。
 python -m unittest discover -s tests/runtime -v
+
+# 单独检查运行时的预算扣减、状态恢复和宿主控制。
 python -m unittest discover -s tests/runtime -p 'test_runtime.py' -v
 ```
 

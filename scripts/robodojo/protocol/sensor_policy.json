@@ -17,7 +17,7 @@
   "../../src/roz/benchmarks/robodojo/joint/planner.py": "02ed35ca54f2a45b55ae4872948bb2cd6f5f709280d20499d02bf092ba08cc72",
   "../../src/roz/benchmarks/robodojo/spec.py": "047d755cef13ebf5f51f81ecf2838e687975831cdfc45c7a797695f06db05929",
   "../../src/roz/checks/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "../../src/roz/checks/__main__.py": "59a62120ca6dc11036711f4825f66d15a074f49fe7dc50de648787c62faaf730",
+  "../../src/roz/checks/__main__.py": "2976d83ea41c18d494dfd162e3d140e9a9ce1974b2eb8b46caf9904cbaea183c",
   "../../src/roz/checks/common/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "../../src/roz/checks/common/access.py": "da4479f1a28e095874203dd3502e356ecc1f695fc025579c7f236e81a65977e0",
   "../../src/roz/checks/common/budget.py": "008af9e789e42c7354a73b5ae67501618053a051e8771fb7aaecbb79996f22d8",

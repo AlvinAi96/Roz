@@ -4,10 +4,13 @@
 
 检查任务清单、适配器、工具权限和各套基准的判分边界。
 
-先[安装测试依赖](../README.md#安装测试依赖)。在仓库根目录执行，第一条跑本组，第二条只查配置。
+先[安装测试依赖](../README.md#安装测试依赖)，再从仓库根目录选择整组测试或单项检查。
 
 ```bash
+# 运行四套基准的任务清单、适配器和判分测试。
 python -m unittest discover -s tests/benchmarks -v
+
+# 单独核对配置校验、参数传递和本地文件隔离。
 python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 ```
 

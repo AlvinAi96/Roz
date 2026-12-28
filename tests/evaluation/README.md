@@ -4,10 +4,13 @@
 
 检查任务拆分、调度、用量统计和结果封存。使用小批次或模拟输入。
 
-先[安装测试依赖](../README.md#安装测试依赖)。在仓库根目录执行，第一条跑本组，第二条只跑 `test_evaluation.py`。
+先[安装测试依赖](../README.md#安装测试依赖)，再从仓库根目录选择整组测试或单项检查。
 
 ```bash
+# 运行任务划分、批次调度、用量统计和结果封存测试。
 python -m unittest discover -s tests/evaluation -v
+
+# 单独验证计划冻结、断点续跑和成功率计算。
 python -m unittest discover -s tests/evaluation -p 'test_evaluation.py' -v
 ```
 

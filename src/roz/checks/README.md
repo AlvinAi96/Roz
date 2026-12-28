@@ -149,11 +149,16 @@
 
 ## 查看或修改默认规则
 
-在仓库根目录执行。第一条列出当前基准的工具和检查，第二条在规则变化后更新本页。
+在仓库根目录执行。
 
 ```bash
+# 让 Python 优先加载当前分支的源码。
 export PYTHONPATH=src:.
+
+# 列出 RoboTwin 默认启用的工具和运行时检查。
 python -m roz.benchmarks robotwin
+
+# 修改检查规则后，按四套基准的默认配置重新生成本页。
 python -m roz.checks --write
 ```
 

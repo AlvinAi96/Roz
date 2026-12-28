@@ -21,8 +21,11 @@
 在仓库根目录激活[入门环境](../README.md#3-环境搭建)。以下命令用项目锁定的版本安装测试所需的库。SciPy 负责位姿计算，OpenCV 用于视觉跟踪，MuJoCo 用于几何检查。
 
 ```bash
+# 按锁定的版本约束安装 Roz 和离线测试所需的依赖。
 python -m pip install -c configs/requirements-native.lock.txt \
   -e '.[agent,learning,perception]' scipy opencv-python mujoco
+
+# 让测试优先加载当前分支的源码和仓库内的脚本。
 export PYTHONPATH="$PWD/src:$PWD"
 ```
 
@@ -31,13 +34,18 @@ export PYTHONPATH="$PWD/src:$PWD"
 需要 Python 3.12 和 Node.js。全程用 CPU，无需模型账户或仿真资产。
 
 ```bash
+# 运行默认 Python 测试，未启用的原生仿真用例会跳过。
 python -m unittest discover -s tests -v
+
+# 用 Node.js 测试回放页面的时间线和播放逻辑。
 node --test tests/web/*.cjs
+
+# 根据默认配置生成并打印运行时检查说明，保留现有文件。
 python -m roz.checks
+
+# 核验四套基准的任务清单并显示各自的回合数。
 python -m scripts.benchmarks
 ```
-
-最后两条命令检查规则和任务清单，不启动评测。
 
 **怎样读结果**　以 [`b6f6655`](https://github.com/AlvinAi96/Roz/commit/b6f66550d889b403d33ddb80969ce999e705b41e) 的独立环境为例，Python 通过 478 项、跳过 27 项，网页通过 4 项。其中 24 项需要单臂仿真或配套服务，另 3 项需要 R1 Pro 环境。若跳过更多，先看每一项的原因。
 

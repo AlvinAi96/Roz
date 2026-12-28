@@ -29,7 +29,10 @@
 使用该基准的仿真环境。把 `RUN` 设为原回合目录，`DEBUG` 设为原目录之外的新路径。先查看实际编号。
 
 ```bash
+# 列出原回合的检查点编号及每个检查点可用的恢复方式。
 roz checkpoints --source "$RUN"
+
+# 恢复编号 4 的现场，在新目录中重新执行原请求。
 roz replay-segment --source "$RUN" --segment 4 --run "$DEBUG"
 ```
 
@@ -40,7 +43,10 @@ roz replay-segment --source "$RUN" --segment 4 --run "$DEBUG"
 例如在 RoboDojo 把原动作换成原地等待两步，核对夹持是否稳定。
 
 ```bash
+# 将原地等待两步的替换请求写入 fix.json。
 printf '%s\n' '{"hold":2}' > fix.json
+
+# 从同一检查点运行替换请求，将结果另存到 ${DEBUG}-hold 目录。
 roz replay-segment --source "$RUN" --segment 4 --run "$DEBUG-hold" --request fix.json
 ```
 

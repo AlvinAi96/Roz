@@ -4,12 +4,19 @@
 
 列出任务，启动各套仿真，保存并核验执行结果。
 
-在仓库根目录运行。第一行让 Python 优先读取本次检出的源码，避免加载其他分支的安装版本。以下命令只列任务和种子，不启动模型。
+在仓库根目录运行。查看清单无需启动仿真或模型。
 
 ```bash
+# 让 Python 优先加载当前分支的源码。
 export PYTHONPATH="$PWD/src:$PWD"
+
+# 统计四套基准各有多少个回合。
 python -m scripts.benchmarks
+
+# 按顺序列出 LIBERO-PRO 的任务编号、任务名和初始种子。
 python -m scripts.benchmarks libero
+
+# 以 JSON 格式输出四套基准的完整任务清单。
 python -m scripts.benchmarks --json
 ```
 

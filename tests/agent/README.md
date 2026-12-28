@@ -4,10 +4,13 @@
 
 检查模型收到的内容、可用操作、程序限制和中断处理。
 
-先[安装测试依赖](../README.md#安装测试依赖)。在仓库根目录执行，第一条跑本组，第二条只查访问权限。
+先[安装测试依赖](../README.md#安装测试依赖)，再从仓库根目录选择整组测试或单项检查。
 
 ```bash
+# 运行模型会话、工具权限和受限程序的整组测试。
 python -m unittest discover -s tests/agent -v
+
+# 单独验证不同权限下的观测和回执是否会泄漏隐藏信息。
 python -m unittest discover -s tests/agent -p 'test_access.py' -v
 ```
 

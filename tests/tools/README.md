@@ -4,10 +4,13 @@
 
 检查感知、规划、操作与验证工具的输入、返回值和失败行为。
 
-先[安装测试依赖](../README.md#安装测试依赖)。在仓库根目录执行，第一条跑本组，第二条只跑测量测试。
+先[安装测试依赖](../README.md#安装测试依赖)，再从仓库根目录选择整组测试或单项检查。
 
 ```bash
+# 运行感知、规划、操作和验证工具的整组测试。
 python -m unittest discover -s tests/tools -v
+
+# 单独检查视觉测量、候选目标复用和过期处理。
 python -m unittest discover -s tests/tools -p 'test_measurement.py' -v
 ```
 

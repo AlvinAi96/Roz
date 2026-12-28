@@ -44,12 +44,21 @@ Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Cod
 先准备 Git 和 [uv](https://docs.astral.sh/uv/)。基础安装就能查看配置、导出任务清单和离线试跑。
 
 ```bash
+# 克隆 Roz 仓库并检出 roz1.1 分支。
 git clone --branch roz1.1 https://github.com/AlvinAi96/Roz.git
+# 进入仓库根目录，后续命令都从这里运行。
 cd Roz
+
+# 创建带有 pip 的 Python 3.12 虚拟环境。
 uv venv --python 3.12 --seed .venv
+# 在当前终端激活虚拟环境。
 source .venv/bin/activate
+# 以可编辑模式安装 Roz，修改源码后无需重新安装。
 python -m pip install -e .
+
+# 查看四套基准的模型、推理强度、调用模式和时间上限。
 roz config
+# 统计四套基准各有多少个回合。
 python -m scripts.benchmarks
 ```
 
@@ -62,10 +71,16 @@ python -m scripts.benchmarks
 打开 [Notebook](examples/quickstart.ipynb) 依次运行，或从仓库根目录执行以下命令。
 
 ```bash
+# 创建开发记录目录 runs 和存放试跑结果的目录。
 mkdir -p runs "$HOME/roz-runs"
+# 用时间戳为本次试跑指定独立的输出目录。
 OUT="$HOME/roz-runs/quickstart-$(date +%s)"
+
+# 将两个桌面初态、示例程序和执行预算固定到评测计划中。
 roz evaluate freeze --spec examples/evaluation-tabletop.json --out "$OUT"
+# 在 CPU 上按计划执行两个单步用例。
 roz evaluate run --plan "$OUT/plan.json"
+# 分别查看两个用例的执行状态和任务判定。
 roz evaluate report --plan "$OUT/plan.json" --summary
 ```
 
@@ -80,12 +95,20 @@ roz evaluate report --plan "$OUT/plan.json" --summary
 先按[单臂运行说明](scripts/libero/README.md)安装 LIBERO-PRO、SAM 3 和 PyRoki，设置 `SAM_PYTHON`、`SAM_WEIGHTS` 和 `IK_PYTHON`。以下命令使用第 0 张显卡，会调用在线模型。
 
 ```bash
+# 加载当前分支的 Roz，允许模型混用单次工具调用和短程序。
 export PYTHONPATH="$PWD/src:$PWD" ROZ_POLICY_MODE=hybrid
+# 指定开发记录目录，用于检查评测初态是否在开发时用过。
 DEV="$HOME/roz-runs/development"
+# 用时间戳为本次黑碗搬运任务指定独立的输出目录。
 OUT="$HOME/roz-runs/bowl-$(date +%s)"
+# 首次运行时创建开发记录目录。
 mkdir -p "$DEV"
+
+# 在 GPU 0 上启动仿真，调用在线模型将饼干盒旁的黑碗放到盘子上。
 python scripts/libero/run.py --case spatial-06-36 --gpu 0 \
   --development-root "$DEV" --output "$OUT" --run
+
+# 查看这次搬运的执行状态和任务判定。
 roz evaluate report --plan "$OUT/batch/plan.json" --summary
 ```
 

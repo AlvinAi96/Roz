@@ -60,6 +60,7 @@
 四套标准清单共 174 个回合。下列命令在仓库根目录导出本次 134 个回合的清单，不启动仿真或模型。
 
 ```bash
+# 保留 BEHAVIOR 的前 10 个回合和其余三套的全部回合，将清单写入 plan.json。
 PYTHONPATH=src python - <<'PY' > plan.json
 import json
 from scripts.benchmarks import inventory
@@ -69,6 +70,8 @@ plan["behavior"] = plan["behavior"][:10]
 assert sum(map(len, plan.values())) == 134
 print(json.dumps(plan, ensure_ascii=False, indent=2))
 PY
+
+# 计算清单的 SHA-256 摘要，与下方公布的值比对。
 sha256sum plan.json
 ```
 

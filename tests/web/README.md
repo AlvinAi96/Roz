@@ -4,10 +4,13 @@
 
 检查回放和调试页面，确认浏览器只能读获准的内容。
 
-先[安装测试依赖](../README.md#安装测试依赖)。在仓库根目录执行，第一条跑本组的 Python 测试，第二条只查回放页面和视频读取。
+先[安装测试依赖](../README.md#安装测试依赖)，再从仓库根目录选择整组测试或单项检查。
 
 ```bash
+# 运行回放和调试页面的 Python 测试。
 python -m unittest discover -s tests/web -v
+
+# 单独检查批次页面跳转、视频分段读取和异常中断后的显示。
 python -m unittest discover -s tests/web -p 'test_viewer.py' -v
 ```
 

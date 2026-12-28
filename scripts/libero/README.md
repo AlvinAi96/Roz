@@ -10,19 +10,29 @@
 
 先按[安装说明](../../docs/guides/installation.md)准备 LIBERO-PRO、SAM 3、PyRoki 和 Codex CLI。设置 `SAM_PYTHON`、`IK_PYTHON` 和 `SAM_WEIGHTS` 为对应解释器和权重的绝对路径。
 
+把 `OUT` 设为新目录，路径要短，便于建立 Unix 套接字。把 `DEV` 设为已有开发记录目录，供初态重叠检查使用。
+
 ```bash
+# 加载当前分支的 Roz，允许模型混用单次工具调用和短程序。
 export PYTHONPATH="$PWD/src:$PWD" ROZ_POLICY_MODE=hybrid
+
+# 按顺序列出 LIBERO-PRO 的任务编号、任务名和初始种子。
 python -m scripts.benchmarks libero
+
+# 在 GPU 0 上运行黑碗搬运任务，调用在线模型并保存评测记录。
 python scripts/libero/run.py --case spatial-06-36 --gpu 0 \
   --output "$OUT" --development-root "$DEV" --run
 ```
 
-`OUT` 是新目录，路径要短，便于建立 Unix 套接字。`DEV` 指向已有开发记录目录，供初态重叠检查使用。计划、实际用量和终局在 `$OUT/batch`，服务日志在 `$OUT`。
+计划、实际用量和终局在 `$OUT/batch`，服务日志在 `$OUT`。
 
 ## 回放
 
 ```bash
+# 让 MuJoCo 在 GPU 0 上用 EGL 离屏渲染。
 export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl MUJOCO_EGL_DEVICE_ID=0
+
+# 重放已记录的动作，核对执行结果并将录像写入 video 目录。
 python scripts/libero/render.py --plan "$OUT/batch/plan.json" --out "$OUT/video"
 ```
 

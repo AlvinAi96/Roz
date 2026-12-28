@@ -24,9 +24,10 @@
 
 ## 复演程序
 
-在 `policy-events.jsonl` 中找 `execute` 对应的 `request` 编号。下例复演第 3 号请求，`RUN` 指向本次运行目录。
+把 `RUN` 设为本次运行目录，在 `policy-events.jsonl` 中找 `execute` 对应的 `request` 编号。
 
 ```bash
+# 用已记录的回执复演第 3 号请求，检查程序产生的动作是否与原记录一致。
 python -m roz.runtime.policy.replay "$RUN" 3
 ```
 
