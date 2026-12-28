@@ -123,9 +123,11 @@ def parser():
             cmd.add_argument("--reflection", required=True)
         if name == "stop":
             cmd.add_argument("--reason", default="operator requested action stop")
+    cmd = sub.add_parser("checkpoints", help="列出原运行已封存的调试快照")
+    cmd.add_argument("--source", required=True, help="原运行目录")
     cmd = sub.add_parser("replay-segment", help="在新调试目录恢复现场并重跑一段")
     cmd.add_argument("--source", required=True, help="原运行目录")
-    cmd.add_argument("--segment", type=int, required=True, help="原程序序号")
+    cmd.add_argument("--segment", type=int, required=True, help="checkpoints 列出的编号")
     cmd.add_argument("--run", required=True, help="新调试目录")
     cmd.add_argument("--request", help="用修订版请求 JSON，省略时使用原程序")
     cmd.add_argument(
@@ -236,8 +238,12 @@ def main():
             from roz.runtime.host import supervise
 
             raise SystemExit(supervise(args))
+        elif args.operation == "checkpoints":
+            from roz.runtime.checkpoint.branch import listing
+
+            print(dumps(listing(args.source)))
         elif args.operation == "replay-segment":
-            from roz.runtime.segments.replay import replay
+            from roz.runtime.checkpoint.branch import replay
 
             print(dumps(replay(args)))
         elif args.operation == "view":

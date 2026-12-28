@@ -6,7 +6,7 @@
 
 1. 先做[信息检查](../development/information-access.md)。用封存记录定位失败，区分动作没完成、指令有歧义和判据额外要求。后两类留录像复核，不据此改策略。
 2. 先测退步明显的基准。当前优先 RoboTwin、RoboDojo，再看 LIBERO-PRO，最后跑 BEHAVIOR。资源充足时可并行。修改移动底盘或夹爪时，在全测前先运行 [R1 Pro 专项测试](../../tests/native/README.md)。
-3. 先验证检查点，再用未参与调试的初态小批配对。保持模型、预算和观测权限一致，记录成功率、完整耗时和 Token。全测前冻结版本，开发结果不计入成绩。
+3. 先用[检查点](../../src/roz/runtime/checkpoint/README.md)验证修改，再用未参与调试的初态小批配对。保持模型、预算和观测权限一致，记录成功率、完整耗时和 Token。全测前冻结版本，开发结果不计入成绩。
 
 计划参加 RoboDojo 官方评测时，遵守 [Agent Track 规则](https://robodojo-benchmark.com/leaderboard/agent-rule)。本地布局的回放也不得用于调参、选择方案或迭代参赛代码。
 

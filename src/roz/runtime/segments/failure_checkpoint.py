@@ -4,6 +4,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from roz.records.store import digest
+from roz.runtime.checkpoint.archive import Archive
+from .evidence import references
 
 
 class FailureCheckpoints:
@@ -28,6 +30,7 @@ class FailureCheckpoints:
                     "scene_revision": runtime.scene_revision,
                     "state": runtime.backend.snapshot(),
                     "sensor_state": runtime.sensing.randomness.snapshot(),
+                    "visual": references(runtime),
                 }
         except Exception as error:
             runtime.event(
@@ -59,6 +62,7 @@ class FailureCheckpoints:
         error = {}
         try:
             relative = f"private/failure-{value['number']:03d}.json"
+            value["visual"] = Archive(runtime.records.root).pack(value["visual"])
             runtime.records.artifact(relative, {"snapshot": value, "sha256": digest(value)})
         except Exception as failure:
             status = "UNKNOWN"

@@ -8,11 +8,71 @@ from roz.records.store import read_events
 from roz.runtime.client import Client
 from roz.runtime.ipc import SessionServer
 from roz.runtime.segments.replay import replay
+from roz.runtime.segments.evidence import references, restore_evidence
+from roz.runtime.checkpoint.archive import Archive
 from roz.runtime.session import Runtime
 from roz.tools.verification.common.visual_progress import relative_motion
 
 
 class FailureReplayTests(unittest.TestCase):
+    def test_recovery_uses_only_measured_geometry_from_before_the_segment(self):
+        import numpy as np
+        from roz.tools.planning.single.approach import read_current_region
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+
+        def session(name):
+            r = Runtime(Path(tmp.name) / name, create_backend("tabletop", 1, 100))
+            self.addCleanup(r.backend.close)
+            self.addCleanup(r.finish)
+            return r
+
+        src = session("source")
+        calibration = dict(
+            width=32,
+            height=32,
+            intrinsics=[[200, 0, 16], [0, 200, 16], [0, 0, 1]],
+            T_base_from_camera=np.eye(4).tolist(),
+            world_rotation=np.eye(3).tolist(),
+            world_position=[0, 0, 1],
+            camera_convention="mujoco_opengl",
+            image_origin="top_left",
+        )
+        rgb = np.zeros((32, 32, 3), dtype=np.uint8)
+        rgb[8:24, 10:22] = 110
+        src.backend.capture_rgbd = lambda camera: (
+            rgb,
+            np.full((32, 32), 0.5),
+            calibration,
+            0.0,
+        )
+        view = src.sensing.capture()["capture_id"]
+        measured = src.sensing.measure_region(view, [9, 7, 23, 25], [16, 16])
+        ref = measured["evidence_event"]
+        _, points = read_current_region(src, ref)
+        candidate = src.measurements.save(
+            src.sensing.captures[view], rgb[:, :, 0] > 0, 0.9, "visible", "patch", 1
+        )
+        saved = Archive(src.records.root).pack(references(src))
+        start = src.event("test_boundary")
+        future = src.sensing.capture()["capture_id"]
+        events, _ = read_events(src.records.root / "events.jsonl")
+        dst = session("replay")
+        restore_evidence(dst, src.records.root, events, start, saved)
+        self.assertIn(view, dst.sensing.captures)
+        self.assertNotIn(future, dst.sensing.captures)
+        np.testing.assert_equal(read_current_region(dst, ref)[1], points)
+        self.assertEqual(dst.measurements.for_planning(candidate["candidate_id"]), candidate)
+        dst.scene_revision += 1
+        with self.assertRaises(ValueError):
+            read_current_region(dst, ref)
+        with self.assertRaises(ValueError):
+            dst.measurements.for_planning(candidate["candidate_id"])
+        (src.records.root / measured["artifacts"]["points_world"]).write_bytes(b"modified")
+        with self.assertRaises(ValueError):
+            restore_evidence(session("invalid"), src.records.root, events, start, saved)
+
     def test_only_failed_program_has_private_snapshot_and_is_replayed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "source"
@@ -77,6 +137,12 @@ class FailureReplayTests(unittest.TestCase):
             )
             self.assertEqual(result["prefix_actions"], 0)
             self.assertEqual(result["source_env_step"], 2)
+            budget = result["budget_before"]
+            self.assertEqual((budget["actions_used"], budget["programs_used"]), (2, 2))
+            before = [e["budget"] for e in events if e["kind"] == "segment_started"][-1]
+            self.assertLessEqual(budget["seconds_remaining"], before["seconds_remaining"])
+            self.assertEqual(budget["actions_remaining"], before["actions_remaining"])
+            self.assertEqual(budget["programs_remaining"], before["programs_remaining"] + 1)
             self.assertEqual(result["result"]["subtask"]["status"], "FAIL")
 
     def test_visible_movement_uses_reference_and_marks_missing_evidence_unknown(self):

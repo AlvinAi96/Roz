@@ -11,6 +11,9 @@ import time
 import imageio_ffmpeg
 import numpy as np
 from roz.benchmarks.behavior.backend import Adapter as BehaviorAdapter
+from roz.benchmarks.behavior.backend import activate_device
+from roz.benchmarks.behavior.checkpoint import capture
+from roz.runtime.checkpoint.record import recording
 from cap_harness.validation.evaluators.behavior_pickup import (
     BehaviorPickupWitness,
     _grasp_state_is_true,
@@ -123,7 +126,7 @@ class Recorder:
             )
 
 
-def policy(bridge):
+def policy(bridge, case):
     client = ProductClient(model_config=MODEL)
     # 临时账号配置只放在用户私有运行目录。
     old = tempfile.tempdir
@@ -131,8 +134,11 @@ def policy(bridge):
         tempfile.tempdir = os.environ["XDG_RUNTIME_DIR"]
         client.open()
         tempfile.tempdir = old
-        session = Policy(INTERFACE, bridge.handle, bridge.root)
-        info = session.run(client, bridge.robot.metadata.language, timeout=LIMITS["seconds"])
+        with recording(
+            bridge.root, INTERFACE, case, LIMITS["seconds"], lambda: capture(bridge)
+        ) as before:
+            session = Policy(INTERFACE, bridge.handle, bridge.root, before_action=before)
+            info = session.run(client, bridge.robot.metadata.language, timeout=LIMITS["seconds"])
         info["policy_mode"] = session.mode
         save(bridge.root / "policy.json", info)
         if (
@@ -162,18 +168,7 @@ def main(root, task, seed, mode):
         or (case not in plan()["cases"] if mode == "formal" else seed != SMOKE_SEED)
     ):
         raise ValueError("plan mismatch")
-    # 在 Kit 增加内置模块路径之前初始化同一版本的 Warp，避免混用两个版本的 APIC。
-    import torch
-    import warp
-
-    gpu = int(os.environ["OMNIGIBSON_GPU_ID"])
-    torch.cuda.set_device(gpu)
-    warp.init()
-    # cuRobo 仍从旧命名空间查询设备。新 Warp 已将相同函数移至顶层。
-    if not hasattr(warp, "torch"):
-        from types import SimpleNamespace
-
-        warp.torch = SimpleNamespace(device_from_torch=warp.device_from_torch)
+    gpu = activate_device()
     rec = Recorder(root)
     robot = rec.robot = BehaviorAdapter(
         run_observer=rec,
@@ -220,7 +215,7 @@ def main(root, task, seed, mode):
                 if not data.get("accepted") or not data.get("executed"):
                     raise RuntimeError("arm test failed: " + label)
         else:
-            policy(bridge)
+            policy(bridge, case)
         if rec.error:
             raise RuntimeError(rec.error)
         if not rec.count:

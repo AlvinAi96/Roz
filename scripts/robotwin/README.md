@@ -50,6 +50,8 @@ kill "$SAM_PID"
 
 ## 离线复现
 
+想从某个动作开始试改，在同一仿真环境运行 `python -m roz checkpoints --source "$WORK/example"`。选一个编号，按[分段调试](../../src/roz/runtime/checkpoint/README.md)恢复现场。核对整题原始结果用下方命令。
+
 ```bash
 python "$ROZ_ROOT/scripts/robotwin/replay.py" --run "$WORK/example" --video-dir "$WORK/review"
 ```

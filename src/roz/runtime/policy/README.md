@@ -30,6 +30,6 @@
 python -m roz.runtime.policy.replay "$RUN" 3
 ```
 
-加 `--code proposed.py` 可以检查分支逻辑。回放只验证已记录的动作。要验证机器人改变动作后的效果，需要启动仿真。按程序段执行的任务请用[检查点](../segments/README.md)。
+加 `--code proposed.py` 可以检查分支逻辑。回放只验证已记录的动作。想看改动后机器人实际会怎么动，用[检查点](../checkpoint/README.md)在新目录启动仿真。
 
 [混合策略](../../../../docs/development/policy-standard.md) · [运行时](../README.md) · [测试](../../../../tests/agent/test_hybrid.py)

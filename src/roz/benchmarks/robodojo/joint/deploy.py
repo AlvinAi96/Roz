@@ -7,6 +7,8 @@ from pathlib import Path
 from .base import claim_episode, public_observation, verify_capture
 from .motion import Motion
 from .geometry import calibration
+from roz.runtime.checkpoint.record import receive
+from roz.benchmarks.robodojo.checkpoint import capture
 
 
 def eval_one_episode(TASK_ENV, model_client):
@@ -22,7 +24,7 @@ def eval_one_episode(TASK_ENV, model_client):
         return _run(TASK_ENV, model_client)
 
 
-def _run(TASK_ENV, model_client):
+def _run(TASK_ENV, model_client, *, motion=None):
     d = Path(os.environ["ROZ_DOJO_EPISODE_DIR"])
     import carb
 
@@ -32,11 +34,12 @@ def _run(TASK_ENV, model_client):
     claim_episode(d)
     TASK_ENV.action_type = "joint"
     model_client.call(func_name="reset")
-    m = Motion(TASK_ENV)
+    m = motion if motion is not None else Motion(TASK_ENV)
     info = None
     frame = 0
-    executed = 0
+    executed = 0 if motion is None else int(TASK_ENV.take_action_cnt[0])
     obs = None
+    initial = None
     with (d / "execution.jsonl").open("x") as out:
         while not TASK_ENV.is_episode_end():
             if obs is None or info["executed"]:
@@ -48,6 +51,8 @@ def _run(TASK_ENV, model_client):
                 for arm, pose in m.feedback().items():
                     state[arm + "_ee_pose"] = pose
                 obs = public_observation(dict(vision=raw["vision"], state=state))
+                if initial is None:
+                    initial = obs["state"]
             frame += 1
             model_client.call(
                 func_name="update_obs",
@@ -66,11 +71,12 @@ def _run(TASK_ENV, model_client):
                 model_client.call(func_name="update_preview", obs=paths)
                 cmd = model_client.call(func_name="get_action")
             if cmd == {"finish": True}:
-                if not executed:
+                if not executed and motion is None:
                     raise RuntimeError("尚未执行动作")
                 (d / "policy.finished").write_text(str(frame))
                 break
             log = []
+            receive(d, lambda: capture(m, d, frame, initial=initial, feedback=info))
             info = m.execute(cmd, obs["state"], log)
             executed += info["executed"]
             print(

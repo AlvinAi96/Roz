@@ -148,6 +148,8 @@ sequenceDiagram
 
 例如第 19 次调用从 469 步开始，对照 `steps.jsonl` 的 470–509 步。不要直接按文件行号拼接。查询可以没有控制步，一次请求也可以产生多条记录。
 
+如果要试另一条动作，先用 `roz checkpoints --source "$RUN"` 找到动作前的[检查点](../src/roz/runtime/checkpoint/README.md)。仿真宿主在新目录恢复现场，按原有权限和剩余预算执行替换请求。物理存档和调试结果都不进入正式策略。
+
 ## 3. 一条请求怎样执行多步
 
 [策略配置](../configs/policy.json) 默认启用 `hybrid`。模型每次通过同一个 `robot` 入口发出 `command` 和 `payload`。读一次深度可以选 `tool`，已知下一步如何依赖上一步的数值结果时可以选 `execute`。

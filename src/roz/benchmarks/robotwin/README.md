@@ -11,6 +11,7 @@
 | [`spec.py`](spec.py) | 检查起始种子、调用次数和模型时限。 |
 | [`adapter.py`](adapter.py) | 声明模型能用的观察、规划和操作命令，检查参数并限制调用次数。 |
 | [`backend.py`](backend.py) | 启动 Clean 场景，读取指令和传感器，执行动作，保留独立评分依据。 |
+| [`checkpoint.py`](checkpoint.py) | 恢复 PhysX、夹爪指令和相机缓存，继续调试一次动作。 |
 | [`episode.py`](episode.py) | 处理一次工具请求，逐步下发动作，返回画面和跟踪偏差。 |
 | [`objects.py`](objects.py) | 为同一帧中的物体分配编号，计算抓取和放置位置。移动后需要重新定位。 |
 | [`vision.py`](vision.py) | 跟踪选定像素，比较前后两张深度图，估计夹爪下方的空间。 |

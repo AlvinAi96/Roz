@@ -71,17 +71,24 @@ def check(*, write_lock=False):
         "../../src/roz/benchmarks/__init__.py",
         "../../src/roz/benchmarks/robodojo/__init__.py",
         "../../src/roz/benchmarks/robodojo/adapter.py",
+        "../../src/roz/benchmarks/robodojo/checkpoint.py",
         "../../src/roz/benchmarks/robodojo/spec.py",
         "../../src/roz/settings.py",
         "../../src/roz/skills/robodojo/SKILL.md",
         "guard.py",
+        "replay.py",
         "server.py",
         "incident.py",
         "../../src/roz/records/pricing.py",
         "../../src/roz/runtime/restricted.py",
         *(
             "../../" + str(p.relative_to(ROOT))
-            for folder in ("checks", "benchmarks/robodojo/checks", "runtime/policy")
+            for folder in (
+                "checks",
+                "benchmarks/robodojo/checks",
+                "runtime/policy",
+                "runtime/checkpoint",
+            )
             for p in (ROOT / "src/roz" / folder).rglob("*.py")
         ),
     }

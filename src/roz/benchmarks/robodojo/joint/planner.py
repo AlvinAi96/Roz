@@ -3,6 +3,7 @@
 from roz.benchmarks.robodojo.adapter import INTERFACE, LIMITS, parse_program
 from roz.settings import model_config
 from roz.runtime.policy import Policy, reply
+from roz.runtime.checkpoint.record import recording
 from roz.runtime.policy.images import inline_png
 import json
 import queue
@@ -21,6 +22,11 @@ from roz.robots.x5 import flange, shift
 from .geometry import measure
 
 MODEL = model_config()
+
+
+def measured_state(state):
+    """以夹持中心表示两臂读数。回到初态和恢复调试共用这一坐标约定。"""
+    return {k: shift(v) if k.endswith("_pose") else v.tolist() for k, v in state.items()}
 
 
 class MeteredClient(ProductClient):
@@ -126,7 +132,11 @@ class Planner:
         result = {"status": "interrupted"}
         try:
             client.open()
-            result = session.run(client, self.instruction, timeout=LIMITS["seconds"])
+            with recording(
+                self.root, INTERFACE, dict(task=self.root.name, seed=0), LIMITS["seconds"]
+            ) as before:
+                session.before_action = before
+                result = session.run(client, self.instruction, timeout=LIMITS["seconds"])
         finally:
             # 只有已执行过动作且模型正常收尾时，才允许宿主执行终局检查。
             normal = (
@@ -198,9 +208,7 @@ class Planner:
             self.fingers = obs["fingers"]
             self.cal = obs["cal"]
             self.remaining = obs["remaining"]
-            self.state = {
-                k: shift(v) if k.endswith("_pose") else v.tolist() for k, v in obs["state"].items()
-            }
+            self.state = measured_state(obs["state"])
             if self.index == 1:
                 self.home = self.state
             with (self.root / "cal.jsonl").open("a") as f:

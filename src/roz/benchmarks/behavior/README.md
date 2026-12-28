@@ -11,6 +11,7 @@ R1 Pro 能移动底盘、调整躯干，也能用左右臂抓取物体。这里�
 | [`spec.py`](spec.py) | 分开检查自检与计分实例，拒绝重复种子。 |
 | [`adapter.py`](adapter.py) | 声明允许的观测和动作，要求每次操作只选择一个部件。 |
 | [`bridge.py`](bridge.py) | 解析像素、区域和动作请求，调用控制器，返回实测位置和画面。 |
+| [`checkpoint.py`](checkpoint.py) | 恢复 OmniGibson 场景、控制目标和指令里程，核对剩余步数。 |
 | [`backend.py`](backend.py) | 配置物理夹持和移动速度，把底盘、躯干和手臂目标转成仿真控制指令。 |
 | [`planner.py`](planner.py) | 在指定显卡上仅用机器人本体和实测关节规划，不读取场景地图。 |
 

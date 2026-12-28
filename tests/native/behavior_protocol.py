@@ -24,6 +24,30 @@ from run import arguments
 
 
 class Tests(unittest.TestCase):
+    def test_load_compares_physics_and_skips_only_derived_bounds(self):
+        import torch
+        from roz.benchmarks.behavior.checkpoint import _physical_state
+
+        class Sim:
+            @staticmethod
+            def deserialize(data):
+                body = dict(joints=data[:2], non_kin={"AABB": {"aabb": data[2:]}})
+                return {0: dict(registry={"object_registry": {"body": body}})}, data.numel()
+
+            @staticmethod
+            def serialize(tree):
+                body = tree[0]["registry"]["object_registry"]["body"]
+                return torch.cat((body["joints"], body["non_kin"]["AABB"]["aabb"]))
+
+        original = torch.arange(8.0)
+        packed = _physical_state(Sim(), original)
+        self.assertEqual(original.tolist(), list(range(8)))
+        updated = original.clone()
+        updated[2:] += 1
+        self.assertTrue(torch.equal(packed, _physical_state(Sim(), updated)))
+        updated[0] += 1
+        self.assertFalse(torch.equal(packed, _physical_state(Sim(), updated)))
+
     def test_arm_planner_uses_local_joints_and_no_object_state(self):
         import torch
 
@@ -236,25 +260,35 @@ class InformationBoundaryTests(unittest.TestCase):
             )
             with TemporaryDirectory() as folder, patch.dict(os.environ, XDG_RUNTIME_DIR=folder):
                 with patch("episode.ProductClient") as client:
-                    client.return_value.run.return_value = dict(
+                    summary = dict(
                         status="completed",
                         error=None,
                         protocol_violation=None,
                         model=MODEL["model"],
                         reasoning_effort=MODEL["model_reasoning_effort"],
                     )
-                    policy(Bridge(robot, observer, Path(folder)))
-                    call = client.return_value.run.call_args
-                    prompt, instructions, tools, handle = call.args
-                    self.assertEqual(prompt, meta.language)
                     replies = []
-                    for name, payload in (
-                        ("observe", {}),
-                        ("tool", {"base": [1, 0, 0]}),
-                        ("finish", {}),
-                    ):
-                        response, _ = handle("robot", dict(command=name, payload=payload))
-                        replies.append(response)
+
+                    def invoke(prompt, instructions, tools, handle, **kwargs):
+                        for name, payload in (
+                            ("observe", {}),
+                            ("tool", {"base": [1, 0, 0]}),
+                            ("finish", {}),
+                        ):
+                            response, _ = handle("robot", dict(command=name, payload=payload))
+                            replies.append(response)
+                        return summary
+
+                    client.return_value.run.side_effect = invoke
+                    with patch(
+                        "episode.capture", return_value=(0, 6000, {"physics": secret})
+                    ) as save:
+                        policy(Bridge(robot, observer, Path(folder)), dict(task=secret, seed=3))
+                    save.assert_called_once()
+                    self.assertNotIn(secret, (Path(folder) / "policy-events.jsonl").read_text())
+                    call = client.return_value.run.call_args
+                    prompt, instructions, tools, _ = call.args
+                    self.assertEqual(prompt, meta.language)
                     self.assertTrue(replies[0]["success"])
                     # 调用成功返回了状态，运动本身被拒绝。
                     self.assertFalse(json.loads(replies[1]["contentItems"][0]["text"])["accepted"])

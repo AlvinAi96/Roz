@@ -13,7 +13,7 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
 
 | 文件 | 核对内容 |
 |---|---|
-| [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂、局部规划和独立判分。替换隐藏字段，检查模型输入和停止条件 |
+| [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂、物理还原和独立判分。替换隐藏字段，检查模型输入和停止条件 |
 | [robodojo_wrist.py](robodojo_wrist.py) | 用 X5 装配文件核对末关节转轴、夹持中心和腕部零件干涉 |
 | [test_camera_fk.py](test_camera_fk.py) | 移动机械臂，用编码器核对世界与腕部相机标定 |
 | [test_libero.py](test_libero.py) | 校验任务与初态索引，拒绝不安全的初态文件 |

@@ -23,6 +23,8 @@
 
 ## 修改后核对
 
+在同一版 OmniGibson 环境中，把 `RUN` 设为含 `steps.jsonl` 的回合目录。运行 `python -m roz checkpoints --source "$RUN"`，选动作编号[恢复现场](../../src/roz/runtime/checkpoint/README.md)。调试会沿用当时的底盘里程和关节目标。
+
 1. 按[基准声明](../../src/roz/benchmarks/behavior/README.md)同步适配器、Skill 和计划里的来源文件。
 2. 运行 [behavior_protocol.py](../../tests/native/behavior_protocol.py)。切换控制器后重新验证夹爪开合、受阻反馈和判据。
 3. 两项自检通过后再开正式回合。缺终局、步数不符或录像损坏时保留目录，查 `host.log`、`policy-events.jsonl` 和 `witness.json`。

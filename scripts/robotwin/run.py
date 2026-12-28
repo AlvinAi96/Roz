@@ -17,6 +17,8 @@ from roz.benchmarks.robotwin.backend import (
     score_final,
 )
 from roz.benchmarks.robotwin.episode import Episode
+from roz.benchmarks.robotwin.checkpoint import capture
+from roz.runtime.checkpoint.record import recording
 from roz.runtime.policy import Policy, mode
 
 
@@ -66,10 +68,14 @@ def main():
     try:
         env, summary["seed"] = first_stable(args.task, args.seed, summary["skipped_seeds"])
         episode = Episode(RobotPort(env), args.out)
-        policy = Policy(INTERFACE, episode.handle, args.out, selected)
         client.open()
         t1 = time.monotonic()
-        reply = policy.run(client, summary["instruction"], timeout=LIMITS["seconds"])
+        case = dict(task=args.task, seed=summary["seed"])
+        with recording(
+            args.out, INTERFACE, case, LIMITS["seconds"], lambda: capture(env, episode)
+        ) as before:
+            policy = Policy(INTERFACE, episode.handle, args.out, selected, before_action=before)
+            reply = policy.run(client, summary["instruction"], timeout=LIMITS["seconds"])
         episode.closed = True
         save(args.out / "agent.json", reply)
         trace = args.out / "events.jsonl"

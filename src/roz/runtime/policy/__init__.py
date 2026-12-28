@@ -5,16 +5,20 @@ from pathlib import Path
 
 from roz.checks.common.access import denied
 from roz.checks.common.budget import guard_deadline
-from .operations import Interface, json_operation
+from .operations import Interface, MAX_CALLS, json_operation
 from .protocol import ObservationImages, declaration, mode, reply, validate_mode
 
 __all__ = ["Policy", "Interface", "declaration", "json_operation", "mode", "reply", "validate_mode"]
 
 
 class Policy:
-    def __init__(self, interface, handler, root, selected=None, *, requires_image=True):
+    def __init__(
+        self, interface, handler, root, selected=None, *, requires_image=True, before_action=None
+    ):
         self.spec = interface
         self.handler = handler
+        self.before_action = before_action
+        self.program_limit = MAX_CALLS
         self.root = Path(root).resolve()
         self.mode = mode() if selected is None else selected
         self.tool, notes = interface.describe(self.mode)

@@ -23,6 +23,31 @@ class Budget:
     programs: int = 0
     actions_confirmed: int = 0
 
+    def resume_before_program(self, saved, number):
+        """仅在空白调试会话中继承原段之前的消耗。原记录在段号分配后记账。"""
+        if self.actions or self.programs or self.actions_confirmed:
+            raise ValueError("只能给新会话设置起始预算")
+        used = saved["actions_used"]
+        left = saved["seconds_remaining"]
+        if (
+            type(used) is not int
+            or not 0 <= used <= self.limits.actions
+            or saved["actions_confirmed"] != used
+            or saved["actions_unconfirmed"] != 0
+            or saved["actions_remaining"] != self.limits.actions - used
+            or saved["reserve"] != self.limits.reserve
+            or type(number) is not int
+            or not 1 <= number <= self.limits.programs
+            or saved["programs_used"] != number
+            or saved["programs_remaining"] != self.limits.programs - number
+            or type(left) not in (float, int)
+            or not 0 < left <= self.limits.seconds
+        ):
+            raise ValueError("原程序段的已用预算无法核对")
+        self.actions = self.actions_confirmed = used
+        self.programs = number - 1
+        self.started = time.monotonic() - (self.limits.seconds - left)
+
     def snapshot(self):
         """区分已提交与已确认动作，超时后剩余时间下限为零。"""
         remaining = max(0.0, self.limits.seconds - (time.monotonic() - self.started))

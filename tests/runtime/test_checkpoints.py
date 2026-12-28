@@ -1,0 +1,196 @@
+"""用相同的公开回执检查三种操作协议的存档、篡改拒绝和调试分支。"""
+
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import numpy as np
+
+from roz.benchmarks import interface_for
+from roz.checks.common.budget import deadline
+from roz.contracts import Limits
+from roz.runtime.budget import Budget
+from roz.runtime.checkpoint.archive import Archive
+from roz.runtime.checkpoint.branch import Branch, Source, listing
+from roz.runtime.checkpoint.record import receive, recording
+from roz.runtime.policy import Policy, reply
+
+
+class CheckpointTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)
+        self.root = self.path / "original"
+        self.root.mkdir()
+        self.secret = "HIDDEN_PHYSICAL_STATE"
+
+    def session(self, suite="behavior", *, remote=False, capture=None, retries=1):
+        spec = interface_for(suite)
+        op = {
+            "behavior": {"left": 1},
+            "robotwin": {"op": "open", "side": "left"},
+            "robodojo": {"hold": 2},
+        }[suite]
+        saved = []
+
+        def data():
+            saved.append(True)
+            return 7, 100, {self.secret: np.arange(3), "key": {("x", 2): b"state"}}
+
+        def handler(name, arguments):
+            if remote:
+                receive(self.root, data)
+            return reply({"step": 7})
+
+        with recording(
+            self.root, spec, {"task": "demo", "seed": 1}, 90, None if remote else (capture or data)
+        ) as before:
+            policy = Policy(
+                spec, handler, self.root, "hybrid", requires_image=False, before_action=before
+            )
+            policy.handle("robot", dict(command="observe", payload={}))
+            self.assertFalse(saved)
+            code = "\n".join([f"result = call({op!r})"] * retries)
+            public, result = policy.handle(
+                "robot", dict(command="execute", payload=dict(code=code))
+            )
+            self.assertTrue(public["success"])
+            self.assertNotIn(self.secret, str((public, result)))
+            self.assertFalse((Archive(self.root).root / "index.json").exists())
+        self.assertNotIn(self.secret, (self.root / "policy-events.jsonl").read_text())
+        return saved
+
+    def test_three_sources_and_tickets_never_leak(self):
+        for suite in ("robotwin", "behavior", "robodojo"):
+            with self.subTest(suite=suite):
+                self.root = self.path / suite
+                self.root.mkdir()
+                self.assertEqual(self.session(suite, remote=suite == "robodojo"), [True])
+                self.assertEqual([r["segment"] for r in listing(self.root)], [2])
+                run = Branch(self.root, 2, self.path / "debug")
+                self.assertEqual(run.state["key"][("x", 2)], b"state")
+                np.testing.assert_array_equal(run.state[self.secret], [0, 1, 2])
+                self.assertFalse(
+                    any(
+                        p.stat().st_mode & 0o077
+                        for p in Archive(self.root).root.rglob("*")
+                        if p.is_file()
+                    )
+                )
+
+    def test_change_program_without_refunding_calls(self):
+        self.session(retries=6)
+        # 原短程序已发出五个操作。只能再发一个，不能换程序重得六个名额。
+        request = {
+            "command": "execute",
+            "payload": {"code": "call({'right': 0})\nresult = call({'left': 1})"},
+        }
+        branch = Branch(self.root, 7, self.path / "debug", request)
+        branch.begin()
+        self.assertEqual(len(list(Archive(self.root).blobs.iterdir())), 2)
+        actual = []
+
+        def send(name, args):
+            self.assertIsNotNone(deadline.get())
+            actual.append(json.loads(args["program"]))
+            return reply({"step": 8})
+
+        spec = interface_for("behavior")
+        result = branch.run(spec, send, lambda: 7 + len(actual), before={"step": 7})
+        self.assertEqual(actual, [{"right": 0}])
+        self.assertEqual(result["executed"], 1)
+        self.assertEqual(result["steps_remaining"], 92)
+        self.assertEqual(result["requests_remaining"], spec.limit - 2)
+        self.assertEqual(result["operations_remaining"], spec.limit - 7)
+        self.assertFalse(result["success"])
+        self.assertLessEqual(result["seconds_remaining"], 90)
+        self.assertIsNone(deadline.get())
+        self.assertNotIn("native", result)
+        self.assertFalse((branch.out / "result.json").exists())
+        self.assertEqual(result["phase"], "development")
+        self.assertNotIn(self.secret, str(result))
+        with self.assertRaises(ValueError):
+            Branch(self.root, 7, branch.out)
+        with self.assertRaises(ValueError):
+            Branch(self.root, 7, self.root / "debug")
+
+    def test_corrupted_array_index_and_record_stop_before_action(self):
+        self.session()
+        archive = Archive(self.root)
+        for path in (
+            next(archive.blobs.iterdir()),
+            archive.root / "002.json",
+            self.root / "policy-events.jsonl",
+            archive.root / "index.json",
+        ):
+            with self.subTest(name=path.name):
+                original = path.read_bytes()
+                path.write_bytes(original + b"x")
+                with self.assertRaises(ValueError):
+                    Branch(self.root, 2, self.path / "out")
+                self.assertFalse((self.path / "out").exists())
+                path.write_bytes(original)
+
+    def test_capture_failure_does_not_enter_reply_or_forge_snapshot(self):
+        def fail():
+            raise ValueError(self.secret)
+
+        self.session(capture=fail)
+        self.assertEqual(listing(self.root)[0]["method"], "unavailable")
+        with self.assertRaises(ValueError):
+            Branch(self.root, 2, self.path / "out")
+        self.assertNotIn(self.secret, str(Source(self.root).read(2)))
+
+    def test_x5_initial_camera_files_must_match_recorded_observation(self):
+        from types import SimpleNamespace
+        from PIL import Image
+        from roz.runtime.checkpoint.archive import digest
+        from roz.benchmarks.robodojo.checkpoint import CAMERAS, recorded_view
+
+        frame = np.zeros((8, 8, 3), dtype=np.uint8)
+        hashes = {}
+        for i, name in enumerate(CAMERAS):
+            path = self.root / f"2-{name}.png"
+            Image.fromarray(frame + i).save(path)
+            hashes[name] = digest(path.read_bytes())
+        branch = SimpleNamespace(
+            source=SimpleNamespace(root=self.root), state=dict(frame=2, images=hashes)
+        )
+        view = recorded_view(branch)
+        for i, name in enumerate(CAMERAS):
+            np.testing.assert_array_equal(view[name]["color"], frame + i)
+        Image.fromarray(frame + 99).save(path)
+        with self.assertRaises(ValueError):
+            recorded_view(branch)
+
+    def test_unsealed_or_legacy_log_is_never_a_checkpoint(self):
+        (self.root / "policy-events.jsonl").write_text("{}\n")
+        with self.assertRaisesRegex(ValueError, "已封存"):
+            listing(self.root)
+
+    def test_no_pickle_or_arbitrary_paths(self):
+        archive = Archive(self.root)
+        with self.assertRaises(ValueError):
+            archive.pack(np.array([object()], dtype=object))
+        for data in [["bytes", "../run.json"], ["eval", "x"], ["array", "|O", [2], "x"]]:
+            with self.assertRaises(ValueError):
+                archive.unpack(data)
+
+    def test_unconfirmed_exhausted_or_inconsistent_budget(self):
+        import time
+
+        bill = Budget(Limits(), time.monotonic(), actions=2, programs=3, actions_confirmed=2)
+        original = bill.snapshot()
+        for bad in (
+            {"actions_unconfirmed": 1},
+            {"seconds_remaining": 0},
+            {"seconds_remaining": float("nan")},
+            {"programs_used": 0},
+            {"actions_remaining": 9999},
+        ):
+            with self.assertRaises(ValueError):
+                Budget(Limits(), time.monotonic()).resume_before_program({**original, **bad}, 3)
+        with self.assertRaises(ValueError):
+            bill.resume_before_program(original, 3)

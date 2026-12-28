@@ -25,6 +25,7 @@ src/roz/
   benchmarks/<基准>/
     spec.py                           校验该基准的运行参数
     adapter.py                        能力与参数校验、协议转换
+    checkpoint.py                     保存和恢复该仿真器的现场
     checks/                           专属判据
   tools/
     perception/                       获取观测和测量
@@ -36,7 +37,8 @@ src/roz/
   checks/common/                      通用判据
   runtime/
     policy/                           模型请求、首帧、权限和分发
-    segments/                         程序估步、临时授权和检查点
+    checkpoint/                       检查点索引、预算和独立调试入口
+    segments/                         程序估步、临时授权和失败段恢复
 scripts/<基准>/
   catalog.py                          任务顺序和初态
   run.py                              启动和独立评分
@@ -73,7 +75,8 @@ scripts/<基准>/
 3. 在 [robots](../../src/roz/robots/README.md) 查找已有本体定义。新本体的关节、坐标变换和夹爪约定放在这里，场景与评分留在基准侧。
 4. 通过 [Policy.run](../../src/roz/runtime/policy/__init__.py) 进入模型会话。适配器处理操作格式和执行预算，宿主在模型结束后单独判分。
 5. 在 `scripts/<名称>/catalog.py` 提供 `COUNT` 和 `cases`，用 `run.py` 启动一题。参考 [RoboTwin](../../scripts/robotwin/catalog.py)。清单检查不能依赖仿真器。
-6. 增加[隔离测试](../../tests/benchmarks/test_architecture.py)，在原生环境走完观察、操作、复查和判分，核对回放与录像。
+6. 接入[检查点](../../src/roz/runtime/checkpoint/README.md)。按操作执行的基准把 `recording` 返回的函数传给 `Policy(before_action=...)`，在本基准的 `checkpoint.py` 实现存档与恢复。按程序段执行的基准复用 `segments`。
+7. 增加[隔离测试](../../tests/benchmarks/test_architecture.py)。在原生环境走完观察、操作、复查和判分。另起进程恢复，先重跑原操作，再试一个替换动作。核对画面、机器人反馈和剩余预算。
 
 ## 同步更新
 

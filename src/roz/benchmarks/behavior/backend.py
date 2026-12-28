@@ -20,6 +20,21 @@ from roz.functions.kinematics.hardware_fk import fk
 from roz.robots.r1_pro import base_velocity, camera_mount, controller_command, gripper_tip
 
 
+def activate_device():
+    """启动 Kit 前固定设备并初始化 Warp。正式运行和开发恢复共用。"""
+    import torch
+    import warp
+
+    gpu = int(os.environ["OMNIGIBSON_GPU_ID"])
+    torch.cuda.set_device(gpu)
+    warp.init()
+    if not hasattr(warp, "torch"):
+        from types import SimpleNamespace
+
+        warp.torch = SimpleNamespace(device_from_torch=warp.device_from_torch)
+    return gpu
+
+
 def only(batch):
     if len(batch) != 1:
         raise ValueError("只允许一个场景")

@@ -13,6 +13,8 @@ from roz.checks.common.budget import guard_deadline
 from .protocol import declaration, reply, validate_mode
 from .program import ProgramError, run
 
+MAX_CALLS = 6
+
 
 class _Stop(Exception):
     """截断当前程序，不关闭模型回合。"""
@@ -118,7 +120,7 @@ class Interface:
 
         def invoke(op):
             nonlocal last, count
-            if policy.closed or count >= 6 or policy.used >= self.limit:
+            if policy.closed or count >= policy.program_limit or policy.used >= self.limit:
                 raise ProgramError("操作预算不足，停止本段")
             entry, arguments = prepare(op)
             guard_deadline()
@@ -126,6 +128,9 @@ class Interface:
             count += 1
             policy.record(submitted=op)
             start = time.monotonic()
+            if policy.before_action is not None:
+                policy.before_action(op, policy.requests, policy.used, count, policy.mode)
+                guard_deadline()
             response, _private = policy.handler(entry, arguments)
             items = response["contentItems"]
             # 只解析发给模型的 JSON，绝不把控制器私有日志交给解释器。

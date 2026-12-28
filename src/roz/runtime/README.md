@@ -29,7 +29,7 @@
 | [`ipc.py`](ipc.py) | 在宿主接收请求，分开检查管理命令和程序内调用。 |
 | [`access.py`](access.py) | 过滤模型可见的图像、状态和反馈。 |
 | [`budget.py`](budget.py) | 累计已用时间、动作和程序次数，恢复现场时保留消耗。 |
-| [`checkpoint.py`](checkpoint.py) | 保存或恢复现场，检查当前分支和已执行的动作。 |
+| [`checkpoint/`](checkpoint/README.md) | 在宿主保存现场，按操作号恢复，保留已用预算。 |
 
 ## 跟一次请求
 

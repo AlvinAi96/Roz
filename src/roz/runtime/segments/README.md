@@ -14,6 +14,7 @@
 | [`catalog.py`](catalog.py) | 列出已实现的函数，按会话允许的信息和权限筛选工具说明。 |
 | [`robot_api.py`](robot_api.py) | 将获准的函数名映射到控制器、感知服务或检查函数。 |
 | [`failure_checkpoint.py`](failure_checkpoint.py) | 动作前暂存状态，失败时保存用于排查的快照。 |
+| [`evidence.py`](evidence.py) | 恢复原程序引用的画面、测量编号和目标。排除动作后的证据。 |
 | [`replay.py`](replay.py) | 在独立开发目录恢复快照，验证修改后的程序段。 |
 
 ## 程序报错时看哪里
@@ -26,6 +27,6 @@
 
 [策略入口](../policy/README.md) 收到 `execute`。`runner.py` 确认预算后启动 `worker.py`。程序里的 `gripper("close")` 传回宿主，`robot_api.py` 调用[夹爪工具](../../tools/action/single/gripper.py)。闭爪完成后返回实测开度，抓稳与否还要看新画面。
 
-开发用快照不交给模型，恢复不会退回已消耗的预算。可用 `roz --help` 查看回放命令。
+开发用快照不交给模型，恢复不会退回已消耗的预算。用[检查点入口](../checkpoint/README.md)查看已保存的段号，试跑修改后的程序。
 
 [程序段测试](../../../../tests/runtime/README.md) · [运行时](../README.md)

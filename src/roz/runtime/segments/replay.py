@@ -14,6 +14,7 @@ from roz.runtime.ipc import SessionServer
 from roz.runtime.session import Runtime
 from roz.tools.perception.common.sam3 import Sam3
 from roz.tools.perception.common.sensor_profile import DepthNoise
+from .evidence import restore_evidence
 
 
 def load(path):
@@ -39,6 +40,8 @@ def restore(runtime, source, events, start, from_actions):
         if not close(backend.snapshot(), state["state"]):
             raise ValueError("恢复后的仿真状态与快照不一致")
         runtime.sensing.randomness.restore(state["sensor_state"])
+        runtime.scene_revision = state["scene_revision"]
+        restore_evidence(runtime, source, events, start, state.get("visual"))
         return "checkpoint", 0
     if not from_actions:
         raise ValueError("该段没有已保存快照。旧记录可显式选择 --from-actions")
@@ -65,34 +68,9 @@ def restore(runtime, source, events, start, from_actions):
         for key in ("eef", "joints", "gripper_qpos")
     ):
         raise ValueError("重放后的本体状态与原观测不一致")
+    runtime.scene_revision = count
+    restore_evidence(runtime, source, events, start, None)
     return "confirmed_actions", count
-
-
-def import_preconditions(runtime, events, segment, start):
-    """旧画面证据只为已复原的起点校验，并在新记录里留下来源。"""
-    past = {event["id"]: event for event in events if event["id"] < start["id"]}
-    for predicate in segment["preconditions"]:
-        if predicate.get("kind") not in ("region_valid", "stereo_valid"):
-            continue
-        previous_id = predicate.get("measurement_event")
-        earlier = past.get(previous_id, {})
-        measurement = earlier.get("measurement", {})
-        if (
-            earlier.get("env_step") != start["env_step"]
-            or earlier.get("branch") != start["branch"]
-            or measurement.get("status") != "PASS"
-        ):
-            continue
-        event = runtime.event(
-            "replay_measurement", source_event=previous_id, measurement=measurement
-        )
-        predicate["measurement_event"] = event["id"]
-        runtime.sensing.measurements[event["id"]] = {
-            **measurement,
-            "branch": runtime.branch,
-            "scene_revision": runtime.scene_revision,
-            "evidence_event": event["id"],
-        }
 
 
 def replay(args):
@@ -103,6 +81,10 @@ def replay(args):
     meta = evaluator_metadata(source / "run.json")
     if "seed" not in meta:
         raise ValueError("缺少原运行的初态来源")
+    if any(
+        meta["information_access"].get(key) for key in ("privileged", "task_prior", "trusted_code")
+    ):
+        raise ValueError("不能把特权会话的历史证据带入受限调试")
     events, _ = read_events(source / "events.jsonl")
     start = next(
         (
@@ -115,6 +97,8 @@ def replay(args):
     if start is None or not any(event["kind"] == "run_finished" for event in events):
         raise ValueError("源记录须已经结束且包含该程序序号")
     segment = load(Path(args.request) if args.request else source / start["request"])
+    if not args.request and digest(segment["code"]) != start["source_sha256"]:
+        raise ValueError("原程序已改变，请改用 --request 提交替换程序")
     limits = Limits(**meta["limits"])
     backend = create_backend(meta["backend"], meta["seed"], limits.actions)
     runtime = server = None
@@ -134,8 +118,9 @@ def replay(args):
             "private/provenance.json", {"seed": meta["seed"], "backend": meta["backend"]}
         )
         started = time.monotonic()
-        method, prefix = restore(runtime, source, events, start, args.from_actions)
         runtime.sim_step = start["env_step"]
+        method, prefix = restore(runtime, source, events, start, args.from_actions)
+        runtime.usage.resume_before_program(start["budget"], start["segment_no"])
         receipt = {
             "source": str(source),
             "source_submission": start["submission_id"],
@@ -143,6 +128,7 @@ def replay(args):
             "source_env_step": start["env_step"],
             "method": method,
             "prefix_actions": prefix,
+            "budget_before": runtime.budget(),
             "restore_s": time.monotonic() - started,
             "revised": args.request is not None,
             "program_sha256": digest(segment["code"]),
@@ -150,7 +136,6 @@ def replay(args):
         runtime.event("segment_replay", **receipt)
         runtime.records.artifact("private/replay-source.json", receipt)
         runtime.observe()
-        import_preconditions(runtime, events, segment, start)
         runtime.set_plan([{"id": segment["id"], "goal": segment.get("goal", "重跑指定程序")}])
         server = SessionServer(runtime, stop_host=lambda: None, standalone=False)
         runtime.session_path = server.path
