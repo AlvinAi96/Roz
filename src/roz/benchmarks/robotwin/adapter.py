@@ -1,4 +1,4 @@
-from roz.runtime.policy import Interface
+from roz.runtime.policy import Interface, Operations
 from .checks.descent import RULE as DESCENT
 from .checks.tracking import RULE
 from .checks.wrist import FINGERS, RULE as WRIST
@@ -101,5 +101,8 @@ QUERIES = (
     & PROFILE.operations
 )
 INTERFACE = Interface(
-    PROFILE, prepare, {"op": "look"}, QUERIES, stop, LIMITS["calls"], {"op": "finish"}
+    profile=PROFILE,
+    batch=QUERIES,
+    limit=LIMITS["calls"],
+    control=Operations(prepare=prepare, observe={"op": "look"}, stop=stop, finish={"op": "finish"}),
 )

@@ -6,10 +6,21 @@ from pathlib import Path
 from roz.checks.common.access import denied
 from roz.checks.common.budget import guard_deadline
 from roz.records.redaction import redact
-from .operations import Interface, MAX_CALLS, json_operation
+from .interface import Interface, SessionTools
+from .operations import MAX_CALLS, Operations, json_operation
 from .protocol import ObservationImages, declaration, mode, reply, validate_mode
 
-__all__ = ["Policy", "Interface", "declaration", "json_operation", "mode", "reply", "validate_mode"]
+__all__ = [
+    "Policy",
+    "Interface",
+    "Operations",
+    "SessionTools",
+    "declaration",
+    "json_operation",
+    "mode",
+    "reply",
+    "validate_mode",
+]
 
 
 class Policy:

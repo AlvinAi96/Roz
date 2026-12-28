@@ -48,7 +48,7 @@ def segment_interface(backend):
     from roz.benchmarks import interface_for
 
     interface = interface_for(backend.segment_suite)
-    if not callable(getattr(interface, "run_session", None)):
+    if not interface.uses_segments:
         raise ValueError("此适配器不支持本地分段控制")
     return interface
 

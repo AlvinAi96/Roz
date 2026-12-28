@@ -11,18 +11,20 @@ from pathlib import Path
 from roz.agent.provider import ProductClient
 from roz.benchmarks.libero.queries import (
     PLAN_TOOLS,
+    compare_candidates,
+    query_batch,
     observation_for_model,
     result_for_model,
 )
+from roz.benchmarks.libero.prompts import BASE
 from roz.benchmarks.libero.adapter import (
-    BASE,
     INTERFACE,
     enabled_tools,
     direct_tools,
     session_tools,
     instructions,
 )
-from roz.runtime.policy import Policy, reply
+from roz.runtime.policy import Policy, mode, reply
 from roz.records.redaction import redact
 from roz.records.store import atomic_json, dumps
 from roz.runtime.access import public_artifact
@@ -35,7 +37,8 @@ from roz.checks.schema import Paused
 class SegmentHost:
     """把获准的单条请求转换成会话命令。宿主独立核算程序步数和临时授权。"""
 
-    def __init__(self, root):
+    def __init__(self, root, selected):
+        self.mode = selected
         self.root = Path(root).resolve()
         meta = json.loads((self.root / "run.json").read_text())
         self.access = meta.get("information_access", {})
@@ -64,7 +67,17 @@ class SegmentHost:
             "imageUrl": "data:image/png;base64," + base64.b64encode(data).decode(),
         }, hashlib.sha256(data).hexdigest()
 
-    def __call__(self, operation, payload, selected):
+    def __call__(self, operation, payload):
+        if operation in ("batch", "compare_candidates"):
+            query = query_batch if operation == "batch" else compare_candidates
+            try:
+                allowed = INTERFACE.batch & direct_tools(self.access)
+                return query(payload, lambda call: self._request("tool", call), allowed)
+            except ValueError:
+                return reply({"error": "只允许声明的只读查询和有效的候选编号"}, ok=False)
+        return self._request(operation, payload)
+
+    def _request(self, operation, payload):
         permitted = direct_tools(self.access)
         if operation == "tool":
             tool = payload.get("name")
@@ -87,7 +100,7 @@ class SegmentHost:
                 if visual:
                     tool_arguments["check_collisions"] = False
                 payload = {**payload, "arguments": tool_arguments}
-            if operation == "execute" and selected == "tool_only":
+            if operation == "execute" and self.mode == "tool_only":
                 # 单工具对照仍经程序令牌、估步和预算入口，模型不能提交源码。
                 segment = payload.get("segment")
                 if not isinstance(segment, dict) or set(segment) != {
@@ -172,8 +185,9 @@ def rejected_robot_request(reason, event=None):
 
 
 def session_policy(root):
-    host = SegmentHost(root)
-    return Policy(INTERFACE, host, root, requires_image=host.requires_image)
+    selected = mode()
+    host = SegmentHost(root, selected)
+    return Policy(INTERFACE, host, root, selected, requires_image=host.requires_image)
 
 
 def run(root, codex="codex", timeout=None, *, model_config=None):

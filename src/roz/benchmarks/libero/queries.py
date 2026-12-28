@@ -118,7 +118,7 @@ def result_for_model(name, result, *, include_waypoints=False):
     return compact
 
 
-def query_batch(payload, invoke):
+def query_batch(payload, invoke, allowed):
     """先校验全部查询，再顺序复用普通工具入口及访问检查。"""
     calls = payload.get("calls")
     if set(payload) != {"calls"} or not isinstance(calls, list) or not 1 <= len(calls) <= 6:
@@ -128,7 +128,7 @@ def query_batch(payload, invoke):
             not isinstance(call, dict)
             or set(call) != {"name", "arguments"}
             or not isinstance(call["name"], str)
-            or call["name"] not in QUERIES
+            or call["name"] not in allowed
             or not isinstance(call["arguments"], dict)
         ):
             raise ValueError("batch accepts only declared queries with an arguments object")
@@ -157,7 +157,7 @@ def query_batch(payload, invoke):
     }, {"results": results, "inline_images": image_records}
 
 
-def compare_candidates(payload, invoke):
+def compare_candidates(payload, invoke, allowed):
     """按候选顺序返回原图局部与证据，身份由模型结合全景判断。"""
     ids = payload.get("candidate_ids")
     if (
@@ -169,7 +169,7 @@ def compare_candidates(payload, invoke):
     ):
         raise ValueError("compare_candidates requires 2..6 distinct candidate IDs")
     calls = [{"name": "inspect_candidate", "arguments": {"candidate_id": i}} for i in ids]
-    reply, record = query_batch({"calls": calls}, invoke)
+    reply, record = query_batch({"calls": calls}, invoke, allowed)
     visible = json.loads(reply["contentItems"][0]["text"])
     for i, item, evidence in zip(ids, visible["results"], record["results"], strict=True):
         item["candidate_id"] = evidence["candidate_id"] = i

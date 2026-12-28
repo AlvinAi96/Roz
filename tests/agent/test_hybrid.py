@@ -74,12 +74,14 @@ class HybridTests(unittest.TestCase):
         enabled = single.session_tools({}, vla=False, learned=False)
         for selected in ("hybrid", "tool_only", "code_only"):
             text = single.instructions(enabled, selected)
-            commands = single.model_tool(selected)["inputSchema"]["properties"]["command"]["enum"]
+            commands = single.INTERFACE.describe(selected)[0]["inputSchema"]["properties"][
+                "command"
+            ]["enum"]
             self.assertEqual("tool" in commands, 'tool 传 {"name"' in text)
             self.assertEqual("batch" in commands, "batch 传" in text)
             self.assertEqual('"operation":' in text, selected == "tool_only")
             self.assertEqual('"code":Python源码' in text, selected != "tool_only")
-        self.assertRaises(ValueError, single.model_tool, "all")
+        self.assertRaises(ValueError, single.INTERFACE.describe, "all")
 
     def test_failed_image_does_not_grant_first_observation(self):
         self.p = Policy(mobile, lambda *_: reply({"error": "bad frame"}, [IMAGE], False), self.root)

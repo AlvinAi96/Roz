@@ -1,4 +1,4 @@
-from roz.runtime.policy import Interface, json_operation
+from roz.runtime.policy import Interface, Operations, json_operation
 from .checks.scene import RULE
 from roz.benchmarks import load
 from roz.settings import run_config
@@ -50,13 +50,15 @@ def no_motion(receipt):
 
 QUERIES = frozenset({"measure", "preview"}) & PROFILE.operations
 INTERFACE = Interface(
-    PROFILE,
-    json_operation(PROFILE, [], QUERIES, simultaneous=True),
-    [],
-    QUERIES,
-    stop,
-    LIMITS["calls"],
+    profile=PROFILE,
+    batch=QUERIES,
+    limit=LIMITS["calls"],
+    control=Operations(
+        prepare=json_operation(PROFILE, [], QUERIES, simultaneous=True),
+        observe=[],
+        stop=stop,
+        display_fields=frozenset({"home", "state", "fingers_m"}),
+        observation_fields=frozenset({"home"}),
+    ),
     no_motion=no_motion,
-    display_fields=frozenset({"home", "state", "fingers_m"}),
-    observation_fields=frozenset({"home"}),
 )

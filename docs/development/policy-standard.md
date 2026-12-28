@@ -12,7 +12,9 @@
 - 先量点，再根据数值选路，可以在一个程序中完成。
 - 需要判断物体是否仍在手中，先返回当前图像。
 
-[操作分派](../../src/roz/runtime/policy/operations.py)按控制器调用次数记账。[程序段执行器](../../src/roz/runtime/segments/README.md)按动作步数和程序次数记账。选择哪套执行机制取决于控制接口，与臂数没有必然关系。
+四套基准只注册 [Interface](../../src/roz/runtime/policy/interface.py)。`describe` 生成模型声明，`dispatch` 分派请求。
+
+[逐项执行](../../src/roz/runtime/policy/operations.py)按控制器调用次数记账。[程序段执行器](../../src/roz/runtime/segments/README.md)按动作步数和程序次数记账。选择哪套执行机制取决于控制接口，与臂数没有必然关系。
 
 ## 什么时候用哪条命令
 

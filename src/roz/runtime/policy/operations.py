@@ -7,10 +7,9 @@ import json
 import time
 from typing import Callable
 
-from roz.benchmarks import Profile
 from roz.checks.common.access import Denied
 from roz.checks.common.budget import guard_deadline
-from .protocol import declaration, reply, validate_mode
+from .protocol import reply
 from .program import ProgramError, run
 
 MAX_CALLS = 6
@@ -21,71 +20,17 @@ class _Stop(Exception):
 
 
 @dataclass(frozen=True)
-class Interface:
-    """prepare 只校验、转换参数。stop 仅使用模型可见的回执。"""
+class Operations:
+    """一次 call 对应一个控制器操作。只在这个执行器内解释短程序。"""
 
-    profile: Profile
     prepare: Callable[[dict | list, str, str], tuple[str, dict]]
     observe: dict | list
-    batch: frozenset[str]
     stop: Callable[[dict], bool]
-    limit: int
     finish: dict | None = None
     display_fields: frozenset[str] = frozenset()
-    no_motion: Callable[[dict], bool] | None = None
     observation_fields: frozenset[str] = frozenset()
 
-    @property
-    def default_operations(self):
-        return self.profile.operations
-
-    def __post_init__(self):
-        queries = {
-            name
-            for group, names in self.profile.groups
-            if group.split("/")[0] in ("perception", "planning", "verification")
-            for name in names
-        }
-        if not self.batch <= queries:
-            raise ValueError("批量查询必须属于本基准的只读集合")
-
-    def describe(self, selected):
-        validate_mode(selected)
-        commands = ["observe", "plan", "finish"]
-        notes = [
-            '只用 robot(command,payload)。初始 observe 随指令提供，后续观察传 {}。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
-        ]
-        if selected != "code_only":
-            commands.append("tool")
-            notes.append("tool 的 payload 直接传一个本基准操作对象。")
-            if self.batch:
-                commands.append("batch")
-                notes.append(
-                    'batch 传 {"calls":[操作对象,...]}，最多 6 项，只允许 '
-                    + ", ".join(sorted(self.batch))
-                    + "。"
-                )
-        if selected != "tool_only":
-            commands.append("execute")
-            notes.append(
-                'execute 传 {"goal":"本段目标","code":"result=call({...})"}。受限 Python，call 接收一个操作字典，返回公开字典。支持赋值、下标、if、for、range，无导入和属性访问。每段最多 6 次调用，最后赋给 result。动作失败或部分完成立即退出。只附最近一次有图的回执。'
-            )
-        notes.append(
-            f"外层请求和内部操作分别最多 {self.limit} 次。计划、拒绝也占外层次数，程序按实际操作扣内部次数。"
-            "需要看图判断时先返回。预留一次 finish 传 {}。若 policy_budget 提示已用尽，直接用文字结束。"
-        )
-        return declaration(commands, "用本轮获准的工具观察、规划和操作仿真。"), "\n".join(notes)
-
-    def dispatch(self, policy, command, payload):
-        if command == "plan":
-            return reply({"stages": [s["id"] for s in payload["stages"]]})
-        if command == "finish" and self.finish is None:
-            policy.closed = True
-            return reply({"closed": True})
-        if command == "observe":
-            payload = self.observe
-        elif command == "finish":
-            payload = self.finish
+    def execute(self, policy, command, payload):
         last = {}
         images = []
         count = 0
@@ -120,7 +65,7 @@ class Interface:
 
         def invoke(op):
             nonlocal last, count
-            if policy.closed or count >= policy.program_limit or policy.used >= self.limit:
+            if policy.closed or count >= policy.program_limit or policy.used >= policy.spec.limit:
                 raise ProgramError("操作预算不足，停止本段")
             entry, arguments = prepare(op)
             guard_deadline()
@@ -159,7 +104,7 @@ class Interface:
         try:
             if command == "batch":
                 calls = payload.get("calls")
-                if len(calls) > self.limit - policy.used:
+                if len(calls) > policy.spec.limit - policy.used:
                     raise ProgramError("可用查询次数不足")
                 for op in calls:
                     prepare(op)
@@ -182,6 +127,33 @@ class Interface:
             return program_reply(dict(incident=exc.event.public(), calls=count, last=last))
         except ProgramError as exc:
             return program_reply(dict(error=str(exc), calls=count, last=last))
+
+
+def operation_commands(selected, batch, limit):
+    commands = ["observe", "plan", "finish"]
+    notes = [
+        '只用 robot(command,payload)。初始 observe 随指令提供，后续观察传 {}。可选 plan 传 {"stages":[{"id":"a","goal":"..."}]}，仅记录计划。'
+    ]
+    if selected != "code_only":
+        commands.append("tool")
+        notes.append("tool 的 payload 直接传一个本基准操作对象。")
+        if batch:
+            commands.append("batch")
+            notes.append(
+                'batch 传 {"calls":[操作对象,...]}，最多 6 项，只允许 '
+                + ", ".join(sorted(batch))
+                + "。"
+            )
+    if selected != "tool_only":
+        commands.append("execute")
+        notes.append(
+            'execute 传 {"goal":"本段目标","code":"result=call({...})"}。受限 Python，call 接收一个操作字典，返回公开字典。支持赋值、下标、if、for、range，无导入和属性访问。每段最多 6 次调用，最后赋给 result。动作失败或部分完成立即退出。只附最近一次有图的回执。'
+        )
+    notes.append(
+        f"外层请求和内部操作分别最多 {limit} 次。计划、拒绝也占外层次数，程序按实际操作扣内部次数。"
+        "需要看图判断时先返回。预留一次 finish 传 {}。若 policy_budget 提示已用尽，直接用文字结束。"
+    )
+    return commands, "用本轮获准的工具观察、规划和操作仿真。", "\n".join(notes)
 
 
 def json_operation(profile, initial, queries, *, simultaneous=False):

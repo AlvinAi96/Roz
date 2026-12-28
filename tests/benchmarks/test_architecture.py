@@ -1,6 +1,7 @@
 """同一模型入口的四套真实注册和最小宿主，测试不需要安装仿真器。"""
 
 import ast
+from dataclasses import replace
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,7 +11,9 @@ from unittest.mock import Mock, patch
 from roz import settings
 from roz.benchmarks import interface_for
 from roz.benchmarks.libero.policy import session_policy
-from roz.runtime.policy import Policy, reply
+from roz.envs.registry import segment_interface
+from roz.runtime.policy import Interface, Policy, reply
+from roz.runtime.policy.replay import replay
 from roz.tools.action.single.learned import binding
 from scripts import benchmarks
 
@@ -23,6 +26,85 @@ def call(session, command, **payload):
 
 
 class ArchitectureTests(unittest.TestCase):
+    def test_one_registration_and_both_budget_types(self):
+        for name in settings.SUITES:
+            with self.subTest(name=name):
+                spec = interface_for(name)
+                self.assertIs(type(spec), Interface)
+                self.assertEqual(spec.profile.benchmark, name)
+                self.assertEqual(spec.uses_segments, spec.limit is None)
+                self.assertTrue(spec.batch <= spec.default_operations)
+                with self.assertRaises(ValueError):
+                    replace(spec, batch=frozenset({"unregistered"}))
+                with self.assertRaises(ValueError):
+                    replace(spec, limit=1 if spec.uses_segments else None)
+                backend = Mock(segment_suite=name)
+                if spec.uses_segments:
+                    self.assertIs(segment_interface(backend), spec)
+                else:
+                    with self.assertRaises(ValueError):
+                        segment_interface(backend)
+
+    def test_all_modes_use_the_same_declaration_and_host_signature(self):
+        for name in settings.SUITES:
+            for mode in ("tool_only", "code_only", "hybrid"):
+                with self.subTest(name=name, mode=mode), TemporaryDirectory() as folder:
+                    spec = interface_for(name)
+                    calls = []
+
+                    def host(operation, arguments):
+                        calls.append((operation, arguments))
+                        return reply({"state": "ready"})
+
+                    agent = Policy(spec, host, folder, mode, requires_image=False)
+                    self.assertTrue(call(agent, "observe")["success"])
+                    self.assertEqual(len(calls), 1)
+                    self.assertEqual(agent.tool["name"], "robot")
+                    self.assertEqual("tool" in agent.commands, mode != "code_only")
+                    self.assertEqual("batch" in agent.commands, mode != "code_only")
+                    self.assertEqual(
+                        "execute" in agent.commands, spec.uses_segments or mode != "tool_only"
+                    )
+                    self.assertEqual("checkpoint" in agent.commands, spec.uses_segments)
+                    self.assertEqual("restore" in agent.commands, spec.uses_segments)
+
+    def test_session_keeps_its_own_authority_and_finish_receipt(self):
+        spec = interface_for("libero")
+        with TemporaryDirectory() as folder:
+            host = Mock(return_value=reply({"paused": True}, ok=False))
+            agent = Policy(spec, host, folder, "hybrid")
+            agent.observed = True
+            self.assertFalse(call(agent, "finish")["success"])
+            self.assertFalse(agent.closed)
+            host.return_value = reply({"ok": True})
+            segment = {"id": "a", "estimated_actions": 5, "code": "result = observe()"}
+            self.assertTrue(call(agent, "execute", segment=segment)["success"])
+            host.assert_called_with("execute", {"segment": segment})
+            with self.assertRaisesRegex(ValueError, "检查点"):
+                replay(folder, 2)
+            self.assertTrue(call(agent, "finish")["success"])
+            self.assertTrue(agent.closed)
+
+    def test_disabled_query_cannot_partially_execute_a_batch(self):
+        with TemporaryDirectory() as folder, patch("roz.benchmarks.libero.policy.command") as host:
+            Path(folder, "run.json").write_text(
+                json.dumps({"information_access": {"sensors": "rgb"}})
+            )
+            session = session_policy(folder)
+            session.observed = True
+            calls = [
+                {"name": "measure", "arguments": {}},
+                {"name": "propose_contact_alignment", "arguments": {}},
+            ]
+            self.assertFalse(call(session, "batch", calls=calls)["success"])
+            host.assert_not_called()
+            narrowed = replace(session.spec, batch=frozenset())
+            tool, notes = narrowed.describe("hybrid")
+            commands = tool["inputSchema"]["properties"]["command"]["enum"]
+            self.assertNotIn("batch", commands)
+            self.assertNotIn("compare_candidates", commands)
+            self.assertNotIn("batch", notes)
+
     def test_four_adapters_share_the_session_and_observation_gate(self):
         for name in settings.SUITES:
             with self.subTest(name=name), TemporaryDirectory() as folder:

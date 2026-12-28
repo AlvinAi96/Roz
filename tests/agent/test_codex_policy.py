@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from roz.benchmarks.libero.policy import session_policy
-from roz.benchmarks.libero.adapter import model_tool
+from roz.benchmarks.libero.adapter import INTERFACE
 from roz.agent.provider import ProductClient, clean_profile, empty_resource_discovery
 from roz.envs.tabletop import Tabletop
 from roz.runtime.session import Runtime
@@ -66,7 +66,12 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         client.model_config = {"model": "fixture-pinned"}
         with patch.object(client, "request", wraps=client.request) as request:
             with self.assertRaisesRegex(RuntimeError, "在线推理未开始"):
-                client.run("instruction", "generic base", [model_tool("hybrid")], lambda *a: None)
+                client.run(
+                    "instruction",
+                    "generic base",
+                    [INTERFACE.describe("hybrid")[0]],
+                    lambda *a: None,
+                )
         request.assert_called_once()
         method, params = request.call_args.args
         self.assertEqual(method, "thread/start")
@@ -82,7 +87,12 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         }
         with patch.object(client, "request", return_value=reply) as request:
             with self.assertRaisesRegex(RuntimeError, "声明推理强度 high"):
-                client.run("instruction", "generic base", [model_tool("hybrid")], lambda *a: None)
+                client.run(
+                    "instruction",
+                    "generic base",
+                    [INTERFACE.describe("hybrid")[0]],
+                    lambda *a: None,
+                )
         request.assert_called_once()
 
     def test_only_empty_resource_discovery_is_admitted(self):
@@ -132,7 +142,12 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         client.request = Mock(wraps=client.request)
         handler = Mock(side_effect=[(frames, private), ({"success": True, "contentItems": []}, {})])
         result = client.run(
-            "task", "rules", [model_tool("hybrid")], handler, max_tools=2, initial_observation=True
+            "task",
+            "rules",
+            [INTERFACE.describe("hybrid")[0]],
+            handler,
+            max_tools=2,
+            initial_observation=True,
         )
         self.assertEqual(result["status"], "completed")
         self.assertEqual(handler.call_count, 2)
@@ -181,7 +196,11 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 client.request = Mock(wraps=client.request)
                 handler = Mock(return_value=(reply, {}))
                 result = client.run(
-                    "task", "rules", [model_tool("hybrid")], handler, initial_observation=True
+                    "task",
+                    "rules",
+                    [INTERFACE.describe("hybrid")[0]],
+                    handler,
+                    initial_observation=True,
                 )
                 self.assertEqual(result["status"], "failed")
                 client.request.assert_called_once()
@@ -215,7 +234,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 result = client.run(
                     "task",
                     "rules",
-                    [model_tool("hybrid")],
+                    [INTERFACE.describe("hybrid")[0]],
                     handler,
                     max_tools=cap,
                     initial_observation=True,
@@ -251,7 +270,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                         {"executed": 1},
                     )
                 )
-                result = client.run("", "", [model_tool("hybrid")], handler)
+                result = client.run("", "", [INTERFACE.describe("hybrid")[0]], handler)
                 handler.assert_called_once()
                 self.assertEqual(result["status"], "failed")
                 self.assertEqual(result["tool_transcript"][0]["reply"], {"executed": 1})
@@ -323,7 +342,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         client = self.client([call])
         client.read = Mock(side_effect=ConnectionError("offline"))
         handler = Mock(return_value=({"success": True}, {"executed": 1}))
-        result = client.run("", "", [model_tool("hybrid")], handler)
+        result = client.run("", "", [INTERFACE.describe("hybrid")[0]], handler)
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["incident"]["code"], "STREAM_LOST")
         self.assertEqual(
@@ -331,7 +350,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         )
         handler.assert_called_once()
         result = self.client([call]).run(
-            "", "", [model_tool("hybrid")], Mock(side_effect=ConnectionError())
+            "", "", [INTERFACE.describe("hybrid")[0]], Mock(side_effect=ConnectionError())
         )
         self.assertNotIn("incident", result)
 
@@ -340,7 +359,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         client = self.client([{"id": 1, "method": "item/tool/call", "params": {"tool": "robot"}}])
         client.cancel_event = Mock()
         client.cancel_event.is_set.return_value = True
-        result = client.run("", "", [model_tool("hybrid")], handler)
+        result = client.run("", "", [INTERFACE.describe("hybrid")[0]], handler)
         handler.assert_not_called()
         self.assertIn("InterruptedError", result["error"])
         self.assertNotIn("incident", result)
@@ -350,7 +369,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
 
         handler = Mock()
         client = self.client([{"id": 1, "method": "item/tool/call", "params": {"tool": "robot"}}])
-        result = client.run("", "", [model_tool("hybrid")], handler, timeout=0)
+        result = client.run("", "", [INTERFACE.describe("hybrid")[0]], handler, timeout=0)
         self.assertEqual(result["incident"]["code"], "DEADLINE_REACHED")
         self.assertEqual(result["status"], "failed")
         handler.assert_not_called()
@@ -388,7 +407,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         result = client.run(
             "instruction",
             "generic base",
-            [model_tool("hybrid")],
+            [INTERFACE.describe("hybrid")[0]],
             lambda name, args: (
                 {
                     "success": True,
@@ -465,7 +484,10 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                     "turn": {"id": "fixture-turn"},
                 }
                 result = client.run(
-                    "instruction", "generic base", [model_tool("hybrid")], lambda *a: None
+                    "instruction",
+                    "generic base",
+                    [INTERFACE.describe("hybrid")[0]],
+                    lambda *a: None,
                 )
                 self.assertEqual(result["status"], "failed")
                 self.assertEqual(result["provider_error"], expected)
@@ -480,7 +502,7 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         }
         with patch.object(client, "read", side_effect=TimeoutError("fixture deadline")):
             result = client.run(
-                "instruction", "generic base", [model_tool("hybrid")], lambda *a: None
+                "instruction", "generic base", [INTERFACE.describe("hybrid")[0]], lambda *a: None
             )
         self.assertEqual(result["status"], "failed")
         self.assertEqual(client.sent[0]["method"], "turn/interrupt")
@@ -503,7 +525,10 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
         )
         calls = []
         result = client.run(
-            "instruction", "generic base", [model_tool("hybrid")], lambda *a: calls.append(a)
+            "instruction",
+            "generic base",
+            [INTERFACE.describe("hybrid")[0]],
+            lambda *a: calls.append(a),
         )
         self.assertEqual(result["status"], "failed")
         self.assertEqual(calls, [])
@@ -606,7 +631,9 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 }
             ]
         )
-        result = client.run("instruction", "generic base", [model_tool("hybrid")], lambda *a: None)
+        result = client.run(
+            "instruction", "generic base", [INTERFACE.describe("hybrid")[0]], lambda *a: None
+        )
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["observed_item_types"], ["futureFileTool"])
 

@@ -72,9 +72,9 @@ scripts/<基准>/
 ## 新增基准
 
 1. 在 [settings.SUITES](../../src/roz/settings.py) 登记名称，按 [configs](../../configs/README.md) 建立三份配置。已有基准调参直接改配置。
-2. 在 `benchmarks/<名称>/spec.py` 校验专属字段，在 `adapter.py` 声明 `INTERFACE`。核对臂型、允许的工具、必需能力、Skill 和检查规则。
+2. 在 `benchmarks/<名称>/spec.py` 校验专属字段，在 `adapter.py` 用 [Interface](../../src/roz/runtime/policy/interface.py) 注册 `profile`、`batch` 和 `control`。核对臂型、工具权限、Skill 和检查规则。
 3. 在 [robots](../../src/roz/robots/README.md) 查找已有本体定义。新本体的关节、坐标变换和夹爪约定放在这里，场景与评分留在基准侧。
-4. 通过 [Policy.run](../../src/roz/runtime/policy/__init__.py) 进入模型会话。适配器处理操作格式和执行预算，宿主在模型结束后单独判分。
+4. 通过 [Policy.run](../../src/roz/runtime/policy/__init__.py) 进入模型会话。按控制器选择 [逐项操作](../../src/roz/benchmarks/robotwin/adapter.py)或[本地程序段](../../src/roz/benchmarks/libero/adapter.py)。复用 `Interface.dispatch` 和 `handler(名称, 参数)`，宿主独立判分。
 5. 在 `scripts/<名称>/catalog.py` 提供 `COUNT` 和 `cases`，用 `run.py` 启动一题。参考 [RoboTwin](../../scripts/robotwin/catalog.py)。清单检查不能依赖仿真器。
 6. 接入[检查点](../../src/roz/runtime/checkpoint/README.md)。按操作执行的基准把 `recording` 返回的函数传给 `Policy(before_action=...)`，在本基准的 `checkpoint.py` 实现存档与恢复。按程序段执行的基准复用 `segments`。
 7. 增加[隔离测试](../../tests/benchmarks/test_architecture.py)。在原生环境走完观察、操作、复查和判分。另起进程恢复，先重跑原操作，再试一个替换动作。核对画面、机器人反馈和剩余预算。

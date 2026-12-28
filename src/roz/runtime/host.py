@@ -176,7 +176,7 @@ def main():
             thread = start_thread(server)
             status = "policy_error"
             try:
-                result = runtime.interface.run_session(
+                result = runtime.interface.control.run_session(
                     runtime.records.root, model_config=model_config()
                 )
                 if result.get("status") != "completed" or not result.get("agent_finished"):

@@ -2,7 +2,7 @@
 
 ## 模块职责
 
-加载指定任务和初态，把模型提出的查询与动作交给单臂环境。其他基准和这里共用[模型请求入口](../../runtime/policy/README.md)。本目录维护 LIBERO-PRO 的参数、控制和计分规则。
+加载指定任务和初态，把查询和动作交给 Panda 单臂环境。四套基准共用 [Interface](../../runtime/policy/interface.py)。这里通过 `SessionTools` 登记本地会话，允许先估计动作步数，再提交整段程序。
 
 ## 能力介绍
 
@@ -11,8 +11,9 @@
 | [`spec.py`](spec.py) | 检查 RGB-D 权限、动作上限、保留步数和失败快照开关。 |
 | [`tasks.py`](tasks.py) | 查找上游任务、初态文件与控制器，核对评测场景。 |
 | [`backend.py`](backend.py) | 创建 MuJoCo 环境，采集图像、执行动作，向宿主提供原生判分。 |
-| [`adapter.py`](adapter.py) | 声明允许的操作。只读请求可以直接执行，动作需交给带估步的程序段。 |
-| [`policy.py`](policy.py) | 连接本地会话，把公开观察和模型回执交给共同的 Policy，保存用量和结束状态。 |
+| [`adapter.py`](adapter.py) | 登记可用操作、允许合并的查询和本地会话权限。 |
+| [`prompts.py`](prompts.py) | 给模型说明命令格式、工具参数和调用示例。 |
+| [`policy.py`](policy.py) | 接收命令，校验工具权限和图片来源，保存用量与结束状态。 |
 | [`queries.py`](queries.py) | 整理测量结果和规划路径，按输入顺序匹配候选图片。 |
 
 ## 跟一次闭爪

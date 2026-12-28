@@ -16,14 +16,16 @@ flowchart TD
   C["configs/ 能力清单与配置"] --> D["benchmarks.load<br/>组装本轮能力"]
   E["skills/ 主指引和基准补充"] --> D
   B --> F["Policy.run 启动会话"]
-  D --> F
+  D --> N["adapter.py 注册 Interface"]
+  N --> F
   F --> G["ProductClient<br/>发送指令、首帧和工具声明"]
   G --> H["模型决定下一步"]
   H -->|"robot 请求"| I["Policy.handle<br/>核对权限和预算"]
-  I -->|"查询或动作"| J["当前基准的处理函数调用工具或控制器"]
+  I --> M["Interface.dispatch 分派请求"]
+  M -->|"查询或动作"| J["当前基准的处理函数调用工具或控制器"]
   J --> K["读取传感器或执行动作"]
   K -->|"筛选公开回执和图片"| H
-  I -->|"确认结束"| L["宿主结束回合并独立判分"]
+  M -->|"确认结束"| L["宿主结束回合并独立判分"]
   K -.->|"记录动作和判定证据"| L
   classDef publicIO fill:#e4f5ef,stroke:#328577,color:#102c24
   classDef offline fill:#fff2db,stroke:#b77827,color:#482c06
@@ -56,7 +58,7 @@ flowchart TD
 
 以 [BEHAVIOR 第 001 题](benchmarks/behavior.md#逐题结果)“拿起蓝色汽水罐”为例。[episode.py](../scripts/behavior/episode.py) 负责运行 BEHAVIOR 的一个回合。下面从 `main` 和 `policy` 中摘出三处调用，省略了检查点参数。
 
-[adapter.py](../src/roz/benchmarks/behavior/adapter.py) 定义本轮的 `INTERFACE`。`robot` 是 [backend.py](../src/roz/benchmarks/behavior/backend.py) 中 `Adapter` 的实例，负责向仿真器下发指令、读取相机和关节数据。`rec` 是记录器，`root` 是输出目录。
+[adapter.py](../src/roz/benchmarks/behavior/adapter.py) 注册本轮的 `INTERFACE`，负责把模型命令交给控制器。`robot` 是 [backend.py](../src/roz/benchmarks/behavior/backend.py) 中 `Adapter` 的实例，负责向仿真器下发指令、读取相机和关节数据。`rec` 是记录器，`root` 是输出目录。
 
 ```python
 # Bridge 保存最新观测，按请求读取测量值或调用 robot 执行动作。
@@ -177,30 +179,35 @@ BEHAVIOR 的[夹爪操作](../src/roz/skills/behavior/SKILL.md#操作与检查)�
 
 ### 宿主怎样执行请求
 
+四套基准的 `adapter.py` 都注册一个 [Interface](../src/roz/runtime/policy/interface.py)。它的 `profile` 决定允许哪些操作，`batch` 列出可合并的只读查询，`control` 说明谁执行、怎么算预算。
+
 ```mermaid
 flowchart TD
-  A["Policy.handle 校验 command 和 payload"] --> B{"本轮使用哪种请求接口"}
-  B -->|"三套双臂基准"| C["Interface.dispatch"]
-  B -->|"LIBERO-PRO"| D["SegmentInterface.dispatch"]
-  C -->|"tool"| E["检查一项操作"]
-  C -->|"execute"| F["每次 call 都回到宿主"]
-  F --> E
-  E --> G["当前基准的处理函数（handler）"]
-  D --> H["SegmentHost"]
-  H -->|"只读查询"| I["本地会话"]
-  H -->|"动作程序"| J["核对预计步数和剩余预算<br/>交给隔离进程"]
-  J --> I
-  G --> K["整理公开回执和图像"]
-  I --> K
+  A["Policy.handle<br/>检查首帧、权限和请求格式"] --> B["Interface.dispatch"]
+  B --> C{"控制器接收什么"}
+  C -->|"逐项操作"| D["Operations.execute"]
+  D -->|"tool 或 batch"| E["逐项检查操作和参数"]
+  D -->|"短程序中的每次 call"| E
+  E --> F["调用当前基准的 handler"]
+  C -->|"完整会话命令"| G["由宿主接收请求"]
+  G -->|"查询"| H["读取本轮观测"]
+  G -->|"动作程序"| I["检查预计步数和临时授权"]
+  I --> J["隔离执行，结算实际步数"]
+  F --> K["返回公开数据和允许发送的图片"]
+  H --> K
+  J --> K
   classDef policy fill:#e4f5ef,stroke:#328577,color:#102c24
   classDef isolate fill:#eaf2ff,stroke:#5980c1,color:#153269
-  class A,K policy
-  class F,J isolate
+  class A,B,K policy
+  class D,I,J isolate
 ```
 
-- **三套双臂基准**　RoboTwin、RoboDojo 和 BEHAVIOR 通过 [Interface.dispatch](../src/roz/runtime/policy/operations.py) 逐项检查并执行操作。支持 `batch` 的只读查询可以合并。
-- **短程序**　[program.run](../src/roz/runtime/policy/program.py) 启动隔离进程，用[受限解释器](../src/roz/runtime/restricted.py)执行。三套双臂基准一段最多 6 个操作。程序中的 `call` 只拿到公开 JSON。宿主保留本段最近一次有图的回执中的图片，返回模型前还会做重复图像检查。动作受阻时宿主可以提前结束这段程序。
-- **LIBERO-PRO**　[SegmentInterface](../src/roz/benchmarks/libero/adapter.py) 将请求交给 [SegmentHost](../src/roz/benchmarks/libero/policy.py)。单臂动作段要申报预计动作数，经[程序段执行器](../src/roz/runtime/segments/README.md)授权。这里不能直接套用双臂的 `call` 格式。
+- **逐项执行**　RoboTwin、RoboDojo 和 BEHAVIOR 使用 [Operations](../src/roz/runtime/policy/operations.py)。例如先测量再闭爪，模型可以只发一次 `execute`，程序中的两次 `call` 分别检查并计数。
+- **整段执行**　LIBERO-PRO 用 [SessionTools](../src/roz/benchmarks/libero/adapter.py) 登记本地会话能力。[SegmentHost](../src/roz/benchmarks/libero/policy.py) 收到 `execute` 后，把阶段编号、程序和预计动作数交给[程序段执行器](../src/roz/runtime/segments/README.md)。执行器先核预算，运行结束后撤销临时授权。
+
+这两种方式按控制器支持的输入选择。新接单臂机器人，如果控制器逐项接收操作，也可以用 `Operations`。
+
+[program.run](../src/roz/runtime/policy/program.py) 在隔离进程中启动[受限解释器](../src/roz/runtime/restricted.py)。逐项执行的程序最多调用 6 次 `call`。每次只返回公开 JSON，动作受阻时可以提前停止。宿主保留最近一次带图的回执，发给模型前检查图片是否重复。
 
 ### 规划时能知道什么
 
@@ -251,7 +258,7 @@ flowchart TD
 
 ### 四套基准分别从哪里进入
 
-各基准的计步方式不同。下表按当前评测配置列出每步推进的仿真时间。
+`Interface.dispatch` 最终通过 `handler(名称, 参数)` 交付请求。下表按当前评测配置列出处理函数和每步推进的仿真时间。
 
 | 启动脚本 | 处理函数（`handler`） | 动作执行路径 | 每步仿真时间 |
 |---|---|---|---|

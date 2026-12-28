@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from roz.benchmarks import interface_for
-from . import Interface, Policy, reply
+from . import Policy, reply
 
 
 def replay(folder, request, code=None):
@@ -20,7 +20,7 @@ def replay(folder, request, code=None):
     header = rows.pop(0)
     benchmark = header["benchmark"]
     interface = interface_for(benchmark)
-    if not isinstance(interface, Interface):
+    if interface.uses_segments:
         raise ValueError("该会话按程序段执行，请使用原生检查点回放")
     if len(rows) % 2:
         raise ValueError("动作回执不完整，禁止推断")
@@ -44,7 +44,7 @@ def replay(folder, request, code=None):
         if not rows:
             raise ValueError("超出原记录，不执行新操作")
         submitted, done = rows[:2]
-        expected = interface.prepare(
+        expected = interface.control.prepare(
             submitted["submitted"], header["payload"].get("goal", ""), "execute"
         )
         if expected != (name, arguments):

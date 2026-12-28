@@ -2,7 +2,7 @@
 
 ## 模块职责
 
-检查模型提交的请求，安排机器人动作，记录已经用掉的时间和步数。四套基准的共同入口是 [Policy](policy/README.md)。不同环境保留各自的控制器和判分规则。
+检查模型提交的请求，安排机器人动作，记录已经用掉的时间和步数。四套基准共用 [Policy](policy/README.md) 检查请求，交给 [Interface](policy/interface.py) 分派。不同环境保留各自的控制器和判分规则。
 
 ## 四套基准共用
 
@@ -34,7 +34,7 @@
 ## 跟一次请求
 
 1. [模型通信](../agent/README.md) 收到请求，交给 [Policy.handle](policy/__init__.py)。
-2. 想看一条 `move` 如何控制两臂，读[操作分派](policy/operations.py)和 [RoboTwin](../benchmarks/robotwin/episode.py)。
+2. 想看一条 `move` 如何控制两臂，读[逐项执行](policy/operations.py)和 [RoboTwin](../benchmarks/robotwin/episode.py)。
 3. 想看一段抓放程序如何按步数执行，读[程序段执行器](segments/README.md)和 [LIBERO-PRO](../benchmarks/libero/policy.py)。
 
 表中的本地会话供 LIBERO-PRO、Robosuite 和桌面示例使用。三套双臂基准由自己的[评测脚本](../../../scripts/README.md)管理仿真进程。

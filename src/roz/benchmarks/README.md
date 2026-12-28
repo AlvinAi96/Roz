@@ -4,7 +4,13 @@
 
 基准适配器把模型发来的请求翻译成各自仿真器能执行的指令。比如同样是夹爪闭合，在 RoboDojo 使用 `left_grip`，在 BEHAVIOR 则给 `left` 传数字 `0`。参数由当前基准检查。
 
-四套入口都先调用 [Policy.run](../runtime/policy/__init__.py)，模型请求都经过 `Policy.handle`。每个目录里的 `spec.py` 检查运行参数，`adapter.py` 声明可用操作和控制器所需的格式。机械结构和安装参数见[机器人本体](../robots/README.md)。
+四套基准都在 `spec.py` 检查运行参数，在 `adapter.py` 注册同一个类型的 [Interface](../runtime/policy/interface.py)。[Policy.handle](../runtime/policy/__init__.py) 检查模型请求，`Interface.dispatch` 把请求交给当前控制器。机械结构和安装参数见[机器人本体](../robots/README.md)。
+
+## 看一份注册
+
+- `profile` 指定本体、工具、Skill 和检查规则。实际开关在 [configs](../../../configs/README.md)。
+- `batch` 列出一次可以合并查询的工具。移动、开合和恢复现场都不能放进来。
+- `control` 指定控制器的输入。逐项接收操作选 [Operations](robotwin/adapter.py)，设置调用上限 `limit`。宿主接收整段程序、按真实步数扣预算选 [SessionTools](libero/adapter.py)。
 
 ## 共用脚本
 
