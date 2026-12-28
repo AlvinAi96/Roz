@@ -14,8 +14,9 @@ Use robot. The initial observe response accompanies the task. Each operation is 
 Use inspect with queries on this frame instead of another look. Pixels u right, v down. measure pixels=[[u,v],...] returns visible surface XYZ,
 metres, +x right +y away +z up. move left=[x,y,z,yaw_deg,grip], right=same format.
 Omit an arm to hold. XYZ locates the fingertip center. Yaw is the closing axis projected onto XY,
-CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes approach tilt from down (0 to 75
-degrees toward the target from the arm base). Otherwise vertical is preferred with automatic tilt.
+CCW from +x. Grip 1=open, 0=close. Optional sixth value fixes tilt from down toward the target
+from the arm base (0–75 degrees). With unchanged closed grip, use up to 89 degrees or
+91–120 degrees (fingers upwards). Omit tilt for automatic tilt, starting vertically.
 Inspect actual TCP and approach after each motion. A tracking stop cancels remaining waypoints.
 Observe before revising. Avoid collisions. No prior solutions, hidden state or other tools.
 

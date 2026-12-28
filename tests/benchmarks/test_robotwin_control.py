@@ -204,13 +204,60 @@ class FeedbackTests(unittest.TestCase):
         arm.chain = [(np.zeros(3), np.eye(3), None)]
         for point in ([0.3, 0.4, 0.7], [0.2, -0.5, 0.4], [-0.8, 0.1, 1]):
             self.assertIsNone(jaw_angles(arm.frame([*point, 0], 0)))
-            for tilt in (15, 45, 75):
+            for tilt in (15, 45, 75, 89, 91, 110, 120):
                 rotation = arm.frame([*point, 35], tilt)
+                self.assertAlmostEqual(rotation[2, 0], -np.cos(np.deg2rad(tilt)))
+                self.assertGreater(np.dot(rotation[:2, 0], point[:2]), 0)
+                self.assertAlmostEqual(np.linalg.det(rotation), 1)
                 angles = jaw_angles(rotation)
                 self.assertEqual(angles, jaw_angles(rotation @ np.diag([1, -1, -1])))
                 level = arm.frame([*point, angles["level_yaw_deg"]], tilt)
                 self.assertLess(abs(level[2, 1]), 0.004)
                 np.testing.assert_allclose(rotation[:, 0], level[:, 0])
+
+    def test_large_tilt_only_with_unchanged_closed_grip(self):
+        import numpy as np
+
+        before = self.q["right"].copy()
+        for tilt in (76, 89, 91, 120):
+            move = dict(left=[], right=[0.42, 0, 0.6, 0, 0, tilt])
+            path = self.control.plan(move)
+            self.assertEqual(len(path), self.control.preview([move])[0]["waypoints"])
+            self.assertTrue(all(row[-1] == 0 for row in path))
+        for side, grip, tilt in (
+            ("left", 1, 105),
+            ("left", 0, 105),
+            ("right", 1, 105),
+            ("right", 0.2, 105),
+            ("right", 0, 89.9),
+            ("right", 0, 90),
+            ("right", 0, 90.1),
+            ("right", 0, 121),
+        ):
+            target = {"left": [], "right": [], side: [0.4, 0, 0.6, 0, grip, tilt]}
+            with self.assertRaises(ValueError):
+                self.control.plan(target)
+            self.assertIn("rejected", self.control.preview([target])[0])
+        np.testing.assert_array_equal(self.q["right"], before)
+
+    def test_shift_keeps_upward_tilt_and_singular_targets_are_rejected(self):
+        import numpy as np
+        from roz.functions.geometry.object_pose import level_target
+        from roz.robots.aloha import AlohaArm
+
+        arm = AlohaArm.__new__(AlohaArm)
+        arm.origin = np.eye(4)
+        arm.chain = [(np.zeros(3), np.eye(3), None)]
+        rot = arm.frame([0.4, 0, 0.6, 20], 110)
+        self.assertEqual(level_target(arm, rot, [0, 0.4, 0.6])[1], 75)
+        yaw, tilt = level_target(arm, rot, [0, 0.4, 0.6], max_tilt=120)
+        self.assertAlmostEqual(tilt, 110)
+        self.assertAlmostEqual(yaw, 110)
+        np.testing.assert_allclose(arm.frame([0, 0.4, 0.6, yaw], tilt)[2], rot[2])
+        with self.assertRaises(ValueError):
+            arm.frame([0, 0, 0.6, 0], 110)
+        with self.assertRaises(ValueError):
+            arm.frame([0.4, 0, 0.6, 10], 90)
 
     def test_preview_reports_only_requested_arm_and_preserves_joint_state(self):
         import numpy as np

@@ -38,9 +38,9 @@ def relations(obj, goal):
     )
 
 
-def level_target(arm, rot, point):
+def level_target(arm, rot, point, *, max_tilt=75.0):
     """沿基座径向改变方位时保持俯仰和滚转，避免将侧抓变成顶抓。"""
-    tilt = min(75.0, float(np.degrees(np.arccos(np.clip(-rot[2, 0], -1, 1)))))
+    tilt = min(max_tilt, float(np.degrees(np.arccos(np.clip(-rot[2, 0], -1, 1)))))
     yaw = np.arctan2(rot[1, 1], rot[0, 1])
     if tilt > 3:
         approach = arm.frame([*point, 0], tilt)[:, 0]
@@ -57,7 +57,8 @@ def shift(control, side, point):
     if q[-1] >= 0.5:
         raise ValueError("需要闭合手")
     _, rot = arm.fk(q[:-1])
-    yaw, tilt = level_target(arm, rot, point)
+    # 平移保持闭爪，允许延续手动抬腕的姿态。自动放置仍在常规倾角内松开。
+    yaw, tilt = level_target(arm, rot, point, max_tilt=120.0)
     targets = {s: [] for s in control.arms}
     targets[side] = [*point, yaw, float(q[-1]), tilt]
     path = control.plan(targets)

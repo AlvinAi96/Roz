@@ -18,6 +18,7 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
 |---|---|
 | [behavior_protocol.py](behavior_protocol.py) | 核对移动双臂、物理还原和独立判分。替换隐藏字段，检查模型输入和停止条件 |
 | [robodojo_wrist.py](robodojo_wrist.py) | 用 X5 装配文件核对末关节转轴、夹持中心和腕部零件干涉 |
+| [robotwin_wrist.py](robotwin_wrist.py) | 用 Aloha 装配文件核对双臂后折、滚转和姿态逆解 |
 | [test_camera_fk.py](test_camera_fk.py) | 移动机械臂，用编码器核对世界与腕部相机标定 |
 | [test_libero.py](test_libero.py) | 校验任务与初态索引，拒绝不安全的初态文件 |
 | [test_native_can.py](test_native_can.py) | 在换物场景检查初态和重放一致性 |
@@ -62,6 +63,13 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
   # 补跑工具目录中的圆柱抓取和选区抓取测试。
   python -m unittest -v tools.test_cylinder tools.test_region_grasps
 )
+```
+
+按 [RoboTwin 安装说明](../../scripts/robotwin/README.md)准备 `WORK` 和机器人资产。在 Roz 根目录执行。
+
+```bash
+# 只加载 Aloha 的 URDF 和腕部碰撞网格。
+ROBOTWIN_ROOT="$WORK/RoboTwin" PYTHONPATH=src:tests:. "$WORK/venv/bin/python" -B -m unittest -v native.robotwin_wrist
 ```
 
 按 [RoboDojo 环境说明](../../scripts/robodojo/README.md)设置 `SIM_PY` 和 `ASSETS` 后，单独检查 X5 腕部。不启动仿真器。

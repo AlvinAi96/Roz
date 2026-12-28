@@ -7,7 +7,7 @@ from scipy.spatial.transform import Rotation, Slerp
 from roz.benchmarks.robotwin.checks.tracking import tracking
 from roz.tools.perception.common.depth import measure as measure
 from roz.tools.planning.multi.preview import preview
-from roz.robots.aloha import jaw_angles
+from roz.robots.aloha import check_tilt, jaw_angles
 
 SIDES = ("left", "right")
 
@@ -133,8 +133,12 @@ class Control:
                 raise ValueError("每臂需要五个有限数，可附加倾角")
             x, y, z, yaw, grip = target[:5]
             tilt = target[5] if len(target) == 6 else None
-            if not (-180 <= yaw <= 180 and 0 <= grip <= 1 and (tilt is None or 0 <= tilt <= 75)):
+            if not (-180 <= yaw <= 180 and 0 <= grip <= 1):
                 raise ValueError("角度或夹爪开度超出范围")
+            if tilt is not None:
+                check_tilt(tilt)
+                if tilt > 75 and (grip >= 0.5 or grip != current[s][-1]):
+                    raise ValueError("大倾角只允许保持原来的闭爪指令")
             arm = self.arms[s]
             if not arm.in_workspace([x, y, z]):
                 raise ValueError(s + " 目标超出工作区 " + getattr(arm, "bounds_hint", ""))
