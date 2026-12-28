@@ -41,7 +41,7 @@ flowchart TD
 | 图中环节 | 输入 | 处理结果 |
 |---|---|---|
 | 启动回合 | 任务编号和初态 | 启动脚本选题，宿主把仿真环境重置到指定场景 |
-| 组装能力 | 工具配置、硬件能力和操作指引 | [`benchmarks.load`](../src/roz/benchmarks/__init__.py) 核对依赖，`adapter.py` 注册本轮可用的操作和执行方式 |
+| 组装能力 | 工具配置、硬件能力和操作指引 | [`benchmarks.load`](../src/roz/benchmarks/__init__.py) 核对依赖，`adapter.py` 注册可用操作、只读查询和执行上限 |
 | 启动会话 | 任务原句、[提示词和工具声明](#提示词和工具声明怎么组装) | `ProductClient` 通过 `observe` 获取首帧和机器人状态，随任务发给模型 |
 | 选择操作 | 当前观测和上次操作的反馈 | 模型通过 `robot` 请求测量、执行动作或结束回合 |
 | 检查与执行 | 请求参数、权限和剩余预算 | `Policy.handle` 校验请求，[`Interface.dispatch`](#宿主怎样执行请求) 分派操作，宿主回传公开数据和必要的图片 |
@@ -62,7 +62,7 @@ flowchart TD
 
 ## 2. 跟一次抓取
 
-四套基准共用 [Policy](../src/roz/runtime/policy/__init__.py) 管理模型会话。`Policy.run` 启动会话，`Policy.handle` 接收模型请求。每套基准通过 `INTERFACE` 声明允许的操作和参数格式。权限、参数和预算检查通过后，Roz 把操作交给[当前基准的处理函数](#四套基准分别从哪里进入)（`handler`）。
+四套基准共用 [Policy](../src/roz/runtime/policy/__init__.py) 管理模型会话。`Policy.run` 启动会话，`Policy.handle` 接收模型请求。适配器用 [Interface](../src/roz/runtime/policy/interface.py) 声明允许的操作和参数格式。权限、参数和预算检查通过后，Roz 把操作逐项交给[当前基准的处理函数](#四套基准分别从哪里进入)（`handler`）。
 
 ### BEHAVIOR 如何接入
 
@@ -191,7 +191,7 @@ BEHAVIOR 的[夹爪操作](../src/roz/skills/behavior/SKILL.md#操作与检查)�
 
 ### 宿主怎样执行请求
 
-四套基准共用一条执行路径。适配器说明能执行什么、参数怎么写、什么情况需要停下。程序源码只交给[受限解释器](../src/roz/runtime/policy/program.py)，仿真进程每次只接收一项操作。
+四套基准共用一条执行路径。一次直调、批量查询里的每一项、程序里的每一次 `call`，都会经过 [`Operations.execute` 中的 `invoke`](../src/roz/runtime/policy/operations.py)。它检查剩余预算、记录操作，再调用处理函数。[受限解释器](../src/roz/runtime/policy/program.py)负责运行模型写的程序，控制器每次只接收一项操作。
 
 ```mermaid
 flowchart TD
@@ -302,7 +302,7 @@ Roz 使用独立的临时配置目录，回合结束后关闭服务并清理该�
 ### 其余模块什么时候用
 
 - [agent](../src/roz/agent/README.md) 对接模型服务。[runtime](../src/roz/runtime/README.md) 接收请求、核对预算、安排执行。主命令从 [cli.py](../src/roz/cli.py) 进入。
-- [envs](../src/roz/envs/README.md) 为本地会话提供场景和机器人接口。[eval](../src/roz/eval/README.md) 管理该路径的冻结和批次。三套双臂仿真由各自的启动脚本管理。
+- [envs](../src/roz/envs/README.md) 为桌面示例、Robosuite 和 LIBERO-PRO 创建环境。[eval](../src/roz/eval/README.md) 为 `roz evaluate` 固定初态、调度回合和汇总结果。每套基准怎样启动仿真，见[启动脚本](../scripts/README.md)。
 - [memory](../src/roz/memory/README.md) 区分本轮记录与历史经验。默认评测不能读取旧题解、轨迹或成功记忆。
 - [records](../src/roz/records/README.md) 处理事件、费用和来源记录。[web](../src/roz/web/README.md) 用于查看运行过程。[contracts.py](../src/roz/contracts.py) 定义通用数据类型。
 
