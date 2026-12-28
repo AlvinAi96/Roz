@@ -9,8 +9,7 @@ from pathlib import Path
 
 from roz.records.store import dumps
 from roz.runtime.budget import BudgetExceeded
-from roz.runtime.client import MAX_REQUEST, cleanup_socket, socket_address
-from roz.runtime.segments.robot_api import InvalidArguments
+from roz.runtime.client import InvalidArguments, MAX_REQUEST, cleanup_socket, socket_address
 from roz.runtime.segments.runner import execute
 
 
@@ -153,6 +152,8 @@ class SessionServer(socketserver.ThreadingUnixStreamServer):
         if name == "restore":
             return session.restore(args["checkpoint"], args["reflection"])
         session.guard()
+        if name == "operation":
+            return session.adapter.control.invoke(session, **args)
         if name == "plan":
             return session.set_plan(**args)
         if name == "submit":

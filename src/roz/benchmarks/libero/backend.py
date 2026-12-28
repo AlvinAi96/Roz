@@ -137,7 +137,6 @@ def canonical_state(path, index, np):
 
 
 class LiberoManipulation(RobosuiteManipulation):
-    segment_suite = "libero"
     name = "libero-tomato"
     controller_name = "OSC_POSE"
 

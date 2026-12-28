@@ -24,7 +24,7 @@
   "limits": {
     "actions": 10000,
     "reserve": 50,
-    "programs": 128,
+    "calls": 128,
     "seconds": 5400
   }
 }

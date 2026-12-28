@@ -13,7 +13,7 @@ def describe(name):
 
     interface = interface_for(name)
     profile = interface.profile
-    enabled = interface.default_operations
+    enabled = interface.profile.operations
     selected = mode()
     tool, _ = interface.describe(selected)
     return {
@@ -28,7 +28,7 @@ def describe(name):
         "checks": [rule.code for rule in profile.checks.active(enabled)],
         "optional_diagnostics": sorted(profile.checks.diagnostics & enabled),
         "missing_diagnostics": sorted(profile.checks.unavailable),
-        "disabled_by_default": sorted(profile.operations - enabled),
+        "disabled_by_default": sorted({op for _, ops in profile.groups for op in ops} - enabled),
     }
 
 

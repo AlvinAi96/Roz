@@ -11,9 +11,7 @@ from unittest.mock import Mock, patch
 from roz import settings
 from roz.benchmarks import interface_for
 from roz.benchmarks.libero.policy import session_policy
-from roz.envs.registry import segment_interface
-from roz.runtime.policy import Interface, Policy, reply
-from roz.runtime.policy.replay import replay
+from roz.runtime.policy import Interface, Operations, Policy, reply
 from roz.tools.action.single.learned import binding
 from scripts import benchmarks
 
@@ -26,24 +24,21 @@ def call(session, command, **payload):
 
 
 class ArchitectureTests(unittest.TestCase):
-    def test_one_registration_and_both_budget_types(self):
+    def test_every_registration_uses_operations(self):
         for name in settings.SUITES:
             with self.subTest(name=name):
                 spec = interface_for(name)
                 self.assertIs(type(spec), Interface)
                 self.assertEqual(spec.profile.benchmark, name)
-                self.assertEqual(spec.uses_segments, spec.limit is None)
-                self.assertTrue(spec.batch <= spec.default_operations)
+                self.assertIs(type(spec.control), Operations)
+                self.assertGreater(spec.limit, 0)
+                self.assertTrue(spec.batch <= spec.profile.operations)
                 with self.assertRaises(ValueError):
                     replace(spec, batch=frozenset({"unregistered"}))
                 with self.assertRaises(ValueError):
-                    replace(spec, limit=1 if spec.uses_segments else None)
-                backend = Mock(segment_suite=name)
-                if spec.uses_segments:
-                    self.assertIs(segment_interface(backend), spec)
-                else:
-                    with self.assertRaises(ValueError):
-                        segment_interface(backend)
+                    replace(spec, limit=None)
+                with self.assertRaises(TypeError):
+                    replace(spec, control=Mock())
 
     def test_all_modes_use_the_same_declaration_and_host_signature(self):
         for name in settings.SUITES:
@@ -62,28 +57,37 @@ class ArchitectureTests(unittest.TestCase):
                     self.assertEqual(agent.tool["name"], "robot")
                     self.assertEqual("tool" in agent.commands, mode != "code_only")
                     self.assertEqual("batch" in agent.commands, mode != "code_only")
-                    self.assertEqual(
-                        "execute" in agent.commands, spec.uses_segments or mode != "tool_only"
-                    )
-                    self.assertEqual("checkpoint" in agent.commands, spec.uses_segments)
-                    self.assertEqual("restore" in agent.commands, spec.uses_segments)
+                    self.assertEqual("execute" in agent.commands, mode != "tool_only")
+                    expected = {"plan", "observe", "finish"}
+                    if mode != "tool_only":
+                        expected.add("execute")
+                    if mode != "code_only":
+                        expected.update({"tool", "batch"})
+                    self.assertEqual(set(agent.commands), expected)
 
-    def test_session_keeps_its_own_authority_and_finish_receipt(self):
-        spec = interface_for("libero")
+    def test_only_individual_operations_reach_the_controller(self):
         with TemporaryDirectory() as folder:
-            host = Mock(return_value=reply({"paused": True}, ok=False))
-            agent = Policy(spec, host, folder, "hybrid")
+            host = Mock(return_value=reply({"ok": True}))
+            agent = Policy(interface_for("libero"), host, folder, "hybrid")
             agent.observed = True
-            self.assertFalse(call(agent, "finish")["success"])
-            self.assertFalse(agent.closed)
-            host.return_value = reply({"ok": True})
             segment = {"id": "a", "estimated_actions": 5, "code": "result = observe()"}
-            self.assertTrue(call(agent, "execute", segment=segment)["success"])
-            host.assert_called_with("execute", {"segment": segment})
-            with self.assertRaisesRegex(ValueError, "检查点"):
-                replay(folder, 2)
+            self.assertFalse(call(agent, "execute", segment=segment)["success"])
+            self.assertFalse(call(agent, "restore", checkpoint="guess")["success"])
+            host.assert_not_called()
+            code = "a=call({'op':'gripper','command':'open'})\nif a['ok']:\n    result=call({'op':'gripper','command':'close'})"
+            response = call(agent, "execute", goal="check", code=code)
+            self.assertTrue(response["success"], response)
+            self.assertEqual(
+                [c.args for c in host.call_args_list],
+                [
+                    ("gripper", {"arguments": {"command": command}, "program": True})
+                    for command in ("open", "close")
+                ],
+            )
+            self.assertEqual(agent.used, 2)
             self.assertTrue(call(agent, "finish")["success"])
             self.assertTrue(agent.closed)
+            self.assertEqual(host.call_count, 2)
 
     def test_disabled_query_cannot_partially_execute_a_batch(self):
         with TemporaryDirectory() as folder, patch("roz.benchmarks.libero.policy.command") as host:
@@ -93,8 +97,8 @@ class ArchitectureTests(unittest.TestCase):
             session = session_policy(folder)
             session.observed = True
             calls = [
-                {"name": "measure", "arguments": {}},
-                {"name": "propose_contact_alignment", "arguments": {}},
+                {"op": "measure"},
+                {"op": "propose_contact_alignment"},
             ]
             self.assertFalse(call(session, "batch", calls=calls)["success"])
             host.assert_not_called()

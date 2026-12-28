@@ -12,6 +12,7 @@ from roz.contracts import Limits
 from roz.envs.tabletop import Tabletop
 from roz.runtime.budget import BudgetExceeded
 from roz.runtime.session import Runtime
+from roz.runtime.client import command as submit
 from roz.runtime.transport import make_server, start_thread
 
 
@@ -52,9 +53,18 @@ class SessionBoundaries(unittest.TestCase):
         self.assertTrue(broker.handle("robot", {"command": "observe", "payload": {}})[0]["success"])
 
         def call(command, **payload):
-            reply, receipt = broker.handle("robot", {"command": command, "payload": payload})
+            if command in ("checkpoint", "restore"):
+                self.assertFalse(
+                    broker.handle("robot", dict(command=command, payload=payload))[0]["success"]
+                )
+                return submit(self.root, dict(command=command, **payload))
+            if command == "context":
+                op = {"op": "task_context"}
+            else:
+                op = {"op": payload["name"], **payload["arguments"]}
+            reply, receipt = broker.handle("robot", dict(command="tool", payload=op))
             self.assertTrue(reply["success"], receipt)
-            return receipt["result"]
+            return receipt
 
         grasp_args = {"before_id": "unseen-before", "after_id": "unseen-after"}
         call("tool", name="check_grasp", arguments=grasp_args)
@@ -114,16 +124,15 @@ class SessionBoundaries(unittest.TestCase):
         return broker
 
     def _run_program(self, source):
-        broker = self._online_plan()
+        self._online_plan()
         segment = {"id": "move", "code": source, "estimated_actions": 0}
-        reply, receipt = broker.handle(
-            "robot", {"command": "execute", "payload": {"segment": segment}}
-        )
+        segment.update(visual_execution=True, preconditions=[], postconditions=[])
+        receipt = submit(self.root, {"command": "execute", "segment": segment})
         self.assertEqual(self.session.actions_confirmed, 0)
-        visible = json.dumps([reply, receipt, self.session.context()], ensure_ascii=False)
+        visible = json.dumps([receipt, self.session.context()], ensure_ascii=False)
         for marker in ("Traceback", "worker.py", "restricted.py", str(self.root), "hidden-trial"):
             self.assertNotIn(marker, visible)
-        return receipt["result"]
+        return receipt
 
     def test_failed_lookup_reports_submitted_key_without_worker_stack(self):
         result = self._run_program('plan={}\nresult=plan["plan_id"]')
@@ -162,33 +171,31 @@ class SessionBoundaries(unittest.TestCase):
             private = self.root / f"private/segments/001/{stream}.txt"
             self.assertIn("hidden-trial", private.read_text())
 
-    def test_online_visual_segment_skips_inline_checks_and_returns_observation(self):
-        broker = self._online_plan()
+    def test_manual_visual_segment_skips_inline_checks_and_returns_observation(self):
+        self._online_plan()
         condition = {"kind": "eef_at", "position": [10, 10, 10], "tolerance": 0.01}
         with patch.object(self.session, "check", wraps=self.session.check) as check:
-            reply, receipt = broker.handle(
-                "robot",
+            receipt = submit(
+                self.root,
                 {
                     "command": "execute",
-                    "payload": {
-                        "segment": {
-                            "id": "move",
-                            "code": "step([0, 0, 0, -1])\nresult = check_collision()",
-                            "estimated_actions": 1,
-                            "preconditions": [condition],
-                            "postconditions": [condition],
-                        }
+                    "segment": {
+                        "id": "move",
+                        "code": "step([0, 0, 0, -1])\nresult = check_collision()",
+                        "estimated_actions": 1,
+                        "visual_execution": True,
+                        "preconditions": [condition],
+                        "postconditions": [condition],
                     },
                 },
             )
             check.assert_not_called()
-        self.assertTrue(reply["success"], receipt)
-        self.assertEqual(receipt["result"]["program"]["status"], "PASS")
-        self.assertEqual(receipt["result"]["subtask"]["status"], "NOT_CHECKED")
+        self.assertEqual(receipt["program"]["status"], "PASS")
+        self.assertEqual(receipt["subtask"]["status"], "NOT_CHECKED")
         self.assertEqual(self.session.memory["failures"], [])
         self.assertEqual(self.session.actions_confirmed, 1)
         self.assertFalse(self.session.visual_execution)
-        self.assertEqual(receipt["result"]["observation"]["env_step"], 1)
-        output = json.loads(receipt["result"]["program_output"]["stdout"])
+        self.assertEqual(receipt["observation"]["env_step"], 1)
+        output = json.loads(receipt["program_output"]["stdout"])
         self.assertEqual(output["result"]["status"], "NOT_CHECKED")
         self.assertEqual(self.session.branch, "main")

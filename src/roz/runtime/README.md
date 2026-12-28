@@ -35,7 +35,7 @@
 
 1. [模型通信](../agent/README.md) 收到请求，交给 [Policy.handle](policy/__init__.py)。
 2. 想看一条 `move` 如何控制两臂，读[逐项执行](policy/operations.py)和 [RoboTwin](../benchmarks/robotwin/episode.py)。
-3. 想看一段抓放程序如何按步数执行，读[程序段执行器](segments/README.md)和 [LIBERO-PRO](../benchmarks/libero/policy.py)。
+3. 想看单臂动作如何扣步数，读 [LIBERO-PRO 操作](../benchmarks/libero/control.py)和[步数预算](budget.py)。
 
 表中的本地会话供 LIBERO-PRO、Robosuite 和桌面示例使用。三套双臂基准由自己的[评测脚本](../../../scripts/README.md)管理仿真进程。
 

@@ -39,7 +39,7 @@ src/roz/
   runtime/
     policy/                           模型请求、首帧、权限和分发
     checkpoint/                       检查点索引、预算和独立调试入口
-    segments/                         程序估步、临时授权和失败段恢复
+    segments/                         开发者手工提交的固定脚本
 scripts/<基准>/
   catalog.py                          任务顺序和初态
   run.py                              启动和独立评分
@@ -58,7 +58,7 @@ scripts/<基准>/
 
 | 改哪套 | 声明 | 实际执行 |
 |---|---|---|
-| LIBERO-PRO | [单臂](../../src/roz/benchmarks/libero/README.md) | [目录](../../src/roz/runtime/segments/catalog.py) → [分发](../../src/roz/runtime/segments/robot_api.py) → [程序接口](../../src/roz/runtime/segments/worker.py) |
+| LIBERO-PRO | [单臂](../../src/roz/benchmarks/libero/README.md) | [操作和权限](../../src/roz/benchmarks/libero/adapter.py) · [控制器](../../src/roz/benchmarks/libero/control.py) · [工具目录](../../src/roz/benchmarks/libero/catalog.py) |
 | RoboTwin | [双臂](../../src/roz/benchmarks/robotwin/README.md) | [Episode.handle](../../src/roz/benchmarks/robotwin/episode.py) |
 | RoboDojo | [双臂](../../src/roz/benchmarks/robodojo/README.md) | [策略](../../src/roz/benchmarks/robodojo/joint/planner.py) → [仿真桥](../../src/roz/benchmarks/robodojo/joint/deploy.py) |
 | BEHAVIOR | [移动双臂](../../src/roz/benchmarks/behavior/README.md) | [Bridge.handle](../../src/roz/benchmarks/behavior/bridge.py) |
@@ -74,9 +74,9 @@ scripts/<基准>/
 1. 在 [settings.SUITES](../../src/roz/settings.py) 登记名称，按 [configs](../../configs/README.md) 建立三份配置。已有基准调参直接改配置。
 2. 在 `benchmarks/<名称>/spec.py` 校验专属字段，在 `adapter.py` 用 [Interface](../../src/roz/runtime/policy/interface.py) 注册 `profile`、`batch` 和 `control`。核对臂型、工具权限、Skill 和检查规则。
 3. 在 [robots](../../src/roz/robots/README.md) 查找已有本体定义。新本体的关节、坐标变换和夹爪约定放在这里，场景与评分留在基准侧。
-4. 通过 [Policy.run](../../src/roz/runtime/policy/__init__.py) 进入模型会话。按控制器选择 [逐项操作](../../src/roz/benchmarks/robotwin/adapter.py)或[本地程序段](../../src/roz/benchmarks/libero/adapter.py)。复用 `Interface.dispatch` 和 `handler(名称, 参数)`，宿主独立判分。
+4. 通过 [Policy.run](../../src/roz/runtime/policy/__init__.py) 启动模型。用 [Operations](../../src/roz/runtime/policy/operations.py) 注册单项操作和停止规则，控制器只接收已校验的名称与参数。
 5. 在 `scripts/<名称>/catalog.py` 提供 `COUNT` 和 `cases`，用 `run.py` 启动一题。参考 [RoboTwin](../../scripts/robotwin/catalog.py)。清单检查不能依赖仿真器。
-6. 接入[检查点](../../src/roz/runtime/checkpoint/README.md)。按操作执行的基准把 `recording` 返回的函数传给 `Policy(before_action=...)`，在本基准的 `checkpoint.py` 实现存档与恢复。按程序段执行的基准复用 `segments`。
+6. 接入[检查点](../../src/roz/runtime/checkpoint/README.md)。把 `recording` 提供的记录函数接入 `Policy.before_action`，在本基准的 `checkpoint.py` 实现存档与恢复。
 7. 增加[隔离测试](../../tests/benchmarks/test_architecture.py)。在原生环境走完观察、操作、复查和判分。另起进程恢复，先重跑原操作，再试一个替换动作。核对画面、机器人反馈和剩余预算。
 
 ## 同步更新

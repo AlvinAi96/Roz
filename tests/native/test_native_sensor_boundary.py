@@ -1,7 +1,6 @@
 import os
 import tempfile
 import unittest
-import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -30,13 +29,13 @@ class NativeSensorBoundaryTests(unittest.TestCase):
                     )
                     self.assertTrue(reply["success"], record)
                     if operation == "execute":
-                        self.assertTrue(record["inline_image"]["artifact"])
-                    return record["result"]
+                        self.assertEqual(reply["contentItems"][1]["type"], "inputImage")
+                    return record
 
                 observed = call("observe")["observation"]
                 goal = list(observed["joints"])
                 goal[0] += 0.025
-                plan = call("tool", name="plan_joint_path", arguments={"joints": goal})
+                plan = call("tool", op="plan_joint_path", joints=goal)
                 self.assertEqual(plan["status"], "PASS", plan)
                 self.assertEqual(plan["collision_status"], "NOT_CHECKED")
                 call("plan", stages=[{"id": "move", "goal": "一次关节微调"}])
@@ -44,23 +43,16 @@ class NativeSensorBoundaryTests(unittest.TestCase):
                     "roz.tools.planning.common.scene.SensorJointModel.collisions",
                     return_value=[{"status": "FAIL", "reason": "fixture suspected interference"}],
                 ) as sample:
-                    diagnostic = call(
-                        "tool", name="check_collision", arguments={"plan_id": plan["plan_id"]}
-                    )
+                    diagnostic = call("tool", op="check_collision", plan_id=plan["plan_id"])
                     self.assertEqual(diagnostic["status"], "FAIL", diagnostic)
                     diagnostic_calls = sample.call_count
                     entry = call(
                         "execute",
-                        segment={
-                            "id": "move",
-                            "estimated_actions": 50,
-                            "timeout_s": 20,
-                            "code": f'result = execute_joint_path("{plan["plan_id"]}", max_steps=50)',
-                        },
+                        code=f"result = call({{'op':'execute_joint_path','plan_id':{plan['plan_id']!r},'max_steps':50}})",
                     )
                     self.assertEqual(sample.call_count, diagnostic_calls)
-                motion = json.loads(entry["program_output"]["stdout"])["result"]
-                self.assertEqual(entry["program"]["status"], "PASS", entry)
+                motion = entry["result"]
+                self.assertEqual(entry["calls"], 1)
                 self.assertEqual(motion["status"], "PASS", motion)
                 self.assertGreater(runtime.actions_confirmed, 0)
                 self.assertEqual(motion["collision_status"], "NOT_CHECKED")

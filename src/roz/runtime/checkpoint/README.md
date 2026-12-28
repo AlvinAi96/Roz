@@ -9,6 +9,7 @@
 | 脚本 | 负责做什么 |
 |---|---|
 | [session.py](session.py) | 在本地会话保存和恢复分支。正式会话禁止回退。 |
+| [`evidence.py`](evidence.py) | 恢复动作前的图像、测量和候选编号，排除之后产生的数据。 |
 | [record.py](record.py) | 动作下发前记录编号和余量，封存后生成清单。 |
 | [archive.py](archive.py) | 保存数值数组和物理数据，共用相同内容，读取时核对摘要。 |
 | [branch.py](branch.py) | 列出检查点，在独立目录按原权限运行一次请求。 |
@@ -17,12 +18,12 @@
 
 | 基准 | 编号 | 恢复内容 |
 |---|---|---|
-| [LIBERO-PRO](../segments/README.md) | 失败程序段 | MuJoCo、控制器和传感器随机状态 |
+| [LIBERO-PRO](../../benchmarks/libero/checkpoint.py) | 控制前 | MuJoCo、关节和本轮观测 |
 | [RoboTwin](../../benchmarks/robotwin/checkpoint.py) | 动作 | PhysX、夹爪目标、图像和当时的物体引用 |
 | [RoboDojo](../../benchmarks/robodojo/checkpoint.py) | 动作 | Isaac Lab 双臂、刚体、关节物体和控制器 |
 | [BEHAVIOR](../../benchmarks/behavior/checkpoint.py) | 动作 | OmniGibson、关节目标和指令里程 |
 
-双臂任务中的短程序可以有多个动作。每个动作单独编号，测量和预检不存物理快照，编号可能不连续。
+四套基准的短程序可以有多个动作。每个动作单独编号，测量和预检不存物理快照，编号可能不连续。
 
 ## 从一处失败开始
 
@@ -36,7 +37,7 @@ roz checkpoints --source "$RUN"
 roz replay-segment --source "$RUN" --segment 4 --run "$DEBUG"
 ```
 
-- `checkpoint` 直接恢复。加 `--request fix.json` 试改动。LIBERO-PRO 提供完整的程序段 JSON，其余三套提供一个获准操作或受限程序请求。
+- `checkpoint` 直接恢复。四套的模型回合都能加 `--request fix.json` 提交一个获准操作或受限程序。
 - `confirmed_actions` 需要显式加 `--from-actions`，例如当前 Isaac Sim 的布料场景。系统重放已确认的前置动作，逐步核对本体反馈。布料的形状还需查看恢复画面。
 - `unavailable` 表示存档未完成。不能把复用旧回执当作仿真执行。
 
@@ -50,7 +51,7 @@ printf '%s\n' '{"hold":2}' > fix.json
 roz replay-segment --source "$RUN" --segment 4 --run "$DEBUG-hold" --request fix.json
 ```
 
-在新目录的 `replay.json` 里核对起点 `source_env_step`、实际步数 `executed` 和余量 `steps_remaining`。其中 `success` 只表示请求执行状态。LIBERO-PRO 的来源与预算在 `private/replay-source.json`，程序结果见 `events.jsonl`。
+在新目录的 `replay.json` 里核对起点 `source_env_step`、实际步数 `executed` 和余量 `steps_remaining`。其中 `success` 只表示请求执行状态。
 
 ## 使用条件
 

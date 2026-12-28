@@ -10,7 +10,7 @@
 
 - `profile` 指定本体、工具、Skill 和检查规则。实际开关在 [configs](../../../configs/README.md)。
 - `batch` 列出一次可以合并查询的工具。移动、开合和恢复现场都不能放进来。
-- `control` 指定控制器的输入。逐项接收操作选 [Operations](robotwin/adapter.py)，设置调用上限 `limit`。宿主接收整段程序、按真实步数扣预算选 [SessionTools](libero/adapter.py)。
+- `control` 统一使用 [Operations](../runtime/policy/operations.py)。用 `prepare` 转换参数，`observe` 指定首帧操作，`stop` 指定暂停条件。`limit` 来自配置里的调用上限。
 
 ## 共用脚本
 

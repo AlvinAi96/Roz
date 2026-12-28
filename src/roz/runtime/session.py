@@ -10,12 +10,12 @@ from dataclasses import asdict
 from roz.agent.context import build_context
 from roz.contracts import Check, Limits, Verdict, finite_vector
 from roz.envs.base import Backend
-from roz.envs.registry import segment_interface
+from roz.benchmarks import adapter_for
 from roz.memory.task import TaskMemory
 from roz.records.store import Records
 from roz.runtime.budget import Budget, BudgetExceeded
 from roz.runtime.checkpoint import Checkpoints
-from roz.runtime.segments.robot_api import InvalidArguments, dispatch
+from roz.runtime.client import InvalidArguments
 from roz.tools.verification.common.checks import evaluate
 
 
@@ -59,7 +59,7 @@ class Runtime:
         if phase not in ("development", "evaluation"):
             raise ValueError("phase must be development or evaluation")
         self.backend = backend
-        self.interface = segment_interface(backend)
+        self.adapter = adapter_for(backend.control_suite)
         configure = getattr(backend, "set_observation_access", None)
         if callable(configure):
             if phase == "evaluation" and (self.access.privileged or self.access.task_prior):
@@ -453,7 +453,7 @@ class Runtime:
             self.guard()
             self.event("tool_started", tool=name, arguments=arguments)
             try:
-                result = dispatch(self, name, arguments)
+                result = self.adapter.control.dispatch(self, name, arguments)
                 self.event(
                     "tool_finished", tool=name, duration_s=time.monotonic() - started, result=result
                 )

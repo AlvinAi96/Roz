@@ -9,8 +9,8 @@ from roz.contracts import Check, Verdict, finite_vector
 
 
 class RobosuiteManipulation:
-    # 本地示例复用程序工具，不参加基准计分。
-    segment_suite = "libero"
+    # 本地示例复用单臂操作，不参加基准计分。
+    control_suite = "libero"
     name = "robosuite-lift"
     controller_name = "OSC_POSE"
     capture_resolutions = (256, 512)

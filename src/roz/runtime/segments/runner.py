@@ -103,7 +103,7 @@ def execute(runtime, segment):
         (folder / "program.py").write_text(segment["code"])
         runtime.segment_token = secrets.token_urlsafe(32)
         runtime.visual_execution = visual
-        allowed = runtime.interface.control.session_tools(
+        allowed = runtime.adapter.session_tools(
             runtime.access.json(), vla=runtime.vla_socket, learned=runtime.learning.models
         )
 

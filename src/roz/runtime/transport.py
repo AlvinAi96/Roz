@@ -9,7 +9,6 @@ from roz.records.redaction import redact
 from roz.records.store import dumps, read_events
 from roz.records.terminal import terminal_summary
 from roz.runtime.access import public_artifact
-from roz.runtime.segments.catalog import tool_catalog
 from roz.runtime.ipc import SessionServer
 from roz.web.pages import FILES, page
 
@@ -66,7 +65,7 @@ def make_server(runtime, port=0, *, standalone=False):
                 self.send(
                     200,
                     {
-                        "tools": tool_catalog(runtime.access.json(), runtime.interface),
+                        "tools": runtime.adapter.tool_catalog(runtime.access.json()),
                         "unavailable_categories": []
                         if runtime.learning.models
                         else ["learned_policy"],

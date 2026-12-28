@@ -26,7 +26,7 @@ from roz.checks.common.budget import check_steps, check_time
 from roz.checks.common.model_stream import disconnected
 from roz.checks.registry import bind, COMMON
 from roz.checks.schema import Disposition, Paused
-from roz.runtime.segments.robot_api import dispatch
+from roz.benchmarks.libero.control import dispatch
 
 
 class CheckTests(unittest.TestCase):
@@ -88,7 +88,7 @@ class CheckTests(unittest.TestCase):
         self.assertNotIn("check_grasp", profile.operations)
         self.assertIn("已移除", profile.listing())
         with patch.object(single, "PROFILE", profile):
-            self.assertNotIn("check_grasp", single.instructions(profile.operations))
+            self.assertNotIn("check_grasp", single.interface({}).profile.instructions())
 
     def test_private_evidence_and_tool_rejection(self):
         with TemporaryDirectory() as root:
@@ -96,7 +96,7 @@ class CheckTests(unittest.TestCase):
             broker = session_policy(root)
             broker.observed = True  # 此例只测试通过首帧检查后的权限。
             reply, _ = broker.handle(
-                "robot", dict(command="tool", payload={"name": "save_experience"})
+                "robot", dict(command="tool", payload={"op": "save_experience"})
             )
             visible = json.loads(reply["contentItems"][0]["text"])["incident"]
             self.assertEqual(visible["code"], "ACCESS_DENIED")
@@ -104,9 +104,7 @@ class CheckTests(unittest.TestCase):
             self.assertNotIn("save_experience", str(visible))
         for tool in single.DIAGNOSTICS:
             self.assertIsNone(coverage(False, tool))
-            result = dispatch(
-                SimpleNamespace(visual_execution=True, interface=single.INTERFACE), tool, {}
-            )
+            result = dispatch(SimpleNamespace(visual_execution=True, adapter=single), tool, {})
             self.assertEqual(result["status"], "NOT_CHECKED")
             self.assertEqual(result["incident"]["action"], "SKIP_DIAGNOSTIC")
 

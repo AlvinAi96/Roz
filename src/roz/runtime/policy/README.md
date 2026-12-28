@@ -20,12 +20,12 @@
 
 例如一段程序先移到物体上方，再闭合夹爪。模型提交了 1 次请求，控制器收到了 2 个操作。实际仿真步数还取决于移动距离和夹爪行程。
 
-- RoboTwin、RoboDojo、BEHAVIOR 的 `requests` 计外层请求，`used` 计提交给控制器的操作。每段最多 6 次操作。
-- LIBERO-PRO 的[适配器](../../benchmarks/libero/README.md)将动作交给[程序段执行器](../segments/README.md)。执行前检查估步和授权，执行后按实际步数结算。
+- 四套基准都用 `requests` 记外层请求，`used` 记交给控制器的操作。每段程序最多 6 次 `call`。
+- 实际控制步单独扣减。例如 LIBERO-PRO 的 `step` 传 `repeat=3`，计一次操作、三个控制步。
 
 ## 复演程序
 
-逐项操作保留每次 `call` 的回执，可用下面的命令复演。按整段执行的本地会话请用[原生检查点](../checkpoint/README.md)。
+四套基准都保留每次 `call` 的公开回执，开发时可以离线复演。
 
 把 `RUN` 设为本次运行目录，在 `policy-events.jsonl` 中找 `execute` 对应的 `request` 编号。
 

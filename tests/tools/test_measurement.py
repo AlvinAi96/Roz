@@ -157,12 +157,12 @@ class MeasurementTests(unittest.TestCase):
         image_hashes = []
         for candidate in candidates:
             args = {
-                "name": "inspect_candidate",
-                "arguments": {"candidate_id": candidate["candidate_id"]},
+                "op": "inspect_candidate",
+                "candidate_id": candidate["candidate_id"],
             }
             reply, record = broker.handle("robot", {"command": "tool", "payload": args})
             self.assertTrue(reply["success"])
-            result = record["result"]
+            result = record
             self.assertEqual(result["status"], "PASS")
             self.assertEqual(result["obs_id"], frame["obs_id"])
             self.assertEqual(result["bbox_xyxy"], candidate["bbox_xyxy"])
@@ -175,14 +175,16 @@ class MeasurementTests(unittest.TestCase):
                     np.asarray(crop), np.asarray(original)[top:bottom, left:right]
                 )
             digest = hashlib.sha256(data).hexdigest()
-            self.assertEqual(record["inline_image"]["sha256"], digest)
+            self.assertEqual(
+                (session.records.root / "policy-frames" / (digest + ".png")).read_bytes(), data
+            )
             image_hashes.append(digest)
         self.assertEqual(len(set(image_hashes)), 2)
         self.assertEqual(session.actions, 0)
 
         client.call("step", action=[0, 0, 0, -1])
         reply, record = broker.handle("robot", {"command": "tool", "payload": args})
-        self.assertEqual(record["result"]["status"], "UNKNOWN")
+        self.assertEqual(record["status"], "UNKNOWN")
         self.assertEqual(len(reply["contentItems"]), 1)
         self.assertNotIn("inline_image", record)
 

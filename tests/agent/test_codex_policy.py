@@ -661,95 +661,85 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 self.assertFalse(response["success"])
                 request.assert_not_called()
                 reply, rejected = broker.handle(
-                    "robot", {"command": "tool", "payload": {"name": "record_model_call"}}
+                    "robot", {"command": "tool", "payload": {"op": "record_model_call"}}
                 )
                 self.assertFalse(reply["success"])
-                self.assertEqual(rejected["error"], "INVALID_ARGUMENT")
+                self.assertEqual(rejected["incident"]["code"], "ACCESS_DENIED")
                 request.assert_not_called()
                 next_reply, _ = broker.handle("robot", {"command": "observe", "payload": {}})
                 self.assertTrue(next_reply["success"])
 
-    def test_compare_candidates_preserves_image_mapping_after_missing_crop(self):
+    def test_crop_is_not_lost_in_a_multi_query_reply(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
             broker = self.observed_session(r.records.root)
             relative = "artifacts/frames/sample.png"
             (r.records.root / relative).write_bytes(b"fixture image")
+            op = {"op": "inspect_candidate", "candidate_id": "a"}
             with patch("roz.benchmarks.libero.policy.command") as request:
-
-                def compare(ids):
-                    return broker.handle(
-                        "robot",
-                        {"command": "compare_candidates", "payload": {"candidate_ids": ids}},
-                    )
-
-                for invalid in (["a"], ["a", "a"], ["a", 2], list("abcdefg")):
-                    self.assertFalse(compare(invalid)[0]["success"])
+                for command, payload in [
+                    ("compare_candidates", {"candidate_ids": ["a", "b"]}),
+                    ("batch", {"calls": [{"op": "measure"}, op]}),
+                ]:
+                    reply, _ = broker.handle("robot", dict(command=command, payload=payload))
+                    self.assertFalse(reply["success"])
                 request.assert_not_called()
                 request.side_effect = [{"status": "UNKNOWN"}, {"artifacts": {"rgb": relative}}]
-                reply, record = compare(["a", "b"])
-                items = json.loads(reply["contentItems"][0]["text"])["results"]
-                self.assertEqual(items, record["results"])
-                self.assertNotIn("inline_image_index", items[0])
-                self.assertEqual(items[1]["candidate_id"], "b")
-                self.assertEqual(items[1]["inline_image_index"], 1)
-                self.assertEqual(reply["contentItems"][1]["type"], "inputImage")
-                self.assertEqual(
-                    [c.args[1]["name"] for c in request.call_args_list], ["inspect_candidate"] * 2
+                missing, _ = broker.handle("robot", dict(command="tool", payload=op))
+                present, _ = broker.handle(
+                    "robot", dict(command="tool", payload=dict(op, candidate_id="b"))
                 )
-            r.finish()
+                self.assertEqual(len(missing["contentItems"]), 1)
+                self.assertEqual(present["contentItems"][1]["type"], "inputImage")
+                self.assertEqual(
+                    [c.args[1]["arguments"]["candidate_id"] for c in request.call_args_list],
+                    ["a", "b"],
+                )
 
-    def test_batch_validates_before_dispatching_and_keeps_order_and_evidence(self):
+    def test_batch_validates_before_dispatching_and_stops_on_unknown_execution(self):
         from roz.runtime.client import SessionError
 
         with tempfile.TemporaryDirectory() as tmp:
             r = Runtime(Path(tmp) / "run", Tabletop(1, 30))
             broker = self.observed_session(r.records.root)
-            relative = "artifacts/frames/sample.png"
-            (r.records.root / relative).write_bytes(b"fixture image")
             queries = [
-                {"name": "capture", "arguments": {"camera": "agentview"}},
-                {"name": "measure_region", "arguments": {"capture_id": "old-frame"}},
-                {"name": "solve_ik", "arguments": {"position": [0, 0, 0]}},
+                {"op": "measure", "obs_id": "current", "target": "object"},
+                {"op": "solve_ik", "position": [0, 0, 0]},
             ]
+
+            def send(calls):
+                return broker.handle("robot", dict(command="batch", payload={"calls": calls}))
+
             with patch("roz.benchmarks.libero.policy.command") as request:
                 for invalid in (
-                    [*queries, {"name": "step", "arguments": {}}],
-                    [*queries, {"name": "record_model_call", "arguments": {}}],
-                    [*queries, {"name": "measure", "arguments": {}, "command": "finish"}],
-                    queries * 3,
+                    {"op": "step"},
+                    {"op": "record_model_call"},
+                    {"op": "measure", "command": "finish"},
+                    {"op": "capture"},
                 ):
-                    reply, _ = broker.handle(
-                        "robot", {"command": "batch", "payload": {"calls": invalid}}
-                    )
-                    self.assertFalse(reply["success"])
-                    request.assert_not_called()
+                    self.assertFalse(send([*queries, invalid])[0]["success"])
+                self.assertFalse(send(queries * 4)[0]["success"])
+                request.assert_not_called()
                 request.side_effect = [
-                    {"artifacts": {"rgb": relative}},
+                    {"evidence_event": 3},
+                    {"evidence_event": 4},
                     SessionError("TOOL_FAILED", "fixture private detail", "123"),
-                    {"status": "PASS", "evidence_event": 32},
                 ]
-                reply, record = broker.handle(
-                    "robot", {"command": "batch", "payload": {"calls": queries}}
+                reply, record = send(queries)
+                self.assertTrue(reply["success"])
+                self.assertEqual([r["evidence_event"] for r in record["results"]], [3, 4])
+                self.assertEqual(
+                    [c.args[1]["name"] for c in request.call_args_list], ["measure", "solve_ik"]
                 )
-            self.assertTrue(reply["success"])
-            items = json.loads(reply["contentItems"][0]["text"])["results"]
-            self.assertEqual(items, record["results"])
-            self.assertEqual([x["name"] for x in items], [x["name"] for x in queries])
-            self.assertEqual([x["ok"] for x in items], [True, False, True])
-            self.assertEqual(items[0]["inline_image_index"], 1)
-            self.assertEqual(reply["contentItems"][1]["type"], "inputImage")
-            self.assertEqual(record["inline_images"]["1"]["artifact"], relative)
-            self.assertEqual(items[2]["result"]["evidence_event"], 32)
-            self.assertNotIn("fixture private detail", json.dumps(record))
-            self.assertEqual(
-                [c.args[1] for c in request.call_args_list],
-                [dict(call, command="tool") for call in queries],
-            )
-            self.assertFalse(broker.closed)
-            self.assertEqual(r.actions, 0)
+                reply, record = send(queries)
+                self.assertFalse(reply["success"])
+                self.assertEqual(record["calls"], 1)
+                self.assertNotIn("fixture private detail", json.dumps(record))
+                self.assertEqual(request.call_count, 3)
+                self.assertFalse(broker.closed)
+                self.assertEqual(r.actions, 0)
 
-    def test_plan_replies_keep_full_host_record_and_send_endpoints_to_model(self):
+    def test_plan_replies_compact_model_and_public_program_records(self):
         plan = {
             "status": "PASS",
             "plan_id": "plan-1",
@@ -787,24 +777,22 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                     patch("roz.benchmarks.libero.policy.command", return_value=raw),
                 ):
                     reply, record = broker.handle(
-                        "robot", {"command": "tool", "payload": {"name": name, "arguments": {}}}
+                        "robot", {"command": "tool", "payload": {"op": name}}
                     )
                     self.assertEqual(json.loads(reply["contentItems"][0]["text"]), expected)
-                    self.assertIs(record["result"], raw)
+                    self.assertEqual(record, expected)
 
-            calls = [{"name": "plan_motion", "arguments": {}}]
+            calls = [{"op": "plan_motion"}]
             with patch("roz.benchmarks.libero.policy.command", return_value=plan):
                 reply, record = broker.handle(
                     "robot", {"command": "batch", "payload": {"calls": calls}}
                 )
-            self.assertEqual(
-                json.loads(reply["contentItems"][0]["text"])["results"][0]["result"], compact
-            )
-            self.assertIs(record["results"][0]["result"], plan)
+            self.assertEqual(json.loads(reply["contentItems"][0]["text"])["results"][0], compact)
+            self.assertEqual(record["results"][0], compact)
             self.assertEqual(plan["waypoints"], [[0.0], [0.1], [0.2]])
             self.assertIn("surface_gripper_m", plan["held_profile"]["lift_evidence"])
 
-            detailed_call = {"name": "plan_motion", "arguments": {"include_waypoints": True}}
+            detailed_call = {"op": "plan_motion", "include_waypoints": True}
             with patch("roz.benchmarks.libero.policy.command", return_value=plan) as request:
                 direct, _ = broker.handle("robot", {"command": "tool", "payload": detailed_call})
                 batch, _ = broker.handle(
@@ -812,10 +800,8 @@ class ProductPolicyBoundaryTests(unittest.TestCase):
                 )
             detailed = {**compact, "waypoints": plan["waypoints"]}
             self.assertEqual(json.loads(direct["contentItems"][0]["text"]), detailed)
-            self.assertEqual(
-                json.loads(batch["contentItems"][0]["text"])["results"][0]["result"], detailed
-            )
-            self.assertEqual(detailed_call["arguments"], {"include_waypoints": True})
+            self.assertEqual(json.loads(batch["contentItems"][0]["text"])["results"][0], detailed)
+            self.assertTrue(detailed_call["include_waypoints"])
             for call in request.call_args_list:
                 self.assertEqual(call.args[1]["arguments"], {"check_collisions": False})
 

@@ -235,3 +235,104 @@ class CheckpointTests(unittest.TestCase):
                 Budget(Limits(), time.monotonic()).resume_before_program({**original, **bad}, 3)
         with self.assertRaises(ValueError):
             bill.resume_before_program(original, 3)
+
+
+class SingleArmOperationTests(unittest.TestCase):
+    """用 CPU 桌面环境和真实套接字核验单臂操作、回执和快照。"""
+
+    def setUp(self):
+        from roz.envs.tabletop import Tabletop
+        from roz.runtime.session import Runtime
+
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "run"
+        self.runtime = Runtime(
+            self.root, Tabletop(2, 32), Limits(32, 6, 91, 5), failure_checkpoints=True
+        )
+        self.runtime.records.artifact("private/provenance.json", {"seed": 2, "backend": "tabletop"})
+
+    def run_policy(self, operations):
+        from roz.benchmarks.libero.policy import session_policy
+        from roz.runtime.transport import make_server, start_thread
+
+        server = make_server(self.runtime)
+        start_thread(server)
+        try:
+            policy = session_policy(self.root)
+
+            def send(cmd, **payload):
+                response, record = policy.handle("robot", dict(command=cmd, payload=payload))
+                self.assertNotIn("snapshot", json.dumps(record))
+                return response["success"], record
+
+            with recording(self.root, policy.spec, None, 90) as policy.handler.save:
+                self.assertTrue(send("observe")[0])
+                operations(send)
+                self.assertTrue(send("finish")[0])
+        finally:
+            server.shutdown()
+            server.server_close()
+            self.runtime.finish("test")
+
+    def test_recover_before_each_call_and_replace_without_refund(self):
+        from types import SimpleNamespace
+        from roz.runtime.checkpoint.branch import replay
+        from roz.runtime.policy.replay import replay as check_program
+
+        def act(send):
+            self.assertTrue(send("tool", op="step", action=[0, 0, 0, -1], repeat=2)[0])
+            ok, result = send(
+                "execute",
+                code="a=call({'op':'step','action':[0,0,0,-1]})\nresult=call({'op':'step','action':[0,0,-0.01,-1]})",
+            )
+            self.assertTrue(ok, result)
+            self.assertEqual(result["calls"], 2)
+            self.assertEqual(result["result"]["after"]["env_step"], 4)
+
+        self.run_policy(act)
+        self.assertEqual(self.runtime.programs, 1)
+        self.assertEqual(
+            [(t["segment"], t["step"]) for t in listing(self.root)], [(2, 0), (3, 2), (4, 3)]
+        )
+        self.assertEqual(check_program(self.root, 3)["replayed"], 2)
+        original = (self.root / "policy-events.jsonl").read_bytes()
+        fix = self.root.parent / "fix.json"
+        fix.write_text(json.dumps({"op": "step", "action": [0, 0, 0, 0], "repeat": 2}))
+        for i, (number, request, used) in enumerate(((3, None, 1), (4, fix, 2))):
+            report = replay(
+                SimpleNamespace(
+                    source=self.root,
+                    segment=number,
+                    request=request,
+                    run=self.root.parent / f"debug{i}",
+                    from_actions=False,
+                )
+            )
+            self.assertTrue(report["success"], report)
+            self.assertEqual(report["source_env_step"], 2 + i)
+            self.assertEqual(report["executed"], used)
+            self.assertEqual(report["operations_remaining"], interface_for("libero").limit - number)
+            self.assertEqual(report["restored"]["programs_used"], i)
+            self.assertLessEqual(report["seconds_remaining"], 90)
+        self.assertEqual((self.root / "policy-events.jsonl").read_bytes(), original)
+
+    def test_deny_partial_batch_program_escape_and_reserved_steps(self):
+        def act(send):
+            for command in ("context", "checkpoint", "restore", "compare_candidates"):
+                self.assertFalse(send(command)[0])
+            self.assertFalse(send("batch", calls=[{"op": "task_context"}, {"op": "step"}])[0])
+            self.assertFalse(send("execute", segment={"code": "result=5"})[0])
+            self.assertFalse(send("tool", op="step", action=[0, 0, 0, -1], repeat=28)[0])
+            self.assertFalse(self.runtime.visual_execution)
+            self.assertIsNone(self.runtime.active)
+            self.assertEqual(self.runtime.actions, 0)
+            self.assertTrue(send("tool", op="step", action=[0, 0, 0, -1], repeat=27)[0])
+            self.assertEqual(self.runtime.actions_confirmed, 27)
+            self.assertFalse(
+                send("execute", code="result=call({'op':'step','action':[0,0,0,-1]})")[0]
+            )
+            self.assertEqual(self.runtime.actions, 27)
+            self.assertFalse(self.runtime.visual_execution)
+
+        self.run_policy(act)

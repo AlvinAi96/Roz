@@ -6,7 +6,7 @@ from pathlib import Path
 from roz.checks.common.access import denied
 from roz.checks.common.budget import guard_deadline
 from roz.records.redaction import redact
-from .interface import Interface, SessionTools
+from .interface import Interface
 from .operations import MAX_CALLS, Operations, json_operation
 from .protocol import ObservationImages, declaration, mode, reply, validate_mode
 
@@ -14,7 +14,6 @@ __all__ = [
     "Policy",
     "Interface",
     "Operations",
-    "SessionTools",
     "declaration",
     "json_operation",
     "mode",
@@ -42,17 +41,16 @@ class Policy:
         self.observation_images = ObservationImages(interface.no_motion)
         self.used = self.requests = 0
 
-    def run(self, client, prompt, timeout, *, base_instructions=None):
+    def run(self, client, prompt, timeout):
         """从首帧开始。模型只收到同一个 robot 声明和当前会话的公开回执。"""
-        budget = {} if self.spec.limit is None else {"max_tools": self.spec.limit}
         result = client.run(
             prompt,
-            self.instructions if base_instructions is None else base_instructions,
+            self.instructions,
             [self.tool],
             self.handle,
             timeout=timeout,
             initial_observation=True,
-            **budget,
+            max_tools=self.spec.limit,
         )
         # 四套基准各自归档这份终局回执。在线请求和工具回包保持原样。
         return redact(result)
@@ -71,13 +69,10 @@ class Policy:
 
     def handle(self, name, args):
         # ProductClient 的上限按外层请求计，独立于实际操作上限。
-        if self.spec.limit is not None and self.requests >= self.spec.limit:
+        if self.requests >= self.spec.limit:
             return reply({"error": "请求次数已用尽，请直接结束"}, ok=False)
         self.requests += 1
         response, record = self._request(name, args)
-        if self.spec.limit is None:
-            # 按动作步数计费的环境由宿主回报真实余量，不再叠加操作次数上限。
-            return response, record
         requests = self.spec.limit - self.requests
         operations = self.spec.limit - self.used
         # 临近上限或外层先耗尽时，分开显示两种余量，不覆盖控制器的剩余步数。
@@ -141,7 +136,7 @@ class Policy:
                 or len({s["id"] for s in stages}) != len(stages)
             ):
                 return reply({"error": "计划需要唯一阶段 id 和 goal"}, ok=False)
-        if not self.observed and command not in ("observe", "plan", "context"):
+        if not self.observed and command not in ("observe", "plan"):
             for rule in self.spec.profile.checks.rules:
                 if rule.code == "OBSERVE_FIRST":
                     return reply(rule.event().public(), ok=False)
