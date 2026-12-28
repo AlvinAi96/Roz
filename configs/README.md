@@ -32,7 +32,7 @@ python -m scripts.benchmarks robotwin
 
 | 基准 | 预算和初态（`run.json`） | 任务（`tasks.json`） | 工具授权（`tools.json`） |
 |---|---|---|---|
-| LIBERO-PRO | [动作、程序、时间、GPU](libero/run.json) | [用例与种子](libero/tasks.json) | [单臂](libero/tools.json) |
+| LIBERO-PRO | [控制步、调用次数、时间、GPU](libero/run.json) | [用例与种子](libero/tasks.json) | [单臂](libero/tools.json) |
 | RoboTwin | [双臂调用、起始种子](robotwin/run.json) | [任务顺序](robotwin/tasks.json) | [双臂](robotwin/tools.json) |
 | RoboDojo | [调用、帧与动作等待](robodojo/run.json) | [固定指令](robodojo/tasks.json) | [双臂](robodojo/tools.json) |
 | BEHAVIOR | [步数、正式及自检种子](behavior/run.json) | [抓取目标](behavior/tasks.json) | [移动双臂](behavior/tools.json) |

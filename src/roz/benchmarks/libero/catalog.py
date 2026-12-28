@@ -204,7 +204,7 @@ CATALOG = [
 ]
 
 
-def tool_catalog(access, interface):
+def tool_catalog(access, enabled):
     """Describe the selected information condition, not legacy oracle semantics."""
     result = []
     descriptions = {
@@ -214,7 +214,6 @@ def tool_catalog(access, interface):
         "check_collision": "Whole moving robot CAD vs current observed occupied cells, plus TCP free-ray samples; unseen space and hidden payload UNKNOWN",
         "plan_joint_path": "Sampled joint path in an observed collision model; stale captures rejected, hidden geometry UNKNOWN",
     }
-    enabled = interface.control.enabled_tools(access)
     for tool in CATALOG:
         if tool["name"] not in enabled:
             continue

@@ -11,10 +11,14 @@ from roz.checks.common.access import AccessConflict, Denied, denied
 from roz.checks.registry import Checks, bind
 
 
-def interface_for(name):
+def adapter_for(name):
     """名称来自固定注册清单。配置和回放记录不能指定任意模块。"""
     settings.suite_dir(name)
-    return importlib.import_module(f"roz.benchmarks.{name}.adapter").INTERFACE
+    return importlib.import_module(f"roz.benchmarks.{name}.adapter")
+
+
+def interface_for(name):
+    return adapter_for(name).INTERFACE
 
 
 def reject_constant(value):

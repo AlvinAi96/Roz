@@ -48,7 +48,7 @@ def restore_evidence(runtime, source, events, start, saved):
     output = runtime.records.root
     visual = runtime.measurements
     if saved is not None:
-        fields = Archive(source).unpack(saved)
+        fields = saved if isinstance(saved, dict) else Archive(source).unpack(saved)
         for key in _FIELDS:
             setattr(visual, key, fields[key])
         for item in visual.candidates.values():

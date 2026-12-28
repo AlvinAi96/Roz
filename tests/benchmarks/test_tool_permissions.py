@@ -16,8 +16,8 @@ from roz.benchmarks.libero import adapter as single
 from roz.benchmarks.robodojo import adapter as dojo
 from roz.benchmarks.robotwin import adapter as twin
 from roz.records.provenance import provenance
-from roz.runtime.segments import robot_api, worker
-from roz.runtime.segments.catalog import tool_catalog
+from roz.benchmarks.libero import control
+from roz.runtime.segments import worker
 
 
 class RegistryTests(unittest.TestCase):
@@ -27,11 +27,7 @@ class RegistryTests(unittest.TestCase):
             self.assertNotIn(name, common)
         for adapter in [single, twin, dojo, mobile]:
             profile = adapter.PROFILE
-            text = (
-                single.instructions(single.session_tools({}, vla=False, learned=False))
-                if adapter is single
-                else adapter.PROFILE.instructions()
-            )
+            text = adapter.INTERFACE.profile.instructions()
             for section in ["目标", "适用条件", "输入与输出", "操作与检查", "失败处理", "验证证据"]:
                 self.assertEqual(text.count("## " + section), 2)
             self.assertTrue(text.startswith(common))
@@ -136,25 +132,26 @@ class RegistryTests(unittest.TestCase):
             )
             return {k.value for k in table.keys}
 
-        self.assertEqual(entries(robot_api, "methods"), single.PROFILE.operations)
+        self.assertEqual(entries(control, "methods"), single.PROFILE.operations)
         self.assertEqual(
             entries(worker, "namespace") - {"__name__", "execute"}, single.PROFILE.operations
         )
         self.assertFalse(
-            single.direct_tools({}) & {"step", "gripper", "execute_joint_path", "record_model_call"}
+            single.INTERFACE.batch & {"step", "gripper", "execute_joint_path", "record_model_call"}
         )
-        tools = {item["name"]: item["category"] for item in tool_catalog({}, single.INTERFACE)}
+        tools = {item["name"]: item["category"] for item in single.tool_catalog({})}
         for key in ["check_grasp", "check_place", "verify_target"]:
             self.assertEqual(tools[key], "state_result_check")
         self.assertNotIn("save_experience", tools)
-        self.assertIn("save_experience", single.direct_tools({"task_prior": True}))
+        self.assertIn("save_experience", single.interface({"task_prior": True}).profile.operations)
         with self.assertRaises(ValueError):
-            robot_api.dispatch(SimpleNamespace(interface=single.INTERFACE), "left", {})
+            control.dispatch(SimpleNamespace(adapter=single), "left", {})
 
     def test_single_session_instructions(self):
         for sensors in ("rgb", "rgbd"):
             enabled = single.session_tools({"sensors": sensors}, vla=False, learned=False)
-            text = single.instructions(enabled)
+            text = single.interface({"sensors": sensors}).profile.instructions()
+            self.assertEqual(single.interface({"sensors": sensors}).profile.operations, enabled)
             self.assertEqual("adjust_view" in text, sensors == "rgbd")
             self.assertNotIn("run_vla", text)
             self.assertNotIn("execute_learned_policy", text)
@@ -179,9 +176,16 @@ class RegistryTests(unittest.TestCase):
             broker = session_policy(tmp)
             broker.observed = True  # 检查第二道权限检查，不依赖首帧缺失来拒绝。
             with patch("roz.benchmarks.libero.policy.command") as call:
-                for name in ("left", "gripper", "save_experience", "record_model_call"):
+                for name in (
+                    "left",
+                    "execute",
+                    "model-call",
+                    "restore",
+                    "save_experience",
+                    "record_model_call",
+                ):
                     response, _ = broker.handle(
-                        "robot", {"command": "tool", "payload": {"name": name}}
+                        "robot", {"command": "tool", "payload": {"op": name}}
                     )
                     self.assertFalse(response["success"])
                 call.assert_not_called()

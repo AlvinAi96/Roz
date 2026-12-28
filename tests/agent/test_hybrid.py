@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from roz.benchmarks.libero.policy import session_policy
-from roz.benchmarks.libero.queries import observation_for_model
+from roz.benchmarks.libero.queries import sensor_packet
 from roz.benchmarks.libero import adapter as single
 from roz.benchmarks.behavior.adapter import INTERFACE as mobile
 from roz.benchmarks.robotwin.adapter import INTERFACE as twin
@@ -71,16 +71,12 @@ class HybridTests(unittest.TestCase):
         self.assertEqual(len(self.sent), 3)
 
     def test_modes_explain_only_the_selected_single_arm_interface(self):
-        enabled = single.session_tools({}, vla=False, learned=False)
         for selected in ("hybrid", "tool_only", "code_only"):
-            text = single.instructions(enabled, selected)
-            commands = single.INTERFACE.describe(selected)[0]["inputSchema"]["properties"][
-                "command"
-            ]["enum"]
-            self.assertEqual("tool" in commands, 'tool 传 {"name"' in text)
-            self.assertEqual("batch" in commands, "batch 传" in text)
-            self.assertEqual('"operation":' in text, selected == "tool_only")
-            self.assertEqual('"code":Python源码' in text, selected != "tool_only")
+            agent = Policy(single.INTERFACE, lambda *args: None, self.root, selected)
+            self.assertEqual("tool" in agent.commands, "tool 的 payload" in agent.instructions)
+            self.assertEqual("batch" in agent.commands, "batch 传" in agent.instructions)
+            self.assertEqual("execute" in agent.commands, "execute 传" in agent.instructions)
+            self.assertNotIn("estimated_actions", agent.instructions)
         self.assertRaises(ValueError, single.INTERFACE.describe, "all")
 
     def test_failed_image_does_not_grant_first_observation(self):
@@ -134,29 +130,14 @@ class HybridTests(unittest.TestCase):
         calibration = {"width": 512}
         state = {"eef": [1.0], "camera_calibration": calibration}
         packet = {"observation": state, "calibration": calibration, "frame": "current.png"}
-        stdout = json.dumps({"result": {"actual": state, "status": "FAIL"}}) + "\n"
-        raw = {"observation": packet, "program_output": {"stdout": stdout, "stderr": "notice"}}
-        before = json.dumps(raw)
-        brief = observation_for_model("execute", raw)
-        self.assertEqual(json.dumps(raw), before)
-        body = json.loads(brief["program_output"]["stdout"])["result"]
-        self.assertEqual(body["actual"], {"same_as": "observation.observation"})
-        self.assertEqual(body["status"], "FAIL")
-        self.assertEqual(brief["program_output"]["stderr"], "notice")
-        current = brief["observation"]["observation"]
-        self.assertEqual(current["eef"], state["eef"])
-        self.assertEqual(current["camera_calibration"], {"same_as": "calibration"})
-        for other in (
-            "",
-            "log\n" + stdout,
-            stdout.replace("1.0", "true"),
-            stdout.replace("1.0", "2.0"),
-        ):
-            raw["program_output"]["stdout"] = other
-            result = observation_for_model("execute", raw)
-            self.assertEqual(result["program_output"], raw["program_output"])
-        packet["calibration"] = {"width": 256}
-        self.assertEqual(observation_for_model("observe", packet), packet)
+        before = json.dumps(packet)
+        brief = sensor_packet(packet)
+        self.assertEqual(json.dumps(packet), before)
+        self.assertEqual(brief["observation"]["eef"], state["eef"])
+        self.assertEqual(brief["observation"]["camera_calibration"], {"same_as": "calibration"})
+        for other in ({"width": 256}, {"width": True}, None):
+            packet["calibration"] = other
+            self.assertEqual(sensor_packet(packet), packet)
 
     def test_observe_and_batch_isolation(self):
         self.p = Policy(mobile, self.native, self.root)
@@ -389,7 +370,7 @@ for i in range(len(options)):
         states = [dict(frame="rgb.png", count=i) for i in range(3)]
         with (
             patch("roz.benchmarks.libero.policy.command", side_effect=states) as native,
-            patch.object(broker.handler, "image", return_value=(IMAGE, "same")),
+            patch.object(broker.handler, "image", return_value=IMAGE),
         ):
 
             def observe(**payload):
@@ -402,7 +383,15 @@ for i in range(len(options)):
             self.assertEqual(data["count"], 1)
             self.assertTrue(data["images_unchanged"])
             self.assertEqual(len(observe(resend=True)[0]["contentItems"]), 2)
-            self.assertEqual(native.call_args.args[1], {"command": "observe"})
+            self.assertEqual(
+                native.call_args.args[1],
+                {
+                    "command": "operation",
+                    "name": "observe",
+                    "arguments": {},
+                    "start_program": False,
+                },
+            )
             self.assertFalse(observe(resend=1)[0]["success"])
             self.assertEqual(native.call_count, 3)
 
@@ -415,18 +404,23 @@ for i in range(len(options)):
             broker = session_policy(self.root)
             broker.observed = True
 
-            def execute(**fields):
-                return broker.handle(
-                    "robot",
-                    dict(
-                        command="execute",
-                        payload=dict(segment=dict(id="a", estimated_actions=5, **fields)),
-                    ),
-                )
-
-            execute(code="for i in range(5): pass")
+            for payload in (
+                {"code": "result=call({})"},
+                {"segment": {"operation": {"op": "gripper"}}},
+            ):
+                denied, _ = broker.handle("robot", dict(command="execute", payload=payload))
+                self.assertFalse(denied["success"])
             native.assert_not_called()
-            execute(operation=dict(name="gripper", arguments={"command": "open"}))
+            reply, _ = broker.handle(
+                "robot", dict(command="tool", payload={"op": "gripper", "command": "open"})
+            )
+            self.assertTrue(reply["success"])
             self.assertEqual(
-                native.call_args.args[1]["segment"]["code"], "result = gripper(command='open')"
+                native.call_args.args[1],
+                {
+                    "command": "operation",
+                    "name": "gripper",
+                    "arguments": {"command": "open"},
+                    "start_program": False,
+                },
             )

@@ -188,28 +188,30 @@ BEHAVIOR 的[夹爪操作](../src/roz/skills/behavior/SKILL.md#操作与检查)�
 
 ### 宿主怎样执行请求
 
-四套基准都用 [`Interface.dispatch`](../src/roz/runtime/policy/interface.py) 分派请求。每套基准在 `adapter.py` 中注册可用操作（`profile`）、可批量查询的项目（`batch`）和执行方式（`control`）。执行方式取决于控制器接收什么输入，与机械臂数量无关。
+四套基准共用一条执行路径。适配器说明能执行什么、参数怎么写、什么情况需要停下。程序源码只交给[受限解释器](../src/roz/runtime/policy/program.py)，仿真进程每次只接收一项操作。
 
 ```mermaid
 flowchart TD
-  A["Policy.handle<br/>检查首帧、权限和请求格式"] --> B["Interface.dispatch<br/>按注册的 control 分派"]
-  B -->|"逐项执行"| C["Operations.execute"]
-  B -->|"交给本地会话"| D["SegmentHost"]
-  C -->|"单项操作或批量查询"| E["逐项检查参数和剩余次数<br/>调用当前基准的处理函数"]
-  C -->|"程序中的每次 call"| E
-  D -->|"只读查询"| F["读取观测或试算路径"]
-  D -->|"动作程序"| G["核对预计步数和预算<br/>临时授权并隔离执行"]
-  E --> H["返回公开结果和必要的图片"]
-  F --> H
-  G --> H
+  A["Policy.handle<br/>检查首帧、权限和请求格式"] --> B["Interface.dispatch<br/>交给 Operations.execute"]
+  B -->|"tool 或 observe"| E["核对操作名、参数和剩余次数"]
+  B -->|"batch"| C["先校验整批只读查询"]
+  C -->|"按顺序逐项取出"| E
+  B -->|"execute"| D["隔离解释器运行短程序"]
+  D -->|"每一次 call"| E
+  E --> F["当前基准的 handler<br/>执行一项操作，记录实际步数和观测"]
+  F -->|"批量查询还有下一项"| C
+  F -->|"程序可继续，传回公开数值"| D
+  F -->|"单项或批量已完成、受阻或预算不足"| H["返回公开结果与最近一组有效图片"]
+  D -->|"程序结束"| H
   classDef policy fill:#e4f5ef,stroke:#328577,color:#102c24
   classDef control fill:#eaf2ff,stroke:#5980c1,color:#153269
   class A,B,H policy
-  class C,D control
+  class C,D,E,F control
 ```
 
-- **逐项执行**　RoboTwin、RoboDojo 和 BEHAVIOR 使用 [`Operations`](../src/roz/runtime/policy/operations.py)。[`program.run`](../src/roz/runtime/policy/program.py) 在隔离进程中运行[受限程序](../src/roz/runtime/restricted.py)，每段最多 6 次 `call`。上例的 5 次 `hold` 各占 1 次调用额度。每次 `call` 只拿到公开的 JSON，动作受阻时程序可以提前停止。
-- **交给本地会话**　LIBERO-PRO 通过 [`SessionTools`](../src/roz/benchmarks/libero/adapter.py) 注册会话能力。[`SegmentHost`](../src/roz/benchmarks/libero/policy.py) 将动作程序、阶段编号和预计动作步数交给[程序段执行器](../src/roz/runtime/segments/runner.py)。执行器先核对预算，按实际步数扣减额度，结束后撤销临时授权。
+上例的 5 次 `hold` 合起来算 1 次请求、5 项操作、100 个控制步。每段最多调用 6 次。[`Operations.execute`](../src/roz/runtime/policy/operations.py) 会把每次操作的公开数值返回给程序。遇到受阻或超限，先把控制权交还模型。
+
+例如在 [LIBERO-PRO](../src/roz/benchmarks/libero/README.md) 里，直接让夹爪闭合和在程序里调用一次闭爪，都会下发同一条 `gripper` 操作。夹爪走过的控制步由宿主逐步记账。换用其他本体时，控制器负责关节、相机和坐标差异，适配器负责操作格式和回执。
 
 ### 机械臂运动规划与执行前检查
 
@@ -234,7 +236,7 @@ flowchart TD
 
 第 5 次请求的 15 张图片都留在宿主记录里。运行短程序时，模型没有在第 20、40、60、80 步之间重新看图做决定。需要留意快速变化的目标时，程序太长可能错过观察时机。
 
-[LIBERO-PRO 001](benchmarks/libero.md#逐题结果) 抓取时一段程序执行了 6 项操作，只回传一张图。模型随后单独测量一次，接着一段程序又完成 9 项操作。什么时候该停下来重新看图，由本轮证据和执行反馈决定。
+要对照程序和实际动作，可打开本轮的 `policy-events.jsonl`。同一 `request` 下的每个 `submitted` 和 `receipt` 对应一次操作。图片按内容摘要保存在 `policy-frames/`。
 
 ## 4. 从模型能力找到代码
 
@@ -248,7 +250,7 @@ flowchart TD
 
 后续工具调用和回执都在同一线程内。第 6 次[查像素](#第-6-次请求--从像素查三维位置)只返回坐标，第 19 次[闭爪](#第-19-次请求为什么用了-40-步)后返回实测开度、控制步数和新画面。
 
-[LIBERO-PRO](../src/roz/benchmarks/libero/policy.py) 把通用约束放在 `baseInstructions` 中，按本轮权限筛选的[操作说明](../src/roz/benchmarks/libero/adapter.py)随任务原句和初始上下文一起发送。
+四套基准都用这套组装顺序。例如单臂只开放 RGB 时，[适配器](../src/roz/benchmarks/libero/adapter.py) 会在生成操作清单前去掉需要深度的能力。
 
 ### 在哪里查看 Codex 会话记录
 
@@ -277,7 +279,7 @@ Roz 使用独立的临时配置目录，回合结束后关闭服务并清理该�
 
 | 启动脚本 | 处理函数（`handler`） | 动作执行路径 | 每步仿真时间 |
 |---|---|---|---|
-| [LIBERO-PRO](../scripts/libero/run.py) | [`SegmentHost.__call__`](../src/roz/benchmarks/libero/policy.py) | [本地会话](../src/roz/runtime/session.py) → [仿真后端](../src/roz/benchmarks/libero/backend.py) | 50 毫秒（20 Hz） |
+| [LIBERO-PRO](../scripts/libero/run.py) | [`Bridge.__call__`](../src/roz/benchmarks/libero/policy.py) | [单项控制](../src/roz/benchmarks/libero/control.py) → [MuJoCo](../src/roz/benchmarks/libero/backend.py) | 50 毫秒（20 Hz） |
 | [RoboTwin](../scripts/robotwin/run.py) | [`Episode.handle`](../src/roz/benchmarks/robotwin/episode.py) | [Control](../src/roz/benchmarks/robotwin/control.py) → [RobotPort](../src/roz/benchmarks/robotwin/backend.py) | 随轨迹变化。一次关节指令可跨多个物理步，物理频率为 250 Hz |
 | [RoboDojo](../scripts/robodojo/run.py) | [`Planner._handle`](../src/roz/benchmarks/robodojo/joint/planner.py) | [仿真循环](../src/roz/benchmarks/robodojo/joint/deploy.py) → [Motion.execute](../src/roz/benchmarks/robodojo/joint/motion.py) | 40 毫秒（25 Hz） |
 | [BEHAVIOR](../scripts/behavior/run.py) | [`Bridge.handle`](../src/roz/benchmarks/behavior/bridge.py) | [Adapter](../src/roz/benchmarks/behavior/backend.py)，手臂规划用 [ArmPlanner](../src/roz/benchmarks/behavior/planner.py) | 约 33.3 毫秒（30 Hz） |

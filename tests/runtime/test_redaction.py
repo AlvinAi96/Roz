@@ -153,7 +153,7 @@ class RedactionTests(unittest.TestCase):
             runtime = Runtime(root, Tabletop(1, 30))
             args = {"token": MARK}
             with patch(
-                "roz.runtime.session.dispatch", side_effect=ValueError("apiKey=" + MARK)
+                "roz.benchmarks.libero.control.dispatch", side_effect=ValueError("apiKey=" + MARK)
             ) as dispatch:
                 with self.assertRaisesRegex(RuntimeError, "tool observe failed"):
                     runtime.tool("observe", args)

@@ -34,6 +34,10 @@ def cleanup_socket(root):
         path.unlink(missing_ok=True)
 
 
+class InvalidArguments(RuntimeError):
+    """参数不符合工具契约，详细异常只写入私有诊断。"""
+
+
 class SessionError(RuntimeError):
     """保留调用编号，使调用方可以在断线后追查原请求。"""
 
@@ -132,7 +136,7 @@ def for_run(root=None):
 
 
 def command(root, payload):
-    """将策略的分段命令映射到与 Python 客户端相同的工具名。"""
+    """将本地宿主命令映射到套接字请求。"""
     operation = payload["command"]
     args = {key: value for key, value in payload.items() if key != "command"}
     if operation == "tool":

@@ -8,7 +8,7 @@ from roz.records.store import read_events
 from roz.runtime.client import Client
 from roz.runtime.ipc import SessionServer
 from roz.runtime.segments.replay import replay
-from roz.runtime.segments.evidence import references, restore_evidence
+from roz.runtime.checkpoint.evidence import references, restore_evidence
 from roz.runtime.checkpoint.archive import Archive
 from roz.runtime.session import Runtime
 from roz.tools.verification.common.visual_progress import relative_motion

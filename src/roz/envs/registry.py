@@ -43,16 +43,6 @@ def task_profile(name):
     return libero.profile(name)
 
 
-def segment_interface(backend):
-    """桌面示例和 Robosuite 使用同一组程序工具。新环境可显式声明另一已注册接口。"""
-    from roz.benchmarks import interface_for
-
-    interface = interface_for(backend.segment_suite)
-    if not interface.uses_segments:
-        raise ValueError("此适配器不支持本地分段控制")
-    return interface
-
-
 def registered(name):
     return isinstance(name, str) and (name in BACKENDS or task_profile(name) is not None)
 

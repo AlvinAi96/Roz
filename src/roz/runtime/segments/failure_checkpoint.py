@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from roz.records.store import digest
 from roz.runtime.checkpoint.archive import Archive
-from .evidence import references
+from roz.runtime.checkpoint.evidence import references
 
 
 class FailureCheckpoints:

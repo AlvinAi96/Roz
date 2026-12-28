@@ -6,42 +6,32 @@ import hashlib
 import json
 import os
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 from roz.agent.provider import ProductClient
-from roz.benchmarks.libero.queries import (
-    PLAN_TOOLS,
-    compare_candidates,
-    query_batch,
-    observation_for_model,
-    result_for_model,
-)
-from roz.benchmarks.libero.prompts import BASE
-from roz.benchmarks.libero.adapter import (
-    INTERFACE,
-    enabled_tools,
-    direct_tools,
-    session_tools,
-    instructions,
-)
+from roz.benchmarks.libero.queries import PLAN_TOOLS, sensor_packet, result_for_model
+from roz.benchmarks.libero.adapter import interface
+from roz.runtime.checkpoint.record import recording
 from roz.runtime.policy import Policy, mode, reply
 from roz.records.redaction import redact
 from roz.records.store import atomic_json, dumps
 from roz.runtime.access import public_artifact
 from roz.runtime.client import MAX_REQUEST, SessionError, command
-from roz.checks.common.access import denied
 from roz.checks.common.budget import DEADLINE, TOO_LONG, guard_deadline
 from roz.checks.schema import Paused
 
 
-class SegmentHost:
-    """把获准的单条请求转换成会话命令。宿主独立核算程序步数和临时授权。"""
+class Bridge:
+    """把单项操作送到仿真进程。只把获准的图像与公开字段交给策略。"""
 
-    def __init__(self, root, selected):
-        self.mode = selected
+    def __init__(self, root):
+        self.first = True
+        self.save = None
         self.root = Path(root).resolve()
         meta = json.loads((self.root / "run.json").read_text())
         self.access = meta.get("information_access", {})
+        self.snapshots = meta.get("failure_checkpoints", False)
         # 只有无相机的桌面示例支持纯状态反馈。正式评测需收到图像。
         self.requires_image = meta.get("backend") != "tabletop"
         if self.access.get("trusted_code"):
@@ -65,95 +55,53 @@ class SegmentHost:
         return {
             "type": "inputImage",
             "imageUrl": "data:image/png;base64," + base64.b64encode(data).decode(),
-        }, hashlib.sha256(data).hexdigest()
+        }
 
-    def __call__(self, operation, payload):
-        if operation in ("batch", "compare_candidates"):
-            query = query_batch if operation == "batch" else compare_candidates
-            try:
-                allowed = INTERFACE.batch & direct_tools(self.access)
-                return query(payload, lambda call: self._request("tool", call), allowed)
-            except ValueError:
-                return reply({"error": "只允许声明的只读查询和有效的候选编号"}, ok=False)
-        return self._request(operation, payload)
+    def before(self, op, request, operation, position, selected):
+        self.first = position == 1
+        if self.save:
+            self.save(op, request, operation, position, selected)
 
-    def _request(self, operation, payload):
-        permitted = direct_tools(self.access)
-        if operation == "tool":
-            tool = payload.get("name")
-            if event := denied(tool, permitted):
-                return rejected_robot_request("工具未开放。动作工具需在受限程序内调用", event)
-        # 命令名由宿主最后填写，禁止用模型传入的同名字段覆盖。
+    def __call__(self, name, item):
+        arguments = dict(item["arguments"])
+        first, self.first = self.first, False
+        include = False
+        if name in PLAN_TOOLS:
+            include = arguments.pop("include_waypoints", False)
+            if not self.access.get("privileged"):
+                arguments["check_collisions"] = False
         try:
-            include_waypoints = False
-            visual = not self.access.get("privileged", False)
-            tool_arguments = payload.get("arguments")
-            if (
-                operation == "tool"
-                and payload.get("name") in PLAN_TOOLS
-                and isinstance(tool_arguments, dict)
-            ):
-                tool_arguments = dict(tool_arguments)
-                include_waypoints = tool_arguments.pop("include_waypoints", False)
-                if type(include_waypoints) is not bool:
-                    raise ValueError("include_waypoints 必须是布尔值")
-                if visual:
-                    tool_arguments["check_collisions"] = False
-                payload = {**payload, "arguments": tool_arguments}
-            if operation == "execute" and self.mode == "tool_only":
-                # 单工具对照仍经程序令牌、估步和预算入口，模型不能提交源码。
-                segment = payload.get("segment")
-                if not isinstance(segment, dict) or set(segment) != {
-                    "id",
-                    "estimated_actions",
-                    "operation",
-                }:
-                    return rejected_robot_request("请在阶段内指定单个操作")
-                item = segment["operation"]
-                if not isinstance(item, dict) or set(item) != {"name", "arguments"}:
-                    return rejected_robot_request("单次操作需提供名称和参数")
-                tool, params = item["name"], item["arguments"]
-                if not isinstance(tool, str) or tool not in enabled_tools(self.access):
-                    return rejected_robot_request("操作未开放")
-                if not isinstance(params, dict) or not all(
-                    isinstance(k, str) and k.isidentifier() for k in params
-                ):
-                    return rejected_robot_request("参数名无效")
-                args = ", ".join(f"{k}={v!r}" for k, v in params.items())
-                payload = {
-                    "segment": dict(
-                        id=segment["id"],
-                        estimated_actions=segment["estimated_actions"],
-                        code=f"result = {tool}({args})",
-                    )
-                }
-            if operation == "execute" and visual and isinstance(payload.get("segment"), dict):
-                segment = {"preconditions": [], "postconditions": [], **payload["segment"]}
-                payload = {**payload, "segment": {**segment, "visual_execution": True}}
             guard_deadline()
-            result = command(self.root, {**payload, "command": operation})
-            visible = (
-                result_for_model(payload.get("name"), result, include_waypoints=include_waypoints)
-                if operation == "tool"
-                else observation_for_model(operation, result)
+            result = command(
+                self.root,
+                {
+                    "command": "operation",
+                    "name": name,
+                    "arguments": arguments,
+                    "start_program": first and item["program"],
+                },
             )
-            record = {"result": result}
-            relative = (
-                result.get("frame")
-                if operation == "observe"
-                else (result.get("observation") or {}).get("frame")
-                if operation == "execute"
-                else result.get("artifacts", {}).get("rgb")
-                if operation == "tool" and payload.get("name") in {"capture", "inspect_candidate"}
-                else None
-            )
-            images = []
-            if relative:
-                item, sha = self.image(relative)
-                images.append(item)
-                record["inline_image"] = {"artifact": relative, "sha256": sha}
-            response, _ = reply(visible, images)
-            return response, record
+            if not isinstance(result, dict):
+                result = {"value": result}
+            visible = result_for_model(name, result, include_waypoints=include)
+            packet = result if name == "observe" else result.get("after")
+            relative = None
+            if packet is not None:
+                relative = packet.get("frame")
+                if name == "observe":
+                    visible = sensor_packet(packet)
+                else:
+                    visible = {**visible, "after": sensor_packet(packet)}
+                    if (
+                        "actual" in visible
+                        and "observation" in packet
+                        and json.dumps(visible["actual"]) == json.dumps(packet["observation"])
+                    ):
+                        visible["actual"] = {"same_as": "after.observation"}
+            elif name in {"capture", "inspect_candidate"}:
+                relative = result.get("artifacts", {}).get("rgb")
+            images = [self.image(relative)] if relative else []
+            return reply(visible, images)
         except Paused:
             raise
         except (ValueError, KeyError, TypeError, RuntimeError, OSError) as failure:
@@ -184,39 +132,54 @@ def rejected_robot_request(reason, event=None):
     return reply(result, ok=False)
 
 
-def session_policy(root):
-    selected = mode()
-    host = SegmentHost(root, selected)
-    return Policy(INTERFACE, host, root, selected, requires_image=host.requires_image)
+def session_policy(root, initial=None):
+    bridge = Bridge(root)
+    initial = initial or {}
+    spec = interface(
+        bridge.access, vla=initial.get("vla_configured"), learned=initial.get("learned_policies")
+    )
+    return Policy(
+        spec,
+        bridge,
+        root,
+        mode(),
+        requires_image=bridge.requires_image,
+        before_action=bridge.before,
+    )
 
 
 def run(root, codex="codex", timeout=None, *, model_config=None):
     root = Path(root).resolve()
-    session = session_policy(root)
     initial = command(root, {"command": "context"})
+    session = session_policy(root, initial)
     seconds = initial["budget"]["seconds_remaining"]
     if timeout is not None:
         seconds = min(seconds, timeout)
-    enabled = session_tools(
-        session.handler.access,
-        vla=initial.get("vla_configured"),
-        learned=initial.get("learned_policies"),
+    context = {
+        key: initial[key]
+        for key in (
+            "instruction",
+            "robot_spec",
+            "capture_resolutions",
+            "information_access",
+            "budget",
+        )
+        if key in initial
+    }
+    prompt = "instruction 是本轮任务原句。首帧随任务提供。\n" + json.dumps(
+        context, ensure_ascii=False, separators=(",", ":")
     )
-    prompt = (
-        instructions(enabled, session.mode)
-        + "\n初始 context 与 observe 已提供，instruction 是本轮任务原句。\n"
-        + json.dumps(initial, ensure_ascii=False, separators=(",", ":"))
+    archive = (
+        recording(root, session.spec, None, seconds) if session.handler.snapshots else nullcontext()
     )
-    if "run_vla" in enabled:
-        prompt += "\n复杂接触可按本轮声明调用 run_vla(instruction, max_steps=15)。用当前任务或局部动作指令，查看实际步数与新观测后继续。"
-    if {"search_experience", "save_experience"} <= enabled:
-        prompt += '\n操作者显式启用了 task_prior. search_experience(query,context=null,limit=5) 和 save_experience(summary,conditions,evidence_events,approach="",possible_cause="",caveats="",scope="backend") 可用。通用条目需要匹配硬件，历史结果不能代替当前验证。'
     client = ProductClient(codex=codex, model_config=model_config)
     result = None
     started = time.monotonic()
     try:
         client.open()
-        result = session.run(client, prompt, timeout=max(1, seconds - 10), base_instructions=BASE)
+        with archive as save:
+            session.handler.save = save
+            result = session.run(client, prompt, timeout=max(1, seconds - 10))
         result["agent_finished"] = session.closed
         result["policy_mode"] = session.mode
     finally:
@@ -224,7 +187,7 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
     model = result.get("model") or client.inherited.get("model") or "unknown"
     usage = result.get("provider_usage") or {}
     request = {
-        "base_instructions": BASE,
+        "base_instructions": session.instructions,
         "prompt": prompt,
         "dynamic_tools": [session.tool],
         "isolation": result["isolation"],
@@ -277,8 +240,7 @@ def run(root, codex="codex", timeout=None, *, model_config=None):
             "archive": receipt,
         }
     command(root, {"command": "model-call", "call": call})
-    if not session.closed:
-        command(root, {"command": "finish"})
+    command(root, {"command": "finish"})
     return result
 
 

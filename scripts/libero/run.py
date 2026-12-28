@@ -20,6 +20,8 @@ from roz import settings as config
 def specification(case_id, out, development, gpu):
     """只选择已登记的初态。把开发记录目录交给现有防重叠检查。"""
     settings = config.run_config("libero")
+    # 固定清单中的宿主只认识 programs。每个外层请求至多启动一次程序。
+    settings["limits"]["programs"] = settings["limits"].pop("calls")
     settings["cases"] = config.read(config.suite_dir("libero") / "tasks.json")["cases"]
     model = config.model_config()
     settings["policy"] = dict(

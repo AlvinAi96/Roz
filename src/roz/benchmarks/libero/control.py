@@ -1,14 +1,53 @@
-"""工具名白名单。调用者只能选择登记的入口，不能访问任意宿主属性。"""
+"""仿真进程只接收一次已命名的操作。源码、解释器和模型连接留在策略端。"""
+
+from roz.runtime.checkpoint.record import receive
+from .checks.coverage import coverage
 
 
-class InvalidArguments(RuntimeError):
-    """参数不符合工具契约，详细异常只写入私有诊断。"""
+def invoke(runtime, name, arguments, *, start_program=False):
+    allowed = runtime.adapter.session_tools(
+        runtime.access.json(), vla=runtime.vla_socket, learned=runtime.learning.models
+    )
+    if (
+        not isinstance(name, str)
+        or name not in allowed
+        or not isinstance(arguments, dict)
+        or type(start_program) is not bool
+        or runtime.access.trusted_code
+    ):
+        raise ValueError("未授权的操作")
+    moving = name in runtime.adapter.ACTIONS
+    with runtime.tool_lock:
+        runtime.guard()
+        if moving and runtime.meta["failure_checkpoints"]:
+            from .checkpoint import capture
+
+            receive(runtime.records.root, lambda: capture(runtime))
+        if start_program:
+            runtime.usage.start_program()
+        if not moving:
+            return runtime.tool(name, arguments)
+
+        # 操作作用域由宿主建立和撤销，不能通过模型参数指定。每一控制步仍由 _step 扣费。
+        before = runtime.actions
+        runtime.motion.last_execution = None
+        runtime.measurements.outcomes.clear()
+        runtime.active = name
+        runtime.visual_execution = not runtime.access.privileged
+        try:
+            result = runtime.tool(name, arguments)
+            packet = runtime.observe()
+            return {**result, "actual_steps": runtime.actions - before, "after": packet}
+        finally:
+            runtime.active = None
+            runtime.visual_execution = False
+            runtime.persist()
 
 
 def dispatch(session, name, arguments):
     """按会话权限选择规划器，传感器模式禁止访问仿真场景碰撞信息。"""
-    session.interface.profile.require(name)
-    if event := session.interface.control.preflight(session.visual_execution, name):
+    session.adapter.PROFILE.require(name)
+    if event := coverage(session.visual_execution, name):
         return {"status": event.rule.code, "reason": event.rule.hint, "incident": event.public()}
     if name == "record_model_call" and not session.access.trusted_code:
         raise ValueError("model accounting is a host-only operation for restricted policies")

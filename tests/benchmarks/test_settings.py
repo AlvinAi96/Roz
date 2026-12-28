@@ -89,7 +89,7 @@ class SettingsTests(unittest.TestCase):
         self.change(
             "policy.json", lambda c: c.update(mode="tool_only", model_reasoning_effort="high")
         )
-        self.change("libero/run.json", lambda c: c["limits"].update(programs=7))
+        self.change("libero/run.json", lambda c: c["limits"].update(calls=7))
         spec = specification("spatial-06-36", self.folder / "run", self.folder, None)
         self.assertEqual(spec["policy"]["codex_model_config"]["model_reasoning_effort"], "high")
         self.assertEqual(spec["limits"]["programs"], 7)

@@ -20,8 +20,6 @@ def replay(folder, request, code=None):
     header = rows.pop(0)
     benchmark = header["benchmark"]
     interface = interface_for(benchmark)
-    if interface.uses_segments:
-        raise ValueError("该会话按程序段执行，请使用原生检查点回放")
     if len(rows) % 2:
         raise ValueError("动作回执不完整，禁止推断")
     for submitted, done in zip(rows[::2], rows[1::2]):
@@ -54,8 +52,17 @@ def replay(folder, request, code=None):
 
     with TemporaryDirectory() as tmp:
         policy = Policy(interface, recorded, tmp, header["mode"])
+        meta = root / "run.json"
+        state_only = meta.is_file() and json.loads(meta.read_bytes()).get("backend") == "tabletop"
+        observations = {
+            item["request"]
+            for item in records
+            if item.get("command") == "observe" and item["request"] < request
+        }
         policy.observed = any(
-            item.get("ok") and item.get("images") for item in records if item["request"] < request
+            item.get("ok") and (state_only or item.get("images"))
+            for item in records
+            if item["request"] in observations
         )
         policy.used = header["operation"]
         policy.requests = request - 1

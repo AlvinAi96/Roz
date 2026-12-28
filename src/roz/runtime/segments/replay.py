@@ -14,7 +14,7 @@ from roz.runtime.ipc import SessionServer
 from roz.runtime.session import Runtime
 from roz.tools.perception.common.sam3 import Sam3
 from roz.tools.perception.common.sensor_profile import DepthNoise
-from .evidence import restore_evidence
+from roz.runtime.checkpoint.evidence import restore_evidence
 
 
 def load(path):

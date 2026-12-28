@@ -46,9 +46,14 @@ class Source:
         return ticket
 
 
+def _manual(root):
+    # 手工提交的脚本没有模型的逐操作日志。日志已存在但快照不完整时必须拒绝。
+    return (root / "run.json").is_file() and not (root / "policy-events.jsonl").exists()
+
+
 def listing(root):
     root = Path(root)
-    if (root / "run.json").is_file():
+    if _manual(root):
         from roz.records.store import read_events
 
         events, _ = read_events(root / "events.jsonl")
@@ -78,6 +83,12 @@ class Branch:
     def __init__(self, source, segment, output, request=None):
         self.source = Source(source)
         self.case = self.source.index["case"]
+        if self.case is None:
+            # 有独立宿主的回合只在离线恢复时读取任务编号和初态。
+            from roz.records.store import evaluator_metadata
+
+            meta = evaluator_metadata(self.source.root / "run.json")
+            self.case = {"task": meta["backend"], "seed": meta.get("seed")}
         if (
             not isinstance(self.case["task"], str)
             or not self.case["task"]
@@ -142,7 +153,8 @@ class Branch:
         policy.observed = True
         policy.used, policy.requests = t["operation"] - 1, t["request"] - 1
         op = self.operation
-        if "command" in op:
+        # 单项操作也可能有 command 参数，例如夹爪的 open / close。
+        if "command" in op and "op" not in op:
             if set(op) != {"command", "payload"} or op["command"] not in ("execute", "tool"):
                 raise ValueError("调试请求仅支持 tool 和 execute")
             request = op
@@ -182,7 +194,7 @@ class Branch:
 
 def replay(args):
     source = Path(args.source)
-    if (source / "run.json").is_file():
+    if _manual(source):
         from roz.runtime.segments.replay import replay as replay_program
 
         return replay_program(args)
@@ -193,6 +205,8 @@ def replay(args):
     if args.from_actions and not hasattr(module, "from_actions"):
         raise ValueError("此回合只支持从快照恢复")
     run.begin()
+    run.sam3_socket = getattr(args, "sam3_socket", None)
+    run.pyroki_socket = getattr(args, "pyroki_socket", None)
     if args.from_actions:
         return module.from_actions(run)
     return module.replay(run)
