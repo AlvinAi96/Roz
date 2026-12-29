@@ -22,7 +22,7 @@ PYTHONPATH=src:tests:. python -m unittest -v agent.test_access agent.test_sensor
 ## 凭据与脱敏
 
 - 内部资料对照代码、配置和测试整理为仓库说明，不放飞书内部链接。
-- 唯一例外是 [LIBERO-PRO 逐题结果](docs/benchmarks/libero.md#逐题结果)「视频观看」列已获授权的 40 个私有文件地址。换批前先确认授权，逐题核对文件摘要、所有者、成员及分享关闭状态，再更新[清单校验](tests/benchmarks/test_project_layout.py)。禁止带签名、凭据或下载参数。
+- 仅 [LIBERO-PRO 逐题结果](docs/benchmarks/libero.md#逐题结果) 的 40 个 MP4 已获授权，持链接可观看。父目录和复现包保持私有。换批前重新确认授权，逐题核对文件摘要、所有者和访问权限，验证未登录播放后更新[清单校验](tests/benchmarks/test_project_layout.py)。链接不得含签名、凭据或下载参数。
 - 密钥、账号文件、私钥和原始运行目录留在仓库外。示例只用虚构值。新增敏感文件类型时同时检查 [Git 忽略规则](.gitignore)、[源码包](MANIFEST.in)和[安装包](pyproject.toml)。忽略规则对已跟踪的文件无效。
 - 写入模型回执、事件和诊断前，统一用 [redact](src/roz/records/redaction.py) 处理记录副本。先脱敏再计算记录摘要，保留调用编号、用量和费用。不得改动发给模型和控制器的请求或用于恢复的仿真状态。
 - 用[虚构凭据测试](tests/runtime/test_redaction.py)检查请求、响应和错误。提交前核对 `git diff --cached`，可用 `gitleaks git --pre-commit --staged --redact=100` 扫描暂存内容。分享前另查程序源码、原始输出、截图和录像。发现真实凭据时不要贴出原值，立即通知负责人撤销或轮换。

@@ -138,7 +138,7 @@ class ProjectLayoutTests(unittest.TestCase):
             match = re.fullmatch(
                 r"\[MP4\]\((https://my\.feishu\.cn/file/[A-Za-z0-9]{27})\)", cells[5]
             )
-            self.assertIsNotNone(match, f"第 {number} 题需要无参数的私有 MP4 文件链接")
+            self.assertIsNotNone(match, f"第 {number} 题需要无参数的飞书 MP4 文件链接")
             manifest.append(f"{number:03d} {match[1]}")
             cells[5] = "MP4"
             rows[number + 1] = " | ".join(cells)

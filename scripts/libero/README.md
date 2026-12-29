@@ -38,4 +38,6 @@ export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl MUJOCO_EGL_DEVICE_ID=0
 python scripts/libero/render.py --plan "$OUT/batch/plan.json" --out "$OUT/video"
 ```
 
-[render.py](render.py) 用原始动作重放并核对步数、机器人反馈和原生判定，依赖 FFmpeg。[audit_initial_states.py](audit_initial_states.py) 检查初态，[audit_hold.py](audit_hold.py) 分析松爪后的稳定性。诊断结果不计分。
+[render.py](render.py) 通过 FFmpeg 写入初始画面和每个控制步后的画面，每秒 20 帧。1 倍速按仿真时间播放，跳过模型推理和工具计算的等待。片长为 `(控制步数 + 1) / 20` 秒。
+
+回放时会核对步数、机器人反馈和原生判定。[audit_initial_states.py](audit_initial_states.py) 检查初态，[audit_hold.py](audit_hold.py) 分析松爪后的稳定性。诊断结果不计分。
