@@ -107,13 +107,13 @@ P90 取升序第 ⌈0.9 × 回合数⌉ 项。录像编号对应最高值。
 
 ¹ [LIBERO-PRO](libero.md#结果汇总) 沿用环境判定通过的 36 题。另 4 题经[录像复核](libero.md#失败分析)，`032`、`040` 成功，`020`、`024` 失败。复核后为 **38/40（95.0%）**，上表保留环境原判。
 
-[RoboTwin](robotwin.md#结果汇总) 沿用环境判定通过的 36 题，另 14 题待复核。[RoboDojo](robodojo.md#失败分析) 的判据差异待复核。
+[RoboTwin](robotwin.md#结果汇总) 和 [RoboDojo](robodojo.md#结果汇总) 分别沿用环境判定通过的 36 题和 28 题。另有 [14 题](robotwin.md#失败分析)和 [6 题](robodojo.md#失败分析)待人工复核。
 
 [BEHAVIOR](behavior.md#结果汇总) 的 10 回合均沿用本地抓取判定，复核后为 **10/10（100.0%）**。
 
-**逐题录像**　[LIBERO-PRO（40 段）](libero.md#逐题结果) · [RoboTwin（50 段）](robotwin.md#逐题结果) · [BEHAVIOR（10 段）](behavior.md#逐题结果)
+**逐题录像**　[LIBERO-PRO（40 段）](libero.md#逐题结果) · [RoboTwin（50 段）](robotwin.md#逐题结果) · [RoboDojo（34 段）](robodojo.md#逐题结果) · [BEHAVIOR（10 段）](behavior.md#逐题结果)
 
-点击 MP4 即可观看，无需登录飞书。1 倍速只回放仿真动作，不含模型推理等待。RoboDojo 本批录像和所有复现包仍为私有，可按编号[复核](../guides/evaluation.md#失败后怎么复核)。
+134 段录像均可点击 MP4 观看，无需登录飞书。录像不含模型推理等待。RoboDojo 的三路原片已放慢 6.25 倍，片长不能当作任务耗时。复现包保持私有，可按编号[复核](../guides/evaluation.md#失败后怎么复核)。
 
 ## 复现实验
 

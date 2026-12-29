@@ -1,328 +1,191 @@
 # RoboDojo
 
-[实验总览](README.md) · [环境与运行](../../scripts/robodojo/README.md) · [基准实现](../../src/roz/benchmarks/robodojo/README.md)
+[实验总览](README.md) · [逐题录像](#逐题结果) · [失败分析](#失败分析) · [同类项目](#同类项目) · [复现](#复现)
 
-**通过 28/34（82.4%）**。平均每回合 571.8 秒、2,353,486 Token，估价 1.561 美元。
+**环境判定 28/34（82.35%）**　·　**四类等权 84.38%**　·　[6 题待复核](#失败分析)
+
+平均每回合 571.8 秒、2,353,486 Token，估价 1.561 美元。
+
+模型为 `gpt-6.3-astra`，推理强度为 `medium`，混合使用工具调用和短程序。
 
 ## 基准介绍
 
-桌面双臂机器人需要完成折衣、拧螺母、整理桌面、记住并复现顺序等任务。
+双臂机器人要完成折衣、拧螺母、整理桌面等任务。有些任务还要求记住物体被遮挡前的位置。
 
-[项目](https://github.com/RoboDojo-Benchmark/RoboDojo) · [论文](https://arxiv.org/html/2607.04434v1) · [评测规则](https://robodojo-benchmark.com/leaderboard/protocol)
+**基准官方介绍：**[项目](https://github.com/RoboDojo-Benchmark/RoboDojo) · [论文](https://arxiv.org/html/2607.04434v1) · [评测规则](https://robodojo-benchmark.com/leaderboard/protocol)
 
-| 项目 | 说明 |
-|---|---|
-| 硬件平台 | ARX X5 双臂，关节控制 |
+| 项&#8288;目 | 说&#8288;明 |
+| --- | --- |
+| 硬件平台 | ARX X5 双臂，关节位置控制 |
 | 仿真环境 | Isaac Sim 6.0.0.1，使用[兼容补丁](../../scripts/robodojo/README.md) |
-| 可用观测 | 头部和左右腕部 RGB 图像、标定与关节反馈。空间位置由多视角像素三角测量得到 |
-| 任务规模 | 官方仿真共 42 题。泛化 12、精细操作 8、长程 8、记忆 6、开放任务 8 |
+| 可用观测 | 头部和左右手腕的 RGB 图像、相机标定和关节反馈。通过不同视角中的同一点估算空间位置 |
+| 任务规模 | 仿真共 42 题。泛化 12 题、精细操作 8 题、长程 8 题、记忆 6 题、开放任务 8 题 |
 
 ## 评测方法
 
-**官方评测**　[Agent Track](https://robodojo-benchmark.com/leaderboard/agent-rule)只计前四类，按类等权。只要求一个评测种子，仍要覆盖公开布局并由官方用隐藏布局复核。[原论文第 5 节](https://arxiv.org/html/2607.04434v1)另含开放任务，五类等权，每题测 50 次，泛化类含常规和随机场景各 25 次。
+**官方评测**　[Agent Track](https://robodojo-benchmark.com/leaderboard/agent-rule)只计前四类，共 34 题，每类占 25%。只要求一个评测种子，仍需覆盖多个公开布局，由官方用[隐藏布局复核](https://robodojo-benchmark.com/leaderboard/protocol)。
 
-**Roz 评测**　覆盖 Agent Track 全部 34 题（12 + 8 + 8 + 6），每题只测一个固定布局，执行一次。8 道开放任务不计入该赛道。
+**Roz 评测**　按 Agent Track 的 34 题清单逐题执行。每题只跑一次，种子 `0`、布局 `0`。`align_blocks` 仅用于自检，不计分。
 
-- **初态**　所有回合固定种子 0、布局 0。`align_blocks` 只做自检。
-- **上限**　外层请求和内部操作各 250 次，每段最多 20 个控制步，模型会话 1,800 秒。
-- **判分**　取上游 `success` 判断成败，部分进度 `score` 单列。主指标按 34 题等权，另报四类等权均值。见[核验入口](../../scripts/robodojo/run.py)。
+- **上限**　外层请求和内部操作各 250 次，每段动作最多 20 个控制步，模型会话 1,800 秒。
+- **判分**　按[环境回执](../../scripts/robodojo/run.py)的 `success` 判断成败。`score` 换算为百分制，部分完成也能得分。
+- **运行**　2026 年 12 月 28 日 23:21 至 29 日 05:18（上海时间），34 题均为首次完整执行，无补测。
 
-**仅供工程参考。** [规则第 3 节](https://robodojo-benchmark.com/leaderboard/agent-rule)禁止根据本地或官方布局的试跑反馈迭代参赛方案。开发阶段曾复查本地试跑和检查点，并在部分相同布局上验证通用夹爪与路径规划的改动。正式测试前已固定执行代码，但开发过程不符合参榜限制，也未做隐藏布局核验。
+**仅供工程参考。** 开发时曾根据部分相同布局的试跑和检查点改进夹爪控制与路径规划，不符合[参榜规则第 3 节](https://robodojo-benchmark.com/leaderboard/agent-rule)。本次固定代码后在本地测试，未经官方隐藏布局核验。
 
-[任务清单](../../configs/robodojo/tasks.json) · [预算与初态](../../configs/robodojo/run.json) · [允许的工具](../../configs/robodojo/tools.json)
+[基准实现](../../src/roz/benchmarks/robodojo/README.md) · [任务清单](../../configs/robodojo/tasks.json) · [预算与初态](../../configs/robodojo/run.json) · [允许的工具](../../configs/robodojo/tools.json)
 
 ## 结果汇总
 
-| 任务类型 | 本组首题指令 | 首题视频 | 通过 | 人工复核 |
-| --- | --- | --- | --- | --- |
-| 泛化 | [把数字牌排成最大数](../../configs/robodojo/tasks.json#L8) | `001` | 9/12（75.0%） | 待复核 12 例 |
-| 精细操作 | [按层搭好支架、木板及三角块](../../configs/robodojo/tasks.json#L104) | `013` | 6/8（75.0%） | 待复核 8 例 |
-| 长程 | [按类别把所有物品分篮放置](../../configs/robodojo/tasks.json#L168) | `021` | 7/8（87.5%） | 待复核 8 例 |
-| 记忆 | [记住颜色，盖杯后按红绿蓝顺序揭开](../../configs/robodojo/tasks.json#L232) | `029` | 6/6（100.0%） | 待复核 6 例 |
+| 任&#8288;务&#8288;类&#8288;型 | 本&#8288;组&#8288;首&#8288;题&#8288;指&#8288;令 | 首&#8288;题&#8288;编&#8288;号 | 环&#8288;境&#8288;判&#8288;定 | 平&#8288;均&#8288;得&#8288;分 | 人&#8288;工&#8288;复&#8288;核 |
+| --- | --- | --- | --- | ---: | --- |
+| 泛化 | 把数字牌排成最大数 | `001` | 9/12（75.0%） | 80.83 | 9 题成功¹，3 题待复核 |
+| 精细操作 | 按层搭好支架、木板及三角块 | `013` | 6/8（75.0%） | 76.88 | 6 题成功¹，2 题待复核 |
+| 长程 | 按类别把所有物品分篮放置 | `021` | 7/8（87.5%） | 88.75 | 7 题成功¹，1 题待复核 |
+| 记忆 | 记住颜色，盖杯后按红绿蓝顺序揭开 | `029` | 6/6（100.0%） | 100.00 | 6 题成功¹ |
 
-按题等权，平均得分 85.15 / 100。按四类等权，成功率 **84.38%**，平均得分 **86.61 / 100**。分组题数不同，所以按题、按类会得到不同结果。
+- **按题等权**　34 题中通过 28 题，成功率 **82.35%**，平均得分 **85.15**。实验总览按此统计。
+- **按类等权**　四类成功率取平均，即（75% + 75% + 87.5% + 100%）÷ 4 = **84.38%**，平均得分 **86.61**。下文与同类项目对照时使用这一口径。
+
+**成功¹** 表示沿用环境原判，共 28 题。其余 [6 题](#失败分析)待人工复核。
 
 ## 逐题结果
 
-视频与私有复核包用相同的三位编号，公开仓库不含录像。中文指令为简写，原文见表后。人工复核单独记录，不改变原生判分。全部使用种子 0，得分为百分制。
+点击任务指令可查原文，点击 **MP4** 即可观看，无需登录飞书。左侧是头部相机，右上是左腕，右下是右腕。
 
-| 类型 | 布局 | 任务指令 | 视频 | 判定 | 得分 | 人工复核 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 泛化 | 0 | [把数字牌排成最大数](../../configs/robodojo/tasks.json#L8) | `001` | 通过 | 100.00 | 待复核 |
-| 泛化 | 0 | [内折两袖，再把衣摆折向肩线](../../configs/robodojo/tasks.json#L16) | `002` | 失败 | 0.00 | 待复核 |
-| 泛化 | 0 | [把所有杯子逐个挂上杯架](../../configs/robodojo/tasks.json#L24) | `003` | 通过 | 100.00 | 待复核 |
-| 泛化 | 0 | [插满面包片，再按下烤面包机](../../configs/robodojo/tasks.json#L32) | `004` | 失败 | 50.00 | 待复核 |
-| 泛化 | 0 | [按要求把四件物品装入盒中](../../configs/robodojo/tasks.json#L40) | `005` | 通过 | 100.00 | 待复核 |
-| 泛化 | 0 | [把瓶中液体倒进指定杯子](../../configs/robodojo/tasks.json#L48) | `006` | 通过 | 100.00 | 待复核 |
-| 泛化 | 0 | [把 T 形块推到灰色标记上并对齐](../../configs/robodojo/tasks.json#L56) | `007` | 通过 | 100.00 | 待复核 |
-| 泛化 | 0 | [将套娃从左到右按从小到大排好](../../configs/robodojo/tasks.json#L64) | `008` | 通过 | 100.00 | 待复核 |
-| 泛化 | 0 | [把全部积木堆成稳定的塔](../../configs/robodojo/tasks.json#L72) | `009` | 通过 | 100.00 | 待复核 |
-| 泛化 | 0 | [将碗正放并逐个套叠](../../configs/robodojo/tasks.json#L80) | `010` | 通过 | 100.00 | 待复核 |
-| 泛化 | 0 | [先挂好耳机，再把合上的电脑竖放入架](../../configs/robodojo/tasks.json#L88) | `011` | 失败 | 20.00 | 待复核 |
-| 泛化 | 0 | [用刷子把目标物扫进簸箕](../../configs/robodojo/tasks.json#L96) | `012` | 通过 | 100.00 | 待复核 |
-| 精细操作 | 0 | [按层搭好支架、木板及三角块](../../configs/robodojo/tasks.json#L104) | `013` | 通过 | 100.00 | 待复核 |
-| 精细操作 | 0 | [取出硬币并投入储钱罐](../../configs/robodojo/tasks.json#L112) | `014` | 通过 | 100.00 | 待复核 |
-| 精细操作 | 0 | [按颜色配对并拧紧螺母](../../configs/robodojo/tasks.json#L120) | `015` | 通过 | 100.00 | 待复核 |
-| 精细操作 | 0 | [把钥匙插到底后顺时针旋转](../../configs/robodojo/tasks.json#L128) | `016` | 失败 | 15.00 | 待复核 |
-| 精细操作 | 0 | [把所有试管逐根竖直插入架内](../../configs/robodojo/tasks.json#L136) | `017` | 通过 | 100.00 | 待复核 |
-| 精细操作 | 0 | [从左到右逐键敲击木琴](../../configs/robodojo/tasks.json#L144) | `018` | 失败 | 0.00 | 待复核 |
-| 精细操作 | 0 | [将充电器完全插入指定插孔](../../configs/robodojo/tasks.json#L152) | `019` | 通过 | 100.00 | 待复核 |
-| 精细操作 | 0 | [将杯中所有小球倒入花瓶](../../configs/robodojo/tasks.json#L160) | `020` | 通过 | 100.00 | 待复核 |
-| 长程 | 0 | [按类别把所有物品分篮放置](../../configs/robodojo/tasks.json#L168) | `021` | 通过 | 100.00 | 待复核 |
-| 长程 | 0 | [把所有鸡蛋放入蛋盒并合盖](../../configs/robodojo/tasks.json#L176) | `022` | 失败 | 10.00 | 待复核 |
-| 长程 | 0 | [把所有笔按要求放进笔筒](../../configs/robodojo/tasks.json#L184) | `023` | 通过 | 100.00 | 待复核 |
-| 长程 | 0 | [看对方出牌，翻开匹配的三张牌杠牌](../../configs/robodojo/tasks.json#L192) | `024` | 通过 | 100.00 | 待复核 |
-| 长程 | 0 | [将闹钟、摆件、鼠标和键盘放到指定位置](../../configs/robodojo/tasks.json#L200) | `025` | 通过 | 100.00 | 待复核 |
-| 长程 | 0 | [按件数和杆长分组套入积木](../../configs/robodojo/tasks.json#L208) | `026` | 通过 | 100.00 | 待复核 |
-| 长程 | 0 | [先手下井字棋，轮流落子至棋盘填满](../../configs/robodojo/tasks.json#L216) | `027` | 通过 | 100.00 | 待复核 |
-| 长程 | 0 | [将全部目标瓶子放进垃圾桶](../../configs/robodojo/tasks.json#L224) | `028` | 通过 | 100.00 | 待复核 |
-| 记忆 | 0 | [记住颜色，盖杯后按红绿蓝顺序揭开](../../configs/robodojo/tasks.json#L232) | `029` | 通过 | 100.00 | 待复核 |
-| 记忆 | 0 | [观察并记住示范顺序，再依次分拣](../../configs/robodojo/tasks.json#L240) | `030` | 通过 | 100.00 | 待复核 |
-| 记忆 | 0 | [记住首件物体，抓取传送带上后续同款](../../configs/robodojo/tasks.json#L248) | `031` | 通过 | 100.00 | 待复核 |
-| 记忆 | 0 | [按数字卡要求的次数按下各按钮](../../configs/robodojo/tasks.json#L256) | `032` | 通过 | 100.00 | 待复核 |
-| 记忆 | 0 | [记住并交换两个 T 形块的位姿](../../configs/robodojo/tasks.json#L264) | `033` | 通过 | 100.00 | 待复核 |
-| 记忆 | 0 | [借助空垫交换两块积木](../../configs/robodojo/tasks.json#L272) | `034` | 通过 | 100.00 | 待复核 |
+**1 倍速播放不含模型推理等待。** 为方便复核，三路原片合成时已放慢 6.25 倍，末帧停留 1 秒。第 `001` 题录像长 20.24 秒，实际耗时 462.4 秒。
+
+| 类&#8288;型 | 布&#8288;局 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 得&#8288;分 | 人&#8288;工&#8288;复&#8288;核 |
+| --- | --- | --- | --- | --- | --- | ---: | --- |
+| 泛化 | 0 | [把数字牌排成最大数](../../configs/robodojo/tasks.json#L8) | `001` | 通过 | [MP4](https://my.feishu.cn/file/PeOFbxbdCokYq5xWBMHc4Ma2nqc) | 100.00 | 成功¹ |
+| 泛化 | 0 | [内折两袖，再把衣摆折向肩线](../../configs/robodojo/tasks.json#L16) | `002` | 失败 | [MP4](https://my.feishu.cn/file/PNLgbJnDjokIeZxkpHkczm3Znje) | 0.00 | 待复核 |
+| 泛化 | 0 | [把所有杯子逐个挂上杯架](../../configs/robodojo/tasks.json#L24) | `003` | 通过 | [MP4](https://my.feishu.cn/file/RV8UbOYfVoiYwQxICvmcqvH4nPb) | 100.00 | 成功¹ |
+| 泛化 | 0 | [插满面包片，再按下烤面包机](../../configs/robodojo/tasks.json#L32) | `004` | 失败 | [MP4](https://my.feishu.cn/file/D2tgb0Bzno9Oeix1EwncY5RHnhg) | 50.00 | 待复核 |
+| 泛化 | 0 | [按要求把四件物品装入盒中](../../configs/robodojo/tasks.json#L40) | `005` | 通过 | [MP4](https://my.feishu.cn/file/EaPNbeq7uof905xnJdhcua98nBL) | 100.00 | 成功¹ |
+| 泛化 | 0 | [把瓶中液体倒进指定杯子](../../configs/robodojo/tasks.json#L48) | `006` | 通过 | [MP4](https://my.feishu.cn/file/Sy2LbjB4aoAu6vx4LzacCvUenfd) | 100.00 | 成功¹ |
+| 泛化 | 0 | [把 T 形块推到灰色标记上并对齐](../../configs/robodojo/tasks.json#L56) | `007` | 通过 | [MP4](https://my.feishu.cn/file/BvZBb98OgoR9M6xT5QUcGaI8nzf) | 100.00 | 成功¹ |
+| 泛化 | 0 | [将套娃从左到右按从小到大排好](../../configs/robodojo/tasks.json#L64) | `008` | 通过 | [MP4](https://my.feishu.cn/file/Lafmb0SlMomY1RxHRsPc5zqOnrd) | 100.00 | 成功¹ |
+| 泛化 | 0 | [把全部积木堆成稳定的塔](../../configs/robodojo/tasks.json#L72) | `009` | 通过 | [MP4](https://my.feishu.cn/file/T0LQbpiNNoaGQkxzHKHcSwVxnsc) | 100.00 | 成功¹ |
+| 泛化 | 0 | [将碗正放并逐个套叠](../../configs/robodojo/tasks.json#L80) | `010` | 通过 | [MP4](https://my.feishu.cn/file/Ee3ibItioor7fSxKWfqcL8r2nEh) | 100.00 | 成功¹ |
+| 泛化 | 0 | [先挂好耳机，再把合上的电脑竖放入架](../../configs/robodojo/tasks.json#L88) | `011` | 失败 | [MP4](https://my.feishu.cn/file/TgNbbCimzo1i7rxSJjvc9y5Snxe) | 20.00 | 待复核 |
+| 泛化 | 0 | [用刷子把目标物扫进簸箕](../../configs/robodojo/tasks.json#L96) | `012` | 通过 | [MP4](https://my.feishu.cn/file/DzjBbExQPoE9r9xeqOYcyYypn9b) | 100.00 | 成功¹ |
+| 精细操作 | 0 | [按层搭好支架、木板及三角块](../../configs/robodojo/tasks.json#L104) | `013` | 通过 | [MP4](https://my.feishu.cn/file/UTNSbERm3oeW6AxOFYvc1hbdnAg) | 100.00 | 成功¹ |
+| 精细操作 | 0 | [取出硬币并投入储钱罐](../../configs/robodojo/tasks.json#L112) | `014` | 通过 | [MP4](https://my.feishu.cn/file/O24BbTgJwogqPgxVayacBze1nnb) | 100.00 | 成功¹ |
+| 精细操作 | 0 | [按颜色配对并拧紧螺母](../../configs/robodojo/tasks.json#L120) | `015` | 通过 | [MP4](https://my.feishu.cn/file/GZ1SbZebEoAHWxxG4zTc6VkKnSd) | 100.00 | 成功¹ |
+| 精细操作 | 0 | [把钥匙插到底后顺时针旋转](../../configs/robodojo/tasks.json#L128) | `016` | 失败 | [MP4](https://my.feishu.cn/file/BWecbt42SorzB0x1z5wcPVKBn0q) | 15.00 | 待复核 |
+| 精细操作 | 0 | [把所有试管逐根竖直插入架内](../../configs/robodojo/tasks.json#L136) | `017` | 通过 | [MP4](https://my.feishu.cn/file/Q1ckbr3InoymZgxtLmjcT3jonpg) | 100.00 | 成功¹ |
+| 精细操作 | 0 | [从左到右逐键敲击木琴](../../configs/robodojo/tasks.json#L144) | `018` | 失败 | [MP4](https://my.feishu.cn/file/DbOCbLWEjopImPxSSETcWk8ZnZb) | 0.00 | 待复核 |
+| 精细操作 | 0 | [将充电器完全插入指定插孔](../../configs/robodojo/tasks.json#L152) | `019` | 通过 | [MP4](https://my.feishu.cn/file/ToASbRGAxoUhFnxUwmhcBp4Pnbh) | 100.00 | 成功¹ |
+| 精细操作 | 0 | [将杯中所有小球倒入花瓶](../../configs/robodojo/tasks.json#L160) | `020` | 通过 | [MP4](https://my.feishu.cn/file/C65Rb4qOgoUZGmx3qIecuQIcnzg) | 100.00 | 成功¹ |
+| 长程 | 0 | [按类别把所有物品分篮放置](../../configs/robodojo/tasks.json#L168) | `021` | 通过 | [MP4](https://my.feishu.cn/file/Ayjzb1gCYo4lLyxsOSXcScqjnHd) | 100.00 | 成功¹ |
+| 长程 | 0 | [把所有鸡蛋放入蛋盒并合盖](../../configs/robodojo/tasks.json#L176) | `022` | 失败 | [MP4](https://my.feishu.cn/file/Uqy0bWvKio1g5OxKY6GcvYYbnQg) | 10.00 | 待复核 |
+| 长程 | 0 | [把所有笔按要求放进笔筒](../../configs/robodojo/tasks.json#L184) | `023` | 通过 | [MP4](https://my.feishu.cn/file/YmoTb6ZnpogABMxFPNRc54BwnHe) | 100.00 | 成功¹ |
+| 长程 | 0 | [看对方出牌，翻开匹配的三张牌杠牌](../../configs/robodojo/tasks.json#L192) | `024` | 通过 | [MP4](https://my.feishu.cn/file/JbS5brspLodATCxaFWtcrn1Undb) | 100.00 | 成功¹ |
+| 长程 | 0 | [将闹钟、摆件、鼠标和键盘放到指定位置](../../configs/robodojo/tasks.json#L200) | `025` | 通过 | [MP4](https://my.feishu.cn/file/Trwgbc4sAoiLzaxvKvmcESz7nyh) | 100.00 | 成功¹ |
+| 长程 | 0 | [按件数和杆长分组套入积木](../../configs/robodojo/tasks.json#L208) | `026` | 通过 | [MP4](https://my.feishu.cn/file/TGAqb1XL6oDzqgxlt3IcNIX3nre) | 100.00 | 成功¹ |
+| 长程 | 0 | [先手下井字棋，轮流落子至棋盘填满](../../configs/robodojo/tasks.json#L216) | `027` | 通过 | [MP4](https://my.feishu.cn/file/OGtRbNkPeoCw78xzbCtccQu7nLc) | 100.00 | 成功¹ |
+| 长程 | 0 | [将全部目标瓶子放进垃圾桶](../../configs/robodojo/tasks.json#L224) | `028` | 通过 | [MP4](https://my.feishu.cn/file/MgAcbHEWloIYSFxV9bccOzT6nrc) | 100.00 | 成功¹ |
+| 记忆 | 0 | [记住颜色，盖杯后按红绿蓝顺序揭开](../../configs/robodojo/tasks.json#L232) | `029` | 通过 | [MP4](https://my.feishu.cn/file/W1YobZuh0opYGvxTbCKc28q5nyg) | 100.00 | 成功¹ |
+| 记忆 | 0 | [观察并记住示范顺序，再依次分拣](../../configs/robodojo/tasks.json#L240) | `030` | 通过 | [MP4](https://my.feishu.cn/file/OsVYbmFUlozLjoxZlG0cfEHxnOd) | 100.00 | 成功¹ |
+| 记忆 | 0 | [记住首件物体，抓取传送带上后续同款](../../configs/robodojo/tasks.json#L248) | `031` | 通过 | [MP4](https://my.feishu.cn/file/X3D0b20UHobQC8xTf0wcvFRwnze) | 100.00 | 成功¹ |
+| 记忆 | 0 | [按数字卡要求的次数按下各按钮](../../configs/robodojo/tasks.json#L256) | `032` | 通过 | [MP4](https://my.feishu.cn/file/AnBebsCfponpYJxLLiMckaxlnBb) | 100.00 | 成功¹ |
+| 记忆 | 0 | [记住并交换两个 T 形块的位姿](../../configs/robodojo/tasks.json#L264) | `033` | 通过 | [MP4](https://my.feishu.cn/file/YKNabmTLAozGkOxEKQ2caGATnmd) | 100.00 | 成功¹ |
+| 记忆 | 0 | [借助空垫交换两块积木](../../configs/robodojo/tasks.json#L272) | `034` | 通过 | [MP4](https://my.feishu.cn/file/JIPTbicsgomOFgxdqP6coqngnJw) | 100.00 | 成功¹ |
 
 <details>
-<summary>任务名、实际初态和指令原文</summary>
+<summary>任务名和指令原文</summary>
 
-指令较长，点击简写可查原文。
-
-| 视频 | 任务名 | 布局 | 指令 |
-| --- | --- | --- | --- |
-| `001` | `arrange_largest_number` | 0 | [把数字牌排成最大数](../../configs/robodojo/tasks.json#L8) |
-| `002` | `fold_clothes` | 0 | [内折两袖，再把衣摆折向肩线](../../configs/robodojo/tasks.json#L16) |
-| `003` | `hang_mugs` | 0 | [把所有杯子逐个挂上杯架](../../configs/robodojo/tasks.json#L24) |
-| `004` | `make_toast` | 0 | [插满面包片，再按下烤面包机](../../configs/robodojo/tasks.json#L32) |
-| `005` | `pack_objects_into_box` | 0 | [按要求把四件物品装入盒中](../../configs/robodojo/tasks.json#L40) |
-| `006` | `pour_liquid_into_cup` | 0 | [把瓶中液体倒进指定杯子](../../configs/robodojo/tasks.json#L48) |
-| `007` | `push_T` | 0 | [把 T 形块推到灰色标记上并对齐](../../configs/robodojo/tasks.json#L56) |
-| `008` | `sort_nesting_dolls_by_size` | 0 | [将套娃从左到右按从小到大排好](../../configs/robodojo/tasks.json#L64) |
-| `009` | `stack_blocks` | 0 | [把全部积木堆成稳定的塔](../../configs/robodojo/tasks.json#L72) |
-| `010` | `stack_bowls` | 0 | [将碗正放并逐个套叠](../../configs/robodojo/tasks.json#L80) |
-| `011` | `store_laptop_and_headphones` | 0 | [先挂好耳机，再把合上的电脑竖放入架](../../configs/robodojo/tasks.json#L88) |
-| `012` | `sweep_blocks` | 0 | [用刷子把目标物扫进簸箕](../../configs/robodojo/tasks.json#L96) |
-| `013` | `build_tower` | 0 | [按层搭好支架、木板及三角块](../../configs/robodojo/tasks.json#L104) |
-| `014` | `deposit_coin` | 0 | [取出硬币并投入储钱罐](../../configs/robodojo/tasks.json#L112) |
-| `015` | `fasten_screws` | 0 | [按颜色配对并拧紧螺母](../../configs/robodojo/tasks.json#L120) |
-| `016` | `insert_key` | 0 | [把钥匙插到底后顺时针旋转](../../configs/robodojo/tasks.json#L128) |
-| `017` | `insert_tubes` | 0 | [把所有试管逐根竖直插入架内](../../configs/robodojo/tasks.json#L136) |
-| `018` | `play_Xylophone` | 0 | [从左到右逐键敲击木琴](../../configs/robodojo/tasks.json#L144) |
-| `019` | `plug_in_charger` | 0 | [将充电器完全插入指定插孔](../../configs/robodojo/tasks.json#L152) |
-| `020` | `pour_balls_into_vase` | 0 | [将杯中所有小球倒入花瓶](../../configs/robodojo/tasks.json#L160) |
-| `021` | `classify_objects` | 0 | [按类别把所有物品分篮放置](../../configs/robodojo/tasks.json#L168) |
-| `022` | `fill_egg_holder` | 0 | [把所有鸡蛋放入蛋盒并合盖](../../configs/robodojo/tasks.json#L176) |
-| `023` | `fill_pen_holder` | 0 | [把所有笔按要求放进笔筒](../../configs/robodojo/tasks.json#L184) |
-| `024` | `make_kong` | 0 | [看对方出牌，翻开匹配的三张牌杠牌](../../configs/robodojo/tasks.json#L192) |
-| `025` | `organize_table` | 0 | [将闹钟、摆件、鼠标和键盘放到指定位置](../../configs/robodojo/tasks.json#L200) |
-| `026` | `play_stacking_toy` | 0 | [按件数和杆长分组套入积木](../../configs/robodojo/tasks.json#L208) |
-| `027` | `play_tic_tac_toe` | 0 | [先手下井字棋，轮流落子至棋盘填满](../../configs/robodojo/tasks.json#L216) |
-| `028` | `put_bottles_into_dustbin` | 0 | [将全部目标瓶子放进垃圾桶](../../configs/robodojo/tasks.json#L224) |
-| `029` | `cover_blocks` | 0 | [记住颜色，盖杯后按红绿蓝顺序揭开](../../configs/robodojo/tasks.json#L232) |
-| `030` | `imitate_sorting_sequence` | 0 | [观察并记住示范顺序，再依次分拣](../../configs/robodojo/tasks.json#L240) |
-| `031` | `match_and_pick_from_conveyor` | 0 | [记住首件物体，抓取传送带上后续同款](../../configs/robodojo/tasks.json#L248) |
-| `032` | `press_by_number` | 0 | [按数字卡要求的次数按下各按钮](../../configs/robodojo/tasks.json#L256) |
-| `033` | `swap_T` | 0 | [记住并交换两个 T 形块的位姿](../../configs/robodojo/tasks.json#L264) |
-| `034` | `swap_blocks` | 0 | [借助空垫交换两块积木](../../configs/robodojo/tasks.json#L272) |
+| 编&#8288;号 | 任&#8288;务&#8288;名 | 指&#8288;令&#8288;原&#8288;文 |
+| --- | --- | --- |
+| `001` | `arrange_largest_number` | [把数字牌排成最大数](../../configs/robodojo/tasks.json#L8) |
+| `002` | `fold_clothes` | [内折两袖，再把衣摆折向肩线](../../configs/robodojo/tasks.json#L16) |
+| `003` | `hang_mugs` | [把所有杯子逐个挂上杯架](../../configs/robodojo/tasks.json#L24) |
+| `004` | `make_toast` | [插满面包片，再按下烤面包机](../../configs/robodojo/tasks.json#L32) |
+| `005` | `pack_objects_into_box` | [按要求把四件物品装入盒中](../../configs/robodojo/tasks.json#L40) |
+| `006` | `pour_liquid_into_cup` | [把瓶中液体倒进指定杯子](../../configs/robodojo/tasks.json#L48) |
+| `007` | `push_T` | [把 T 形块推到灰色标记上并对齐](../../configs/robodojo/tasks.json#L56) |
+| `008` | `sort_nesting_dolls_by_size` | [将套娃从左到右按从小到大排好](../../configs/robodojo/tasks.json#L64) |
+| `009` | `stack_blocks` | [把全部积木堆成稳定的塔](../../configs/robodojo/tasks.json#L72) |
+| `010` | `stack_bowls` | [将碗正放并逐个套叠](../../configs/robodojo/tasks.json#L80) |
+| `011` | `store_laptop_and_headphones` | [先挂好耳机，再把合上的电脑竖放入架](../../configs/robodojo/tasks.json#L88) |
+| `012` | `sweep_blocks` | [用刷子把目标物扫进簸箕](../../configs/robodojo/tasks.json#L96) |
+| `013` | `build_tower` | [按层搭好支架、木板及三角块](../../configs/robodojo/tasks.json#L104) |
+| `014` | `deposit_coin` | [取出硬币并投入储钱罐](../../configs/robodojo/tasks.json#L112) |
+| `015` | `fasten_screws` | [按颜色配对并拧紧螺母](../../configs/robodojo/tasks.json#L120) |
+| `016` | `insert_key` | [把钥匙插到底后顺时针旋转](../../configs/robodojo/tasks.json#L128) |
+| `017` | `insert_tubes` | [把所有试管逐根竖直插入架内](../../configs/robodojo/tasks.json#L136) |
+| `018` | `play_Xylophone` | [从左到右逐键敲击木琴](../../configs/robodojo/tasks.json#L144) |
+| `019` | `plug_in_charger` | [将充电器完全插入指定插孔](../../configs/robodojo/tasks.json#L152) |
+| `020` | `pour_balls_into_vase` | [将杯中所有小球倒入花瓶](../../configs/robodojo/tasks.json#L160) |
+| `021` | `classify_objects` | [按类别把所有物品分篮放置](../../configs/robodojo/tasks.json#L168) |
+| `022` | `fill_egg_holder` | [把所有鸡蛋放入蛋盒并合盖](../../configs/robodojo/tasks.json#L176) |
+| `023` | `fill_pen_holder` | [把所有笔按要求放进笔筒](../../configs/robodojo/tasks.json#L184) |
+| `024` | `make_kong` | [看对方出牌，翻开匹配的三张牌杠牌](../../configs/robodojo/tasks.json#L192) |
+| `025` | `organize_table` | [将闹钟、摆件、鼠标和键盘放到指定位置](../../configs/robodojo/tasks.json#L200) |
+| `026` | `play_stacking_toy` | [按件数和杆长分组套入积木](../../configs/robodojo/tasks.json#L208) |
+| `027` | `play_tic_tac_toe` | [先手下井字棋，轮流落子至棋盘填满](../../configs/robodojo/tasks.json#L216) |
+| `028` | `put_bottles_into_dustbin` | [将全部目标瓶子放进垃圾桶](../../configs/robodojo/tasks.json#L224) |
+| `029` | `cover_blocks` | [记住颜色，盖杯后按红绿蓝顺序揭开](../../configs/robodojo/tasks.json#L232) |
+| `030` | `imitate_sorting_sequence` | [观察并记住示范顺序，再依次分拣](../../configs/robodojo/tasks.json#L240) |
+| `031` | `match_and_pick_from_conveyor` | [记住首件物体，抓取传送带上后续同款](../../configs/robodojo/tasks.json#L248) |
+| `032` | `press_by_number` | [按数字卡要求的次数按下各按钮](../../configs/robodojo/tasks.json#L256) |
+| `033` | `swap_T` | [记住并交换两个 T 形块的位姿](../../configs/robodojo/tasks.json#L264) |
+| `034` | `swap_blocks` | [借助空垫交换两块积木](../../configs/robodojo/tasks.json#L272) |
 
 </details>
 
 <details>
-<summary>逐题耗时、Token 和估价</summary>
+<summary>逐题片长、总耗时、Token 和估价</summary>
 
-耗时含启动和等待模型回复。推理请求按模型服务回执统计，与工具调用分开计数。美元金额按用量估算。
+- **片长**　[合成录像](../../scripts/robodojo/render.py)每秒 25 帧，平均 15.8 秒。原片按步采样，不能用片长推算仿真耗时。
+- **总耗时**　从进程启动到退出，含环境启动、模型推理、感知、规划和动作执行，不含事后合成录像。平均 571.8 秒。
 
-| 视频 | 秒 | Token | 推理请求 | 图像 | 估价 $ |
-| --- | --- | --- | --- | --- | --- |
-| `001` | 462.4 | 1,263,801 | 44 | 87 | 1.037 |
-| `002` | 495.8 | 1,605,658 | 53 | 96 | 1.164 |
-| `003` | 777.1 | 4,848,044 | 101 | 153 | 2.868 |
-| `004` | 655.1 | 2,165,284 | 62 | 117 | 1.553 |
-| `005` | 1,081.1 | 7,180,884 | 116 | 228 | 4.091 |
-| `006` | 512.4 | 815,759 | 34 | 69 | 0.686 |
-| `007` | 455.3 | 1,872,349 | 57 | 93 | 1.319 |
-| `008` | 1,079.6 | 8,381,301 | 126 | 243 | 4.590 |
-| `009` | 256.3 | 435,283 | 24 | 42 | 0.438 |
-| `010` | 323.1 | 745,538 | 32 | 66 | 0.679 |
-| `011` | 823.0 | 5,049,513 | 94 | 195 | 3.102 |
-| `012` | 630.7 | 3,889,281 | 87 | 159 | 2.401 |
-| `013` | 638.5 | 2,421,143 | 61 | 114 | 1.649 |
-| `014` | 420.7 | 1,628,099 | 53 | 87 | 1.183 |
-| `015` | 885.6 | 2,551,805 | 66 | 129 | 1.720 |
-| `016` | 471.7 | 1,895,821 | 58 | 102 | 1.365 |
-| `017` | 392.2 | 1,359,064 | 43 | 90 | 1.051 |
-| `018` | 519.8 | 2,839,903 | 73 | 114 | 1.822 |
-| `019` | 373.1 | 1,186,357 | 45 | 78 | 0.927 |
-| `020` | 433.2 | 1,453,809 | 51 | 84 | 1.075 |
-| `021` | 504.8 | 1,724,254 | 51 | 102 | 1.268 |
-| `022` | 744.4 | 3,090,516 | 73 | 141 | 1.961 |
-| `023` | 976.4 | 5,678,065 | 103 | 201 | 3.306 |
-| `024` | 562.0 | 2,322,531 | 63 | 120 | 1.601 |
-| `025` | 783.4 | 2,569,136 | 69 | 117 | 1.736 |
-| `026` | 554.5 | 1,984,364 | 53 | 120 | 1.439 |
-| `027` | 798.9 | 1,289,684 | 43 | 90 | 0.996 |
-| `028` | 527.4 | 2,356,681 | 68 | 111 | 1.577 |
-| `029` | 346.1 | 737,196 | 31 | 60 | 0.646 |
-| `030` | 730.9 | 2,157,251 | 57 | 117 | 1.486 |
-| `031` | 307.8 | 328,710 | 19 | 36 | 0.378 |
-| `032` | 274.7 | 549,300 | 27 | 51 | 0.535 |
-| `033` | 291.8 | 754,756 | 35 | 60 | 0.666 |
-| `034` | 351.6 | 887,398 | 35 | 72 | 0.769 |
+推理请求按服务回执计数。Token 为输入与输出之和，缓存输入已含在输入内。[估价](README.md#费用怎么算)不代表实付。
 
-</details>
-
-## 与上次全量对照
-
-与上次全量对齐了 34 个初态，通过数从 27 变为 28。编号对应本次录像。
-
-- 转为成功（2）　`010`、`026`
-- 转为失败（1）　`004`
-- 仍未通过（5）　`002`、`011`、`016`、`018`、`022`
-
-| 范围 | 回合 | 平均秒 | 平均 Token |
-| --- | --- | --- | --- |
-| 全部同初态 | 34 | 598.3 → 571.8（-4.4%） | 2,279,298 → 2,353,486（+3.3%） |
-| 两次都通过 | 26 | 559.9 → 571.3（+2.0%） | 1,984,709 → 2,332,382（+17.5%） |
-
-在两次都通过的 26 题中，12 题用时和 Token 都减少。
-
-<details>
-<summary>逐题核对动作、推理请求与开销</summary>
-
-左为上次全量，右为本次。相同的值只写一次。
-
-| 视频 | 判定 | 控制步 | 推理请求 | 秒 | Token |
-| --- | --- | --- | --- | --- | --- |
-| `001` | 通过 | 594 → 555 | 59 → 44 | 512.4 → 462.4 | 2,314,557 → 1,263,801 |
-| `002` | 失败 | 499 → 460 | 58 → 53 | 554.1 → 495.8 | 1,997,948 → 1,605,658 |
-| `003` | 通过 | 375 → 417 | 62 → 101 | 530.6 → 777.1 | 2,131,428 → 4,848,044 |
-| `004` | 通过 → 失败 | 487 → 444 | 55 → 62 | 574.1 → 655.1 | 2,041,750 → 2,165,284 |
-| `005` | 通过 | 1,230 → 1,093 | 108 → 116 | 1,036.1 → 1,081.1 | 6,579,533 → 7,180,884 |
-| `006` | 通过 | 240 → 295 | 30 → 34 | 441.8 → 512.4 | 597,045 → 815,759 |
-| `007` | 通过 | 529 → 411 | 68 → 57 | 554.0 → 455.3 | 2,854,641 → 1,872,349 |
-| `008` | 通过 | 707 → 942 | 61 → 126 | 601.6 → 1,079.6 | 2,338,806 → 8,381,301 |
-| `009` | 通过 | 220 → 223 | 21 → 24 | 248.8 → 256.3 | 378,198 → 435,283 |
-| `010` | 失败 → 通过 | 800 → 255 | 114 → 32 | 925.2 → 323.1 | 6,343,178 → 745,538 |
-| `011` | 失败 | 687 → 776 | 131 → 94 | 882.1 → 823.0 | 7,739,715 → 5,049,513 |
-| `012` | 通过 | 475 → 476 | 54 → 87 | 448.2 → 630.7 | 1,695,558 → 3,889,281 |
-| `013` | 通过 | 708 → 638 | 54 → 61 | 535.5 → 638.5 | 1,965,613 → 2,421,143 |
-| `014` | 通过 | 294 → 300 | 59 → 53 | 466.7 → 420.7 | 2,034,276 → 1,628,099 |
-| `015` | 通过 | 1,845 → 1,883 | 70 → 66 | 921.4 → 885.6 | 3,047,385 → 2,551,805 |
-| `016` | 失败 | 300 → 276 | 45 → 58 | 374.0 → 471.7 | 1,294,965 → 1,895,821 |
-| `017` | 通过 | 424 → 415 | 52 → 43 | 444.3 → 392.2 | 1,708,232 → 1,359,064 |
-| `018` | 失败 | 214 → 326 | 55 → 73 | 382.6 → 519.8 | 1,627,579 → 2,839,903 |
-| `019` | 通过 | 250 → 257 | 44 → 45 | 353.4 → 373.1 | 1,231,224 → 1,186,357 |
-| `020` | 通过 | 508 → 375 | 64 → 51 | 496.3 → 433.2 | 2,250,131 → 1,453,809 |
-| `021` | 通过 | 647 → 590 | 42 → 51 | 467.8 → 504.8 | 1,192,018 → 1,724,254 |
-| `022` | 失败 | 695 → 674 | 59 → 73 | 1,010.4 → 744.4 | 2,286,663 → 3,090,516 |
-| `023` | 通过 | 900 → 803 | 106 → 103 | 874.7 → 976.4 | 5,324,864 → 5,678,065 |
-| `024` | 通过 | 539 → 518 | 55 → 63 | 501.4 → 562.0 | 1,961,672 → 2,322,531 |
-| `025` | 通过 | 662 → 588 | 69 | 1,000.4 → 783.4 | 2,812,224 → 2,569,136 |
-| `026` | 失败 → 通过 | 898 → 752 | 63 → 53 | 1,082.0 → 554.5 | 2,561,918 → 1,984,364 |
-| `027` | 通过 | 1,043 → 1,017 | 52 → 43 | 1,204.0 → 798.9 | 1,641,982 → 1,289,684 |
-| `028` | 通过 | 649 → 650 | 54 → 68 | 466.3 → 527.4 | 1,828,978 → 2,356,681 |
-| `029` | 通过 | 360 → 394 | 31 | 343.0 → 346.1 | 679,726 → 737,196 |
-| `030` | 通过 | 1,297 → 1,238 | 64 → 57 | 816.1 → 730.9 | 2,382,973 → 2,157,251 |
-| `031` | 通过 | 472 → 471 | 24 → 19 | 316.0 → 307.8 | 472,648 → 328,710 |
-| `032` | 通过 | 272 → 221 | 29 → 27 | 293.4 → 274.7 | 628,604 → 549,300 |
-| `033` | 通过 | 339 → 243 | 29 → 35 | 300.9 → 291.8 | 656,111 → 754,756 |
-| `034` | 通过 | 422 → 364 | 34 → 35 | 383.1 → 351.6 | 894,000 → 887,398 |
-
-</details>
-
-<details>
-<summary>上次失败的 7 题中，本次 2 题通过</summary>
-
-按上次录像初判分组。待判表示不能确认动作满足指令。疑似判据差异表示动作看似完成，评分另有条件。两类仍按原生失败计。
-
-**上次执行未完 · 本次通过 1/4**
-
-| 视频 | 任务 | 上次观察 | 本次 |
-| --- | --- | --- | --- |
-| `002` | 内折两袖，再把衣摆折向肩线 | 布料松脱 | 执行未完 |
-| `010` | 将碗正放并逐个套叠 | 归位预算不足 | 通过 |
-| `016` | 把钥匙插到底后顺时针旋转 | 换手后步数不足 | 执行未完 |
-| `022` | 把所有鸡蛋放入蛋盒并合盖 | 取放重试，未装完 | 执行未完 |
-
-**上次待判 · 本次通过 0/2**
-
-| 视频 | 任务 | 上次观察 | 本次 |
-| --- | --- | --- | --- |
-| `011` | 先挂好耳机，再把合上的电脑竖放入架 | 入架未到位 | 执行未完 |
-| `018` | 从左到右逐键敲击木琴 | 第一次接触的速度 | 疑似判据差异 |
-
-**上次疑似判据差异 · 本次通过 1/1**
-
-| 视频 | 任务 | 上次观察 | 本次 |
-| --- | --- | --- | --- |
-| `026` | 按件数和杆长分组套入积木 | 对齐公差 | 通过 |
-
-只比较两次正式评测。开发试跑未计入。仍未通过的原因见下方失败分析。
-
-</details>
-
-<details>
-<summary>本轮前选定的 6 道复测题</summary>
-
-本轮前选了 4 道失败题和 2 道已通过题。开发期在相同布局上试过这些任务。本表只列两次正式评测中对应的终局。
-
-上次全量通过 2/6（33.3%）。本次通过 3/6（50.0%）。只列事先选定的回合，不能代表整套成绩。
-
-| 视频 | 任务 | 上次 | 本次 | 增减秒 | 增减万 Token |
-| --- | --- | --- | --- | --- | --- |
-| `002` | 内折两袖，再把衣摆折向肩线 | 失败 | 执行未完成 | -58.3 | -39.2 |
-| `003` | 把所有杯子逐个挂上杯架 | 通过 | 通过 | +246.5 | +271.7 |
-| `010` | 将碗正放并逐个套叠 | 失败 | 通过 | -602.1 | -559.8 |
-| `016` | 把钥匙插到底后顺时针旋转 | 失败 | 执行未完成 | +97.7 | +60.1 |
-| `022` | 把所有鸡蛋放入蛋盒并合盖 | 失败 | 执行未完成 | -266.0 | +80.4 |
-| `023` | 把所有笔按要求放进笔筒 | 通过 | 通过 | +101.7 | +35.3 |
-
-增减为本次减上次。通过以外均按原生失败计，分类待人工复核。
-
-</details>
-
-<details>
-<summary>哪些回合耗时或 Token 增加</summary>
-
-列出开销增加的回合中 Token 增量最大的三题，以及时间增量最大的一题。末两列为本次减上次。
-
-| 视频 | 判定 | 推理请求 | 图像 | 秒 | 万 Token |
-| --- | --- | --- | --- | --- | --- |
-| `008` | 同为成功 | 61 → 126 | 126 → 243 | +478.0 | +604.2 |
-| `003` | 同为成功 | 62 → 101 | 111 → 153 | +246.5 | +271.7 |
-| `012` | 同为成功 | 54 → 87 | 99 → 159 | +182.4 | +219.4 |
-
-两版都通过的 26 个相同初态中，12 个同时缩短用时、减少 Token。每题按本次减上次计算，差值中位数为 -2.6 秒、+25,242 Token。下表是每题均值。
-
-| 指标 | 上次 | 本次 | 变化 |
-| --- | --- | --- | --- |
-| 模型请求 | 53.7 | 58.0 | +4.4 |
-| 程序请求 | 20.7 | 16.0 | -4.7 |
-| 控制步 | 615.4 | 591.4 | -24.0 |
-| 工具处理秒数 | 163.2 | 164.3 | +1.1 |
-| 其余会话秒数 | 281.4 | 287.3 | +5.9 |
-| 环境等开销（秒） | 115.3 | 119.7 | +4.4 |
-| 缓存命中输入 | 1,922,851 | 2,267,382 | +344,531 |
-| 未命中输入 | 58,705 | 61,518 | +2,813 |
-| 输出 | 3,153 | 3,483 | +330 |
-
-模型请求按用量记录统计。其余会话时间包含推理、传输与等待，无法从记录中单独拆出网络延迟。缓存命中的输入仍计入总 Token。
-
-两版都成功的回合里，增加秒数最多的是 `008`，多用 478.0 秒。工具处理时间变化 +63.2 秒，其余会话时间变化 +407.5 秒。程序请求 21 → 12 次，控制步 707 → 942。
-
-按相同范围比较，`008` 的 Token 增量最大（+6,042,495）。其中缓存命中输入 +5,984,233，未命中输入 +55,267，输出 +2,995。推理请求 61 → 126 次。
-
-本套共调用 `preview` 170 次。最多的是 `005`，140 次内部操作中有 21 次预检。预检不移动机器人，仍会增加模型交互和上下文。
-
-按实际控制段去重，规划或路径被拒 70 次，执行部分路径 222 次。动作未执行且三路图像与上次完全一致时，会省去重复图片。本轮少回传 45 张。
-
-共发出 2,007 次推理请求，收到 1,714 份外层回执，执行 2,503 项内部操作。推理请求按服务返回的用量增量统计。工具回执含首帧，单份回执可对应多项操作。输入中有 97.3% 命中缓存。
+| 编&#8288;号 | 片&#8288;长&#8288;（秒） | 总&#8288;耗&#8288;时&#8288;（秒） | Token | 推&#8288;理&#8288;请&#8288;求 | 图&#8288;像 | 估&#8288;价&nbsp;$ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `001` | 20.24 | 462.4 | 1,263,801 | 44 | 87 | 1.037 |
+| `002` | 9.00 | 495.8 | 1,605,658 | 53 | 96 | 1.164 |
+| `003` | 14.76 | 777.1 | 4,848,044 | 101 | 153 | 2.868 |
+| `004` | 12.24 | 655.1 | 2,165,284 | 62 | 117 | 1.553 |
+| `005` | 25.76 | 1,081.1 | 7,180,884 | 116 | 228 | 4.091 |
+| `006` | 6.76 | 512.4 | 815,759 | 34 | 69 | 0.686 |
+| `007` | 18.76 | 455.3 | 1,872,349 | 57 | 93 | 1.319 |
+| `008` | 24.76 | 1,079.6 | 8,381,301 | 126 | 243 | 4.590 |
+| `009` | 8.52 | 256.3 | 435,283 | 24 | 42 | 0.438 |
+| `010` | 7.76 | 323.1 | 745,538 | 32 | 66 | 0.679 |
+| `011` | 19.52 | 823.0 | 5,049,513 | 94 | 195 | 3.102 |
+| `012` | 13.76 | 630.7 | 3,889,281 | 87 | 159 | 2.401 |
+| `013` | 22.76 | 638.5 | 2,421,143 | 61 | 114 | 1.649 |
+| `014` | 9.00 | 420.7 | 1,628,099 | 53 | 87 | 1.183 |
+| `015` | 37.00 | 885.6 | 2,551,805 | 66 | 129 | 1.720 |
+| `016` | 11.24 | 471.7 | 1,895,821 | 58 | 102 | 1.365 |
+| `017` | 12.00 | 392.2 | 1,359,064 | 43 | 90 | 1.051 |
+| `018` | 12.00 | 519.8 | 2,839,903 | 73 | 114 | 1.822 |
+| `019` | 8.24 | 373.1 | 1,186,357 | 45 | 78 | 0.927 |
+| `020` | 10.00 | 433.2 | 1,453,809 | 51 | 84 | 1.075 |
+| `021` | 18.52 | 504.8 | 1,724,254 | 51 | 102 | 1.268 |
+| `022` | 17.76 | 744.4 | 3,090,516 | 73 | 141 | 1.961 |
+| `023` | 19.00 | 976.4 | 5,678,065 | 103 | 201 | 3.306 |
+| `024` | 14.00 | 562.0 | 2,322,531 | 63 | 120 | 1.601 |
+| `025` | 22.24 | 783.4 | 2,569,136 | 69 | 117 | 1.736 |
+| `026` | 24.52 | 554.5 | 1,984,364 | 53 | 120 | 1.439 |
+| `027` | 22.52 | 798.9 | 1,289,684 | 43 | 90 | 0.996 |
+| `028` | 15.76 | 527.4 | 2,356,681 | 68 | 111 | 1.577 |
+| `029` | 15.76 | 346.1 | 737,196 | 31 | 60 | 0.646 |
+| `030` | 25.76 | 730.9 | 2,157,251 | 57 | 117 | 1.486 |
+| `031` | 7.76 | 307.8 | 328,710 | 19 | 36 | 0.378 |
+| `032` | 13.00 | 274.7 | 549,300 | 27 | 51 | 0.535 |
+| `033` | 6.52 | 291.8 | 754,756 | 35 | 60 | 0.666 |
+| `034` | 11.24 | 351.6 | 887,398 | 35 | 72 | 0.769 |
 
 </details>
 
 ## 失败分析
 
-| 视频 | 初步分类 | 观察结果 | 人工复核 |
+5 题执行未完成。`018` 敲木琴可能存在指令与判据差异，建议重点看首键和第五键。以下分类只供复核，不改分。
+
+| 编&#8288;号 | 初&#8288;步&#8288;分&#8288;类 | 观&#8288;察&#8288;结&#8288;果 | 人&#8288;工&#8288;复&#8288;核 |
 | --- | --- | --- | --- |
 | `002` | 执行未完成 | 折下摆时袖子重新摊开，衣摆也未对齐肩部 | 待复核 |
 | `004` | 执行未完成 | 面包已入槽，压杆没有压到位 | 待复核 |
@@ -331,7 +194,7 @@
 | `018` | 判据差异 | 依次落向八键，重放时首键未达到冲击速度要求 | 待复核 |
 | `022` | 执行未完成 | 四格都有蛋，但其中三枚没有完全落进凹槽 | 待复核 |
 
-展开编号可查指令原文、失败依据和录像时间。分类只供复核，不改分。
+展开下方编号可查指令原文、判定依据和录像时间点。
 
 <details><summary>002 · 内折两袖，再把衣摆折向肩线</summary>
 
@@ -413,59 +276,121 @@
 
 ## 同类项目
 
-下列数据来自论文、项目仓库或官方榜单，核对日期为 2026-12-28。训练、输入和采样方式有差异，仅供参考。
+只看泛化、精细操作、长程和记忆四类，不含开放任务。成功率和得分都按四类等权。Roz 每题只测布局 `0`，其他项目覆盖更多布局，**仅供参考，不能据此排名**。
+
+数据取自 [RoboDojo 仿真榜单](https://robodojo-benchmark.com/leaderboard?bench=sim)和 [2026 年 12 月 28 日的分项数据](https://robodojo-benchmark.com/data/leaderboard.generated.json)。成功率看整题是否通过，得分还计入部分进度，满分 100。
+
+### VLA · 视觉语言动作模型
+
+这类模型根据图像和指令预测动作。下表取榜单的 `Avg. (w/o Open)`，覆盖同样四类任务。[现行规则](https://robodojo-benchmark.com/leaderboard/protocol)要求 VLA 评测使用三个种子。
+
+| 任&#8288;务&#8288;类&#8288;型 | Roz | OpenVLA-&#8288;OFT | π₀.₅ | X-&#8288;VLA | Hy-&#8288;VLA | G0.5 | PhysBrain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 泛化 | 75.00% | 0.00% | 8.17% | 6.78% | 8.39% | 12.83% | 47.39% |
+| 精细操作 | 75.00% | 0.00% | 5.50% | 12.00% | 8.00% | 20.42% | 44.75% |
+| 长程 | 87.50% | 0.00% | 14.67% | 9.75% | 14.92% | 32.25% | 44.92% |
+| 记忆 | 100.00% | 0.00% | 4.67% | 3.56% | 12.11% | 7.33% | 64.00% |
+| **总成功率** | **84.38%** | **0.00%** | **8.25%** | **8.02%** | **10.86%** | **18.21%** | **50.27%** |
+| 平均得分 | 86.61 | 0.24 | 13.80 | 12.52 | 16.17 | 24.86 | 56.00 |
+
+- [OpenVLA-OFT](https://github.com/moojink/openvla-oft) 基于 OpenVLA 并行预测一段连续动作。四类成功率为 0%，部分进度仍得 0.24 分。
+- [π₀.₅](https://arxiv.org/abs/2504.16054) 联合学习高层子任务和低层动作，榜单名称为 `Pi-05`。
+- [X-VLA](https://github.com/2toinf/X-VLA) 用可学习的提示向量适配不同机器人。
+- [Hy-VLA](https://github.com/Tencent-Hunyuan/Hy-Embodied-0.5-VLA) 用一个模块理解图像和语言，另一个模块生成连续动作。
+- [GalaxeaVLA G0.5](https://github.com/OpenGalaxea/GalaxeaVLA) 把推理和动作放在同一序列中生成。
+- [PhysBrain-1.5-VLA-3B](https://github.com/DeepCybo-PhysAI/PhysBrain-1.5-VLA-3B) 根据多路图像、指令和机器人状态预测双臂关节位置。
+
+### RUA · 机器人智能体
+
+智能体通过工具或程序控制机器人。下表按 [Agent Track](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) 的 34 题统计。除 Roz 外，均为榜单未标星的参评版本。日期取该版本首次上榜时间，Roz 填写计划首发日期。
+
+| 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 成&#8288;功&#8288;率 | 平&#8288;均&#8288;得&#8288;分 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 每&#8288;题&#8288;评&#8288;测 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| [Roz](#逐题结果) | GPT-6.3&nbsp;Astra<br>`medium` | 2026-12-31<br>（计划） | 84.38% | 86.61 | 2,349,897 | 571.8&nbsp;秒 | 1&nbsp;个布局 |
+| [Galbot-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) | GPT-&#8288;6.3&nbsp;Astra | [2026-12-27](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) | 95.65% | 96.73 | — | — | 多个布局 |
+| [KnowinAgent-&#8288;Uni&nbsp;Lite](https://robodojo-benchmark.com/leaderboard/rollouts/KnowinAgent?bench=sim) | GPT-&#8288;6.3&nbsp;Astra | [2026-12-17](https://robodojo-benchmark.com/leaderboard/rollouts/KnowinAgent?bench=sim) | 83.69% | 85.45 | — | — | 50&nbsp;回合 |
+| [HERON-&#8288;WorldRUA](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | [2026-12-15](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) | 82.81% | 85.87 | — | — | 多个布局 |
+| [SOLVE-&#8288;Base](https://robodojo-benchmark.com/leaderboard/rollouts/SOLVE?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | [2026-12-15](https://robodojo-benchmark.com/leaderboard/rollouts/SOLVE?bench=sim) | 69.52% | 74.78 | — | — | 多个布局 |
+| [Riemann-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Riemann-RUA?bench=sim) | Riemann-&#8288;RUA-&#8288;27B | [2026-12-21](https://robodojo-benchmark.com/leaderboard/rollouts/Riemann-RUA?bench=sim) | 54.34% | 62.16 | — | — | 多个布局 |
+| [ActBridge&nbsp;v1.0](https://robodojo-benchmark.com/leaderboard/rollouts/ActBridge_Agent?bench=sim) | GPT-&#8288;6.2&nbsp;Sol | [2026-12-16](https://robodojo-benchmark.com/leaderboard/rollouts/ActBridge_Agent?bench=sim) | 29.21% | 43.48 | — | — | 多个布局 |
+| [GPT-6&nbsp;Astra](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | [2026-09-16](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | 20.36% | 27.63 | — | — | 多个布局 |
+
+“—”表示榜单未给出同批次的单回合均值。Roz 按全部 34 回合统计，输入含缓存，加上输出后平均为 2,353,486&nbsp;Token。
+
+- **Roz** 可直接调工具，也可写短程序。通过两路相机中对应的像素估算目标位置。
+- [Galbot-RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) 是银河通用的双臂智能体，四类成功率均超过 90%。
+- [KnowinAgent-Uni Lite](https://github.com/Robo-Harness/KnowinAgent-for-RoboDojo) 根据多视角图像估算深度，逐回合编写程序。[报告](https://arxiv.org/html/2612.01893v2)中用种子 `3` 测了 1,700 回合。
+- [HERON-WorldRUA](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) 在记忆类的成功率为 98%。[Preview 论文](https://arxiv.org/html/2612.29099v1)介绍了如何跟踪物体和修正接触偏差，所用基模与榜单版不同。
+- [SOLVE-Base](https://serenos.github.io/solve-website/) 让模型指定一系列关键位姿，控制器负责在这些位姿之间移动。
+- [Riemann-RUA](https://github.com/bl-wang1/Riemann-RUA) 使用冻结的 27B 模型，根据 RGB 图像生成控制代码。
+- [ActBridge v1.0](https://www.prnasia.com/story/561364-1.shtml) 在执行中检查动作结果，让模型根据反馈调整下一步。
+- [GPT-6 Astra](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) 是 RoboDojo 团队提供的基线，可用来对照各智能体的表现。
 
 <details>
-<summary>按任务类型比较成功率</summary>
+<summary>按任务类型对照各智能体的成功率</summary>
 
-右侧三列取自[官方分项成绩](https://robodojo-benchmark.com/leaderboard?bench=sim)，依次为 PyRUA-Lean ※、Riemann-RUA、HERON-WorldRUA。泛化类含随机布局。
-
-按 [PyRUA-Lean 复测明细](https://github.com/DAGroup-PKU/PyRUA-Lean/blob/main/integrations/xpolicylab/evaluation/robodojo_summary_official.md)，泛化只取常规布局、其余沿用原表，34 题等权重算为 47.35%、53.19 分。这里演示权重和采样变化的影响。
-
-| 类型 | 上次全量 | 本次 | Lean ※ | Riemann | HERON |
-| --- | --- | --- | --- | --- | --- |
-| 泛化 | 9/12（75.0%） | 9/12（75.0%） | 43.17% | 40.67% | 73.50% |
-| 精细操作 | 6/8（75.0%） | 6/8（75.0%） | 38.25% | 67.50% | 79.25% |
-| 长程 | 6/8（75.0%） | 7/8（87.5%） | 43.75% | 44.50% | 80.50% |
-| 记忆 | 6/6（100.0%） | 6/6（100.0%） | 68.33% | 64.67% | 98.00% |
+| 方&#8288;法 | 泛&#8288;化 | 精&#8288;细&#8288;操&#8288;作 | 长&#8288;程 | 记&#8288;忆 |
+| --- | ---: | ---: | ---: | ---: |
+| **Roz** | **75.00%** | **75.00%** | **87.50%** | **100.00%** |
+| Galbot-&#8288;RUA | 93.83% | 97.50% | 92.25% | 99.00% |
+| KnowinAgent-&#8288;Uni&nbsp;Lite | 79.33% | 81.00% | 83.75% | 90.67% |
+| HERON-&#8288;WorldRUA | 73.50% | 79.25% | 80.50% | 98.00% |
+| SOLVE-&#8288;Base | 63.67% | 59.00% | 62.75% | 92.67% |
+| Riemann-&#8288;RUA | 40.67% | 67.50% | 44.50% | 64.67% |
+| ActBridge&nbsp;v1.0 | 25.00% | 14.75% | 10.75% | 66.33% |
+| GPT-6&nbsp;Astra | 30.50% | 4.00% | 8.25% | 38.67% |
 
 </details>
 
-**仿真 Agent 赛道**　[官方榜单](https://robodojo-benchmark.com/leaderboard?bench=sim)的 [2026-12-27 数据](https://robodojo-benchmark.com/data/leaderboard.generated.json)。泛化、精细操作、长程、记忆四类等权。阅读时看上文的四类等权结果。Roz 每题只跑一个布局，无法代表跨布局表现。
+<details>
+<summary>另 8 个官方标星项目（规则有差异）</summary>
 
-| 方法 | 成功率 | 得分 / 100 |
-|---|---:|---:|
-| GPT-6-Astra | 20.36% | 27.63 |
-| PyRUA-Lean ※ | 48.37% | 53.94 |
-| Riemann-RUA | 54.34% | 62.16 |
-| SimplEvo ※ | 61.71% | 68.12 |
-| RPent-HarnessVLA ※ | 71.81% | 76.85 |
-| PyRUA-REAL ※ | 76.75% | 81.42 |
-| HERON-WorldRUA | 82.81% | 85.87 |
-| HyperBrain-RSI ※ | 86.13% | 89.70 |
-| Galbot-RUA | 95.65% | 96.73 |
+[官方标星](https://robodojo-benchmark.com/leaderboard?bench=sim#agent)表示提交与[现行规则](https://robodojo-benchmark.com/leaderboard/agent-rule)有差异，不参与正式排名。这里只列四类结果。`SOLVE` 和 `SOLVE-Base` 是不同的参评版本。
 
-※ 榜单标记了与[现行规则](https://robodojo-benchmark.com/leaderboard/agent-rule)有差异的提交。具体限制因方法而异。这里按仿真赛道原值列示，未按观测或先验权限做排名。
+| 方&#8288;法 | 基&#8288;模 | 成&#8288;功&#8288;率 | 平&#8288;均&#8288;得&#8288;分 | 泛&#8288;化 | 精&#8288;细&#8288;操&#8288;作 | 长&#8288;程 | 记&#8288;忆 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [HexaShell](https://robodojo-benchmark.com/leaderboard/rollouts/HexaShell_1_5?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | 87.52% | 89.80 | 80.00% | 84.00% | 86.75% | 99.33% |
+| [HyperBrain-&#8288;RSI](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6.2&nbsp;Astra | 86.13% | 89.70 | 79.50% | 84.25% | 82.75% | 98.00% |
+| [Mibot-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Mibot_RSI?bench=sim) | GPT-&#8288;6&nbsp;Astra | 79.33% | 83.95 | 69.84% | 73.50% | 77.00% | 97.00% |
+| [PyRUA-&#8288;REAL](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 76.75% | 81.42 | 55.33% | 92.00% | 73.00% | 86.67% |
+| [SOLVE](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 74.96% | 79.50 | 63.02% | 81.50% | 61.00% | 94.33% |
+| [RPent-&#8288;HarnessVLA](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6.2&nbsp;Astra | 71.81% | 76.85 | 68.50% | 74.25% | 65.50% | 79.00% |
+| [SimplEvo](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 61.71% | 68.12 | 52.17% | 60.75% | 51.25% | 82.67% |
+| [PyRUA-&#8288;Lean](https://robodojo-benchmark.com/leaderboard/rollouts/PyRUA_Lean?bench=sim) | GPT-&#8288;6&nbsp;Astra | 48.37% | 53.94 | 43.17% | 38.25% | 43.75% | 68.33% |
 
-**五类等权，含开放任务**　[原论文表 1](https://arxiv.org/html/2607.04434v1)覆盖 42 题。保留论文发表时的数字，列顺序统一为成功率、得分。
-
-| 方法 | 成功率 | 得分 / 100 |
-|---|---:|---:|
-| OpenVLA-OFT | 0.02% | 0.21 |
-| π₀.₅ | 6.91% | 11.41 |
-| Hy-Embodied-0.5-VLA | 8.80% | 13.07 |
-
-[PyRUA-Lean 项目中的官方复测](https://github.com/DAGroup-PKU/PyRUA-Lean/blob/main/integrations/xpolicylab/evaluation/robodojo_summary_official.md)用种子 3 测了 42 题。计入开放任务后为 50.35%、55.26 分。上表 Agent 赛道只取四类，因此同一方法显示为 48.37%、53.94 分。
+</details>
 
 ## 复现
 
-从[本轮代码](https://github.com/AlvinAi96/Roz/tree/c198b6467029bb5d774f4a20c0d05ce03d42e5d9)运行，保持 `gpt-6.3-astra`、`medium`、`hybrid` 和默认信息权限。
+按[版本说明](README.md#复现实验)检出 `c198b64`，保留默认模型、推理强度和信息权限。按[环境准备](../../scripts/robodojo/README.md#环境)安装依赖、下载资产并完成 `prepare`。
 
-按[环境准备](../../scripts/robodojo/README.md)固定资产与依赖，完成 `prepare`。先检查第 1 题，再按[清单](../../configs/robodojo/tasks.json)执行至第 34 题。同一工作目录顺序执行。
+在同一终端的 Roz 根目录执行。沿用准备阶段设置的 `PY`、`RUN` 和 `WORK`。仿真前须按[运行说明](../../scripts/robodojo/README.md)确认 Isaac Sim 许可，在线任务会消耗模型额度。
 
 ```bash
+# 启用工具调用和短程序混用的模式。
 export ROZ_POLICY_MODE=hybrid
+
+# 离线核对 34 条任务指令和评测代码摘要。
+"$PY" -B "$RUN" check
+
+# 运行不计分的 align_blocks 自检，确认仿真与控制正常。
 "$PY" -B "$RUN" smoke
+
+# 在线运行第 001 题，把数字牌排成最大数。
 "$PY" -B "$RUN" run --task 1
+
+# 将头部和双腕录像合成为同款复核视频，输出文件须不存在。
+"$PY" -B scripts/robodojo/render.py --run "$WORK/runs/arrange_largest_number" --out "$WORK/review/001.mp4"
+```
+
+核对首题后，如需复现全部 34 题，在同一工作目录继续。单独跑某题可把 `--task 1` 改成[清单](../../configs/robodojo/tasks.json)中对应的编号（1–34）。
+
+```bash
+# 顺序执行其余任务，跳过已有核验结果的回合。
+"$PY" -B "$RUN" run --all
+
+# 核对动作、录像和原生判定，汇总按题等权的成功率和平均得分。
 "$PY" -B "$RUN" summary
 ```
+
+本批记录的汇总为 `Verified 34 /34`、`Success 82.35%, mean 85.15`。只跑部分任务时，`summary` 会显示 `Incomplete`。

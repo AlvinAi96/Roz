@@ -26,6 +26,11 @@ PUBLIC_VIDEOS = {
         50,
         "a74937d5a3dad5af3a7fb6a58896a8e6268e6e2141550b53fff82f80c5cd5c22",
     ),
+    ROOT / "docs/benchmarks/robodojo.md": (
+        34,
+        "d2fccc4afc4aa2da0de75d4dfadcccfdfd0afa8cb317fd6c32e8adcc57c90b66",
+        ("得分",),
+    ),
     ROOT / "docs/benchmarks/behavior.md": (
         10,
         "a5ab9230d5e60e05ebb186df317bd3f7057f5f4f3cbee0026f0afa2e60f22a66",
@@ -139,18 +144,19 @@ class ProjectLayoutTests(unittest.TestCase):
                 guide = (base / group / "README.md").read_text()
                 self.assertIn(f"({path.relative_to(base / group).as_posix()})", guide)
 
-    def _check_public_videos(self, text, count, expected_sha256):
+    def _check_public_videos(self, text, count, expected_sha256, extra_columns=()):
         """逐题核对获准的录像，只从内部链接扫描中移除已验证的单元格。"""
         section = text.partition("## 逐题结果\n")[2].partition("\n## ")[0]
         table = next((part for part in section.split("\n\n") if part.startswith("| ")), "")
         rows = table.splitlines()
         self.assertEqual(len(rows), count + 2, f"逐题结果首表应包含表头、分隔行和 {count} 题")
-        header = rows[0].replace("&#8288;", "").split(" | ")
-        self.assertTrue(header[3:6] == ["编号", "判定", "视频观看"], "录像列应紧跟判定列")
+        header = rows[0].replace("&#8288;", "").strip("| ").split(" | ")
+        expected = ["编号", "判定", "视频观看", *extra_columns, "人工复核"]
+        self.assertTrue(header[3:] == expected, "录像列应紧跟判定列，人工复核放在最后")
         manifest = []
         for number, row in enumerate(rows[2:], 1):
             cells = row.split(" | ")
-            self.assertEqual(len(cells), 7)
+            self.assertEqual(len(cells), len(header))
             self.assertTrue(cells[3] == f"`{number:03d}`", f"录像编号错位，第 {number} 题")
             match = re.fullmatch(
                 r"\[MP4\]\((https://my\.feishu\.cn/file/[A-Za-z0-9]{27})\)", cells[5]
