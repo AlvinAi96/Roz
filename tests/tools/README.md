@@ -42,7 +42,7 @@ python -m unittest discover -s tests/tools -p 'test_measurement.py' -v
 | [test_visible_geometry.py](test_visible_geometry.py) | 核对视野边界、表面区域、主轴、口沿拟合和局部跟踪 |
 | [test_visual_descent.py](test_visual_descent.py) | 限制视觉下探过程中的指尖接触范围 |
 | [test_visual_feedback.py](test_visual_feedback.py) | 用图像反馈区分持物、空抓和不可见状态 |
-| [test_visual_release.py](test_visual_release.py) | 检查释放后覆盖范围和证据缺失 |
+| [test_visual_release.py](test_visual_release.py) | 用合成点云检查松爪高度、偏心夹持、遮挡和失效观测 |
 | [test_vla.py](test_vla.py) | 核对策略输入、动作步数和执行中的取消处理 |
 
 [返回测试导航](../README.md)

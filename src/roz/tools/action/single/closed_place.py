@@ -332,13 +332,40 @@ def payload_obstructed(result):
     return bool(contacts) and all(c.get("source") == "随动包络与实测障碍相交" for c in contacts)
 
 
+def visible_support_rim(runtime, proposal):
+    """仅在视觉表面放置时，用本次目的地的实测点找可能挡住手指的圆沿。"""
+    if proposal.get("relation") != "on" or proposal.get("clearance_status") != "NOT_CHECKED":
+        return None
+    import numpy as np
+
+    from roz.tools.planning.single.cylinder import fit_rim
+
+    reference = runtime.measurements.for_planning(proposal["reference_id"])
+    points = read_points(runtime, reference)
+    try:
+        rim = fit_rim(points)
+    except ValueError:
+        return None
+    region = proposal["region"]
+    x, y, top = rim["center_base_m"]
+    if top <= region["height_m"] + region["margin_m"]:
+        return None
+    # 遮挡可能使可见平面偏向一侧。只有圆心下方也实测到支撑点，才允许对中。
+    distance = np.linalg.norm(points - [x, y, region["height_m"]], axis=1)
+    rim["center_supported"] = bool(distance.min() <= region["margin_m"])
+    return rim
+
+
 def release_candidates(runtime, item, observed, proposal):
     """按实际持物相对夹爪的偏移计算放置位置，保留可见面以上的释放间距。"""
+    from math import dist
+
     import numpy as np
 
     points = read_points(runtime, item)
     pose = pose_from_sample(observed)
     center = np.asarray(proposal["footprint_center_base_m"])
+    rim = visible_support_rim(runtime, proposal)
     # 视觉路径对掩码边缘漏入的背景深度使用稳健分位数。
     quantile = 0.10 if proposal.get("clearance_status") == "NOT_CHECKED" else 0.03
     height = float(np.quantile(points[:, 2], quantile))
@@ -355,11 +382,20 @@ def release_candidates(runtime, item, observed, proposal):
                 continue
             target = np.array(candidate["point_base_m"])
             offset = np.r_[target[:2] - center, target[2] + clearance - height]
+            position = np.asarray(pose["position"]) + offset
+            # 凹面最宽的平面可能在底部。落点在圆沿内时，松爪前手指也应留在沿上方。
+            if rim:
+                xy = rim["center_base_m"][:2]
+                top = rim["center_base_m"][2]
+                if position[2] < top + clearance and dist(target[:2], xy) < rim["diameter_m"] / 2:
+                    position[2] = top + clearance
+                    if rim["center_supported"]:
+                        position[:2] += xy - target[:2]
             options.append(
                 {
                     "target_pose": {
                         **pose,
-                        "position": (np.asarray(pose["position"]) + offset).tolist(),
+                        "position": position.tolist(),
                     },
                     "held_candidate_id": item["candidate_id"],
                 }
