@@ -134,7 +134,7 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 每题从启动到退出计时。Token 包含输入和输出，缓存输入已计入。1k 表示 1,000 个 Token。
 
-具体详见：[逐题记录、首轮结果、时间和用量对照](docs/benchmarks/README.md)
+表中通过率沿用各基准的本地判定。[逐题记录与用量](docs/benchmarks/README.md) · [人工复核结果](docs/benchmarks/README.md#失败回合怎么复核)
 
 ## 6. 怎么复现评测
 
