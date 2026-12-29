@@ -3,6 +3,7 @@
 import json
 import mimetypes
 import re
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -10,11 +11,24 @@ from urllib.parse import unquote, urlsplit
 from roz.records.store import dumps, read_events
 from roz.runtime.access import public_artifact
 from roz.web.pages import FILES, page
+from roz.web.requests import RequestLog
+
+
+def finished(root):
+    events = read_events(root / "events.jsonl")[0]
+    completed = any(e.get("kind") == "run_finished" for e in events)
+    if (root / "supervisor.json").exists():
+        supervision = json.loads((root / "supervisor.json").read_text())
+        completed = supervision.get("status") not in ("starting", "running") and (
+            completed or supervision.get("termination_confirmed") is True
+        )
+    return completed
 
 
 def serve(root, port, *, plan=None, demos=None):
     if demos is not None and plan is None:
         raise ValueError("--demos 需与 --plan 一起使用")
+    native = None
     batch = None
     if plan is not None:
         from roz.web.batch import BatchView
@@ -23,7 +37,21 @@ def serve(root, port, *, plan=None, demos=None):
         single = None
     else:
         root = Path(root).resolve()
-        single = (root, json.loads((root / "run.json").read_text()))
+        if (root / "run.json").is_file():
+            single = (root, json.loads((root / "run.json").read_text()))
+        else:
+            from roz.web.outcomes import outcome
+
+            native = RequestLog(root)
+            single = (root, outcome(root, native.benchmark))
+
+    @lru_cache(maxsize=8)
+    def requests_for(directory):
+        if native is not None:
+            return native
+        if not finished(directory):
+            raise ValueError("运行尚未结束")
+        return RequestLog(directory)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -31,6 +59,8 @@ def serve(root, port, *, plan=None, demos=None):
 
         def do_GET(self):
             path = unquote(urlsplit(self.path).path)
+            if path == "/favicon.ico":
+                return self.send_body(204, b"", "image/x-icon")
             selected = single
             if batch is not None:
                 if path == "/":
@@ -62,6 +92,27 @@ def serve(root, port, *, plan=None, demos=None):
             root, meta = selected
             content_type = "application/json"
             status = 200
+            if path in FILES:
+                return self.send_body(200, *page(path))
+            if path == "/api/requests" or path.startswith("/policy-frames/"):
+                try:
+                    log = requests_for(root)
+                except (ValueError, OSError):
+                    return self.send_body(404, b"no completed recording", "text/plain")
+                if path == "/api/requests":
+                    return self.send_body(200, dumps(log.requests).encode(), content_type)
+                frame = log.frame(path.removeprefix("/policy-frames/"))
+                if frame is None:
+                    return self.send_body(404, b"frame unavailable", "text/plain")
+                return self.send_body(200, frame, "image/png")
+            if native is not None:
+                # 原生目录只提供已选字段与回执引用的图片，不开放通用文件路由。
+                if path == "/api/state":
+                    return self.send_body(200, dumps({"outcome": meta}).encode(), content_type)
+                if path == "/api/terminal":
+                    value = {"available": True, "status": meta["status"]}
+                    return self.send_body(200, dumps(value).encode(), content_type)
+                return self.send_body(404, b"not found", "text/plain")
             if path == "/api/state":
                 state = json.loads((root / "state.json").read_text())
                 if (root / "progress.json").exists():
@@ -88,18 +139,12 @@ def serve(root, port, *, plan=None, demos=None):
                     )
                     if supervision["status"] == "timeout":
                         state["budget"]["seconds_remaining"] = 0.0
+                state["has_policy_log"] = (root / "policy-events.jsonl").is_file()
                 body = dumps({**meta, **state}).encode()
             elif path == "/api/terminal":
                 from roz.records.terminal import terminal_summary
 
-                events = read_events(root / "events.jsonl")[0]
-                completed = any(e.get("kind") == "run_finished" for e in events)
-                if (root / "supervisor.json").exists():
-                    supervision = json.loads((root / "supervisor.json").read_text())
-                    completed = supervision.get("status") not in ("starting", "running") and (
-                        completed or supervision.get("termination_confirmed") is True
-                    )
-                body = dumps(terminal_summary(root, completed)).encode()
+                body = dumps(terminal_summary(root, finished(root))).encode()
             elif path == "/api/events":
                 body = dumps(read_events(root / "events.jsonl")[0]).encode()
             elif path == "/api/execution":
@@ -122,8 +167,6 @@ def serve(root, port, *, plan=None, demos=None):
                         "vla": report["vla"],
                     }
                 ).encode()
-            elif path in FILES:
-                body, content_type = page(path)
             elif path.startswith("/artifacts/"):
                 relative = path.removeprefix("/artifacts/")
                 target = (root / relative).resolve()

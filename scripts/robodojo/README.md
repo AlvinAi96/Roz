@@ -81,6 +81,8 @@ uv pip check --python "$SIM_PY"
 
 编号 1–34。单题核对后逐步扩大批次。`run --all` 顺序执行，跳过已核验回合。一个 `WORK` 只运行一个进程。`summary` 核对每题回执、动作、折衣物接触缓冲区、三路录像和原生判分。只跑完首题时会显示 `Verified 1 /34` 和 `Incomplete`，全部核验后才报告总成功率。
 
+首题生成 `verified.json` 后，用 `roz view --run "$WORK/runs/arrange_largest_number" --port 0` 在[网页](../../docs/guides/replay.md)中对照双臂操作和三路画面。
+
 ## 调试一次动作
 
 用[检查点命令](../../src/roz/runtime/checkpoint/README.md)恢复到动作开始前。[replay.py](replay.py) 只在调试进程中连接本地控制器。保留上面设置的环境变量，使用空闲的 `WORK`，结果写进新的调试目录。

@@ -18,6 +18,8 @@ python -m unittest discover -s tests/web -p 'test_viewer.py' -v
 
 | 文件 | 核对内容 |
 |---|---|
+| [test_requests.py](test_requests.py) | 检查请求与回执配对、终局隔离、脱敏、图片校验和文件访问范围 |
+| [test_requests.cjs](test_requests.cjs) | 验证多次调用、无动作请求与部分执行提示 |
 | [test_terminal_ui.py](test_terminal_ui.py) | 封存前隐藏终局，离线展示完整证据 |
 | [test_viewer.py](test_viewer.py) | 检查批次路由、视频分段读取和异常终止页面 |
 | [test_playback.cjs](test_playback.cjs) | 重建存档分支，跳过不可确认的画面 |

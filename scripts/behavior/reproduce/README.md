@@ -58,6 +58,8 @@ bash "$RUN" formal --max-cases 10
 bash "$RUN" report
 ```
 
+首回合结束后，用 `roz view --run "$P/runs/${SERIES:-repro1}/formal/picking_up_trash-01" --port 0` 在[网页](../../../docs/guides/replay.md)中查看底盘移动、手臂动作和工具回执。
+
 ## 核对回合数
 
 在 `$P/runs/$SERIES/formal/comparison.json` 中，两项的 `completed` 都应为 5。把两项的 `wins` 相加再除以 10，得到本次抓取成功率。[统计脚本](../protocol.py)保留完整清单的分母，因此只跑 10 回合时 `roz_pct` 为 `null`，没有 `overall` 字段。

@@ -146,14 +146,25 @@ P90 取升序第 ⌈0.9 × 回合数⌉ 项。录像编号对应最高值。
 本页共 **134 个实测回合**。LIBERO-PRO 40、RoboTwin 50、RoboDojo 34、[BEHAVIOR 10](behavior.md#复现)。BEHAVIOR 用 `formal --max-cases 10`，两项抓取各跑实例 1–5，实例 26 的自检不计分。
 
 <details>
-<summary>核对当前分支的执行代码</summary>
+<summary>按实测版本重跑，保留当前分支</summary>
 
-在包含实测提交的仓库根目录执行。第一条命令检查当前执行代码与 LIBERO-PRO 实测版本是否一致。第二条列出它与上次四套联测的执行文件差异。两条都跳过 README，保留 Skill。
+要复现表中成绩，在包含完整提交历史的仓库根目录执行以下命令，为两次评测各建一个独立目录。
 
 ```bash
-git diff --exit-code 7e4402d70b84d738eb539f215380a8523ad34395 HEAD -- src configs scripts pyproject.toml ":(exclude)**/README.md"
+# 检出 LIBERO-PRO 复测使用的版本。
+git worktree add --detach ../Roz-libero-7e4402d 7e4402d70b84d738eb539f215380a8523ad34395
+
+# 检出 RoboTwin、RoboDojo 和 BEHAVIOR 联测使用的版本。
+git worktree add --detach ../Roz-other-c198b64 c198b6467029bb5d774f4a20c0d05ce03d42e5d9
+
+# 对照 LIBERO-PRO 实测版本检查当前分支的差异，保留 Skill，跳过 README。
+git diff --stat --exit-code 7e4402d70b84d738eb539f215380a8523ad34395 HEAD -- src configs scripts pyproject.toml ":(exclude)**/README.md"
+
+# 列出两次实测之间变动的执行文件。
 git diff --name-only c198b6467029bb5d774f4a20c0d05ce03d42e5d9 7e4402d70b84d738eb539f215380a8523ad34395 -- src configs scripts pyproject.toml ":(exclude)**/README.md"
 ```
+
+在对应目录按分报告安装、运行，确认脚本和 Python 包都来自该目录。每次重跑使用新输出目录。第三条命令会列出当前分支的改动，包含工具和回放页的更新，发现差异时返回 `1`。查看旧回合时，可回到当前分支，按[回放指南](../guides/replay.md)读取已有记录。
 
 </details>
 

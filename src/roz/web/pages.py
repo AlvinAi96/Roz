@@ -9,6 +9,7 @@ FILES = {
     "/assets/roz/timeline.js": ("timeline.js", "text/javascript; charset=utf-8"),
     "/assets/roz/timeline-view.js": ("timeline-view.js", "text/javascript; charset=utf-8"),
     "/assets/roz/tool-table.js": ("tool-table.js", "text/javascript; charset=utf-8"),
+    "/assets/roz/requests.js": ("requests.js", "text/javascript; charset=utf-8"),
     "/assets/roz/viewer.js": ("viewer.js", "text/javascript; charset=utf-8"),
     "/assets/roz/evidence.js": ("evidence.js", "text/javascript; charset=utf-8"),
     "/assets/roz/viewer.css": ("viewer.css", "text/css; charset=utf-8"),

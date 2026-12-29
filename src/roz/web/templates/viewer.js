@@ -117,19 +117,40 @@ $("more-events").onclick = () => {
 async function update() {
   let finished = false;
   try {
+    const state = await fetch("api/state");
+    if (!state.ok) throw Error("运行记录读取失败");
+    const s = await state.json();
+    if (s.outcome) {
+      await requestView(s.outcome);
+      return true;
+    }
     const responses = await Promise.all([
-      fetch("api/state"),
       fetch("api/events"),
       fetch("api/costs"),
       fetch("api/terminal"),
     ]);
     if (responses.some((r) => !r.ok)) throw Error("运行记录读取失败");
-    const [s, ev, costs, terminal, replay, execution] = await Promise.all([
+    const [ev, costs, terminal, replay, execution] = await Promise.all([
       ...responses.map((r) => r.json()), replayInfo,
       fetch("api/execution").then((r) => r.ok ? r.json() : null),
     ]);
     finished = terminal.available || Boolean(s.host_supervision?.termination_confirmed);
     $("error").textContent = "";
+    if (s.has_policy_log && terminal.available) {
+      const link = $("requests-link");
+      link.hidden = false;
+      if (new URLSearchParams(location.search).has("requests")) {
+        link.href = location.pathname;
+        link.textContent = "返回阶段回放";
+        await requestView({
+          backend: s.backend, task: replay?.case, instruction: s.instruction,
+          status: terminal.status, seed: replay?.seed ?? s.seed, steps: s.budget.actions_confirmed,
+          wall_s: replay?.wall_s ?? s.host_supervision?.wall_s,
+          session_s: s.limits.seconds - s.budget.seconds_remaining,
+        });
+        return true;
+      }
+    }
     const source = replay?.source_group?.split("/");
     const suite = source?.[0] || s.backend;
     const benchmark = source?.[1];
@@ -164,11 +185,11 @@ async function update() {
       inference_s: 0,
       models: [],
     };
-    $("learned-cost").textContent =
-      `本地学习策略 ${learned.inferences} 次推理 · ${learned.inference_s.toFixed(2)} 秒`;
+    $("learned-cost").textContent = learned.models?.length
+      ? `动作策略 ${learned.inferences} 次推理 · ${learned.inference_s.toFixed(2)} 秒` : "";
     $("learned-models").replaceChildren();
-    for (const model of learned.models) {
-      const a = node("a", `${model.id} · ${model.kind} · 查看权重与训练来源`);
+    for (const model of learned.models || []) {
+      const a = node("a", `${model.id} · ${model.kind} · 查看登记配置`);
       a.href = "artifacts/" + model.artifact;
       a.target = "_blank";
       a.rel = "noopener";

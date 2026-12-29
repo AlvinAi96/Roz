@@ -11,6 +11,7 @@
     <a class="brand" href="/">Roz<span>.</span></a>
     <nav aria-label="页面内导航">
       <a id="batch-link" href="/" hidden>所有用例</a>
+      <a id="requests-link" href="?requests" hidden>按请求回放</a>
       <a href="#replay">执行回放</a>
       <a href="#diagnostics">诊断记录</a>
       <a href="#tool-stats">工具统计</a>
@@ -58,13 +59,16 @@
           <p id="video-note" class="muted"></p>
         </div>
         <div id="observation-area">
+          <div id="image-options" class="inline-links" hidden></div>
           <figure>
             <img id="frame" alt="机器人观测画面" hidden>
             <p id="no-frame" class="muted">等待观测画面。</p>
           </figure>
           <div class="scrub">
+            <button id="previous" type="button" hidden aria-label="上一步">←</button>
             <button id="play" type="button">播放观测</button>
             <input id="scrubber" type="range" min="0" max="0" value="0" aria-label="原始观测序列">
+            <button id="next" type="button" hidden aria-label="下一步">→</button>
           </div>
           <p id="caption" class="muted"></p>
         </div>
@@ -231,6 +235,7 @@
   <script defer src="/assets/roz/viewer.js"></script>
   <script defer src="/assets/roz/timeline-view.js"></script>
   <script defer src="/assets/roz/tool-table.js"></script>
+  <script defer src="/assets/roz/requests.js"></script>
   <script defer src="/assets/roz/evidence.js"></script>
 </body>
 </html>
