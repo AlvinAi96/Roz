@@ -117,28 +117,28 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 3. 机器人执行后返回新的观测。模型检查放置结果，选择继续或结束。
 4. 查看终端最后一行的任务编号、`PASS` 或 `FAIL` 和用时。`completed` 只说明程序已结束。
 
-**本次实跑**　[第 001 题](docs/benchmarks/libero.md#逐题结果)通过。共 11 次 `robot` 请求、11 项操作、496 个控制步，启动到退出 182.6 秒。
+**第 001 题通过**　[本次实跑](docs/benchmarks/libero.md#逐题结果)共 10 次 `robot` 请求、12 项操作、493 个控制步，从启动到退出 191.8 秒。
 
 已有开发记录时，`DEV` 要指向实际开发目录，以检查初态是否重复。
 
 ## 5. 评测结果
 
-使用 [c198b64](https://github.com/AlvinAi96/Roz/commit/c198b6467029bb5d774f4a20c0d05ce03d42e5d9) 和 `gpt-6.3-astra`，推理强度 `medium`。四套共 134 个回合，按各自判据分别统计。
+模型为 `gpt-6.3-astra`，推理强度 `medium`。LIBERO-PRO 在 [7e4402d](https://github.com/AlvinAi96/Roz/commit/7e4402d70b84d738eb539f215380a8523ad34395) 单独复测，另外三套保留 [c198b64](https://github.com/AlvinAi96/Roz/commit/c198b6467029bb5d774f4a20c0d05ce03d42e5d9) 的 94 个回合。
 
 | 基准 | 机器人 | 范围 | 通过率 | 平均秒 | 平均 Token |
 |---|---|---|---:|---:|---:|
-| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 33/40（82.5%） | 278.6 | 757,623 |
+| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 36/40（90.0%） | 272.5 | 674,758 |
 | [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 36/50（72.0%） | 154.2 | 276,040 |
 | [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent Track 34 题，固定布局 | 28/34（82.4%） | 571.8 | 2,353,486 |
 | [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取，各 5 例 | 10/10（100.0%） | 395.7 | 354,046 |
 
-每题从启动到退出计时，Token 为全部输入与输出之和，包含缓存命中。本轮正式评测没有中断或补测。RoboDojo 仅作工程对照，未参榜。BEHAVIOR 只测两个抓取子目标，采用本地判据。四套评测范围与官方协议有差异，成绩仅供参考。
+每题从启动到退出计时。Token 包含输入和输出，缓存输入已计入。四套均为本地结果，口径与官方有差异。RoboDojo 只测固定布局，BEHAVIOR 只测两个抓取子目标。
 
 [逐题记录、首轮结果、时间和用量对照](docs/benchmarks/README.md)
 
 ## 6. 怎么复现评测
 
-按[评测说明](docs/benchmarks/README.md)导出本次 134 个回合的清单，核对版本、种子和判据，再从每套第一题开始。
+按[评测说明](docs/benchmarks/README.md#复现实验)核对各套使用的版本、任务清单、初态和判据。先跑每套的第一题。
 
 | 基准 | 安装、运行和检查结果 |
 |---|---|

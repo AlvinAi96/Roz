@@ -49,9 +49,9 @@ python -m roz.checks
 python -m scripts.benchmarks
 ```
 
-**怎样读结果**　以 [`b6f6655`](https://github.com/AlvinAi96/Roz/commit/b6f66550d889b403d33ddb80969ce999e705b41e) 的独立环境为例，Python 通过 478 项、跳过 27 项，网页通过 4 项。其中 24 项需要单臂仿真或配套服务，另 3 项需要 R1 Pro 环境。若跳过更多，先看每一项的原因。
+**怎样读结果**　以 [`7e4402d`](https://github.com/AlvinAi96/Roz/commit/7e4402d70b84d738eb539f215380a8523ad34395) 为例，默认 Python 测试通过 537 项，跳过 27 项。网页测试通过 4 项。
 
-[原生测试](native/README.md#启用仿真用例)会补跑这 27 项。BEHAVIOR 另有 14 项协议测试，需单独执行。重复运行的用例只计一次。
+按[原生测试说明](native/README.md#启用仿真用例)补跑单臂环境的 24 项和 R1 Pro 环境的 3 项。后者另有 15 项协议测试。按用例名去重，共通过 579 项 Python 测试。测试数量不计入评测回合。
 
 ## 验收
 

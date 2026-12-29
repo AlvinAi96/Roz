@@ -66,7 +66,7 @@ flowchart TD
 
 ### BEHAVIOR 如何接入
 
-下文四套示例的请求编号取自[已归档的回合](https://github.com/AlvinAi96/Roz/commit/c198b6467029bb5d774f4a20c0d05ce03d42e5d9)。重新运行同一题时，模型可能选不同的操作，编号和步数也会变化。
+下文请求编号来自实跑日志。LIBERO-PRO 用 [7e4402d](https://github.com/AlvinAi96/Roz/commit/7e4402d70b84d738eb539f215380a8523ad34395)，另外三套用 [c198b64](https://github.com/AlvinAi96/Roz/commit/c198b6467029bb5d774f4a20c0d05ce03d42e5d9)。同一题重跑时，模型可能选择不同的操作，编号和步数也会变化。
 
 以 [BEHAVIOR 第 001 题](benchmarks/behavior.md#逐题结果)“拿起蓝色汽水罐”为例。[episode.py](../scripts/behavior/episode.py) 负责运行 BEHAVIOR 的一个回合。下面从 `main` 和 `policy` 中摘出三处调用，省略了检查点参数。
 
@@ -218,7 +218,7 @@ flowchart TD
 
 在传送带任务的日志里查 `request=6`，可以看到编号 9 到 13 的 5 项 `hold` 操作。批量查询和短程序每次最多执行 6 项。[`Operations.execute`](../src/roz/runtime/policy/operations.py) 会把每次操作的公开数值返回给程序。遇到受阻或超限，先把控制权交还模型。
 
-[LIBERO-PRO 第 004 题](benchmarks/libero.md#逐题结果)也走这个入口。第 13 次请求只发了一段程序。第 17 项操作 `plan_motion` 返回路径编号，程序把编号交给第 18 项操作 `execute_joint_path`。模型收到执行反馈和一张新图。这两项操作都通过了。最终布丁放在指定区域外，整题判为失败。
+[LIBERO-PRO 第 004 题](benchmarks/libero.md#逐题结果)要把白杯放到盘子上，布丁放到盘子右侧。复核页里找到第 10 次请求，可看到同一段程序做了两件事。第 13 项操作 `plan_motion` 返回路径编号。第 14 项操作 `execute_joint_path` 用这个编号执行了 33 步，返回一张新图。录像中对应 27.70 到 29.35 秒。整题最终通过。
 
 `plan` 只记录计划，不移动机器人。`finish` 请求结束回合。需要控制器收尾时，收尾也按一项操作执行。例如 RoboTwin 第 042 题的第 11 次请求是 `finish`，对应第 12 项操作。是否通过由评测器独立判断。
 
@@ -295,10 +295,10 @@ Roz 使用独立的临时配置目录，回合结束后关闭服务并清理该�
 
 ### 四套基准分别从哪里进入
 
-`Interface.dispatch` 把查询和动作交给 `Operations.execute`，每一项都调用一次 `handler(名称, 参数)`。对照两段录像，两次闭爪恰好都是第 16 次请求，模型都用 `tool` 调用了一项操作。
+`Interface.dispatch` 把查询和动作交给 `Operations.execute`，每一项都调用一次 `handler(名称, 参数)`。下面两次闭爪都由模型用 `tool` 发起。两种机器人接收的参数不同。
 
-- [LIBERO-PRO 第 002 题](benchmarks/libero.md#逐题结果)用 `{"op":"gripper","command":"close"}` 闭合单臂夹爪。仿真执行 16 步，返回 1 张图。
-- [BEHAVIOR 第 001 题](benchmarks/behavior.md#逐题结果)用 `{"left":0}` 指定左夹爪。仿真执行 40 步，返回 3 张图。
+- [LIBERO-PRO 第 007 题](benchmarks/libero.md#逐题结果)的第 3 次请求用 `{"op":"gripper","command":"close"}` 闭合单臂夹爪。仿真执行 13 步，返回 1 张图。
+- [BEHAVIOR 第 001 题](benchmarks/behavior.md#逐题结果)的第 16 次请求用 `{"left":0}` 指定左夹爪。仿真执行 40 步，返回 3 张图。
 
 适配器负责把操作参数交给对应的控制器。即使仿真器在另一个进程里运行，传过去的也是当前这一项操作。短程序始终由共用解释器逐项调用工具。
 
