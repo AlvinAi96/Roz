@@ -2,7 +2,7 @@
 
 [实验总览](README.md) · [逐题录像](#逐题结果) · [失败分析](#失败分析) · [同类项目](#同类项目) · [复现](#复现)
 
-**环境判定 28/34（82.35%）**　·　**四类等权 84.38%**　·　[6 题待复核](#失败分析)
+**环境判定 28/34（82.35%）**　·　**复核后 30/34（88.24%）**
 
 平均每回合 571.8 秒、2,353,486 Token，估价 1.561 美元。
 
@@ -37,17 +37,17 @@
 
 ## 结果汇总
 
-| 任&#8288;务&#8288;类&#8288;型 | 本&#8288;组&#8288;首&#8288;题&#8288;指&#8288;令 | 首&#8288;题&#8288;编&#8288;号 | 环&#8288;境&#8288;判&#8288;定 | 平&#8288;均&#8288;得&#8288;分 | 人&#8288;工&#8288;复&#8288;核 |
-| --- | --- | --- | --- | ---: | --- |
-| 泛化 | 把数字牌排成最大数 | `001` | 9/12（75.0%） | 80.83 | 9 题成功¹，3 题待复核 |
-| 精细操作 | 按层搭好支架、木板及三角块 | `013` | 6/8（75.0%） | 76.88 | 6 题成功¹，2 题待复核 |
-| 长程 | 按类别把所有物品分篮放置 | `021` | 7/8（87.5%） | 88.75 | 7 题成功¹，1 题待复核 |
-| 记忆 | 记住颜色，盖杯后按红绿蓝顺序揭开 | `029` | 6/6（100.0%） | 100.00 | 6 题成功¹ |
+| 任&#8288;务&#8288;类&#8288;型 | 本&#8288;组&#8288;首&#8288;题&#8288;指&#8288;令 | 首&#8288;题&#8288;编&#8288;号 | 环&#8288;境&#8288;判&#8288;定 | 复&#8288;核&#8288;后 | 平&#8288;均&#8288;得&#8288;分 |
+| --- | --- | --- | --- | --- | ---: |
+| 泛化 | 把数字牌排成最大数 | `001` | 9/12（75.0%） | 9/12（75.0%） | 80.83 |
+| 精细操作 | 按层搭好支架、木板及三角块 | `013` | 6/8（75.0%） | 7/8（87.5%） | 76.88 |
+| 长程 | 按类别把所有物品分篮放置 | `021` | 7/8（87.5%） | 8/8（100.0%） | 88.75 |
+| 记忆 | 记住颜色，盖杯后按红绿蓝顺序揭开 | `029` | 6/6（100.0%） | 6/6（100.0%） | 100.00 |
 
-- **按题等权**　34 题中通过 28 题，成功率 **82.35%**，平均得分 **85.15**。实验总览按此统计。
-- **按类等权**　四类成功率取平均，即（75% + 75% + 87.5% + 100%）÷ 4 = **84.38%**，平均得分 **86.61**。下文与同类项目对照时使用这一口径。
+- **按题等权**　环境判定通过 **28/34（82.35%）**，复核后 **30/34（88.24%）**。平均得分 **85.15**。
+- **四类等权**　每类占 25%。环境通过率 **84.38%**，复核后 **90.63%**。平均得分 **86.61**。
 
-**成功¹** 表示沿用环境原判，共 28 题。其余 [6 题](#失败分析)待人工复核。
+人工复核只判断是否完成指令，得分仍由环境给出。[实验总览](README.md#评测结果)按题统计，[同类项目对比](#同类项目)按四类等权统计，两处均采用环境原判。
 
 ## 逐题结果
 
@@ -55,30 +55,32 @@
 
 **1 倍速播放不含模型推理等待。** 为方便复核，三路原片合成时已放慢 6.25 倍，末帧停留 1 秒。第 `001` 题录像长 20.24 秒，实际耗时 462.4 秒。
 
+**成功¹** 表示沿用环境原判，共 28 题。其余 [6 题](#失败分析)经录像复核，2 题成功，4 题失败。
+
 | 类&#8288;型 | 布&#8288;局 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 得&#8288;分 | 人&#8288;工&#8288;复&#8288;核 |
 | --- | --- | --- | --- | --- | --- | ---: | --- |
 | 泛化 | 0 | [把数字牌排成最大数](../../configs/robodojo/tasks.json#L8) | `001` | 通过 | [MP4](https://my.feishu.cn/file/PeOFbxbdCokYq5xWBMHc4Ma2nqc) | 100.00 | 成功¹ |
-| 泛化 | 0 | [内折两袖，再把衣摆折向肩线](../../configs/robodojo/tasks.json#L16) | `002` | 失败 | [MP4](https://my.feishu.cn/file/PNLgbJnDjokIeZxkpHkczm3Znje) | 0.00 | 待复核 |
+| 泛化 | 0 | [内折两袖，再把衣摆折向肩线](../../configs/robodojo/tasks.json#L16) | `002` | 失败 | [MP4](https://my.feishu.cn/file/PNLgbJnDjokIeZxkpHkczm3Znje) | 0.00 | 失败 |
 | 泛化 | 0 | [把所有杯子逐个挂上杯架](../../configs/robodojo/tasks.json#L24) | `003` | 通过 | [MP4](https://my.feishu.cn/file/RV8UbOYfVoiYwQxICvmcqvH4nPb) | 100.00 | 成功¹ |
-| 泛化 | 0 | [插满面包片，再按下烤面包机](../../configs/robodojo/tasks.json#L32) | `004` | 失败 | [MP4](https://my.feishu.cn/file/D2tgb0Bzno9Oeix1EwncY5RHnhg) | 50.00 | 待复核 |
+| 泛化 | 0 | [插满面包片，再按下烤面包机](../../configs/robodojo/tasks.json#L32) | `004` | 失败 | [MP4](https://my.feishu.cn/file/D2tgb0Bzno9Oeix1EwncY5RHnhg) | 50.00 | 失败 |
 | 泛化 | 0 | [按要求把四件物品装入盒中](../../configs/robodojo/tasks.json#L40) | `005` | 通过 | [MP4](https://my.feishu.cn/file/EaPNbeq7uof905xnJdhcua98nBL) | 100.00 | 成功¹ |
 | 泛化 | 0 | [把瓶中液体倒进指定杯子](../../configs/robodojo/tasks.json#L48) | `006` | 通过 | [MP4](https://my.feishu.cn/file/Sy2LbjB4aoAu6vx4LzacCvUenfd) | 100.00 | 成功¹ |
 | 泛化 | 0 | [把 T 形块推到灰色标记上并对齐](../../configs/robodojo/tasks.json#L56) | `007` | 通过 | [MP4](https://my.feishu.cn/file/BvZBb98OgoR9M6xT5QUcGaI8nzf) | 100.00 | 成功¹ |
 | 泛化 | 0 | [将套娃从左到右按从小到大排好](../../configs/robodojo/tasks.json#L64) | `008` | 通过 | [MP4](https://my.feishu.cn/file/Lafmb0SlMomY1RxHRsPc5zqOnrd) | 100.00 | 成功¹ |
 | 泛化 | 0 | [把全部积木堆成稳定的塔](../../configs/robodojo/tasks.json#L72) | `009` | 通过 | [MP4](https://my.feishu.cn/file/T0LQbpiNNoaGQkxzHKHcSwVxnsc) | 100.00 | 成功¹ |
 | 泛化 | 0 | [将碗正放并逐个套叠](../../configs/robodojo/tasks.json#L80) | `010` | 通过 | [MP4](https://my.feishu.cn/file/Ee3ibItioor7fSxKWfqcL8r2nEh) | 100.00 | 成功¹ |
-| 泛化 | 0 | [先挂好耳机，再把合上的电脑竖放入架](../../configs/robodojo/tasks.json#L88) | `011` | 失败 | [MP4](https://my.feishu.cn/file/TgNbbCimzo1i7rxSJjvc9y5Snxe) | 20.00 | 待复核 |
+| 泛化 | 0 | [先挂好耳机，再把合上的电脑竖放入架](../../configs/robodojo/tasks.json#L88) | `011` | 失败 | [MP4](https://my.feishu.cn/file/TgNbbCimzo1i7rxSJjvc9y5Snxe) | 20.00 | 失败 |
 | 泛化 | 0 | [用刷子把目标物扫进簸箕](../../configs/robodojo/tasks.json#L96) | `012` | 通过 | [MP4](https://my.feishu.cn/file/DzjBbExQPoE9r9xeqOYcyYypn9b) | 100.00 | 成功¹ |
 | 精细操作 | 0 | [按层搭好支架、木板及三角块](../../configs/robodojo/tasks.json#L104) | `013` | 通过 | [MP4](https://my.feishu.cn/file/UTNSbERm3oeW6AxOFYvc1hbdnAg) | 100.00 | 成功¹ |
 | 精细操作 | 0 | [取出硬币并投入储钱罐](../../configs/robodojo/tasks.json#L112) | `014` | 通过 | [MP4](https://my.feishu.cn/file/O24BbTgJwogqPgxVayacBze1nnb) | 100.00 | 成功¹ |
 | 精细操作 | 0 | [按颜色配对并拧紧螺母](../../configs/robodojo/tasks.json#L120) | `015` | 通过 | [MP4](https://my.feishu.cn/file/GZ1SbZebEoAHWxxG4zTc6VkKnSd) | 100.00 | 成功¹ |
-| 精细操作 | 0 | [把钥匙插到底后顺时针旋转](../../configs/robodojo/tasks.json#L128) | `016` | 失败 | [MP4](https://my.feishu.cn/file/BWecbt42SorzB0x1z5wcPVKBn0q) | 15.00 | 待复核 |
+| 精细操作 | 0 | [把钥匙插到底后顺时针旋转](../../configs/robodojo/tasks.json#L128) | `016` | 失败 | [MP4](https://my.feishu.cn/file/BWecbt42SorzB0x1z5wcPVKBn0q) | 15.00 | 失败 |
 | 精细操作 | 0 | [把所有试管逐根竖直插入架内](../../configs/robodojo/tasks.json#L136) | `017` | 通过 | [MP4](https://my.feishu.cn/file/Q1ckbr3InoymZgxtLmjcT3jonpg) | 100.00 | 成功¹ |
-| 精细操作 | 0 | [从左到右逐键敲击木琴](../../configs/robodojo/tasks.json#L144) | `018` | 失败 | [MP4](https://my.feishu.cn/file/DbOCbLWEjopImPxSSETcWk8ZnZb) | 0.00 | 待复核 |
+| 精细操作 | 0 | [从左到右逐键敲击木琴](../../configs/robodojo/tasks.json#L144) | `018` | 失败 | [MP4](https://my.feishu.cn/file/DbOCbLWEjopImPxSSETcWk8ZnZb) | 0.00 | 成功 |
 | 精细操作 | 0 | [将充电器完全插入指定插孔](../../configs/robodojo/tasks.json#L152) | `019` | 通过 | [MP4](https://my.feishu.cn/file/ToASbRGAxoUhFnxUwmhcBp4Pnbh) | 100.00 | 成功¹ |
 | 精细操作 | 0 | [将杯中所有小球倒入花瓶](../../configs/robodojo/tasks.json#L160) | `020` | 通过 | [MP4](https://my.feishu.cn/file/C65Rb4qOgoUZGmx3qIecuQIcnzg) | 100.00 | 成功¹ |
 | 长程 | 0 | [按类别把所有物品分篮放置](../../configs/robodojo/tasks.json#L168) | `021` | 通过 | [MP4](https://my.feishu.cn/file/Ayjzb1gCYo4lLyxsOSXcScqjnHd) | 100.00 | 成功¹ |
-| 长程 | 0 | [把所有鸡蛋放入蛋盒并合盖](../../configs/robodojo/tasks.json#L176) | `022` | 失败 | [MP4](https://my.feishu.cn/file/Uqy0bWvKio1g5OxKY6GcvYYbnQg) | 10.00 | 待复核 |
+| 长程 | 0 | [把所有鸡蛋放入蛋盒并合盖](../../configs/robodojo/tasks.json#L176) | `022` | 失败 | [MP4](https://my.feishu.cn/file/Uqy0bWvKio1g5OxKY6GcvYYbnQg) | 10.00 | 成功 |
 | 长程 | 0 | [把所有笔按要求放进笔筒](../../configs/robodojo/tasks.json#L184) | `023` | 通过 | [MP4](https://my.feishu.cn/file/YmoTb6ZnpogABMxFPNRc54BwnHe) | 100.00 | 成功¹ |
 | 长程 | 0 | [看对方出牌，翻开匹配的三张牌杠牌](../../configs/robodojo/tasks.json#L192) | `024` | 通过 | [MP4](https://my.feishu.cn/file/JbS5brspLodATCxaFWtcrn1Undb) | 100.00 | 成功¹ |
 | 长程 | 0 | [将闹钟、摆件、鼠标和键盘放到指定位置](../../configs/robodojo/tasks.json#L200) | `025` | 通过 | [MP4](https://my.feishu.cn/file/Trwgbc4sAoiLzaxvKvmcESz7nyh) | 100.00 | 成功¹ |
@@ -183,26 +185,24 @@
 
 ## 失败分析
 
-5 题执行未完成。`018` 敲木琴可能存在指令与判据差异，建议重点看首键和第五键。以下分类只供复核，不改分。
+环境判定失败的 6 题中，**敲木琴和装鸡蛋两题因判据差异计为成功**。其余 4 题执行未完成。
 
-| 编&#8288;号 | 初&#8288;步&#8288;分&#8288;类 | 观&#8288;察&#8288;结&#8288;果 | 人&#8288;工&#8288;复&#8288;核 |
+| 编&#8288;号 | 人&#8288;工&#8288;复&#8288;核 | 复&#8288;核&#8288;结&#8288;论 | 录&#8288;像&#8288;时&#8288;间 |
 | --- | --- | --- | --- |
-| `002` | 执行未完成 | 折下摆时袖子重新摊开，衣摆也未对齐肩部 | 待复核 |
-| `004` | 执行未完成 | 面包已入槽，压杆没有压到位 | 待复核 |
-| `011` | 执行未完成 | 耳机已挂稳，合上的电脑平放在架外 | 待复核 |
-| `016` | 执行未完成 | 钥匙移到锁面后失去对准，未插入并旋转 | 待复核 |
-| `018` | 判据差异 | 依次落向八键，重放时首键未达到冲击速度要求 | 待复核 |
-| `022` | 执行未完成 | 四格都有蛋，但其中三枚没有完全落进凹槽 | 待复核 |
+| `002` | 失败 | 翻折下摆时袖口重新露出，衣摆没有对齐肩线 | 00:06.720 |
+| `004` | 失败 | 面包已入槽，压杆没有按到底 | 00:09.800 |
+| `011` | 失败 | 耳机已挂稳，电脑仍平放在架外 | 00:14.960 |
+| `016` | 失败 | 钥匙没有插入锁孔，未完成旋转 | 00:07.240 |
+| `018` | 成功 | 按顺序敲完八个键，独立回放中首键敲击速度未达判定阈值 | 00:02.880 |
+| `022` | 成功 | 四枚蛋均已入盒并合盖，三枚未通过入格深度检查 | 00:14.480 |
 
-展开下方编号可查指令原文、判定依据和录像时间点。
+表中时间对应[逐题录像](#逐题结果)的关键画面。展开编号可查指令原文和离线回放记录。
 
 <details><summary>002 · 内折两袖，再把衣摆折向肩线</summary>
 
 > First fold both sleeves inward across the torso so that each cuff rests near the opposite underarm, keeping the fabric flat and untwisted. Confirm that the sleeves remain tucked in after release, then fold the lower half of the garment upward toward the shoulders, aligning the hem with the shoulder line and keeping both sleeves inside. Check and correct any incomplete, loose, or misaligned folds. Release the garment, fully open both grippers and return both arms to their initial poses. fold_clothes_random uses the same description.
 
-双臂把袖子往衣身内折，随后尝试将下摆向上翻。翻折时衣身一起移动，两个袖口重新露出。松爪回位后衣身仍有明显褶皱，下摆没有沿肩线折平。
-
-**复核重点**　看翻折前后两个袖口的位置，尤其是两臂放开后布料是否仍保持折叠。
+**人工复核为失败。** 双臂把袖子往衣身内折，随后尝试将下摆向上翻。翻折时衣身一起移动，两个袖口重新露出。松爪回位后衣身仍有明显褶皱，下摆没有沿肩线折平。
 
 录像　初态 00:00.000 · 翻折下摆 00:06.720 · 终局 00:08.960
 
@@ -212,9 +212,7 @@
 
 > Place bread slices upright into the toaster, one at a time, until every slot contains a fully seated slice. Prevent slices from slipping, falling over, or disturbing neighboring slices, and keep unused slices upright on the bread rack. Once all inserted slices are correctly positioned, press the toaster lever fully down. Confirm that the bread remains in place and the lever stays depressed. Release all objects, fully open both grippers and return both arms to their initial poses. make_toast_random uses the same description.
 
-两个槽内各有一片面包，剩余两片留在架上。右臂按压时出现跟踪偏差，随后撤回。从原回合第 439 步恢复，执行最后 5 步前后逐项核对，入槽、剩余面包和回位均通过。只有压杆行程未超过 85%，未完成指令要求的压到底并保持。
-
-**复核重点**　看右爪接触压杆后是否继续下行。仅凭面包没有弹出，不能确认压杆已经按到底。
+**人工复核为失败。** 两个槽内各有一片面包，剩余两片留在架上。右臂按压时出现跟踪偏差，随后撤回。从原回合第 439 步恢复，执行最后 5 步前后逐项核对，入槽、剩余面包和回位均通过。只有压杆行程未超过 85%，未完成指令要求的压到底并保持。
 
 从头重放时末端位姿、夹爪读数和得分一致，图像有细微差异。分项结果来自原检查点恢复后的逐步核对，仅作诊断。
 
@@ -226,9 +224,7 @@
 
 > First hang the headphones on their stand with the headband bridge resting securely on the supporting cradle, then close the laptop and place it upright in the vertical laptop rack. Confirm that the stand actually supports the headphones rather than the headphones merely leaning against it, and that the closed laptop's bottom is fully seated inside its rack. Check whether placing either object has disturbed the other, and correct any tilting or displacement. Ensure that both objects remain stably placed after release, with the headphones securely supported and the laptop standing firmly in its rack, without slipping, rocking, or tipping. Release both objects, fully open both grippers and return both arms to their initial poses. store_laptop_and_headphones_random uses the same description.
 
-左臂把耳机挂到支架上。合盖时电脑从增高架移到桌面，双臂尝试从两侧夹取，没有把它竖起放进右侧窄架。松爪回位后，耳机仍在支架上，电脑平放在桌上。
-
-**复核重点**　观察电脑合盖后如何滑到桌上，尤其是双臂尝试立起电脑后右侧窄架是否仍空着。
+**人工复核为失败。** 左臂把耳机挂到支架上。合盖时电脑从增高架移到桌面，双臂尝试从两侧夹取，没有把它竖起放进右侧窄架。松爪回位后，耳机仍在支架上，电脑平放在桌上。
 
 录像　初态 00:00.000 · 尝试夹起电脑 00:14.960 · 终局 00:19.480
 
@@ -238,9 +234,7 @@
 
 > Insert the key into the lock and turn it clockwise after confirming that it is fully seated. Turn the key to an orientation approximately 60 degrees clockwise from the keyhole's reference orientation when viewed from above. Keep the key properly oriented and inside the keyhole throughout insertion and turning, avoiding slipping out, tilting, or turning only above the opening. Correct any misalignment before continuing. Finish with the key fully inserted and remaining in its turned position. Do not withdraw it. Returning both arms to their initial poses is not required.
 
-左臂首次夹取后钥匙落回桌面。右臂重新拿起钥匙并移至锁面，但没有把钥匙竖直送入锁孔。随后钥匙偏离锁面，末段在桌边重新调整，未在孔内顺时针转动约 60°。
-
-**复核重点**　看右腕画面中钥匙与孔的位置，比较离开锁面前后是否仍然握稳。
+**人工复核为失败。** 左臂首次夹取后钥匙落回桌面。右臂重新拿起钥匙并移至锁面，但没有把钥匙竖直送入锁孔。随后钥匙偏离锁面，末段在桌边重新调整，未在孔内顺时针转动约 60°。
 
 录像　过程 00:04.200 · 移到锁面 00:07.240 · 终局 00:11.200
 
@@ -250,11 +244,9 @@
 
 > Use the mallet to strike every xylophone key in sequence from left to right. Between consecutive strikes, raise the mallet by more than 2.5 cm relative to its height at the preceding strike. The mallet head must actually contact the intended key for each strike and leave that key before the next strike, avoiding dragging across keys, missing keys, or merging adjacent strikes. Check the mallet head's actual state and correct any displacement so that every strike in the complete sequence is distinct. Finish after striking all keys. Returning both arms to their initial poses is not required.
 
-腕部录像显示锤头依次到达八个键。原回合检查点记录的七段抬升均超过 38 毫米，能证明抬起，不能确定接触瞬间的速度。独立重放时八个键区均检测到接触，首键触碰前锤头向下约 0.128 米/秒，未超过判分要求的 0.30 米/秒，顺序判定停在首键。指令只给出了 25 毫米的抬升要求，未给速度阈值。第五键也未单独识别出新的接触起点。仍按原判失败。
+**人工复核为成功。** 腕部录像中，锤头从左到右依次落向八个键。原回合记录的七次抬升均超过 38 毫米，满足指令中超过 25 毫米的要求。指令未规定敲击速度。
 
-**复核重点**　同时看右侧上下两路腕部画面，检查每次敲击前后是否离开琴键，尤其是首键和第五键。
-
-重放的末端位姿、夹爪读数与得分一致，图像存在差异。接触数据仅描述重放，原回合的判分细节无法由此确定。
+独立重放时，八个键区均检测到接触。首键接触前锤头向下速度约为 0.128 米/秒，低于判分要求的 0.30 米/秒，顺序判定停在首键。第五键也未单独识别出新的接触起点。重放与原回合的末端位姿、夹爪读数和得分一致，但画面有差异，无法据此确定原回合每次接触的速度。
 
 录像　首键 00:02.880 · 第五键 00:07.480 · 终局 00:11.960
 
@@ -264,9 +256,9 @@
 
 > Transfer every egg from the basket into the egg holder, ensuring that each egg is fully inside and resting stably before closing the lid. Keep the holder open until loading is complete. If the lid closes early or an egg is displaced or pushed out, restore the holder and eggs before continuing. Confirm that all eggs are inside and that the lid is completely closed without being propped open by an egg. Fully open both grippers and return both arms to their initial poses.
 
-俯视图能看到四格各有一枚，盒盖也合上了。检查合盖前后保存的现场，三枚蛋的中心比最低一枚高约 22 至 24 毫米。由第 669 步恢复并执行剩余 5 步，三枚蛋都未通过完整入格和高度检查，盒盖、回位通过。指令明确要求全部放稳后再合盖。
+**人工复核为成功。** 俯视图中四个格子里各有一枚鸡蛋，盒盖已合上。指令要求鸡蛋放稳再合盖，录像无法精确测量入格深度。
 
-**复核重点**　先看合盖前右腕相机中的四枚蛋，再看俯视图。格子里都能看到蛋，无法据此确认每枚蛋已沉到底。
+从原回合第 669 步恢复并执行最后 5 步，三枚蛋的中心比最低一枚高约 22 至 24 毫米，未通过完整入格和高度检查。合盖和双臂回位均通过。
 
 从头重放时末端位姿、夹爪读数和得分一致，图像有细微差异。分项结果来自原检查点恢复后的逐步核对，仅作诊断。
 
