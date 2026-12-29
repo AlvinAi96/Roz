@@ -15,6 +15,19 @@ from roz import settings
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# 每份报告只允许这批已逐题下载、核对并验证访客播放的录像。
+# 清单按「三位编号 空格 URL」逐行拼接，末尾不换行。
+PUBLIC_VIDEOS = {
+    ROOT / "docs/benchmarks/libero.md": (
+        40,
+        "0f4bab4fad72b0b265b7636932534f8272b985d559ff2acb6161d79c0faf910d",
+    ),
+    ROOT / "docs/benchmarks/behavior.md": (
+        10,
+        "a5ab9230d5e60e05ebb186df317bd3f7057f5f4f3cbee0026f0afa2e60f22a66",
+    ),
+}
+
 
 class ProjectLayoutTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("git"), "需要 Git 验证忽略规则")
@@ -122,12 +135,12 @@ class ProjectLayoutTests(unittest.TestCase):
                 guide = (base / group / "README.md").read_text()
                 self.assertIn(f"({path.relative_to(base / group).as_posix()})", guide)
 
-    def _check_libero_videos(self, text):
+    def _check_public_videos(self, text, count, expected_sha256):
         """逐题核对获准的录像，只从内部链接扫描中移除已验证的单元格。"""
         section = text.partition("## 逐题结果\n")[2].partition("\n## ")[0]
         table = next((part for part in section.split("\n\n") if part.startswith("| ")), "")
         rows = table.splitlines()
-        self.assertEqual(len(rows), 42, "逐题结果首表应包含表头、分隔行和 40 题")
+        self.assertEqual(len(rows), count + 2, f"逐题结果首表应包含表头、分隔行和 {count} 题")
         header = rows[0].replace("&#8288;", "").split(" | ")
         self.assertTrue(header[3:6] == ["编号", "判定", "视频观看"], "录像列应紧跟判定列")
         manifest = []
@@ -143,10 +156,9 @@ class ProjectLayoutTests(unittest.TestCase):
             cells[5] = "MP4"
             rows[number + 1] = " | ".join(cells)
 
-        # 摘要来自逐个下载核验过的清单。按「三位编号 空格 URL」逐行拼接，末尾不换行。
         self.assertEqual(
             hashlib.sha256("\n".join(manifest).encode()).hexdigest(),
-            "0f4bab4fad72b0b265b7636932534f8272b985d559ff2acb6161d79c0faf910d",
+            expected_sha256,
             "录像与已核验清单不符，请核对题号、文件内容和访问权限",
         )
         return text.replace(table, "\n".join(rows), 1)
@@ -158,8 +170,8 @@ class ProjectLayoutTests(unittest.TestCase):
         broken = []
         for page in pages:
             raw = page.read_text()
-            if page == ROOT / "docs/benchmarks/libero.md":
-                raw = self._check_libero_videos(raw)
+            if page in PUBLIC_VIDEOS:
+                raw = self._check_public_videos(raw, *PUBLIC_VIDEOS[page])
             # 失败时只报告文件名，避免把内部地址复制到测试日志。
             if re.search(
                 r"(?i)(?:feishu\.(?:cn|com)|larksuite\.com)/(?:docx?|wiki|sheets|base|drive|file)/",

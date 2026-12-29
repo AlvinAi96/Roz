@@ -31,7 +31,7 @@ python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 | [test_robotwin_release.py](test_robotwin_release.py) | 校验归档摘要，重放关节动作并核对实际种子和判定 |
 | [test_robotwin_review.py](test_robotwin_review.py) | 检查口沿测量、收回时的视野、松爪后的步数和停止条件 |
 | [test_robotwin_wrist.py](test_robotwin_wrist.py) | 用合成深度图检查腕部阻挡、指尖横扫、双臂斜向接近和整段预算 |
-| [test_project_layout.py](test_project_layout.py) | 核对工具表、源码入口、文档链接和凭据忽略规则。按编号校验 LIBERO-PRO 录像，拦截其他飞书内部链接 |
+| [test_project_layout.py](test_project_layout.py) | 核对工具表、源码入口、文档链接和凭据忽略规则。按编号校验 LIBERO-PRO 和 BEHAVIOR 的录像链接，拦截其他飞书内部链接 |
 | [test_settings.py](test_settings.py) | 修改临时配置，核对预算、模式、任务和权限，检查复现记录排除个人配置 |
 | [test_tool_permissions.py](test_tool_permissions.py) | 核对四套工具权限、参数声明和 LIBERO-PRO 补拍建议，拒绝未授权操作 |
 
