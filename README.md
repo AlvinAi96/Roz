@@ -13,7 +13,7 @@ Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Cod
 - **采用 Plan-and-Execute 模式，支持动态调整计划。** 模型先将任务拆解为多个可验证的阶段，再根据执行过程中的最新观测、动作反馈和剩余预算调整后续计划。
 - **支持单次工具调用与多步程序混合执行。** 需要看新画面时，模型可以先执行一步。动作能由数值反馈确定时，可以写一段短程序连续调用工具。四套基准都[逐项检查并执行](docs/architecture.md#宿主怎样执行请求)。
 - **决策不使用仿真特权信息和任务级先验知识。** 为贴近真实机器人的工作条件，模型仅依据任务指令、本轮传感器观测、硬件标定和执行反馈行动，不读取仿真真值、成功标记或历史任务解法。
-- **支持任务执行全过程追溯与前端可视化回放。** 在[网页回放](docs/guides/replay.md)中，可以沿时间线对照相机画面、模型生成的程序、工具调用和机器人实际动作，定位哪一步偏离了预期。
+- **支持任务执行全过程追溯与前端可视化回放。** 在[网页回放](#7-前端可视化回放)中，可以沿时间线对照相机画面、模型生成的程序、工具调用和机器人实际动作，定位哪一步偏离了预期。
 - **支持基于快照检查点（Checkpoint）的现场恢复与分段调试。** 四套基准共用[调试入口](src/roz/runtime/checkpoint/README.md)。恢复动作前的现场，单独验证改动。无法直接还原的场景可按已确认的动作重建。
 - **采用模块化架构，支持按需扩展。** Roz 将智能体决策逻辑与仿真环境、机器人本体解耦，开发者可复用统一的[决策入口](src/roz/runtime/policy/README.md)，接入新的仿真基准和机器人本体，或按[扩展指南](docs/development/extension-guide.md)添加工具（Tool）、技能（Skill）和运行时检查（Check）。
 - **具备跨仿真平台、跨机器人本体的任务执行能力。** Roz 已在 LIBERO-PRO、RoboTwin、RoboDojo 和 BEHAVIOR 四套基准上完成 [134 个回合的评测](docs/benchmarks/README.md)，覆盖单臂、双臂和移动双臂机器人，分别分析任务成功率、Token 消耗和任务耗时。
@@ -123,44 +123,63 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 ## 5. 评测结果
 
-模型为 `gpt-6.3-astra`，推理强度 `medium`。LIBERO-PRO 在 [7e4402d](https://github.com/AlvinAi96/Roz/commit/7e4402d70b84d738eb539f215380a8523ad34395) 单独复测，另外三套保留 [c198b64](https://github.com/AlvinAi96/Roz/commit/c198b6467029bb5d774f4a20c0d05ce03d42e5d9) 的 94 个回合。
+四套基准均在本地评测，模型为 `gpt-6.3-astra`，推理强度为 `medium`。
 
-| 基准 | 机器人 | 范围 | 通过率 | 平均秒 | 平均 Token |
+| 基准 | 机器人 | 范围 | 通过率 | 平&#8288;均&#8288;耗&#8288;时 | 平&#8288;均&nbsp;Token |
 |---|---|---|---:|---:|---:|
-| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 36/40（90.0%） | 272.5 | 674,758 |
-| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 36/50（72.0%） | 154.2 | 276,040 |
-| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent Track 34 题，固定布局 | 28/34（82.4%） | 571.8 | 2,353,486 |
-| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取，各 5 回合 | 10/10（100.0%） | 395.7 | 354,046 |
+| [LIBERO-&#8288;PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 36/40（90.0%） | 272.5 s | 674.8k |
+| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-&#8288;AgileX&nbsp;双&#8288;臂 | Clean 50 题 | 36/50（72.0%） | 154.2 s | 276.0k |
+| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent&nbsp;Track&nbsp;34&nbsp;题 | 28/34（82.4%） | 571.8 s | 2,353.5k |
+| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取各 5 例 | 10/10&#8288;（100.0%） | 395.7 s | 354.0k |
 
-每题从启动到退出计时。Token 包含输入和输出，缓存输入已计入。四套均为本地结果，口径与官方有差异。RoboDojo 只测固定布局，BEHAVIOR 只测两个抓取子目标。
+每题从启动到退出计时。Token 包含输入和输出，缓存输入已计入。1k 表示 1,000 个 Token。
 
-[逐题记录、首轮结果、时间和用量对照](docs/benchmarks/README.md)
+具体详见：[逐题记录、首轮结果、时间和用量对照](docs/benchmarks/README.md)
 
 ## 6. 怎么复现评测
 
 按[评测说明](docs/benchmarks/README.md#复现实验)核对各套使用的版本、任务清单、初态和判据。先跑每套的第一题。
 
-| 基准 | 安装、运行和检查结果 |
-|---|---|
-| [LIBERO-PRO](scripts/libero/README.md) | 选择任务编号，执行单题，按动作记录生成回放。 |
-| [RoboTwin](scripts/robotwin/README.md) | 准备 Clean 场景，从种子 2 开始，核对实际种子和终局。 |
-| [RoboDojo](scripts/robodojo/README.md) | 核对资产和配置，用固定布局自检后按题号运行。 |
-| [BEHAVIOR](docs/benchmarks/behavior.md#复现) | 用实例 26 自检，不计分。用 `formal --max-cases 10` 跑两项抓取的实例 1–5。 |
+[LIBERO-PRO](scripts/libero/README.md) · [RoboTwin](scripts/robotwin/README.md) · [RoboDojo](scripts/robodojo/README.md) · [BEHAVIOR](docs/benchmarks/behavior.md#复现)
 
-## 7. 怎么增加一个 benchmark
+## 7. 前端可视化回放
+
+跑完[第 4 节的示例](#4-示例运行)后，在同一终端执行对应的回放命令。若已更换终端，请把 `$OUT` 替换为那次运行的输出目录。
+
+```bash
+# 查看 CPU 示例的两次试跑记录。
+roz view --plan "$OUT/plan.json" --port 0
+```
+
+```bash
+# 查看 LIBERO-PRO 黑碗搬运任务的观测和操作记录。
+roz view --plan "$OUT/batch/plan.json" --port 0
+```
+
+在浏览器中打开终端输出的 `viewer` 地址，选一个回合，点击「打开回放与过程记录」。CPU 示例可查看程序和执行结果，黑碗示例还可点击「播放观测」查看相机画面。回到终端按 `Ctrl+C` 停止服务。
+
+查看记录无需重启仿真器。若已[渲染 LIBERO-PRO 双机位录像](scripts/libero/README.md#回放)，在第二条命令末尾加上 `--demos "$OUT/video"` 即可同步播放。更多用法见[回放指南](docs/guides/replay.md)。
+
+## 8. 怎么增加一个 benchmark
 
 1. 在 [settings.SUITES](src/roz/settings.py) 登记名称，在 [configs](configs/README.md) 新建基准目录，分别用 `tasks.json`、`run.json`、`tools.json` 声明任务、运行参数和授权工具。
 2. 在 [benchmarks](src/roz/benchmarks/README.md) 用 `spec.py` 校验参数，用 `adapter.py` 接入观测和动作。[本体](src/roz/robots/README.md)记录关节和夹爪约定。共用工具放 [tools](src/roz/tools/README.md)，基准专属说明放 [skills](src/roz/skills/README.md)。
 3. 在 [scripts](scripts/README.md) 用 `catalog.py` 列出任务与初态，用 `run.py` 执行单题和独立评分。更新[实验说明](docs/benchmarks/README.md)。
 4. 按[扩展规范](docs/development/extension-guide.md)完成注册与打包。通过[信息检查](docs/development/information-access.md)和[测试](tests/README.md)后，再跑首题。
 
-## 8. 用 Codex 开发和评测
+## 9. 用 Codex 开发和评测
+
+Roz 是我和 Codex 一起开发的开源项目。也欢迎你用 Codex 玩转 Roz，试着跑通一个示例、回放一次抓取，或给机器人加一个新工具。
 
 在仓库根目录打开 Codex，先让它读 [AGENTS.md](AGENTS.md)。下面的提示词可以直接复制，基准名和任务号按需替换。
 
 **熟悉项目**
 
 > 按 [examples/README.md](examples/README.md) 在 CPU 上跑通入门示例，不调用在线模型。沿一条指令解释观测从哪里来、动作在哪里执行、结果在哪里判定。
+
+**前端可视化回放**
+
+> 在 `~/roz-runs/` 下找到第 4 节最近一次跑完的示例，用 `roz view` 启动[网页回放](#7-前端可视化回放)，把访问地址发给我。选一个回合，结合操作记录和工具回执，说明机器人做了什么、是否完成了任务。只读已有记录，不重新跑仿真。
 
 **开发工具**
 
