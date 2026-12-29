@@ -22,7 +22,6 @@ python -m unittest discover -s tests/tools -p 'test_measurement.py' -v
 | [test_approach_recovery.py](test_approach_recovery.py) | 模拟近终点停滞，验证恢复条件与替代姿态 |
 | [test_cylinder.py](test_cylinder.py) | 从可见圆柱表面生成抓取候选并检查间隙 |
 | [test_grasp_check.py](test_grasp_check.py) | 比较夹爪与物体运动，区分随动、空抓和证据不足 |
-| [test_learned.py](test_learned.py) | 训练小型控制器，核对输入、版本和闭环执行 |
 | [test_manipulation_generalization.py](test_manipulation_generalization.py) | 变换物体和场景，检查方法能否复用 |
 | [test_measurement.py](test_measurement.py) | 用同帧及新帧检查测量复用、过期与深度缺失 |
 | [test_observed_world.py](test_observed_world.py) | 在可见障碍中检查连杆碰撞和空间索引 |
@@ -33,7 +32,7 @@ python -m unittest discover -s tests/tools -p 'test_measurement.py' -v
 | [test_profiles.py](test_profiles.py) | 核查后端声明、控制器和硬件能力是否一致 |
 | [test_region_grasps.py](test_region_grasps.py) | 由选区生成抓取位姿，检查候选是否仍有效 |
 | [test_relative_placement.py](test_relative_placement.py) | 检查相对目标、边缘和接近失败时的处理 |
-| [test_remote_policy.py](test_remote_policy.py) | 检查策略服务输入和特权接口隔离 |
+| [test_remote_policy.py](test_remote_policy.py) | 检查外部动作服务的权限、版本、动作边界和配置冻结 |
 | [test_sensor_motion.py](test_sensor_motion.py) | 核对世界坐标、预检和接触前的动作限制 |
 | [test_sensor_profile.py](test_sensor_profile.py) | 切换传感器和噪声配置，检查深度缺失时不会回退到真值 |
 | [test_stereo.py](test_stereo.py) | 用已知对应点检验双视角几何和纯 RGB 输入 |

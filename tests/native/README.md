@@ -24,7 +24,6 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
 | [test_native_can.py](test_native_can.py) | 在换物场景检查初态和重放一致性 |
 | [test_native_capture_resolution.py](test_native_capture_resolution.py) | 变更渲染尺寸，核对跨环境检查点恢复 |
 | [test_native_checkpoint.py](test_native_checkpoint.py) | 恢复存档并重放相同控制序列 |
-| [test_native_learned.py](test_native_learned.py) | 执行已训练控制器，核对回放和任务终局 |
 | [test_native_libero.py](test_native_libero.py) | 恢复 LIBERO 初态，比较 RGB-D 和动作结果 |
 | [test_native_motion.py](test_native_motion.py) | 运行逆解、避障、跟踪和重放 |
 | [test_native_perception.py](test_native_perception.py) | 经会话抓图，检查 RGB-D 标定与空间测量 |
@@ -32,7 +31,7 @@ python -m unittest discover -s tests/native -p 'test_libero.py' -v
 | [test_native_profiles.py](test_native_profiles.py) | 在不同关节和机器人配置中核对动作定义 |
 | [test_native_robot_kinematics.py](test_native_robot_kinematics.py) | 仅用机器人结构验证正解、逆解与路径 |
 | [test_native_sensor_boundary.py](test_native_sensor_boundary.py) | 核对传感器权限，从轨迹执行和闭爪前分别恢复 |
-| [test_native_unprivileged_modules.py](test_native_unprivileged_modules.py) | 用默认权限运行恢复、感知和已训练控制器 |
+| [test_native_unprivileged_modules.py](test_native_unprivileged_modules.py) | 在默认权限下恢复机械臂状态，核对编码器与剩余预算 |
 | [test_native_visual_feedback.py](test_native_visual_feedback.py) | 在真实仿真中核对空抓与物体随动 |
 | [test_sam3_native.py](test_sam3_native.py) | 用真实分割服务核对多实例、漏检与标定 |
 

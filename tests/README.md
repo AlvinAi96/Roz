@@ -23,7 +23,7 @@
 ```bash
 # 按锁定的版本约束安装 Roz 和离线测试所需的依赖。
 python -m pip install -c configs/requirements-native.lock.txt \
-  -e '.[agent,learning,perception]' scipy opencv-python mujoco
+  -e '.[agent,perception]' scipy opencv-python mujoco
 
 # 让测试优先加载当前分支的源码和仓库内的脚本。
 export PYTHONPATH="$PWD/src:$PWD"

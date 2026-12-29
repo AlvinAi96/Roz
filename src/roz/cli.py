@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from roz.envs import BACKENDS, catalog
+from roz.envs import catalog
 from roz.envs.registry import registered
 from roz.records.store import dumps
 from roz.runtime.client import SessionError, command
@@ -97,7 +97,7 @@ def parser():
         "--learned-policy",
         action="append",
         default=[],
-        help="登记固定版本的控制器 JSON，可重复指定",
+        help="登记本机外部动作服务的 JSON 配置，可重复指定",
     )
     cmd.add_argument("--port", type=int, default=8765)
     for name in (
@@ -170,14 +170,9 @@ def parser():
         "backends",
         help="列出已登记的任务、机械臂和控制器",
     )
-    learned = sub.add_parser("policy")
-    learning = learned.add_subparsers(dest="policy_operation", required=True)
-    training = learning.add_parser("fit")
-    training.add_argument("--dataset", required=True)
-    training.add_argument("--out", required=True)
-    training.add_argument("--id", required=True)
-    training.add_argument("--backend", required=True, action="append", choices=BACKENDS)
-    inspecting = learning.add_parser("inspect")
+    policies = sub.add_parser("policy", help="检查外部动作策略配置")
+    commands = policies.add_subparsers(dest="policy_operation", required=True)
+    inspecting = commands.add_parser("inspect", help="校验服务配置、模型摘要和动作规格")
     inspecting.add_argument("--file", required=True)
     batch = sub.add_parser("eval", help="冻结并运行 YAML 定义的评测批次")
     batch.add_argument("--config", required=True, help="批次 YAML 文件")
@@ -226,14 +221,9 @@ def main():
         elif args.operation == "backends":
             print(dumps({"backends": catalog()}))
         elif args.operation == "policy":
-            from roz.tools.action.single.learned import fit, load
+            from roz.tools.action.single.learned import load
 
-            result = (
-                fit(args.dataset, args.out, args.id, args.backend)
-                if args.policy_operation == "fit"
-                else load(args.file)
-            )
-            print(dumps(result))
+            print(dumps(load(args.file)))
         elif args.operation == "host":
             from roz.runtime.host import supervise
 

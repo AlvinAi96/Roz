@@ -62,7 +62,7 @@ def tree_hash(root):
     return digest(rows)
 
 
-def fingerprint(backends, environment, learned=False, codex=None, *, codex_model_config=None):
+def fingerprint(backends, environment, codex=None, *, codex_model_config=None):
     from roz.records.provenance import provenance
 
     project = Path(__file__).resolve().parents[3]
@@ -78,8 +78,6 @@ def fingerprint(backends, environment, learned=False, codex=None, *, codex_model
     packages = set()
     for backend in backends:
         packages.update(packages_for(backend))
-    if learned:
-        packages.add("numpy")
     if packages:
         for name in sorted(packages):
             spec = importlib.util.find_spec(name)
@@ -399,7 +397,6 @@ def freeze(spec_path, output):
     inventory = fingerprint(
         backends,
         enforced,
-        learned=bool(learned),
         codex=codex,
         codex_model_config=requested_model_config,
     )
@@ -549,7 +546,6 @@ def verify_plan(path):
     actual = fingerprint(
         sorted({case["backend"] for case in plan["cases"]}),
         plan["fingerprint"]["environment"],
-        learned=bool(plan.get("learned_policies")),
         codex=plan["policy"].get("codex_launcher"),
         codex_model_config=plan["policy"].get("codex_model_config"),
     )

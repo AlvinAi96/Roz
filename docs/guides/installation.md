@@ -32,11 +32,17 @@ nvidia-smi --query-gpu=index,name,memory.free,memory.total --format=csv
 从 Roz 根目录运行。已有 `.venv` 时，直接从激活环境那行开始。
 
 ```bash
+# 创建 Python 3.12 虚拟环境。
 uv venv --python 3.12 --seed .venv
+# 激活本地环境。
 source .venv/bin/activate
-python -m pip install -e '.[agent,robosuite,learning]'
+# 安装 Roz 和 Robosuite 仿真依赖。
+python -m pip install -e '.[agent,robosuite]'
+# 列出本地会话可用的环境和控制器。
 roz backends
+# 使用 OSMesa 离屏渲染。
 export MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa
+# 启动 Panda 抓取任务，将记录保存到新目录。
 roz host --backend robosuite-lift --run ../first-panda
 ```
 

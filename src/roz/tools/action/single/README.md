@@ -35,8 +35,10 @@ LIBERO 可以直接跟踪一条已规划的路径，也可以从当前画面完�
 
 | 工具与源码 | 用途 | 输入 | 输出 |
 |---|---|---|---|
-| [`execute_learned_policy`](learned.py) | 运行已登记的控制策略 | `policy_id`、`instruction`，可选目标、夹爪指令、步数和容差 | 状态、实际步数、推理时间和停止检查 |
+| [`execute_learned_policy`](learned.py) | 调用已登记的本机 HTTP 动作服务 | `policy_id`、`instruction`，可选目标、夹爪指令、步数和容差 | 状态、实际步数、推理时间和停止检查 |
 | [`run_vla`](vla.py) | 用当前图像和指令预测并执行短动作 | `instruction`，默认 15 步 | 执行状态、实际步数、最近观测和事件编号 |
+
+通过 `roz policy inspect --file SERVICE.json` 校验外部动作服务的配置。启动本地会话时用 `--learned-policy SERVICE.json` 登记服务，批次计划用 `learned_policies` 固定配置与摘要。默认不加载外部策略。配置字段见[本机服务示例](../../../../../tests/tools/test_remote_policy.py)。
 
 ## 内部实现
 
@@ -44,7 +46,7 @@ LIBERO 可以直接跟踪一条已规划的路径，也可以从当前画面完�
 |---|---|---|---|
 | [trial_lift.py](trial_lift.py) | 原地试提受阻时检查短撤方案 | 持物测量、当前姿态和净空 | 短撤与后续试提的执行结果 |
 | [visual_descent.py](visual_descent.py) | 复核空爪下探时的指尖障碍 | 可见表面、指尖位置和路径检查 | 允许继续的范围或停止原因 |
-| [remote_policy.py](remote_policy.py) | 登记并请求本机外部策略 | 策略配置和观测 | 注册信息或预测动作 |
+| [remote_policy.py](remote_policy.py) | 校验本机 HTTP 服务的请求与响应 | 策略配置和观测 | 注册信息或预测动作 |
 | [vla_protocol.py](vla_protocol.py) | 编解码策略服务消息 | 彩色图、编码器状态和指令 | 经校验的请求与回复数据 |
 | [vla_service.py](vla_service.py) | 运行本机视觉语言动作模型 | 模型权重和预测请求 | 预测动作序列与来源信息 |
 | [vla_action.py](vla_action.py) | 把模型动作转成机器人指令 | 末端位姿增量和当前关节状态 | 单步关节指令或转换失败原因 |
