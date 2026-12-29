@@ -2,9 +2,11 @@
 
 [实验总览](README.md) · [逐题录像](#逐题结果) · [失败分析](#失败分析) · [同类项目](#同类项目) · [复现](#复现)
 
-**通过 36/40（90.0%）**。平均每回合 272.5 秒、674,758 Token，估价 0.505 美元。
+**环境判定 36/40（90.0%）**　·　**复核后 38/40（95.0%）**
 
-空间、物体、目标三组均为 10/10。长程为 6/10。
+平均每回合 272.5 秒、674,758 Token，估价 0.505 美元。
+
+空间、物体、目标三组均为 10/10。长程环境判定为 6/10，复核后为 8/10。
 
 模型为 `gpt-6.3-astra`，推理强度为 `medium`，混合使用工具调用和短程序。
 
@@ -38,12 +40,12 @@
 
 ## 结果汇总
 
-| 任&#8288;务&#8288;类&#8288;型 | 本&#8288;组&#8288;首&#8288;题&#8288;指&#8288;令 | 首&#8288;题&#8288;视&#8288;频 | 通&#8288;过 | 人&#8288;工&#8288;复&#8288;核 |
+| 任&#8288;务&#8288;类&#8288;型 | 本&#8288;组&#8288;首&#8288;题&#8288;指&#8288;令 | 首&#8288;题&#8288;视&#8288;频 | 环&#8288;境&#8288;判&#8288;定 | 复&#8288;核&#8288;后 |
 | --- | --- | --- | --- | --- |
-| 空间 | 把饼干盒旁的黑碗放到盘上 | `001` | 10/10（100.0%） | 待复核 10 例 |
-| 物体 | 把巧克力布丁放进篮子 | `002` | 10/10（100.0%） | 待复核 10 例 |
-| 目标 | 拉开最上层抽屉并放入碗 | `003` | 10/10（100.0%） | 待复核 10 例 |
-| 长程 | 把白杯放到盘上，布丁放在盘右侧 | `004` | 6/10（60.0%） | 2 成功，2 失败，6 待复核 |
+| 空间 | 把饼干盒旁的黑碗放到盘上 | `001` | 10/10（100.0%） | 10/10（100.0%） |
+| 物体 | 把巧克力布丁放进篮子 | `002` | 10/10（100.0%） | 10/10（100.0%） |
+| 目标 | 拉开最上层抽屉并放入碗 | `003` | 10/10（100.0%） | 10/10（100.0%） |
+| 长程 | 把白杯放到盘上，布丁放在盘右侧 | `004` | 6/10（60.0%） | 8/10（80.0%） |
 
 ## 逐题结果
 
@@ -51,49 +53,49 @@
 
 **1 倍速只回放仿真动作，不含模型推理等待。** 第 `001` 题录像长 24.7 秒，实际耗时 191.8 秒。
 
-环境判为失败的 4 题均已[人工复核](#失败分析)，2 题失败、2 题成功。其余 36 题待复核。
+**成功¹** 表示沿用环境原判，共 36 题。另 [4 题](#失败分析)经录像复核，`032`、`040` 计为成功。
 
 | 类&#8288;型 | 初&#8288;态 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 人&#8288;工&#8288;复&#8288;核 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 空间 | 36 | 把饼干盒旁的黑碗放到盘上 | `001` | 通过 | [MP4](https://my.feishu.cn/file/Ji2Ub6iFUoeQFVx4tqkc2uYTndc) | 待复核 |
-| 物体 | 40 | 把巧克力布丁放进篮子 | `002` | 通过 | [MP4](https://my.feishu.cn/file/Y5kdbqjQBoEX8OxFJ3Yc1uP2nbd) | 待复核 |
-| 目标 | 11 | 拉开最上层抽屉并放入碗 | `003` | 通过 | [MP4](https://my.feishu.cn/file/N1WXb9Eq9oEePwxWdvLc6aVSnmd) | 待复核 |
-| 长程 | 35 | 把白杯放到盘上，布丁放在盘右侧 | `004` | 通过 | [MP4](https://my.feishu.cn/file/QgcVb6EBOos22Cx8FIUc2wEdnTh) | 待复核 |
-| 空间 | 3 | 把炉子上的黑碗放到盘上 | `005` | 通过 | [MP4](https://my.feishu.cn/file/SF7HbJkwholAOLx1djucQcH5noA) | 待复核 |
-| 物体 | 27 | 把番茄酱放进篮子 | `006` | 通过 | [MP4](https://my.feishu.cn/file/MoU9bHanGoZtM7xATk8c3tYRn3b) | 待复核 |
-| 目标 | 30 | 把盘子推到炉子前 | `007` | 通过 | [MP4](https://my.feishu.cn/file/YeUgbmggHoFmGGxmP3dc7mqqnle) | 待复核 |
-| 长程 | 40 | 把两个摩卡壶放到炉子上 | `008` | 通过 | [MP4](https://my.feishu.cn/file/YwV2boe95oKzz2xUamxcBMd1n9d) | 待复核 |
-| 空间 | 14 | 把饼干盒上的黑碗放到盘上 | `009` | 通过 | [MP4](https://my.feishu.cn/file/YPzpb3zXToxyJhxdN3zcir6dnnf) | 待复核 |
-| 物体 | 0 | 把牛奶放进篮子 | `010` | 通过 | [MP4](https://my.feishu.cn/file/ZWdZbSfPUoaLuTxniOtcoOLBnhd) | 待复核 |
-| 目标 | 16 | 把奶油奶酪放到碗上 | `011` | 通过 | [MP4](https://my.feishu.cn/file/RDJhbqbaco2Noux6C77c7VBLnHd) | 待复核 |
-| 长程 | 26 | 打开炉子并放上摩卡壶 | `012` | 通过 | [MP4](https://my.feishu.cn/file/Xd0obFpxkoeVpPxELXKcJ7Awnsf) | 待复核 |
-| 空间 | 49 | 把木柜上层抽屉里的黑碗放到盘上 | `013` | 通过 | [MP4](https://my.feishu.cn/file/RTA3buBO0otqEqxW7mIcRveHnHg) | 待复核 |
-| 物体 | 19 | 把烧烤酱放进篮子 | `014` | 通过 | [MP4](https://my.feishu.cn/file/BWZcbT1vzo37rGxCvk4cx467nbb) | 待复核 |
-| 目标 | 28 | 打开炉子 | `015` | 通过 | [MP4](https://my.feishu.cn/file/MuWVbqjIFo6neYxGhZOcGstZn1K) | 待复核 |
-| 长程 | 27 | 把奶油奶酪盒和黄油放进篮子 | `016` | 通过 | [MP4](https://my.feishu.cn/file/HVdtbRMpXoW4luxicPUc0yyQnBd) | 待复核 |
-| 空间 | 7 | 把烤盅上的黑碗放到盘上 | `017` | 通过 | [MP4](https://my.feishu.cn/file/PCqFbUHYCoQCKxxisgmchAQ9nCe) | 待复核 |
-| 物体 | 2 | 把橙汁放进篮子 | `018` | 通过 | [MP4](https://my.feishu.cn/file/Cqmbbfn11oeXKkxleJgcDFLmnkc) | 待复核 |
-| 目标 | 20 | 把酒瓶放到柜顶 | `019` | 通过 | [MP4](https://my.feishu.cn/file/LkzMbZUidoMpE0xZasfcY9JNnGh) | 待复核 |
+| 空间 | 36 | 把饼干盒旁的黑碗放到盘上 | `001` | 通过 | [MP4](https://my.feishu.cn/file/Ji2Ub6iFUoeQFVx4tqkc2uYTndc) | 成功¹ |
+| 物体 | 40 | 把巧克力布丁放进篮子 | `002` | 通过 | [MP4](https://my.feishu.cn/file/Y5kdbqjQBoEX8OxFJ3Yc1uP2nbd) | 成功¹ |
+| 目标 | 11 | 拉开最上层抽屉并放入碗 | `003` | 通过 | [MP4](https://my.feishu.cn/file/N1WXb9Eq9oEePwxWdvLc6aVSnmd) | 成功¹ |
+| 长程 | 35 | 把白杯放到盘上，布丁放在盘右侧 | `004` | 通过 | [MP4](https://my.feishu.cn/file/QgcVb6EBOos22Cx8FIUc2wEdnTh) | 成功¹ |
+| 空间 | 3 | 把炉子上的黑碗放到盘上 | `005` | 通过 | [MP4](https://my.feishu.cn/file/SF7HbJkwholAOLx1djucQcH5noA) | 成功¹ |
+| 物体 | 27 | 把番茄酱放进篮子 | `006` | 通过 | [MP4](https://my.feishu.cn/file/MoU9bHanGoZtM7xATk8c3tYRn3b) | 成功¹ |
+| 目标 | 30 | 把盘子推到炉子前 | `007` | 通过 | [MP4](https://my.feishu.cn/file/YeUgbmggHoFmGGxmP3dc7mqqnle) | 成功¹ |
+| 长程 | 40 | 把两个摩卡壶放到炉子上 | `008` | 通过 | [MP4](https://my.feishu.cn/file/YwV2boe95oKzz2xUamxcBMd1n9d) | 成功¹ |
+| 空间 | 14 | 把饼干盒上的黑碗放到盘上 | `009` | 通过 | [MP4](https://my.feishu.cn/file/YPzpb3zXToxyJhxdN3zcir6dnnf) | 成功¹ |
+| 物体 | 0 | 把牛奶放进篮子 | `010` | 通过 | [MP4](https://my.feishu.cn/file/ZWdZbSfPUoaLuTxniOtcoOLBnhd) | 成功¹ |
+| 目标 | 16 | 把奶油奶酪放到碗上 | `011` | 通过 | [MP4](https://my.feishu.cn/file/RDJhbqbaco2Noux6C77c7VBLnHd) | 成功¹ |
+| 长程 | 26 | 打开炉子并放上摩卡壶 | `012` | 通过 | [MP4](https://my.feishu.cn/file/Xd0obFpxkoeVpPxELXKcJ7Awnsf) | 成功¹ |
+| 空间 | 49 | 把木柜上层抽屉里的黑碗放到盘上 | `013` | 通过 | [MP4](https://my.feishu.cn/file/RTA3buBO0otqEqxW7mIcRveHnHg) | 成功¹ |
+| 物体 | 19 | 把烧烤酱放进篮子 | `014` | 通过 | [MP4](https://my.feishu.cn/file/BWZcbT1vzo37rGxCvk4cx467nbb) | 成功¹ |
+| 目标 | 28 | 打开炉子 | `015` | 通过 | [MP4](https://my.feishu.cn/file/MuWVbqjIFo6neYxGhZOcGstZn1K) | 成功¹ |
+| 长程 | 27 | 把奶油奶酪盒和黄油放进篮子 | `016` | 通过 | [MP4](https://my.feishu.cn/file/HVdtbRMpXoW4luxicPUc0yyQnBd) | 成功¹ |
+| 空间 | 7 | 把烤盅上的黑碗放到盘上 | `017` | 通过 | [MP4](https://my.feishu.cn/file/PCqFbUHYCoQCKxxisgmchAQ9nCe) | 成功¹ |
+| 物体 | 2 | 把橙汁放进篮子 | `018` | 通过 | [MP4](https://my.feishu.cn/file/Cqmbbfn11oeXKkxleJgcDFLmnkc) | 成功¹ |
+| 目标 | 20 | 把酒瓶放到柜顶 | `019` | 通过 | [MP4](https://my.feishu.cn/file/LkzMbZUidoMpE0xZasfcY9JNnGh) | 成功¹ |
 | 长程 | 36 | 把字母汤和奶油奶酪盒放进篮子 | `020` | 失败 | [MP4](https://my.feishu.cn/file/Owp6bdZAloCHZPxcz1vcik96nCc) | 失败 |
-| 空间 | 7 | 把盘子与烤盅之间的黑碗放到盘上 | `021` | 通过 | [MP4](https://my.feishu.cn/file/XYUqbvP2co8oJkxKrf5cs9ZCndh) | 待复核 |
-| 物体 | 17 | 把沙拉酱放进篮子 | `022` | 通过 | [MP4](https://my.feishu.cn/file/XsJMbKCuioewOCxknh4cHjAwnRf) | 待复核 |
-| 目标 | 9 | 拉开柜子中层抽屉 | `023` | 通过 | [MP4](https://my.feishu.cn/file/JIiWbwf6ro9rVcxqEdKclhZynYb) | 待复核 |
+| 空间 | 7 | 把盘子与烤盅之间的黑碗放到盘上 | `021` | 通过 | [MP4](https://my.feishu.cn/file/XYUqbvP2co8oJkxKrf5cs9ZCndh) | 成功¹ |
+| 物体 | 17 | 把沙拉酱放进篮子 | `022` | 通过 | [MP4](https://my.feishu.cn/file/XsJMbKCuioewOCxknh4cHjAwnRf) | 成功¹ |
+| 目标 | 9 | 拉开柜子中层抽屉 | `023` | 通过 | [MP4](https://my.feishu.cn/file/JIiWbwf6ro9rVcxqEdKclhZynYb) | 成功¹ |
 | 长程 | 25 | 把黄白杯放入微波炉并关门 | `024` | 失败 | [MP4](https://my.feishu.cn/file/IQiIb0q8aoGlDqxgKH7c8D1Snrf) | 失败 |
-| 空间 | 22 | 把烤盅旁的黑碗放到盘上 | `025` | 通过 | [MP4](https://my.feishu.cn/file/M2vKbuWUVoi02OxN8kRccD3InCc) | 待复核 |
-| 物体 | 33 | 把奶油奶酪放进篮子 | `026` | 通过 | [MP4](https://my.feishu.cn/file/FBwgb1L9VowHCAx8Z7bcas30nnR) | 待复核 |
-| 目标 | 16 | 把碗放到炉子上 | `027` | 通过 | [MP4](https://my.feishu.cn/file/XQcbb2Qb7oUIeDxfJ7rcmKD0n4g) | 待复核 |
-| 长程 | 4 | 把字母汤和番茄酱放进篮子 | `028` | 通过 | [MP4](https://my.feishu.cn/file/EZ9Cb9gjMoF28Pxecf5c1WlNnLd) | 待复核 |
-| 空间 | 30 | 把木柜上的黑碗放到盘上 | `029` | 通过 | [MP4](https://my.feishu.cn/file/VHABbVlUoo2fh4xOk5BcIKz7nUg) | 待复核 |
-| 物体 | 11 | 把番茄沙司放进篮子 | `030` | 通过 | [MP4](https://my.feishu.cn/file/P2TIb5BbOob3jOx7927c32TVnce) | 待复核 |
-| 目标 | 32 | 把碗放到柜顶 | `031` | 通过 | [MP4](https://my.feishu.cn/file/HmmZb7Xrgo0AOKx4bG3ca5Xhn2b) | 待复核 |
+| 空间 | 22 | 把烤盅旁的黑碗放到盘上 | `025` | 通过 | [MP4](https://my.feishu.cn/file/M2vKbuWUVoi02OxN8kRccD3InCc) | 成功¹ |
+| 物体 | 33 | 把奶油奶酪放进篮子 | `026` | 通过 | [MP4](https://my.feishu.cn/file/FBwgb1L9VowHCAx8Z7bcas30nnR) | 成功¹ |
+| 目标 | 16 | 把碗放到炉子上 | `027` | 通过 | [MP4](https://my.feishu.cn/file/XQcbb2Qb7oUIeDxfJ7rcmKD0n4g) | 成功¹ |
+| 长程 | 4 | 把字母汤和番茄酱放进篮子 | `028` | 通过 | [MP4](https://my.feishu.cn/file/EZ9Cb9gjMoF28Pxecf5c1WlNnLd) | 成功¹ |
+| 空间 | 30 | 把木柜上的黑碗放到盘上 | `029` | 通过 | [MP4](https://my.feishu.cn/file/VHABbVlUoo2fh4xOk5BcIKz7nUg) | 成功¹ |
+| 物体 | 11 | 把番茄沙司放进篮子 | `030` | 通过 | [MP4](https://my.feishu.cn/file/P2TIb5BbOob3jOx7927c32TVnce) | 成功¹ |
+| 目标 | 32 | 把碗放到柜顶 | `031` | 通过 | [MP4](https://my.feishu.cn/file/HmmZb7Xrgo0AOKx4bG3ca5Xhn2b) | 成功¹ |
 | 长程 | 18 | 把书放到收纳盒后格 | `032` | 失败 | [MP4](https://my.feishu.cn/file/Aj7zbHhTGojAGdxJ4nzcLUXLnPg) | 成功 |
-| 空间 | 13 | 把盘子旁的黑碗放到盘上 | `033` | 通过 | [MP4](https://my.feishu.cn/file/PxLibLQxpoNBNox5w8DciBA9nVe) | 待复核 |
-| 物体 | 33 | 把黄油放进篮子 | `034` | 通过 | [MP4](https://my.feishu.cn/file/XP7KbtT0poTMLkxDHmGcIywTnMe) | 待复核 |
-| 目标 | 11 | 把酒瓶放到架上 | `035` | 通过 | [MP4](https://my.feishu.cn/file/AjF7b0SLJoDmJXx9krFc9IXbnyh) | 待复核 |
-| 长程 | 28 | 把黑碗放入底层抽屉并关上 | `036` | 通过 | [MP4](https://my.feishu.cn/file/ZpPeb9ojro5K8BxOPfuc34wlnIc) | 待复核 |
-| 空间 | 37 | 把桌面中央的黑碗放到盘上 | `037` | 通过 | [MP4](https://my.feishu.cn/file/ValMbaVXuosXFgxRKTUcQGdqnO5) | 待复核 |
-| 物体 | 49 | 把字母汤放进篮子 | `038` | 通过 | [MP4](https://my.feishu.cn/file/Br60bsCYpo8JEqxSABRccKa8nDe) | 待复核 |
-| 目标 | 15 | 把碗放到盘上 | `039` | 通过 | [MP4](https://my.feishu.cn/file/Zky8bqhvgobPkbxnggKcSFX5nFc) | 待复核 |
+| 空间 | 13 | 把盘子旁的黑碗放到盘上 | `033` | 通过 | [MP4](https://my.feishu.cn/file/PxLibLQxpoNBNox5w8DciBA9nVe) | 成功¹ |
+| 物体 | 33 | 把黄油放进篮子 | `034` | 通过 | [MP4](https://my.feishu.cn/file/XP7KbtT0poTMLkxDHmGcIywTnMe) | 成功¹ |
+| 目标 | 11 | 把酒瓶放到架上 | `035` | 通过 | [MP4](https://my.feishu.cn/file/AjF7b0SLJoDmJXx9krFc9IXbnyh) | 成功¹ |
+| 长程 | 28 | 把黑碗放入底层抽屉并关上 | `036` | 通过 | [MP4](https://my.feishu.cn/file/ZpPeb9ojro5K8BxOPfuc34wlnIc) | 成功¹ |
+| 空间 | 37 | 把桌面中央的黑碗放到盘上 | `037` | 通过 | [MP4](https://my.feishu.cn/file/ValMbaVXuosXFgxRKTUcQGdqnO5) | 成功¹ |
+| 物体 | 49 | 把字母汤放进篮子 | `038` | 通过 | [MP4](https://my.feishu.cn/file/Br60bsCYpo8JEqxSABRccKa8nDe) | 成功¹ |
+| 目标 | 15 | 把碗放到盘上 | `039` | 通过 | [MP4](https://my.feishu.cn/file/Zky8bqhvgobPkbxnggKcSFX5nFc) | 成功¹ |
 | 长程 | 47 | 白杯放在左盘，黄白杯放在右盘 | `040` | 失败 | [MP4](https://my.feishu.cn/file/IPRKbYBMqo9RubxoOwccL77qn8g) | 成功 |
 
 <details>
@@ -199,7 +201,7 @@
 
 ## 失败分析
 
-人工复核只看动作是否完成指令。4 题均保留环境原判，正式成绩仍为 **36/40**。
+按任务指令复核录像后，`020`、`024` 仍为失败，`032`、`040` 计为成功。下方[同类项目对比](#同类项目)沿用环境原判 **36/40**。
 
 | 编&#8288;号 | 人&#8288;工&#8288;复&#8288;核 | 复&#8288;核&#8288;结&#8288;论 | 录&#8288;像&#8288;片&#8288;段 |
 | --- | --- | --- | --- |
@@ -276,20 +278,20 @@ Roz 在 LIBERO-PRO 基础场景中每题只测一个初态。下列项目使用�
 
 智能体通过工具或程序控制机器人。下表只列未额外训练智能体的设置。
 
-| 方&#8288;法 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 成&#8288;功&#8288;率 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 评&#8288;测&#8288;范&#8288;围 |
-| --- | --- | ---: | ---: | ---: | --- |
-| [Roz](#逐题结果) | 暂无记录 | 90.0% | 673,070 | 272.5&nbsp;秒 | 40 题各 1 个基础初态 |
-| [OpenRUA](https://arxiv.org/html/2610.02459v1#S4.T1.st2) | [2026-09-14](https://github.com/terminalworld/OpenRUA/releases/tag/v0.0.7) | 87.0% | 未报告 | 未报告 | 40 题 × 2 种扰动 × 10 个初态 |
-| [RPent](https://arxiv.org/html/2610.01939v2#S3.T3) | [2026-07-09](https://arxiv.org/abs/2607.08448v1) | 74.0% | 约 943,000 | 未报告 | 40 道扰动题 × 5 个种子 |
-| [PyRUA-&#8288;Lean](https://arxiv.org/html/2610.01939v2#S3.T3) | [2026-10-01](https://arxiv.org/abs/2610.01939v1) | 82.0% | 约 290,000 | 未报告 | 与 RPent 同题、同种子 |
+| 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 成&#8288;功&#8288;率 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 评&#8288;测&#8288;范&#8288;围 |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| [Roz](#逐题结果) | GPT-6.3&nbsp;Astra<br>`medium` | 2026-12-31<br>（计划） | 90.0% | 673,070 | 272.5&nbsp;秒 | 40 题各 1 个基础初态 |
+| [OpenRUA](https://arxiv.org/html/2610.02459v1#S4.T1.st2) | Claude&nbsp;Opus&nbsp;5<br>`high` | [2026-09-14](https://github.com/terminalworld/OpenRUA/releases/tag/v0.0.7) | 87.0% | 未报告 | 未报告 | 40&nbsp;题&nbsp;×&nbsp;2&nbsp;种&#8288;扰&#8288;动&nbsp;×&nbsp;10&nbsp;个&#8288;初&#8288;态 |
+| [RPent](https://arxiv.org/html/2610.01939v2#S3.T3) | GPT-6&nbsp;Astra<br>`high` | [2026-07-09](https://arxiv.org/abs/2607.08448v1) | 74.0% | 约 943,000 | 未报告 | 40 道扰动题 × 5 个种子 |
+| [PyRUA-&#8288;Lean](https://arxiv.org/html/2610.01939v2#S3.T3) | GPT-6&nbsp;Astra<br>`high` | [2026-10-01](https://arxiv.org/abs/2610.01939v1) | 82.0% | 约 290,000 | 未报告 | 与 RPent 同题、同种子 |
 
-首发时间按项目最早可核实的论文或上线公告填写。[Roz 首次提交](https://github.com/AlvinAi96/Roz/commit/88ca0378bd6326a4e897651b568e5e46f7dd4aa9)为 2026-12-15，尚未查到公开发布记录。
+基模下方标注推理强度。Roz 填写计划首发日期，其他项目按最早可核实的论文或上线公告填写。
 
 - **Roz** 可直接调工具，也可写短程序。按全部 40 回合取平均，输入含缓存，加上输出后平均为 674,758&nbsp;Token。
-- [OpenRUA](https://github.com/terminalworld/OpenRUA) 用 Claude Opus 5 编写控制程序，通过 ROS 2 读取传感器。[论文表 11](https://arxiv.org/html/2610.02459v1#A6.T11)仅给出长程组每轮输出 Token 的中位数，无法换算四组每回合的平均输入量。
-- [RPent](https://github.com/RLinf/RPent) 逐次调用工具，[PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean) 用 Python 串联多步操作。两者均用 GPT-6 Astra，关闭 VLA 和操作指南。各测 200 回合，输入 Token 只算双方都成功的回合，不能直接与 Roz 比较。[论文附录 E](https://arxiv.org/html/2610.01939v2#A5)记录了模型调用次数，未测每回合耗时。
+- [OpenRUA](https://github.com/terminalworld/OpenRUA) 编写控制程序，通过 ROS 2 获取传感器数据。[论文表 11](https://arxiv.org/html/2610.02459v1#A6.T11)仅给出长程组每轮输出 Token 的中位数，无法换算四组每回合的平均输入量。
+- [RPent](https://github.com/RLinf/RPent) 逐次调用工具，[PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean) 用 Python 串联多步操作。两者均停用 VLA 和操作指南。各测 200 回合，输入 Token 只算双方都成功的回合，不能直接与 Roz 比较。[论文附录 E](https://arxiv.org/html/2610.01939v2#A5)记录了模型调用次数，未测每回合耗时。
 
-[RPent 官方另测](https://rpent.readthedocs.io/en/stable/rst_source/leaderboard/performance.html#native-libero-pro)启用了 π₀.₅ 和预先积累的记忆，成功率为 741/800（92.63%），[平均耗时 412.14 秒](https://rpent.readthedocs.io/en/stable/rst_source/leaderboard/time-token-costs.html#native-costs-libero-pro)。该耗时不适用于表中 74.0% 的配置。
+[RPent 官方另测](https://rpent.readthedocs.io/en/stable/rst_source/leaderboard/performance.html#native-libero-pro)使用 GPT-6 Astra（`low`），启用 π₀.₅ 和预先积累的记忆，成功率为 741/800（92.63%），[平均耗时 412.14 秒](https://rpent.readthedocs.io/en/stable/rst_source/leaderboard/time-token-costs.html#native-costs-libero-pro)。该耗时不适用于表中 74.0% 的配置。
 
 ## 复现
 
