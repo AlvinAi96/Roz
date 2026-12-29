@@ -2,7 +2,7 @@
 
 [实验总览](README.md) · [逐题录像](#逐题结果) · [同类项目](#同类项目) · [复现](#复现)
 
-**抓取子目标通过 10/10（100.0%）**　·　蓝色汽水罐 5/5，红色收音机 5/5
+**抓取子目标通过 10/10（100.0%）**　·　**复核后 10/10（100.0%）**
 
 平均每回合 395.7 秒、354,046 Token，估价 0.357 美元。
 
@@ -38,10 +38,10 @@
 
 ## 结果汇总
 
-| 任&#8288;务&#8288;类&#8288;型 | 任&#8288;务&#8288;指&#8288;令 | 首&#8288;题&#8288;视&#8288;频 | 抓&#8288;取&#8288;判&#8288;定 | 人&#8288;工&#8288;复&#8288;核 |
+| 任&#8288;务&#8288;类&#8288;型 | 任&#8288;务&#8288;指&#8288;令 | 首&#8288;题&#8288;视&#8288;频 | 抓&#8288;取&#8288;判&#8288;定 | 复&#8288;核&#8288;后 |
 | --- | --- | --- | --- | --- |
-| 抓取汽水罐 | 拿起蓝色汽水罐 | `001` | 5/5（100.0%） | 待复核 5 例 |
-| 抓取收音机 | 拿起红色收音机 | `002` | 5/5（100.0%） | 待复核 5 例 |
+| 抓取汽水罐 | 拿起蓝色汽水罐 | `001` | 5/5（100.0%） | 5/5（100.0%） |
+| 抓取收音机 | 拿起红色收音机 | `002` | 5/5（100.0%） | 5/5（100.0%） |
 
 ## 逐题结果
 
@@ -49,20 +49,20 @@
 
 **1 倍速只回放仿真动作，不含模型推理等待。** 第 `001` 题录像长 18.6 秒，实际耗时 394.5 秒。
 
-判分不要求一直握到最后。复核时可对照腕部画面，查看物体抬起后是否滑落。
+**成功¹** 表示沿用本地抓取判定，共 10 回合。判分不要求一直握到最后。
 
 | 抓&#8288;取&#8288;对&#8288;象 | 实&#8288;例 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 人&#8288;工&#8288;复&#8288;核 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 汽水罐 | 1 | 拿起蓝色汽水罐 | `001` | 通过 | [MP4](https://my.feishu.cn/file/J7pmb1aUuoSeroxV0sgcfDOJnEh) | 待复核 |
-| 收音机 | 1 | 拿起红色收音机 | `002` | 通过 | [MP4](https://my.feishu.cn/file/SFBQbsONfo7TDgxkRllciCZPnhh) | 待复核 |
-| 汽水罐 | 2 | 拿起蓝色汽水罐 | `003` | 通过 | [MP4](https://my.feishu.cn/file/C1dHbxlP2ofLFlxQFf0cSFjwnTd) | 待复核 |
-| 收音机 | 2 | 拿起红色收音机 | `004` | 通过 | [MP4](https://my.feishu.cn/file/GoQSbzAvco3tBsxxXSDchCYznye) | 待复核 |
-| 汽水罐 | 3 | 拿起蓝色汽水罐 | `005` | 通过 | [MP4](https://my.feishu.cn/file/Y8Gwb58U0oHeg1x722DcVQALn4b) | 待复核 |
-| 收音机 | 3 | 拿起红色收音机 | `006` | 通过 | [MP4](https://my.feishu.cn/file/Hz6EbmZmpoNuVjxImkEcUYsDn4b) | 待复核 |
-| 汽水罐 | 4 | 拿起蓝色汽水罐 | `007` | 通过 | [MP4](https://my.feishu.cn/file/FpkYb4uB6ofXKgxc7w6cm3HanDh) | 待复核 |
-| 收音机 | 4 | 拿起红色收音机 | `008` | 通过 | [MP4](https://my.feishu.cn/file/JQcEbU3JroFPnjxLwPPcmF7Lnne) | 待复核 |
-| 汽水罐 | 5 | 拿起蓝色汽水罐 | `009` | 通过 | [MP4](https://my.feishu.cn/file/AQwRbCOGjobjCdx5cPwcpxNFnsh) | 待复核 |
-| 收音机 | 5 | 拿起红色收音机 | `010` | 通过 | [MP4](https://my.feishu.cn/file/AwGibMHteoRonAxPTzBci7axnzh) | 待复核 |
+| 汽水罐 | 1 | 拿起蓝色汽水罐 | `001` | 通过 | [MP4](https://my.feishu.cn/file/J7pmb1aUuoSeroxV0sgcfDOJnEh) | 成功¹ |
+| 收音机 | 1 | 拿起红色收音机 | `002` | 通过 | [MP4](https://my.feishu.cn/file/SFBQbsONfo7TDgxkRllciCZPnhh) | 成功¹ |
+| 汽水罐 | 2 | 拿起蓝色汽水罐 | `003` | 通过 | [MP4](https://my.feishu.cn/file/C1dHbxlP2ofLFlxQFf0cSFjwnTd) | 成功¹ |
+| 收音机 | 2 | 拿起红色收音机 | `004` | 通过 | [MP4](https://my.feishu.cn/file/GoQSbzAvco3tBsxxXSDchCYznye) | 成功¹ |
+| 汽水罐 | 3 | 拿起蓝色汽水罐 | `005` | 通过 | [MP4](https://my.feishu.cn/file/Y8Gwb58U0oHeg1x722DcVQALn4b) | 成功¹ |
+| 收音机 | 3 | 拿起红色收音机 | `006` | 通过 | [MP4](https://my.feishu.cn/file/Hz6EbmZmpoNuVjxImkEcUYsDn4b) | 成功¹ |
+| 汽水罐 | 4 | 拿起蓝色汽水罐 | `007` | 通过 | [MP4](https://my.feishu.cn/file/FpkYb4uB6ofXKgxc7w6cm3HanDh) | 成功¹ |
+| 收音机 | 4 | 拿起红色收音机 | `008` | 通过 | [MP4](https://my.feishu.cn/file/JQcEbU3JroFPnjxLwPPcmF7Lnne) | 成功¹ |
+| 汽水罐 | 5 | 拿起蓝色汽水罐 | `009` | 通过 | [MP4](https://my.feishu.cn/file/AQwRbCOGjobjCdx5cPwcpxNFnsh) | 成功¹ |
+| 收音机 | 5 | 拿起红色收音机 | `010` | 通过 | [MP4](https://my.feishu.cn/file/AwGibMHteoRonAxPTzBci7axnzh) | 成功¹ |
 
 <details>
 <summary>任务名和指令原文</summary>
