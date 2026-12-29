@@ -22,6 +22,10 @@ PUBLIC_VIDEOS = {
         40,
         "0f4bab4fad72b0b265b7636932534f8272b985d559ff2acb6161d79c0faf910d",
     ),
+    ROOT / "docs/benchmarks/robotwin.md": (
+        50,
+        "a74937d5a3dad5af3a7fb6a58896a8e6268e6e2141550b53fff82f80c5cd5c22",
+    ),
     ROOT / "docs/benchmarks/behavior.md": (
         10,
         "a5ab9230d5e60e05ebb186df317bd3f7057f5f4f3cbee0026f0afa2e60f22a66",
