@@ -2,6 +2,7 @@
 
 from roz.runtime.checkpoint.record import receive
 from .checks.coverage import coverage
+from .queries import suggest_recapture
 
 
 def invoke(runtime, name, arguments, *, start_program=False):
@@ -26,7 +27,10 @@ def invoke(runtime, name, arguments, *, start_program=False):
         if start_program:
             runtime.usage.start_program()
         if not moving:
-            return runtime.tool(name, arguments)
+            result = runtime.tool(name, arguments)
+            if name in {"measure", "prepare_grasp"} and "capture" in allowed:
+                return suggest_recapture(runtime, name, result)
+            return result
 
         # 操作作用域由宿主建立和撤销，不能通过模型参数指定。每一控制步仍由 _step 扣费。
         before = runtime.actions

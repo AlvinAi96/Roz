@@ -17,7 +17,7 @@
 | 适用范围 | 内容 |
 |---|---|
 | [四套共用](common/SKILL.md) | 根据本轮观测规划、执行、复查与结束任务。 |
-| [LIBERO-PRO](libero/SKILL.md) | 使用主相机和腕部图像，执行单臂抓放。 |
+| [LIBERO-PRO](libero/SKILL.md) | 用主相机和腕部图像抓放。测量不足时补拍，按持物位置对齐。 |
 | [RoboTwin](robotwin/SKILL.md) | 选择左右臂和抓取点，试提后检查偏转，协调搬运与交接。 |
 | [RoboDojo](robodojo/SKILL.md) | 用三路相机定位，按末端动作选抓法，检查路径、指距和到位误差。 |
 | [BEHAVIOR](behavior/SKILL.md) | 移动底盘、调整躯干和操作左右臂。 |

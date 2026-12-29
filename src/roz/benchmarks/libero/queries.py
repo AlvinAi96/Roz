@@ -43,6 +43,36 @@ QUERIES = frozenset(
 )
 
 
+def suggest_recapture(runtime, name, result):
+    """仅给出同视角的补拍参数。是否拍摄由模型决定，仍须单独调用并计入预算。"""
+    if runtime.access.privileged or runtime.access.sensors != "rgbd":
+        return result
+    if name == "prepare_grasp":
+        # 有目标但没有可试算的抓取几何。已经尝试过轨迹时，应诊断规划失败。
+        if (
+            result.get("status") != "UNKNOWN"
+            or not result.get("candidate_id")
+            or "attempts" in result
+        ):
+            return result
+    elif name == "measure":
+        if result.get("status") != "PASS" or result.get("candidates") != []:
+            return result
+    else:
+        return result
+    frame = runtime.measurements.current(result.get("obs_id"))
+    if frame is None or 512 not in getattr(runtime.backend, "capture_resolutions", ()):
+        return result
+    meta = frame["metadata"]
+    calibration = meta["calibration"]
+    if (calibration.get("width"), calibration.get("height")) != (256, 256):
+        return result
+    return {
+        **result,
+        "retry_capture": {"op": "capture", "camera": meta["camera"], "resolution": 512},
+    }
+
+
 def result_for_model(name, result, *, include_waypoints=False):
     """规划只发送可执行引用、端点和诊断。完整采样轨迹仍留在宿主回执。"""
     if not isinstance(result, dict):

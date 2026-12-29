@@ -33,6 +33,6 @@ python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 | [test_robotwin_wrist.py](test_robotwin_wrist.py) | 用合成深度图检查腕部阻挡、指尖横扫、双臂斜向接近和整段预算 |
 | [test_project_layout.py](test_project_layout.py) | 核对工具表、源码入口和链接，防止内部文档直链和凭据文件误入仓库 |
 | [test_settings.py](test_settings.py) | 修改临时配置，核对预算、模式、任务和权限，检查复现记录排除个人配置 |
-| [test_tool_permissions.py](test_tool_permissions.py) | 对照四套声明与分发，拒绝跨基准、错误臂型和未授权操作 |
+| [test_tool_permissions.py](test_tool_permissions.py) | 核对四套工具权限、参数声明和 LIBERO-PRO 补拍建议，拒绝未授权操作 |
 
 [返回测试导航](../README.md)

@@ -1,6 +1,7 @@
 """四套入口的声明和权限，不启动模型或仿真。"""
 
 import ast
+from contextlib import nullcontext
 import json
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ from roz.benchmarks.robodojo import adapter as dojo
 from roz.benchmarks.robotwin import adapter as twin
 from roz.records.provenance import provenance
 from roz.benchmarks.libero import control
+from roz.runtime.access import AccessPolicy
 from roz.runtime.segments import worker
 
 
@@ -156,6 +158,75 @@ class RegistryTests(unittest.TestCase):
             self.assertNotIn("run_vla", text)
             self.assertNotIn("execute_learned_policy", text)
         self.assertIn("run_vla", single.session_tools({}, vla=True, learned=False))
+
+    def test_libero_capture_suggestion_is_optional_and_scoped(self):
+        frame = dict(
+            metadata=dict(camera="robot0_eye_in_hand", calibration=dict(width=256, height=256))
+        )
+        current = Mock(return_value=frame)
+        runtime = SimpleNamespace(
+            adapter=single,
+            access=AccessPolicy(),
+            vla_socket=None,
+            learning=SimpleNamespace(models={}),
+            tool_lock=nullcontext(),
+            guard=Mock(),
+            tool=Mock(),
+            measurements=SimpleNamespace(current=current),
+            backend=SimpleNamespace(capture_resolutions=(256, 512)),
+        )
+        # 夹具只提供公开相机能力和当前帧，不提供任务编号、真值或判据。
+        empty = dict(obs_id="frame", status="PASS", candidates=[])
+        geometry = dict(obs_id="frame", status="UNKNOWN", candidate_id="item")
+        args = dict(obs_id="frame", target="object")
+        hint = dict(op="capture", camera="robot0_eye_in_hand", resolution=512)
+        for name, receipt in (("measure", empty), ("prepare_grasp", geometry)):
+            runtime.tool.reset_mock()
+            runtime.tool.return_value = receipt
+            result = control.invoke(runtime, name, args)
+            self.assertEqual(result, {**receipt, "retry_capture": hint})
+            self.assertNotIn("retry_capture", receipt)
+            runtime.tool.assert_called_once_with(name, args)
+            current.assert_called_with("frame")
+        for name, receipt in (
+            ("measure", dict(empty, candidates=[{}])),
+            ("measure", dict(empty, status="UNKNOWN")),
+            ("prepare_grasp", dict(geometry, status="PASS")),
+            ("prepare_grasp", dict(geometry, attempts=[{"status": "UNKNOWN"}])),
+            ("prepare_grasp", dict(obs_id="frame", status="UNKNOWN")),
+        ):
+            runtime.tool.return_value = receipt
+            self.assertIs(control.invoke(runtime, name, args), receipt)
+        runtime.tool.return_value = empty
+        for policy in (AccessPolicy(sensors="rgb"), AccessPolicy(privileged=True)):
+            runtime.access = policy
+            self.assertIs(control.invoke(runtime, "measure", args), empty)
+        runtime.access = AccessPolicy()
+        with patch.object(single, "session_tools", return_value={"measure"}):
+            self.assertIs(control.invoke(runtime, "measure", args), empty)
+        runtime.backend.capture_resolutions = (256,)
+        self.assertIs(control.invoke(runtime, "measure", args), empty)
+        runtime.backend.capture_resolutions = (256, 512)
+        frame["metadata"]["calibration"] = dict(width=512, height=512)
+        self.assertIs(control.invoke(runtime, "measure", args), empty)
+        current.return_value = None
+        self.assertIs(control.invoke(runtime, "measure", args), empty)
+
+    def test_libero_parameters_stay_in_the_authorized_guide(self):
+        from roz.benchmarks.libero.prompts import guide
+        from roz.tools.planning.common.relative_placement import RELATIONS
+
+        for tool, terms in (
+            ("prepare_grasp", ("obs_id", "target", "pixel_xy")),
+            ("gripper", ("preset", "opening_m")),
+            ("grasp_candidates", ("auto", "surface", "cylinder")),
+            ("propose_relative_placement", RELATIONS),
+        ):
+            self.assertNotIn(tool + ":", guide(set()))
+            for word in terms:
+                self.assertIn(word, guide({tool}))
+        for other in (twin, dojo, mobile):
+            self.assertNotIn("retry_capture", other.INTERFACE.profile.instructions())
 
     def test_source_fingerprint(self):
         files = provenance()

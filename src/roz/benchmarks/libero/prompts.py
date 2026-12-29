@@ -16,8 +16,8 @@ FIELDS = {
     "plan_motion": "target_pose, held_candidate_id=null, preview_grasp=null, straight=false, contact_measurement_event=null",
     "plan_joint_path": "joints",
     "plan_candidates": "candidates=[{target_pose,held_candidate_id,preview_grasp},...]",
-    "prepare_grasp": "obs_id, target, pixel_xy=null",
-    "grasp_candidates": 'candidate_id, geometry="auto"',
+    "prepare_grasp": "必填 obs_id 和 target，pixel_xy=null",
+    "grasp_candidates": 'candidate_id, geometry="auto"（可选 "cylinder" 或 "surface"）',
     "propose_grasps": "capture_id=null, color, measurement_event=null",
     "placement_candidates": 'reference_id, candidate_id, relation="on" 或 "inside"',
     "propose_relative_placement": "reference_id, candidate_id, relation, second_reference_id=null",
@@ -26,7 +26,7 @@ FIELDS = {
     "check_place": 'first_id, after_id, reference_id, relation_kind="inside", target_id=null',
     "check_collision": "joints=null 或 plan_id",
     "step": "action, repeat=1",
-    "gripper": 'command="open" 或 "close", max_steps=16, opening_m=null',
+    "gripper": 'command="open" 或 "close" 不传开度，仅 "preset" 必填 opening_m（米），max_steps=16',
     "execute_joint_path": "plan_id, max_steps=300, gripper=-1（1 保持闭合）",
     "grasp_visible": "target_id, candidate_id, max_steps=600",
     "place_visible": "target_id, held_candidate_id, destination_id, relation, max_steps=500, withdraw_after_release=true, second_reference_id=null",
@@ -54,6 +54,11 @@ def guide(enabled):
     if "measure" in enabled:
         lines.append(
             '例如 {"op":"measure","obs_id":"换成当前编号","target":"可见物体描述"}。批量调用按顺序返回。'
+        )
+    if "propose_relative_placement" in enabled:
+        lines.append(
+            "相对位置用 right_of、left_of、in_front_of、behind、next_to 或 between，"
+            "只有 between 传第二参照。"
         )
     if {"measure", "prepare_grasp", "select_target", "grasp_visible", "place_visible"} <= enabled:
         lines.extend(
