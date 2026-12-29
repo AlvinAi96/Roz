@@ -4,27 +4,27 @@
 
 ## 1. 项目介绍
 
-Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Code as Policy** 为核心。模型读懂自然语言指令后，可以直接调用感知、规划、操作和检查工具，也可以编写 Python 程序组合这些工具，控制机器人在仿真环境中完成任务。
+Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Code as Policies** 为核心。模型读懂自然语言指令后，可以直接调用感知、规划、操作和检查工具，也可以编写受限的 Python 短程序组合这些工具，控制机器人在仿真环境中完成任务。
 
 以“把饼干盒旁边的黑碗放到盘子上”为例。模型先根据饼干盒的位置，从画面中的几只碗里找出目标，再选择抓取点，控制机械臂把黑碗移到盘子上。松开夹爪后，模型重新观察，确认黑碗是否放稳，决定是否需要调整。
 
 ### 核心贡献
 
 - **采用 Plan-and-Execute 模式，支持动态调整计划。** 模型先将任务拆解为多个可验证的阶段，再根据执行过程中的最新观测、动作反馈和剩余预算调整后续计划。
-- **支持单次工具调用与多步程序混合执行。** 模型根据现场观测和未来规划，可直接调用单个工具，做即时性感知和执行干预，也可将多个连续操作合并为一段 Python 程序去执行，减少模型与环境的交互次数。
+- **支持单次工具调用与多步程序混合执行。** 需要看新画面时，模型可以先执行一步。动作能由数值反馈确定时，可以写一段短程序连续调用工具。四套基准都[逐项检查并执行](docs/architecture.md#宿主怎样执行请求)。
 - **决策不使用仿真特权信息和任务级先验知识。** 为贴近真实机器人的工作条件，模型仅依据任务指令、本轮传感器观测、硬件标定和执行反馈行动，不读取仿真真值、成功标记或历史任务解法。
 - **支持任务执行全过程追溯与前端可视化回放。** 在[网页回放](docs/guides/replay.md)中，可以沿时间线对照相机画面、模型生成的程序、工具调用和机器人实际动作，定位哪一步偏离了预期。
 - **支持基于快照检查点（Checkpoint）的现场恢复与分段调试。** 四套基准共用[调试入口](src/roz/runtime/checkpoint/README.md)。恢复动作前的现场，单独验证改动。无法直接还原的场景可按已确认的动作重建。
 - **采用模块化架构，支持按需扩展。** Roz 将智能体决策逻辑与仿真环境、机器人本体解耦，开发者可复用统一的[决策入口](src/roz/runtime/policy/README.md)，接入新的仿真基准和机器人本体，或按[扩展指南](docs/development/extension-guide.md)添加工具（Tool）、技能（Skill）和运行时检查（Check）。
 - **具备跨仿真平台、跨机器人本体的任务执行能力。** Roz 已在 LIBERO-PRO、RoboTwin、RoboDojo 和 BEHAVIOR 四套基准上完成 [134 个回合的评测](docs/benchmarks/README.md)，覆盖单臂、双臂和移动双臂机器人，分别分析任务成功率、Token 消耗和任务耗时。
 
-**核心文档：**· [文档导读](docs/README.md) · [技术导读](docs/architecture.md) · [源码导航](src/roz/README.md) · [可用与不可用信息清单](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md)
+**核心文档**　[文档导读](docs/README.md) · [技术导读](docs/architecture.md) · [源码导航](src/roz/README.md) · [可用与不可用信息清单](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md)
 
 ## 2. 最低运行要求与硬件选型
 
 **跑通[入门示例](examples/README.md)** 只需 Linux、Python 3.12 和 CPU。单核已验证，建议给项目留 1 GiB 内存和 1 GiB 磁盘。无需显卡、仿真资产或模型账号。
 
-**跑仿真** 可以只装一套，用一张显卡逐题运行。下表为 RTX 4090 上单题的主卡显存采样峰值和建议预留量。未逐档验证最小显存。
+**跑仿真** 可以只装一套，指定一张主卡，建议从单题开始。下表为 RTX 4090 上单题的主卡显存采样峰值和建议预留量。未逐档验证最小显存。
 
 | 基准 | 使用 GPU 的组件 | 主卡显存峰值 | 建议预留显存 | 建议预留磁盘空间 |
 |---|---|---:|---:|---:|
@@ -117,20 +117,20 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 3. 机器人执行后返回新的观测。模型检查放置结果，选择继续或结束。
 4. 查看终端最后一行的任务编号、`PASS` 或 `FAIL` 和用时。`completed` 只说明程序已结束。
 
-**本次实跑**　[第 001 题](docs/benchmarks/libero.md#逐题结果)的上次结果见评测记录。当前版本按每项操作记录请求、实际控制步和反馈。
+**本次实跑**　[第 001 题](docs/benchmarks/libero.md#逐题结果)通过。共 11 次 `robot` 请求、11 项操作、496 个控制步，启动到退出 182.6 秒。
 
 已有开发记录时，`DEV` 要指向实际开发目录，以检查初态是否重复。
 
 ## 5. 评测结果
 
-使用 [d1d4120](https://github.com/AlvinAi96/Roz/commit/d1d41206aed76b02aab9bd4e5d56b907243ef810) 和 `gpt-6.3-astra`，推理强度 `medium`。四套共 134 个回合，按各自判据分别统计。
+使用 [c198b64](https://github.com/AlvinAi96/Roz/commit/c198b6467029bb5d774f4a20c0d05ce03d42e5d9) 和 `gpt-6.3-astra`，推理强度 `medium`。四套共 134 个回合，按各自判据分别统计。
 
 | 基准 | 机器人 | 范围 | 通过率 | 平均秒 | 平均 Token |
 |---|---|---|---:|---:|---:|
-| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 35/40（87.5%） | 285.6 | 923,418 |
-| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 35/50（70.0%） | 153.8 | 282,778 |
-| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent Track 34 题，固定布局 | 27/34（79.4%） | 598.3 | 2,279,298 |
-| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取，各 5 例 | 10/10（100.0%） | 431.3 | 439,262 |
+| [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 33/40（82.5%） | 278.6 | 757,623 |
+| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 36/50（72.0%） | 154.2 | 276,040 |
+| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent Track 34 题，固定布局 | 28/34（82.4%） | 571.8 | 2,353,486 |
+| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取，各 5 例 | 10/10（100.0%） | 395.7 | 354,046 |
 
 每题从启动到退出计时，Token 为全部输入与输出之和，包含缓存命中。本轮正式评测没有中断或补测。RoboDojo 仅作工程对照，未参榜。BEHAVIOR 只测两个抓取子目标，采用本地判据。四套评测范围与官方协议有差异，成绩仅供参考。
 
