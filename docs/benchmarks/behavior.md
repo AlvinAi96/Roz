@@ -51,18 +51,20 @@
 
 **成功¹** 表示沿用本地抓取判定，共 10 回合。判分不要求一直握到最后。
 
-| 抓&#8288;取&#8288;对&#8288;象 | 实&#8288;例 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 人&#8288;工&#8288;复&#8288;核 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 汽水罐 | 1 | 拿起蓝色汽水罐 | `001` | 通过 | [MP4](https://my.feishu.cn/file/J7pmb1aUuoSeroxV0sgcfDOJnEh) | 成功¹ |
-| 收音机 | 1 | 拿起红色收音机 | `002` | 通过 | [MP4](https://my.feishu.cn/file/SFBQbsONfo7TDgxkRllciCZPnhh) | 成功¹ |
-| 汽水罐 | 2 | 拿起蓝色汽水罐 | `003` | 通过 | [MP4](https://my.feishu.cn/file/C1dHbxlP2ofLFlxQFf0cSFjwnTd) | 成功¹ |
-| 收音机 | 2 | 拿起红色收音机 | `004` | 通过 | [MP4](https://my.feishu.cn/file/GoQSbzAvco3tBsxxXSDchCYznye) | 成功¹ |
-| 汽水罐 | 3 | 拿起蓝色汽水罐 | `005` | 通过 | [MP4](https://my.feishu.cn/file/Y8Gwb58U0oHeg1x722DcVQALn4b) | 成功¹ |
-| 收音机 | 3 | 拿起红色收音机 | `006` | 通过 | [MP4](https://my.feishu.cn/file/Hz6EbmZmpoNuVjxImkEcUYsDn4b) | 成功¹ |
-| 汽水罐 | 4 | 拿起蓝色汽水罐 | `007` | 通过 | [MP4](https://my.feishu.cn/file/FpkYb4uB6ofXKgxc7w6cm3HanDh) | 成功¹ |
-| 收音机 | 4 | 拿起红色收音机 | `008` | 通过 | [MP4](https://my.feishu.cn/file/JQcEbU3JroFPnjxLwPPcmF7Lnne) | 成功¹ |
-| 汽水罐 | 5 | 拿起蓝色汽水罐 | `009` | 通过 | [MP4](https://my.feishu.cn/file/AQwRbCOGjobjCdx5cPwcpxNFnsh) | 成功¹ |
-| 收音机 | 5 | 拿起红色收音机 | `010` | 通过 | [MP4](https://my.feishu.cn/file/AwGibMHteoRonAxPTzBci7axnzh) | 成功¹ |
+**总耗时** 从进程启动到退出，包含模型推理等待，不含事后渲染。**Token** 为输入（含缓存）与输出之和。
+
+| 抓&#8288;取&#8288;对&#8288;象 | 实&#8288;例 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 总&#8288;耗&#8288;时&#8288;（&#8288;秒&#8288;） | Token | 人&#8288;工&#8288;复&#8288;核 |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | --- |
+| 汽水罐 | 1 | 拿&#8288;起&#8288;蓝&#8288;色&#8288;汽&#8288;水&#8288;罐 | `001` | 通过 | [MP4](https://my.feishu.cn/file/J7pmb1aUuoSeroxV0sgcfDOJnEh) | 394.5 | 354,326 | 成功¹ |
+| 收音机 | 1 | 拿起红色收音机 | `002` | 通过 | [MP4](https://my.feishu.cn/file/SFBQbsONfo7TDgxkRllciCZPnhh) | 415.0 | 539,926 | 成功¹ |
+| 汽水罐 | 2 | 拿起蓝色汽水罐 | `003` | 通过 | [MP4](https://my.feishu.cn/file/C1dHbxlP2ofLFlxQFf0cSFjwnTd) | 346.2 | 200,794 | 成功¹ |
+| 收音机 | 2 | 拿起红色收音机 | `004` | 通过 | [MP4](https://my.feishu.cn/file/GoQSbzAvco3tBsxxXSDchCYznye) | 393.2 | 388,988 | 成功¹ |
+| 汽水罐 | 3 | 拿起蓝色汽水罐 | `005` | 通过 | [MP4](https://my.feishu.cn/file/Y8Gwb58U0oHeg1x722DcVQALn4b) | 438.1 | 403,411 | 成功¹ |
+| 收音机 | 3 | 拿起红色收音机 | `006` | 通过 | [MP4](https://my.feishu.cn/file/Hz6EbmZmpoNuVjxImkEcUYsDn4b) | 357.6 | 377,680 | 成功¹ |
+| 汽水罐 | 4 | 拿起蓝色汽水罐 | `007` | 通过 | [MP4](https://my.feishu.cn/file/FpkYb4uB6ofXKgxc7w6cm3HanDh) | 494.7 | 456,859 | 成功¹ |
+| 收音机 | 4 | 拿起红色收音机 | `008` | 通过 | [MP4](https://my.feishu.cn/file/JQcEbU3JroFPnjxLwPPcmF7Lnne) | 379.6 | 344,757 | 成功¹ |
+| 汽水罐 | 5 | 拿起蓝色汽水罐 | `009` | 通过 | [MP4](https://my.feishu.cn/file/AQwRbCOGjobjCdx5cPwcpxNFnsh) | 414.2 | 302,531 | 成功¹ |
+| 收音机 | 5 | 拿起红色收音机 | `010` | 通过 | [MP4](https://my.feishu.cn/file/AwGibMHteoRonAxPTzBci7axnzh) | 324.1 | 171,183 | 成功¹ |
 
 <details>
 <summary>任务名和指令原文</summary>
@@ -103,20 +105,31 @@
 
 ## 同类项目
 
+Roz 的 10 次抓取均通过，复核列沿用原判，未另做人工评分。
+
 ### RUA · 导航后抓取
 
 Roz 每项测 5 个实例，ASPIRE 每项测 25 个种子。场景和抓取判据未逐一核对，成功率仅供参考。
 
-| 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 汽&#8288;水&#8288;罐 | 收&#8288;音&#8288;机 | 两&#8288;项&#8288;平&#8288;均 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [Roz](#逐题结果) | GPT-6.3&nbsp;Astra<br>`medium` | 2026-12-31<br>（计划） | 100% | 100% | 100% | 352,784 | 395.7&nbsp;秒 |
-| [ASPIRE](https://arxiv.org/html/2607.00272v2#S3.T3) | Claude&nbsp;Opus&nbsp;4.6 | [2026-06-30](https://arxiv.org/abs/2607.00272v1) | 88% | 88% | 88% | 未报告 | 未报告 |
-| [ASPIRE](https://arxiv.org/html/2607.00272v2#S3.T3) | Claude&nbsp;Opus&nbsp;5 | [2026-06-30](https://arxiv.org/abs/2607.00272v1) | 100% | 92% | 96% | 未报告 | 未报告 |
-| [ASPIRE](https://arxiv.org/html/2607.00272v2#S3.T3) | Claude&nbsp;Opus&nbsp;5.5 | [2026-06-30](https://arxiv.org/abs/2607.00272v1) | 100% | 100% | 100% | 未报告 | 未报告 |
-| [ASPIRE](https://arxiv.org/html/2607.00272v2#S3.T3) | GPT-6&nbsp;Astra | [2026-06-30](https://arxiv.org/abs/2607.00272v1) | 96% | 96% | 96% | 未报告 | 未报告 |
+表格可左右滑动。复核列的“—”表示未找到同批次的人工复核结果。
 
-- **Roz** 根据当前画面调用工具或编写短程序。平均输入含缓存读取，加上输出后每回合为 354,046 Token。
-- [ASPIRE](https://github.com/NVlabs/ASPIRE) 根据执行反馈分段生成程序。作者用种子 26–35 积累技能，用[种子 1–25 评测](https://arxiv.org/html/2607.00272v2#A2.T7)。上表取[论文表 3](https://arxiv.org/html/2607.00272v2#S3.T3)的抓取任务成功率（Task），不计单独的导航成功率（Nav）。
+| 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 汽&#8288;水&#8288;罐 | 收&#8288;音&#8288;机 | 原&#8288;判&#8288;成&#8288;功&#8288;率&#8288;（两&#8288;项&#8288;平&#8288;均） | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率 | 仿&#8288;真&#8288;特&#8288;权 | 任&#8288;务&#8288;先&#8288;验 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | :---: | :---: | ---: | ---: |
+| [Roz](#逐题结果) | GPT-&#8288;6.3&nbsp;Astra&#8288;（medium） | 2026-&#8288;12-&#8288;31&#8288;（计&#8288;划） | 100% | 100% | 100% | 100% | ✗ | ✗ | 352,784 | 395.7&nbsp;秒 |
+| [ASPIRE](https://arxiv.org/html/2607.00272v2#S3.T3) | Claude&nbsp;Opus&nbsp;4.6 | [2026-06-30](https://arxiv.org/abs/2607.00272v1) | 88% | 88% | 88% | — | ✓ | ✓ | 未&#8288;报&#8288;告 | 未&#8288;报&#8288;告 |
+| [ASPIRE](https://arxiv.org/html/2607.00272v2#S3.T3) | Claude&nbsp;Opus&nbsp;5 | [2026-06-30](https://arxiv.org/abs/2607.00272v1) | 100% | 92% | 96% | — | ✓ | ✓ | 未&#8288;报&#8288;告 | 未&#8288;报&#8288;告 |
+| [ASPIRE](https://arxiv.org/html/2607.00272v2#S3.T3) | Claude&nbsp;Opus&nbsp;5.5 | [2026-06-30](https://arxiv.org/abs/2607.00272v1) | 100% | 100% | 100% | — | ✓ | ✓ | 未&#8288;报&#8288;告 | 未&#8288;报&#8288;告 |
+| [ASPIRE](https://arxiv.org/html/2607.00272v2#S3.T3) | GPT-&#8288;6&nbsp;Astra | [2026-06-30](https://arxiv.org/abs/2607.00272v1) | 96% | 96% | 96% | — | ✓ | ✓ | 未&#8288;报&#8288;告 | 未&#8288;报&#8288;告 |
+
+**信息来源**　✓ 可用，✗ 未接入，— 该版本资料不足。按执行时模型、工具和规划器可获得的信息标注。
+
+- [仿真特权](../development/information-access.md#不可用信息)包括场景真值、仿真地图和可查询的成功标志。只在后台计分不算。
+- **任务先验**包括指令之外的同题示范、判据、记忆和专用程序。通用模型权重和本轮自行积累的记录不算。
+
+这些标记说明信息能否被使用，不能单独解释成功率差异。
+
+- **Roz** 用底盘指令估计位移，用相机和关节反馈抓取，未接入仿真特权和同题先验。输入含缓存，计入输出后平均每回合 354,046 Token。
+- [ASPIRE](https://github.com/NVlabs/ASPIRE) 分段生成程序。[公开导航代码](https://github.com/NVlabs/ASPIRE/blob/fa00f0ef2bc1d91d594b9aa502c22133c9f538f7/src/cap_harness/behavior/adapter.py#L1493-L1528)可用仿真器提供的通行图。任务先验来自种子 26–35 积累的同题技能。作者用[种子 1–25 评测](https://arxiv.org/html/2607.00272v2#A2.T7)，表中取[论文表 3](https://arxiv.org/html/2607.00272v2#S3.T3)的抓取成功率（Task），不取导航成功率（Nav）。
 
 ASPIRE 的首发日期按论文初版填写，四组成绩来自 [2026 年 10 月修订版](https://arxiv.org/abs/2607.00272v2)。论文未报告这两项抓取的平均输入 Token 和耗时。
 

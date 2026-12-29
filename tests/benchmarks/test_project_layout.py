@@ -151,8 +151,15 @@ class ProjectLayoutTests(unittest.TestCase):
         rows = table.splitlines()
         self.assertEqual(len(rows), count + 2, f"逐题结果首表应包含表头、分隔行和 {count} 题")
         header = rows[0].replace("&#8288;", "").strip("| ").split(" | ")
-        expected = ["编号", "判定", "视频观看", *extra_columns, "人工复核"]
+        expected = ["编号", "判定", "视频观看", "总耗时（秒）", "Token", *extra_columns, "人工复核"]
         self.assertTrue(header[3:] == expected, "录像列应紧跟判定列，人工复核放在最后")
+        usage = {}
+        for block in section.split("\n\n"):
+            if block.replace("&#8288;", "").startswith("| 编号 | 片长（秒） | 总耗时（秒） | Token |"):
+                for line in block.splitlines()[2:]:
+                    case, _, seconds, tokens, *_ = line.strip("| ").split(" | ")
+                    usage[case] = (seconds, tokens)
+        self.assertEqual(len(usage), count, "用量明细应覆盖所有计分回合")
         manifest = []
         for number, row in enumerate(rows[2:], 1):
             cells = row.split(" | ")
@@ -162,6 +169,10 @@ class ProjectLayoutTests(unittest.TestCase):
                 r"\[MP4\]\((https://my\.feishu\.cn/file/[A-Za-z0-9]{27})\)", cells[5]
             )
             self.assertIsNotNone(match, f"第 {number} 题需要无参数的飞书 MP4 文件链接")
+            self.assertTrue(
+                usage.get(cells[3]) == (cells[6], cells[7]),
+                f"第 {number} 题的总耗时或 Token 与用量明细不符",
+            )
             manifest.append(f"{number:03d} {match[1]}")
             cells[5] = "MP4"
             rows[number + 1] = " | ".join(cells)

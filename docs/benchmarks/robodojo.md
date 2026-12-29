@@ -47,7 +47,7 @@
 - **按题等权**　环境判定通过 **28/34（82.35%）**，复核后 **30/34（88.24%）**。平均得分 **85.15**。
 - **四类等权**　每类占 25%。环境通过率 **84.38%**，复核后 **90.63%**。平均得分 **86.61**。
 
-人工复核只判断是否完成指令，得分仍由环境给出。[实验总览](README.md#评测结果)按题统计，[同类项目对比](#同类项目)按四类等权统计，两处均采用环境原判。
+人工复核只判断是否完成指令，得分仍由环境给出。[实验总览](README.md#评测结果)按题统计，[同类项目对比](#同类项目)按四类等权统计，两处均保留环境原判。
 
 ## 逐题结果
 
@@ -57,42 +57,44 @@
 
 **成功¹** 表示沿用环境原判，共 28 题。其余 [6 题](#失败分析)经录像复核，2 题成功，4 题失败。
 
-| 类&#8288;型 | 布&#8288;局 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 得&#8288;分 | 人&#8288;工&#8288;复&#8288;核 |
-| --- | --- | --- | --- | --- | --- | ---: | --- |
-| 泛化 | 0 | [把数字牌排成最大数](../../configs/robodojo/tasks.json#L8) | `001` | 通过 | [MP4](https://my.feishu.cn/file/PeOFbxbdCokYq5xWBMHc4Ma2nqc) | 100.00 | 成功¹ |
-| 泛化 | 0 | [内折两袖，再把衣摆折向肩线](../../configs/robodojo/tasks.json#L16) | `002` | 失败 | [MP4](https://my.feishu.cn/file/PNLgbJnDjokIeZxkpHkczm3Znje) | 0.00 | 失败 |
-| 泛化 | 0 | [把所有杯子逐个挂上杯架](../../configs/robodojo/tasks.json#L24) | `003` | 通过 | [MP4](https://my.feishu.cn/file/RV8UbOYfVoiYwQxICvmcqvH4nPb) | 100.00 | 成功¹ |
-| 泛化 | 0 | [插满面包片，再按下烤面包机](../../configs/robodojo/tasks.json#L32) | `004` | 失败 | [MP4](https://my.feishu.cn/file/D2tgb0Bzno9Oeix1EwncY5RHnhg) | 50.00 | 失败 |
-| 泛化 | 0 | [按要求把四件物品装入盒中](../../configs/robodojo/tasks.json#L40) | `005` | 通过 | [MP4](https://my.feishu.cn/file/EaPNbeq7uof905xnJdhcua98nBL) | 100.00 | 成功¹ |
-| 泛化 | 0 | [把瓶中液体倒进指定杯子](../../configs/robodojo/tasks.json#L48) | `006` | 通过 | [MP4](https://my.feishu.cn/file/Sy2LbjB4aoAu6vx4LzacCvUenfd) | 100.00 | 成功¹ |
-| 泛化 | 0 | [把 T 形块推到灰色标记上并对齐](../../configs/robodojo/tasks.json#L56) | `007` | 通过 | [MP4](https://my.feishu.cn/file/BvZBb98OgoR9M6xT5QUcGaI8nzf) | 100.00 | 成功¹ |
-| 泛化 | 0 | [将套娃从左到右按从小到大排好](../../configs/robodojo/tasks.json#L64) | `008` | 通过 | [MP4](https://my.feishu.cn/file/Lafmb0SlMomY1RxHRsPc5zqOnrd) | 100.00 | 成功¹ |
-| 泛化 | 0 | [把全部积木堆成稳定的塔](../../configs/robodojo/tasks.json#L72) | `009` | 通过 | [MP4](https://my.feishu.cn/file/T0LQbpiNNoaGQkxzHKHcSwVxnsc) | 100.00 | 成功¹ |
-| 泛化 | 0 | [将碗正放并逐个套叠](../../configs/robodojo/tasks.json#L80) | `010` | 通过 | [MP4](https://my.feishu.cn/file/Ee3ibItioor7fSxKWfqcL8r2nEh) | 100.00 | 成功¹ |
-| 泛化 | 0 | [先挂好耳机，再把合上的电脑竖放入架](../../configs/robodojo/tasks.json#L88) | `011` | 失败 | [MP4](https://my.feishu.cn/file/TgNbbCimzo1i7rxSJjvc9y5Snxe) | 20.00 | 失败 |
-| 泛化 | 0 | [用刷子把目标物扫进簸箕](../../configs/robodojo/tasks.json#L96) | `012` | 通过 | [MP4](https://my.feishu.cn/file/DzjBbExQPoE9r9xeqOYcyYypn9b) | 100.00 | 成功¹ |
-| 精细操作 | 0 | [按层搭好支架、木板及三角块](../../configs/robodojo/tasks.json#L104) | `013` | 通过 | [MP4](https://my.feishu.cn/file/UTNSbERm3oeW6AxOFYvc1hbdnAg) | 100.00 | 成功¹ |
-| 精细操作 | 0 | [取出硬币并投入储钱罐](../../configs/robodojo/tasks.json#L112) | `014` | 通过 | [MP4](https://my.feishu.cn/file/O24BbTgJwogqPgxVayacBze1nnb) | 100.00 | 成功¹ |
-| 精细操作 | 0 | [按颜色配对并拧紧螺母](../../configs/robodojo/tasks.json#L120) | `015` | 通过 | [MP4](https://my.feishu.cn/file/GZ1SbZebEoAHWxxG4zTc6VkKnSd) | 100.00 | 成功¹ |
-| 精细操作 | 0 | [把钥匙插到底后顺时针旋转](../../configs/robodojo/tasks.json#L128) | `016` | 失败 | [MP4](https://my.feishu.cn/file/BWecbt42SorzB0x1z5wcPVKBn0q) | 15.00 | 失败 |
-| 精细操作 | 0 | [把所有试管逐根竖直插入架内](../../configs/robodojo/tasks.json#L136) | `017` | 通过 | [MP4](https://my.feishu.cn/file/Q1ckbr3InoymZgxtLmjcT3jonpg) | 100.00 | 成功¹ |
-| 精细操作 | 0 | [从左到右逐键敲击木琴](../../configs/robodojo/tasks.json#L144) | `018` | 失败 | [MP4](https://my.feishu.cn/file/DbOCbLWEjopImPxSSETcWk8ZnZb) | 0.00 | 成功 |
-| 精细操作 | 0 | [将充电器完全插入指定插孔](../../configs/robodojo/tasks.json#L152) | `019` | 通过 | [MP4](https://my.feishu.cn/file/ToASbRGAxoUhFnxUwmhcBp4Pnbh) | 100.00 | 成功¹ |
-| 精细操作 | 0 | [将杯中所有小球倒入花瓶](../../configs/robodojo/tasks.json#L160) | `020` | 通过 | [MP4](https://my.feishu.cn/file/C65Rb4qOgoUZGmx3qIecuQIcnzg) | 100.00 | 成功¹ |
-| 长程 | 0 | [按类别把所有物品分篮放置](../../configs/robodojo/tasks.json#L168) | `021` | 通过 | [MP4](https://my.feishu.cn/file/Ayjzb1gCYo4lLyxsOSXcScqjnHd) | 100.00 | 成功¹ |
-| 长程 | 0 | [把所有鸡蛋放入蛋盒并合盖](../../configs/robodojo/tasks.json#L176) | `022` | 失败 | [MP4](https://my.feishu.cn/file/Uqy0bWvKio1g5OxKY6GcvYYbnQg) | 10.00 | 成功 |
-| 长程 | 0 | [把所有笔按要求放进笔筒](../../configs/robodojo/tasks.json#L184) | `023` | 通过 | [MP4](https://my.feishu.cn/file/YmoTb6ZnpogABMxFPNRc54BwnHe) | 100.00 | 成功¹ |
-| 长程 | 0 | [看对方出牌，翻开匹配的三张牌杠牌](../../configs/robodojo/tasks.json#L192) | `024` | 通过 | [MP4](https://my.feishu.cn/file/JbS5brspLodATCxaFWtcrn1Undb) | 100.00 | 成功¹ |
-| 长程 | 0 | [将闹钟、摆件、鼠标和键盘放到指定位置](../../configs/robodojo/tasks.json#L200) | `025` | 通过 | [MP4](https://my.feishu.cn/file/Trwgbc4sAoiLzaxvKvmcESz7nyh) | 100.00 | 成功¹ |
-| 长程 | 0 | [按件数和杆长分组套入积木](../../configs/robodojo/tasks.json#L208) | `026` | 通过 | [MP4](https://my.feishu.cn/file/TGAqb1XL6oDzqgxlt3IcNIX3nre) | 100.00 | 成功¹ |
-| 长程 | 0 | [先手下井字棋，轮流落子至棋盘填满](../../configs/robodojo/tasks.json#L216) | `027` | 通过 | [MP4](https://my.feishu.cn/file/OGtRbNkPeoCw78xzbCtccQu7nLc) | 100.00 | 成功¹ |
-| 长程 | 0 | [将全部目标瓶子放进垃圾桶](../../configs/robodojo/tasks.json#L224) | `028` | 通过 | [MP4](https://my.feishu.cn/file/MgAcbHEWloIYSFxV9bccOzT6nrc) | 100.00 | 成功¹ |
-| 记忆 | 0 | [记住颜色，盖杯后按红绿蓝顺序揭开](../../configs/robodojo/tasks.json#L232) | `029` | 通过 | [MP4](https://my.feishu.cn/file/W1YobZuh0opYGvxTbCKc28q5nyg) | 100.00 | 成功¹ |
-| 记忆 | 0 | [观察并记住示范顺序，再依次分拣](../../configs/robodojo/tasks.json#L240) | `030` | 通过 | [MP4](https://my.feishu.cn/file/OsVYbmFUlozLjoxZlG0cfEHxnOd) | 100.00 | 成功¹ |
-| 记忆 | 0 | [记住首件物体，抓取传送带上后续同款](../../configs/robodojo/tasks.json#L248) | `031` | 通过 | [MP4](https://my.feishu.cn/file/X3D0b20UHobQC8xTf0wcvFRwnze) | 100.00 | 成功¹ |
-| 记忆 | 0 | [按数字卡要求的次数按下各按钮](../../configs/robodojo/tasks.json#L256) | `032` | 通过 | [MP4](https://my.feishu.cn/file/AnBebsCfponpYJxLLiMckaxlnBb) | 100.00 | 成功¹ |
-| 记忆 | 0 | [记住并交换两个 T 形块的位姿](../../configs/robodojo/tasks.json#L264) | `033` | 通过 | [MP4](https://my.feishu.cn/file/YKNabmTLAozGkOxEKQ2caGATnmd) | 100.00 | 成功¹ |
-| 记忆 | 0 | [借助空垫交换两块积木](../../configs/robodojo/tasks.json#L272) | `034` | 通过 | [MP4](https://my.feishu.cn/file/JIPTbicsgomOFgxdqP6coqngnJw) | 100.00 | 成功¹ |
+**总耗时** 从进程启动到退出，包含模型推理等待，不含事后渲染。**Token** 为输入（含缓存）与输出之和。
+
+| 类&#8288;型 | 布&#8288;局 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 总&#8288;耗&#8288;时&#8288;（&#8288;秒&#8288;） | Token | 得&#8288;分 | 人&#8288;工&#8288;复&#8288;核 |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| 泛化 | 0 | [把数字牌排成最大数](../../configs/robodojo/tasks.json#L8) | `001` | 通过 | [MP4](https://my.feishu.cn/file/PeOFbxbdCokYq5xWBMHc4Ma2nqc) | 462.4 | 1,263,801 | 100.00 | 成功¹ |
+| 泛化 | 0 | [内折两袖，再把衣摆折向肩线](../../configs/robodojo/tasks.json#L16) | `002` | 失败 | [MP4](https://my.feishu.cn/file/PNLgbJnDjokIeZxkpHkczm3Znje) | 495.8 | 1,605,658 | 0.00 | 失败 |
+| 泛化 | 0 | [把所有杯子逐个挂上杯架](../../configs/robodojo/tasks.json#L24) | `003` | 通过 | [MP4](https://my.feishu.cn/file/RV8UbOYfVoiYwQxICvmcqvH4nPb) | 777.1 | 4,848,044 | 100.00 | 成功¹ |
+| 泛化 | 0 | [插满面包片，再按下烤面包机](../../configs/robodojo/tasks.json#L32) | `004` | 失败 | [MP4](https://my.feishu.cn/file/D2tgb0Bzno9Oeix1EwncY5RHnhg) | 655.1 | 2,165,284 | 50.00 | 失败 |
+| 泛化 | 0 | [按要求把四件物品装入盒中](../../configs/robodojo/tasks.json#L40) | `005` | 通过 | [MP4](https://my.feishu.cn/file/EaPNbeq7uof905xnJdhcua98nBL) | 1,081.1 | 7,180,884 | 100.00 | 成功¹ |
+| 泛化 | 0 | [把瓶中液体倒进指定杯子](../../configs/robodojo/tasks.json#L48) | `006` | 通过 | [MP4](https://my.feishu.cn/file/Sy2LbjB4aoAu6vx4LzacCvUenfd) | 512.4 | 815,759 | 100.00 | 成功¹ |
+| 泛化 | 0 | [把 T 形块推到灰色标记上并对齐](../../configs/robodojo/tasks.json#L56) | `007` | 通过 | [MP4](https://my.feishu.cn/file/BvZBb98OgoR9M6xT5QUcGaI8nzf) | 455.3 | 1,872,349 | 100.00 | 成功¹ |
+| 泛化 | 0 | [将套娃从左到右按从小到大排好](../../configs/robodojo/tasks.json#L64) | `008` | 通过 | [MP4](https://my.feishu.cn/file/Lafmb0SlMomY1RxHRsPc5zqOnrd) | 1,079.6 | 8,381,301 | 100.00 | 成功¹ |
+| 泛化 | 0 | [把全部积木堆成稳定的塔](../../configs/robodojo/tasks.json#L72) | `009` | 通过 | [MP4](https://my.feishu.cn/file/T0LQbpiNNoaGQkxzHKHcSwVxnsc) | 256.3 | 435,283 | 100.00 | 成功¹ |
+| 泛化 | 0 | [将碗正放并逐个套叠](../../configs/robodojo/tasks.json#L80) | `010` | 通过 | [MP4](https://my.feishu.cn/file/Ee3ibItioor7fSxKWfqcL8r2nEh) | 323.1 | 745,538 | 100.00 | 成功¹ |
+| 泛化 | 0 | [先挂好耳机，再把合上的电脑竖放入架](../../configs/robodojo/tasks.json#L88) | `011` | 失败 | [MP4](https://my.feishu.cn/file/TgNbbCimzo1i7rxSJjvc9y5Snxe) | 823.0 | 5,049,513 | 20.00 | 失败 |
+| 泛化 | 0 | [用刷子把目标物扫进簸箕](../../configs/robodojo/tasks.json#L96) | `012` | 通过 | [MP4](https://my.feishu.cn/file/DzjBbExQPoE9r9xeqOYcyYypn9b) | 630.7 | 3,889,281 | 100.00 | 成功¹ |
+| 精&#8288;细&#8288;操&#8288;作 | 0 | [按层搭好支架、木板及三角块](../../configs/robodojo/tasks.json#L104) | `013` | 通过 | [MP4](https://my.feishu.cn/file/UTNSbERm3oeW6AxOFYvc1hbdnAg) | 638.5 | 2,421,143 | 100.00 | 成功¹ |
+| 精细操作 | 0 | [取出硬币并投入储钱罐](../../configs/robodojo/tasks.json#L112) | `014` | 通过 | [MP4](https://my.feishu.cn/file/O24BbTgJwogqPgxVayacBze1nnb) | 420.7 | 1,628,099 | 100.00 | 成功¹ |
+| 精细操作 | 0 | [按颜色配对并拧紧螺母](../../configs/robodojo/tasks.json#L120) | `015` | 通过 | [MP4](https://my.feishu.cn/file/GZ1SbZebEoAHWxxG4zTc6VkKnSd) | 885.6 | 2,551,805 | 100.00 | 成功¹ |
+| 精细操作 | 0 | [把钥匙插到底后顺时针旋转](../../configs/robodojo/tasks.json#L128) | `016` | 失败 | [MP4](https://my.feishu.cn/file/BWecbt42SorzB0x1z5wcPVKBn0q) | 471.7 | 1,895,821 | 15.00 | 失败 |
+| 精细操作 | 0 | [把所有试管逐根竖直插入架内](../../configs/robodojo/tasks.json#L136) | `017` | 通过 | [MP4](https://my.feishu.cn/file/Q1ckbr3InoymZgxtLmjcT3jonpg) | 392.2 | 1,359,064 | 100.00 | 成功¹ |
+| 精细操作 | 0 | [从左到右逐键敲击木琴](../../configs/robodojo/tasks.json#L144) | `018` | 失败 | [MP4](https://my.feishu.cn/file/DbOCbLWEjopImPxSSETcWk8ZnZb) | 519.8 | 2,839,903 | 0.00 | 成功 |
+| 精细操作 | 0 | [将充电器完全插入指定插孔](../../configs/robodojo/tasks.json#L152) | `019` | 通过 | [MP4](https://my.feishu.cn/file/ToASbRGAxoUhFnxUwmhcBp4Pnbh) | 373.1 | 1,186,357 | 100.00 | 成功¹ |
+| 精细操作 | 0 | [将杯中所有小球倒入花瓶](../../configs/robodojo/tasks.json#L160) | `020` | 通过 | [MP4](https://my.feishu.cn/file/C65Rb4qOgoUZGmx3qIecuQIcnzg) | 433.2 | 1,453,809 | 100.00 | 成功¹ |
+| 长程 | 0 | [按类别把所有物品分篮放置](../../configs/robodojo/tasks.json#L168) | `021` | 通过 | [MP4](https://my.feishu.cn/file/Ayjzb1gCYo4lLyxsOSXcScqjnHd) | 504.8 | 1,724,254 | 100.00 | 成功¹ |
+| 长程 | 0 | [把所有鸡蛋放入蛋盒并合盖](../../configs/robodojo/tasks.json#L176) | `022` | 失败 | [MP4](https://my.feishu.cn/file/Uqy0bWvKio1g5OxKY6GcvYYbnQg) | 744.4 | 3,090,516 | 10.00 | 成功 |
+| 长程 | 0 | [把所有笔按要求放进笔筒](../../configs/robodojo/tasks.json#L184) | `023` | 通过 | [MP4](https://my.feishu.cn/file/YmoTb6ZnpogABMxFPNRc54BwnHe) | 976.4 | 5,678,065 | 100.00 | 成功¹ |
+| 长程 | 0 | [看对方出牌，翻开匹配的三张牌杠牌](../../configs/robodojo/tasks.json#L192) | `024` | 通过 | [MP4](https://my.feishu.cn/file/JbS5brspLodATCxaFWtcrn1Undb) | 562.0 | 2,322,531 | 100.00 | 成功¹ |
+| 长程 | 0 | [将&#8288;闹&#8288;钟&#8288;、&#8288;摆&#8288;件&#8288;、&#8288;鼠&#8288;标&#8288;和&#8288;键&#8288;盘&#8288;放&#8288;到&#8288;指&#8288;定&#8288;位&#8288;置](../../configs/robodojo/tasks.json#L200) | `025` | 通过 | [MP4](https://my.feishu.cn/file/Trwgbc4sAoiLzaxvKvmcESz7nyh) | 783.4 | 2,569,136 | 100.00 | 成功¹ |
+| 长程 | 0 | [按件数和杆长分组套入积木](../../configs/robodojo/tasks.json#L208) | `026` | 通过 | [MP4](https://my.feishu.cn/file/TGAqb1XL6oDzqgxlt3IcNIX3nre) | 554.5 | 1,984,364 | 100.00 | 成功¹ |
+| 长程 | 0 | [先手下井字棋，轮流落子至棋盘填满](../../configs/robodojo/tasks.json#L216) | `027` | 通过 | [MP4](https://my.feishu.cn/file/OGtRbNkPeoCw78xzbCtccQu7nLc) | 798.9 | 1,289,684 | 100.00 | 成功¹ |
+| 长程 | 0 | [将全部目标瓶子放进垃圾桶](../../configs/robodojo/tasks.json#L224) | `028` | 通过 | [MP4](https://my.feishu.cn/file/MgAcbHEWloIYSFxV9bccOzT6nrc) | 527.4 | 2,356,681 | 100.00 | 成功¹ |
+| 记忆 | 0 | [记住颜色，盖杯后按红绿蓝顺序揭开](../../configs/robodojo/tasks.json#L232) | `029` | 通过 | [MP4](https://my.feishu.cn/file/W1YobZuh0opYGvxTbCKc28q5nyg) | 346.1 | 737,196 | 100.00 | 成功¹ |
+| 记忆 | 0 | [观察并记住示范顺序，再依次分拣](../../configs/robodojo/tasks.json#L240) | `030` | 通过 | [MP4](https://my.feishu.cn/file/OsVYbmFUlozLjoxZlG0cfEHxnOd) | 730.9 | 2,157,251 | 100.00 | 成功¹ |
+| 记忆 | 0 | [记住首件物体，抓取传送带上后续同款](../../configs/robodojo/tasks.json#L248) | `031` | 通过 | [MP4](https://my.feishu.cn/file/X3D0b20UHobQC8xTf0wcvFRwnze) | 307.8 | 328,710 | 100.00 | 成功¹ |
+| 记忆 | 0 | [按数字卡要求的次数按下各按钮](../../configs/robodojo/tasks.json#L256) | `032` | 通过 | [MP4](https://my.feishu.cn/file/AnBebsCfponpYJxLLiMckaxlnBb) | 274.7 | 549,300 | 100.00 | 成功¹ |
+| 记忆 | 0 | [记住并交换两个 T 形块的位姿](../../configs/robodojo/tasks.json#L264) | `033` | 通过 | [MP4](https://my.feishu.cn/file/YKNabmTLAozGkOxEKQ2caGATnmd) | 291.8 | 754,756 | 100.00 | 成功¹ |
+| 记忆 | 0 | [借助空垫交换两块积木](../../configs/robodojo/tasks.json#L272) | `034` | 通过 | [MP4](https://my.feishu.cn/file/JIPTbicsgomOFgxdqP6coqngnJw) | 351.6 | 887,398 | 100.00 | 成功¹ |
 
 <details>
 <summary>任务名和指令原文</summary>
@@ -272,18 +274,20 @@
 
 数据取自 [RoboDojo 仿真榜单](https://robodojo-benchmark.com/leaderboard?bench=sim)和 [2026 年 12 月 28 日的分项数据](https://robodojo-benchmark.com/data/leaderboard.generated.json)。成功率看整题是否通过，得分还计入部分进度，满分 100。
 
+Roz 只对原判未通过的 6 题做人工复核。敲木琴和装鸡蛋改计成功，四类等权为 **90.63%**，按题等权为 **30/34（88.24%）**。平均得分仍用原判。
+
 ### VLA · 视觉语言动作模型
 
 这类模型根据图像和指令预测动作。下表取榜单的 `Avg. (w/o Open)`，覆盖同样四类任务。[现行规则](https://robodojo-benchmark.com/leaderboard/protocol)要求 VLA 评测使用三个种子。
 
-| 任&#8288;务&#8288;类&#8288;型 | Roz | OpenVLA-&#8288;OFT | π₀.₅ | X-&#8288;VLA | Hy-&#8288;VLA | G0.5 | PhysBrain |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 泛化 | 75.00% | 0.00% | 8.17% | 6.78% | 8.39% | 12.83% | 47.39% |
-| 精细操作 | 75.00% | 0.00% | 5.50% | 12.00% | 8.00% | 20.42% | 44.75% |
-| 长程 | 87.50% | 0.00% | 14.67% | 9.75% | 14.92% | 32.25% | 44.92% |
-| 记忆 | 100.00% | 0.00% | 4.67% | 3.56% | 12.11% | 7.33% | 64.00% |
-| **总成功率** | **84.38%** | **0.00%** | **8.25%** | **8.02%** | **10.86%** | **18.21%** | **50.27%** |
-| 平均得分 | 86.61 | 0.24 | 13.80 | 12.52 | 16.17 | 24.86 | 56.00 |
+| 任&#8288;务&#8288;类&#8288;型 | Roz&nbsp;原&#8288;判 | Roz&nbsp;复&#8288;核&#8288;后 | OpenVLA-&#8288;OFT | π₀.₅ | X-&#8288;VLA | Hy-&#8288;VLA | G0.5 | PhysBrain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 泛&#8288;化 | 75.00% | 75.00% | 0.00% | 8.17% | 6.78% | 8.39% | 12.83% | 47.39% |
+| 精&#8288;细&#8288;操&#8288;作 | 75.00% | 87.50% | 0.00% | 5.50% | 12.00% | 8.00% | 20.42% | 44.75% |
+| 长&#8288;程 | 87.50% | 100.00% | 0.00% | 14.67% | 9.75% | 14.92% | 32.25% | 44.92% |
+| 记&#8288;忆 | 100.00% | 100.00% | 0.00% | 4.67% | 3.56% | 12.11% | 7.33% | 64.00% |
+| **总&#8288;成&#8288;功&#8288;率** | **84.38%** | **90.63%** | **0.00%** | **8.25%** | **8.02%** | **10.86%** | **18.21%** | **50.27%** |
+| 平&#8288;均&#8288;得&#8288;分 | 86.61 | — | 0.24 | 13.80 | 12.52 | 16.17 | 24.86 | 56.00 |
 
 - [OpenVLA-OFT](https://github.com/moojink/openvla-oft) 基于 OpenVLA 并行预测一段连续动作。四类成功率为 0%，部分进度仍得 0.24 分。
 - [π₀.₅](https://arxiv.org/abs/2504.16054) 联合学习高层子任务和低层动作，榜单名称为 `Pi-05`。
@@ -296,41 +300,50 @@
 
 智能体通过工具或程序控制机器人。下表按 [Agent Track](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) 的 34 题统计。除 Roz 外，均为榜单未标星的参评版本。日期取该版本首次上榜时间，Roz 填写计划首发日期。
 
-| 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 成&#8288;功&#8288;率 | 平&#8288;均&#8288;得&#8288;分 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 每&#8288;题&#8288;评&#8288;测 |
-| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| [Roz](#逐题结果) | GPT-6.3&nbsp;Astra<br>`medium` | 2026-12-31<br>（计划） | 84.38% | 86.61 | 2,349,897 | 571.8&nbsp;秒 | 1&nbsp;个布局 |
-| [Galbot-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) | GPT-&#8288;6.3&nbsp;Astra | [2026-12-27](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) | 95.65% | 96.73 | — | — | 多个布局 |
-| [KnowinAgent-&#8288;Uni&nbsp;Lite](https://robodojo-benchmark.com/leaderboard/rollouts/KnowinAgent?bench=sim) | GPT-&#8288;6.3&nbsp;Astra | [2026-12-17](https://robodojo-benchmark.com/leaderboard/rollouts/KnowinAgent?bench=sim) | 83.69% | 85.45 | — | — | 50&nbsp;回合 |
-| [HERON-&#8288;WorldRUA](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | [2026-12-15](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) | 82.81% | 85.87 | — | — | 多个布局 |
-| [SOLVE-&#8288;Base](https://robodojo-benchmark.com/leaderboard/rollouts/SOLVE?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | [2026-12-15](https://robodojo-benchmark.com/leaderboard/rollouts/SOLVE?bench=sim) | 69.52% | 74.78 | — | — | 多个布局 |
-| [Riemann-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Riemann-RUA?bench=sim) | Riemann-&#8288;RUA-&#8288;27B | [2026-12-21](https://robodojo-benchmark.com/leaderboard/rollouts/Riemann-RUA?bench=sim) | 54.34% | 62.16 | — | — | 多个布局 |
-| [ActBridge&nbsp;v1.0](https://robodojo-benchmark.com/leaderboard/rollouts/ActBridge_Agent?bench=sim) | GPT-&#8288;6.2&nbsp;Sol | [2026-12-16](https://robodojo-benchmark.com/leaderboard/rollouts/ActBridge_Agent?bench=sim) | 29.21% | 43.48 | — | — | 多个布局 |
-| [GPT-6&nbsp;Astra](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | [2026-09-16](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | 20.36% | 27.63 | — | — | 多个布局 |
+表格可左右滑动。复核列的“—”表示未找到同批次的人工复核结果。
 
-“—”表示榜单未给出同批次的单回合均值。Roz 按全部 34 回合统计，输入含缓存，加上输出后平均为 2,353,486&nbsp;Token。
+| 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 原&#8288;判&#8288;成&#8288;功&#8288;率 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率 | 仿&#8288;真&#8288;特&#8288;权 | 任&#8288;务&#8288;先&#8288;验 | 平&#8288;均&#8288;得&#8288;分 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 每&#8288;题&#8288;评&#8288;测 |
+| --- | --- | --- | ---: | ---: | :---: | :---: | ---: | ---: | ---: | --- |
+| [Roz](#逐题结果) | GPT-&#8288;6.3&nbsp;Astra&#8288;（medium） | 2026-&#8288;12-&#8288;31&#8288;（计&#8288;划） | 84.38% | 90.63% | ✗ | ✗ | 86.61 | 2,349,897 | 571.8&nbsp;秒 | 1&nbsp;个&#8288;布&#8288;局 |
+| [Galbot-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) | GPT-&#8288;6.3&nbsp;Astra | [2026-12-27](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) | 95.65% | — | ✗ | — | 96.73 | — | — | 多&#8288;个&#8288;布&#8288;局 |
+| [KnowinAgent-&#8288;Uni&nbsp;Lite](https://robodojo-benchmark.com/leaderboard/rollouts/KnowinAgent?bench=sim) | GPT-&#8288;6.3&nbsp;Astra | [2026-12-17](https://robodojo-benchmark.com/leaderboard/rollouts/KnowinAgent?bench=sim) | 83.69% | — | ✗ | ✓ | 85.45 | — | — | 50&nbsp;回&#8288;合 |
+| [HERON-&#8288;WorldRUA](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | [2026-12-15](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) | 82.81% | — | ✗ | — | 85.87 | — | — | 多&#8288;个&#8288;布&#8288;局 |
+| [SOLVE-&#8288;Base](https://robodojo-benchmark.com/leaderboard/rollouts/SOLVE?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | [2026-12-15](https://robodojo-benchmark.com/leaderboard/rollouts/SOLVE?bench=sim) | 69.52% | — | ✗ | — | 74.78 | — | — | 多&#8288;个&#8288;布&#8288;局 |
+| [Riemann-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Riemann-RUA?bench=sim) | Riemann-&#8288;RUA-&#8288;27B | [2026-12-21](https://robodojo-benchmark.com/leaderboard/rollouts/Riemann-RUA?bench=sim) | 54.34% | — | ✗ | ✗ | 62.16 | — | — | 多&#8288;个&#8288;布&#8288;局 |
+| [ActBridge&nbsp;v1.0](https://robodojo-benchmark.com/leaderboard/rollouts/ActBridge_Agent?bench=sim) | GPT-&#8288;6.2&nbsp;Sol | [2026-12-16](https://robodojo-benchmark.com/leaderboard/rollouts/ActBridge_Agent?bench=sim) | 29.21% | — | ✗ | — | 43.48 | — | — | 多&#8288;个&#8288;布&#8288;局 |
+| [GPT-&#8288;6&nbsp;Astra](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | [2026-09-16](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | 20.36% | — | ✗ | ✗ | 27.63 | — | — | 多&#8288;个&#8288;布&#8288;局 |
 
-- **Roz** 可直接调工具，也可写短程序。通过两路相机中对应的像素估算目标位置。
-- [Galbot-RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) 是银河通用的双臂智能体，四类成功率均超过 90%。
-- [KnowinAgent-Uni Lite](https://github.com/Robo-Harness/KnowinAgent-for-RoboDojo) 根据多视角图像估算深度，逐回合编写程序。[报告](https://arxiv.org/html/2612.01893v2)中用种子 `3` 测了 1,700 回合。
-- [HERON-WorldRUA](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) 在记忆类的成功率为 98%。[Preview 论文](https://arxiv.org/html/2612.29099v1)介绍了如何跟踪物体和修正接触偏差，所用基模与榜单版不同。
-- [SOLVE-Base](https://serenos.github.io/solve-website/) 让模型指定一系列关键位姿，控制器负责在这些位姿之间移动。
-- [Riemann-RUA](https://github.com/bl-wang1/Riemann-RUA) 使用冻结的 27B 模型，根据 RGB 图像生成控制代码。
-- [ActBridge v1.0](https://www.prnasia.com/story/561364-1.shtml) 在执行中检查动作结果，让模型根据反馈调整下一步。
-- [GPT-6 Astra](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) 是 RoboDojo 团队提供的基线，可用来对照各智能体的表现。
+**信息来源**　✓ 可用，✗ 未接入，— 该版本资料不足。按执行时模型、工具和规划器可获得的信息标注。
+
+- [仿真特权](../development/information-access.md#不可用信息)包括场景真值、仿真地图和可查询的成功标志。只在后台计分不算。
+- **任务先验**包括指令之外的同题示范、判据、记忆和专用程序。通用模型权重和本轮自行积累的记录不算。
+
+未标星项目按 [Agent Track 规则](https://robodojo-benchmark.com/leaderboard/agent-rule)标注仿真限制，未逐项审计实现。官方详细指令属于正常输入，当轮另查示范也算同题先验。
+
+榜单未列单回合用量和耗时。Roz 的输入含缓存，计入输出后每回合平均 2,353,486 Token。
+
+- **Roz** 用两路相机中的对应点估算位置，未接入仿真特权和同题先验。
+- [Galbot-RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) 四类成功率均超过 90%。按规则不读仿真真值，未披露是否查阅示范。
+- [KnowinAgent-Uni Lite](https://github.com/Robo-Harness/KnowinAgent-for-RoboDojo) 用多视角图像估深度，[报告](https://arxiv.org/html/2612.01893v2)用种子 `3` 评测 1,700 回合。不读仿真深度，同题先验来自当轮可查的[官方示范视频](https://arxiv.org/html/2612.01893v2#S3.SS1)。
+- [HERON-WorldRUA](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) 的记忆类成功率为 98%。按规则不读仿真真值。[Preview 论文](https://arxiv.org/html/2612.29099v1)基模不同，榜单版能否查阅示范待核实。
+- [SOLVE-Base](https://serenos.github.io/solve-website/) 生成关键位姿，再由控制器执行。按规则不读仿真真值，未确认此版是否查阅示范。
+- [Riemann-RUA](https://github.com/bl-wang1/Riemann-RUA) 用冻结的 27B 模型生成控制代码。[评测版](https://github.com/bl-wang1/Riemann-RUA/blob/main/policy/Riemann-RUA/docs/submission_compliance.md#L59-L72)不读仿真真值，不预载同题技能或回放示范。
+- [ActBridge v1.0](https://www.prnasia.com/story/561364-1.shtml) 根据动作反馈调整下一步。按规则不读仿真真值，未披露是否查阅同题示范。
+- [GPT-6 Astra](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) 直接给出末端目标。[零样本基线](https://arxiv.org/html/2609.24170v2#S3.SS1)不读物体真值或奖励，不带同题示范。
 
 <details>
-<summary>按任务类型对照各智能体的成功率</summary>
+<summary>按任务类型对照原判成功率</summary>
 
-| 方&#8288;法 | 泛&#8288;化 | 精&#8288;细&#8288;操&#8288;作 | 长&#8288;程 | 记&#8288;忆 |
-| --- | ---: | ---: | ---: | ---: |
-| **Roz** | **75.00%** | **75.00%** | **87.50%** | **100.00%** |
-| Galbot-&#8288;RUA | 93.83% | 97.50% | 92.25% | 99.00% |
-| KnowinAgent-&#8288;Uni&nbsp;Lite | 79.33% | 81.00% | 83.75% | 90.67% |
-| HERON-&#8288;WorldRUA | 73.50% | 79.25% | 80.50% | 98.00% |
-| SOLVE-&#8288;Base | 63.67% | 59.00% | 62.75% | 92.67% |
-| Riemann-&#8288;RUA | 40.67% | 67.50% | 44.50% | 64.67% |
-| ActBridge&nbsp;v1.0 | 25.00% | 14.75% | 10.75% | 66.33% |
-| GPT-6&nbsp;Astra | 30.50% | 4.00% | 8.25% | 38.67% |
+| 方&#8288;法 | 泛&#8288;化 | 精&#8288;细&#8288;操&#8288;作 | 长&#8288;程 | 记&#8288;忆 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率&#8288;（四&#8288;类&#8288;等&#8288;权） | 仿&#8288;真&#8288;特&#8288;权 | 任&#8288;务&#8288;先&#8288;验 |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: | :---: |
+| **Roz** | **75.00%** | **75.00%** | **87.50%** | **100.00%** | **90.63%** | ✗ | ✗ |
+| Galbot-&#8288;RUA | 93.83% | 97.50% | 92.25% | 99.00% | — | ✗ | — |
+| KnowinAgent-&#8288;Uni&nbsp;Lite | 79.33% | 81.00% | 83.75% | 90.67% | — | ✗ | ✓ |
+| HERON-&#8288;WorldRUA | 73.50% | 79.25% | 80.50% | 98.00% | — | ✗ | — |
+| SOLVE-&#8288;Base | 63.67% | 59.00% | 62.75% | 92.67% | — | ✗ | — |
+| Riemann-&#8288;RUA | 40.67% | 67.50% | 44.50% | 64.67% | — | ✗ | ✗ |
+| ActBridge&nbsp;v1.0 | 25.00% | 14.75% | 10.75% | 66.33% | — | ✗ | — |
+| GPT-&#8288;6&nbsp;Astra | 30.50% | 4.00% | 8.25% | 38.67% | — | ✗ | ✗ |
 
 </details>
 
@@ -339,16 +352,25 @@
 
 [官方标星](https://robodojo-benchmark.com/leaderboard?bench=sim#agent)表示提交与[现行规则](https://robodojo-benchmark.com/leaderboard/agent-rule)有差异，不参与正式排名。这里只列四类结果。`SOLVE` 和 `SOLVE-Base` 是不同的参评版本。
 
-| 方&#8288;法 | 基&#8288;模 | 成&#8288;功&#8288;率 | 平&#8288;均&#8288;得&#8288;分 | 泛&#8288;化 | 精&#8288;细&#8288;操&#8288;作 | 长&#8288;程 | 记&#8288;忆 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [HexaShell](https://robodojo-benchmark.com/leaderboard/rollouts/HexaShell_1_5?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | 87.52% | 89.80 | 80.00% | 84.00% | 86.75% | 99.33% |
-| [HyperBrain-&#8288;RSI](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6.2&nbsp;Astra | 86.13% | 89.70 | 79.50% | 84.25% | 82.75% | 98.00% |
-| [Mibot-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Mibot_RSI?bench=sim) | GPT-&#8288;6&nbsp;Astra | 79.33% | 83.95 | 69.84% | 73.50% | 77.00% | 97.00% |
-| [PyRUA-&#8288;REAL](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 76.75% | 81.42 | 55.33% | 92.00% | 73.00% | 86.67% |
-| [SOLVE](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 74.96% | 79.50 | 63.02% | 81.50% | 61.00% | 94.33% |
-| [RPent-&#8288;HarnessVLA](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6.2&nbsp;Astra | 71.81% | 76.85 | 68.50% | 74.25% | 65.50% | 79.00% |
-| [SimplEvo](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 61.71% | 68.12 | 52.17% | 60.75% | 51.25% | 82.67% |
-| [PyRUA-&#8288;Lean](https://robodojo-benchmark.com/leaderboard/rollouts/PyRUA_Lean?bench=sim) | GPT-&#8288;6&nbsp;Astra | 48.37% | 53.94 | 43.17% | 38.25% | 43.75% | 68.33% |
+| 方&#8288;法 | 基&#8288;模 | 成&#8288;功&#8288;率 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率 | 仿&#8288;真&#8288;特&#8288;权 | 任&#8288;务&#8288;先&#8288;验 | 平&#8288;均&#8288;得&#8288;分 | 泛&#8288;化 | 精&#8288;细&#8288;操&#8288;作 | 长&#8288;程 | 记&#8288;忆 |
+| --- | --- | ---: | ---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
+| [HexaShell](https://robodojo-benchmark.com/leaderboard/rollouts/HexaShell_1_5?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | 87.52% | — | — | — | 89.80 | 80.00% | 84.00% | 86.75% | 99.33% |
+| [HyperBrain-&#8288;RSI](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6.2&nbsp;Astra | 86.13% | — | — | — | 89.70 | 79.50% | 84.25% | 82.75% | 98.00% |
+| [Mibot-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Mibot_RSI?bench=sim) | GPT-&#8288;6&nbsp;Astra | 79.33% | — | ✗ | ✓ | 83.95 | 69.84% | 73.50% | 77.00% | 97.00% |
+| [PyRUA-&#8288;REAL](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 76.75% | — | — | — | 81.42 | 55.33% | 92.00% | 73.00% | 86.67% |
+| [SOLVE](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 74.96% | — | ✗ | ✓ | 79.50 | 63.02% | 81.50% | 61.00% | 94.33% |
+| [RPent-&#8288;HarnessVLA](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6.2&nbsp;Astra | 71.81% | — | — | — | 76.85 | 68.50% | 74.25% | 65.50% | 79.00% |
+| [SimplEvo](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) | GPT-&#8288;6&nbsp;Astra | 61.71% | — | ✗ | ✓ | 68.12 | 52.17% | 60.75% | 51.25% | 82.67% |
+| [PyRUA-&#8288;Lean](https://robodojo-benchmark.com/leaderboard/rollouts/PyRUA_Lean?bench=sim) | GPT-&#8288;6&nbsp;Astra | 48.37% | — | ✗ | ✗ | 53.94 | 43.17% | 38.25% | 43.75% | 68.33% |
+
+- [HexaShell](https://github.com/HexaFuture/HexaShell#evaluating-on-robodojo) 的标星版缺少完整的仿真输入和技能说明。在另一次[同条件对照](https://github.com/HexaFuture/HexaShell/blob/e18301ecc00942b11225bdcb367539d231dac56e/README.md#earlier-runs-without-and-with-skills)中，同一模型评测相同的 1,020 回合。加入同题技能后，四类平均成功率由 67.6% 升至 86.5%。
+- **HyperBrain-RSI** 仅列榜单成绩，未核实该版使用的仿真信息和同题先验。
+- [Mibot-RUA](https://github.com/ffanyt/Mibot-RUA-Preview) 只看 RGB 和机械臂状态，评测时不读分数。任务先验包括开发期冻结的同题技能和经验。
+- [PyRUA-REAL](https://arxiv.org/html/2611.06768v1#A4) 论文使用逐题固定程序，分项成绩与表中不同。无法据此确认榜单版的仿真输入和任务先验。
+- [SOLVE](https://arxiv.org/html/2611.34750v1#S4.SS1) 用 RGB 观测，不读物体真值。任务先验来自[示范整理的操作指南](https://arxiv.org/html/2611.34750v1#S3.SS4)。
+- [RPent-HarnessVLA](https://rpent.readthedocs.io/en/latest/rst_source/simulators/robodojo.html#task-memory-and-exploration-mode) 当前公开版读取每题参考记忆，但成绩与表中不同，标星版的仿真输入和记忆设置未核实。
+- [SimplEvo](https://arxiv.org/html/2611.11509v1#S3.SS2) 不读仿真真值。任务先验来自一条示范和训练布局上的练习记忆。
+- [PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean/blob/989fada08e6b2f4c63d6cca8679860a3f847e873/integrations/xpolicylab/PyRUA_Lean/README.md#L79-L81) 仅读 RGB、机器人状态和指令。[同一套工具说明](https://arxiv.org/html/2610.01939v2#S4.SS2)用于所有题，不提供同题示范或解法。
 
 </details>
 

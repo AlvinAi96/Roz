@@ -60,58 +60,60 @@
 
 **成功¹** 表示沿用环境原判，共 36 题。其余 [14 题](#失败分析)经录像复核，8 题成功，6 题失败。
 
-| 类&#8288;型 | 种&#8288;子 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 人&#8288;工&#8288;复&#8288;核 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 抓取抬升 | 2 | 双手抓住滚筒 | `001` | 通过 | [MP4](https://my.feishu.cn/file/MP6CbYo2MogCfhxMD8icBanhnab) | 成功¹ |
-| 抓取抬升 | 2 | 双手抬起锅 | `002` | 通过 | [MP4](https://my.feishu.cn/file/Ay2jbOEQRofRHwxQN2ZcrowKnre) | 成功¹ |
-| 抓取抬升 | 2 | 两臂同时各拿一瓶 | `003` | 通过 | [MP4](https://my.feishu.cn/file/NGR6b5gFuokKxLxKCAecN1LSnEf) | 成功¹ |
-| 抓取抬升 | 2 | 两臂同时拿起两种不同的瓶子 | `004` | 通过 | [MP4](https://my.feishu.cn/file/L7ogbCNIyovM8AxaDaWc6AU4nTb) | 成功¹ |
-| 协作与交接 | 2 | 同时拿起汉堡和薯条并放上托盘 | `005` | 通过 | [MP4](https://my.feishu.cn/file/WTPcbsnvnoqYUjxmWrwcFd2XnRb) | 成功¹ |
-| 协作与交接 | 2 | 双臂同时拿起两罐，放入塑料盒 | `006` | 通过 | [MP4](https://my.feishu.cn/file/DRNybx5AvopiFRxDrq2crOXJnWd) | 成功¹ |
-| 协作与交接 | 2 | 把两只鞋鞋尖朝左放入鞋盒 | `007` | 失败 | [MP4](https://my.feishu.cn/file/OYAbbp3YKo9QPvxfz08cxlt7njh) | 成功 |
-| 协作与交接 | 2 | 左手抓红块，交给右手放到蓝垫 | `008` | 通过 | [MP4](https://my.feishu.cn/file/QKhWbocbbo2vQ6xvvMfcZbfAnUh) | 成功¹ |
-| 协作与交接 | 2 | 把麦克风从一只手递给另一只手 | `009` | 失败 | [MP4](https://my.feishu.cn/file/ZPS7basxZotbzjxSKD3cH3EXnpd) | 失败 |
-| 协作与交接 | 2 | 左手转杯放到桌中，右手挂杯 | `010` | 失败 | [MP4](https://my.feishu.cn/file/EMIMbw8hjoCuFoxeMBvcHxxSnPf) | 失败 |
-| 协作与交接 | 2 | 一手端锅，另一手放面包 | `011` | 通过 | [MP4](https://my.feishu.cn/file/GQaebmEveoAoDLxNTUIcS9kvnpe) | 成功¹ |
-| 协作与交接 | 2 | 一手把罐子放进篮子，另一手提篮 | `012` | 通过 | [MP4](https://my.feishu.cn/file/El1fbxXNSoy0o8xM1WKcgBM1nib) | 成功¹ |
-| 协作与交接 | 2 | 一手把物体放入篮子，另一手稍移篮子 | `013` | 失败 | [MP4](https://my.feishu.cn/file/DpbFbzECro0SpbxeRxRcNTPZnmb) | 成功 |
-| 协作与交接 | 2 | 一手持物，另一手拉开抽屉再放入 | `014` | 通过 | [MP4](https://my.feishu.cn/file/G4cUb0u05obG6wx9qzIcp9qBnWf) | 成功¹ |
-| 协作与交接 | 2 | 双手同时拿起扫码器和物品，完成扫码 | `015` | 失败 | [MP4](https://my.feishu.cn/file/M07Pb0MjNoSjQOx4HeUcI5aCnzc) | 失败 |
-| 排列与堆叠 | 2 | 按红绿蓝顺序从左到右排列积木 | `016` | 通过 | [MP4](https://my.feishu.cn/file/Mo3ebDCzAoB6amxeqBzcTW3enNh) | 成功¹ |
-| 排列与堆叠 | 2 | 在桌中央从左到右按大小降序排积木 | `017` | 通过 | [MP4](https://my.feishu.cn/file/QMHrb45mUo5bLwxBYkEclKaenWc) | 成功¹ |
-| 排列与堆叠 | 2 | 在桌中央把绿块叠在红块上 | `018` | 通过 | [MP4](https://my.feishu.cn/file/MzvabMN7xoyVGZxDtctcEnmmnCd) | 成功¹ |
-| 排列与堆叠 | 2 | 在桌中央从下到上叠红、绿、蓝积木 | `019` | 通过 | [MP4](https://my.feishu.cn/file/ZXogbpMiToryNzxyHStcoLBYnnd) | 成功¹ |
-| 排列与堆叠 | 2 | 叠两个碗 | `020` | 失败 | [MP4](https://my.feishu.cn/file/YpLjbv7wWoYnTSxLXKoc38SmnUc) | 成功 |
-| 排列与堆叠 | 2 | 叠三个碗 | `021` | 通过 | [MP4](https://my.feishu.cn/file/JEdTbakBLo1pljx0ATccxMuAnyS) | 成功¹ |
-| 按压与开合 | 2 | 按闹钟顶部按钮 | `022` | 通过 | [MP4](https://my.feishu.cn/file/PYKhbvoqpoTC4dx1LMncPQTjntG) | 成功¹ |
-| 按压与开合 | 2 | 按铃 | `023` | 通过 | [MP4](https://my.feishu.cn/file/GgS0bqphBouUF0xgg3yc5fAVnmd) | 成功¹ |
-| 按压与开合 | 2 | 按压订书机 | `024` | 通过 | [MP4](https://my.feishu.cn/file/IlVIbAu9FoF991x0a3wcByJonPd) | 成功¹ |
-| 按压与开合 | 2 | 按开关 | `025` | 通过 | [MP4](https://my.feishu.cn/file/BrbUby7j9oqulkxvZWLcrHdVnaf) | 成功¹ |
-| 按压与开合 | 2 | 打开笔记本电脑 | `026` | 失败 | [MP4](https://my.feishu.cn/file/Lss8bJWQroZazoxuaUrcQs7knZb) | 成功 |
-| 按压与开合 | 2 | 打开微波炉门 | `027` | 失败 | [MP4](https://my.feishu.cn/file/K61qbuLSWol8mixd7ahcmJH7n8g) | 失败 |
-| 姿态与工具 | 2 | 提起瓶子并让瓶口朝上 | `028` | 通过 | [MP4](https://my.feishu.cn/file/FJZAb2UeHoKGOSxFxmAcfpVtnec) | 成功¹ |
-| 姿态与工具 | 2 | 用锤子敲击积木 | `029` | 失败 | [MP4](https://my.feishu.cn/file/WUBlbKgDHoGnAtxhC95cR0VVncg) | 成功 |
-| 姿态与工具 | 5 | 把小桶里的球倒进大桶 | `030` | 失败 | [MP4](https://my.feishu.cn/file/SdP8beBf0oj6Tgx2UqfcitUDnYc) | 成功 |
-| 姿态与工具 | 2 | 将二维码转向机器人再放回桌上 | `031` | 通过 | [MP4](https://my.feishu.cn/file/FeMVbFWVIoJ1N3xzpOTcv5E4nWe) | 成功¹ |
-| 姿态与工具 | 2 | 摇晃瓶子 | `032` | 通过 | [MP4](https://my.feishu.cn/file/NsWwbbC2roKjHJxJWmjcbGvRnKb) | 成功¹ |
-| 姿态与工具 | 2 | 水平摇晃瓶子 | `033` | 通过 | [MP4](https://my.feishu.cn/file/In54b9nndooPi7xfu7ZcnAu8nLs) | 成功¹ |
-| 姿态与工具 | 2 | 在指定色垫上盖章 | `034` | 通过 | [MP4](https://my.feishu.cn/file/V1tsb7Zo5okrETxNst7cLwTMnfd) | 成功¹ |
-| 移动与放置 | 2 | 把罐子移到锅旁 | `035` | 通过 | [MP4](https://my.feishu.cn/file/VJhgbM4JWo48arxhZpDcykxCnlf) | 成功¹ |
-| 移动与放置 | 2 | 把药瓶放到垫子上 | `036` | 通过 | [MP4](https://my.feishu.cn/file/Hk5gbSSXZoNOBExw0cmcRUDknKh) | 成功¹ |
-| 移动与放置 | 2 | 把扑克牌移出桌面 | `037` | 通过 | [MP4](https://my.feishu.cn/file/PzXbbmVN1owZ5cxN2GQcN5PXncT) | 成功¹ |
-| 移动与放置 | 2 | 把订书机放到色垫上 | `038` | 失败 | [MP4](https://my.feishu.cn/file/Yn9HbySKeoN9wMxcgltcrKLSnhd) | 成功 |
-| 移动与放置 | 2 | 把 A 放到 B 左侧 | `039` | 通过 | [MP4](https://my.feishu.cn/file/QKwxbNuwNoi9NBxG7AacmZovnoc) | 成功¹ |
-| 移动与放置 | 2 | 把 A 放到 B 右侧 | `040` | 失败 | [MP4](https://my.feishu.cn/file/VdYQbSMgDolEs2xKVEZcm3tanxe) | 失败 |
-| 移动与放置 | 2 | 把所有面包放入篮子 | `041` | 失败 | [MP4](https://my.feishu.cn/file/HpAmbcIhpoQLFDxRIsEcLOFxnPh) | 失败 |
-| 移动与放置 | 2 | 把容器放到盘子上 | `042` | 通过 | [MP4](https://my.feishu.cn/file/GRw8bG8DXoZjdNxr0gscjMbNnGh) | 成功¹ |
-| 移动与放置 | 2 | 把空杯放到杯垫上 | `043` | 通过 | [MP4](https://my.feishu.cn/file/F2k1bHtnsoAfJgxh8lLcfsBjnQt) | 成功¹ |
-| 移动与放置 | 2 | 把风扇朝向机器人放到色垫上 | `044` | 通过 | [MP4](https://my.feishu.cn/file/VciLbrvLKoj0ZGxk4Y0cX8XGn5e) | 成功¹ |
-| 移动与放置 | 2 | 把鼠标放到色垫上 | `045` | 通过 | [MP4](https://my.feishu.cn/file/DEsIbRdxpo73qLxRP3RcFLtTn2f) | 成功¹ |
-| 移动与放置 | 2 | 把物品放到秤上 | `046` | 通过 | [MP4](https://my.feishu.cn/file/Lq9TbbDImoH4EcxMsDxcbcZRnqc) | 成功¹ |
-| 移动与放置 | 2 | 把物品放到支架上 | `047` | 通过 | [MP4](https://my.feishu.cn/file/RTrBb0yUcoZiqrxjGVGcn9CqnIh) | 成功¹ |
-| 移动与放置 | 2 | 把手机放到手机架上 | `048` | 通过 | [MP4](https://my.feishu.cn/file/G4KybM5hyosa5ExV8kxce2GcnKd) | 成功¹ |
-| 移动与放置 | 2 | 把鞋放到垫子上 | `049` | 失败 | [MP4](https://my.feishu.cn/file/GiQlbDoByoHlQJxRABFcjGVEnvf) | 成功 |
-| 移动与放置 | 2 | 把瓶子放进桌子左侧垃圾桶 | `050` | 通过 | [MP4](https://my.feishu.cn/file/QJEPbgwkDoZShDxhC9XcnKIynYe) | 成功¹ |
+**总耗时** 从进程启动到退出，包含模型推理等待，不含事后渲染。**Token** 为输入（含缓存）与输出之和。
+
+| 类&#8288;型 | 种&#8288;子 | 任&#8288;务&#8288;指&#8288;令 | 编&#8288;号 | 判&#8288;定 | 视&#8288;频&#8288;观&#8288;看 | 总&#8288;耗&#8288;时&#8288;（&#8288;秒&#8288;） | Token | 人&#8288;工&#8288;复&#8288;核 |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | --- |
+| 抓取抬升 | 2 | 双手抓住滚筒 | `001` | 通过 | [MP4](https://my.feishu.cn/file/MP6CbYo2MogCfhxMD8icBanhnab) | 107.8 | 134,622 | 成功¹ |
+| 抓取抬升 | 2 | 双手抬起锅 | `002` | 通过 | [MP4](https://my.feishu.cn/file/Ay2jbOEQRofRHwxQN2ZcrowKnre) | 142.3 | 172,279 | 成功¹ |
+| 抓取抬升 | 2 | 两臂同时各拿一瓶 | `003` | 通过 | [MP4](https://my.feishu.cn/file/NGR6b5gFuokKxLxKCAecN1LSnEf) | 110.6 | 131,860 | 成功¹ |
+| 抓取抬升 | 2 | 两臂同时拿起两种不同的瓶子 | `004` | 通过 | [MP4](https://my.feishu.cn/file/L7ogbCNIyovM8AxaDaWc6AU4nTb) | 114.0 | 132,522 | 成功¹ |
+| 协&#8288;作&#8288;与&#8288;交&#8288;接 | 2 | 同时拿起汉堡和薯条并放上托盘 | `005` | 通过 | [MP4](https://my.feishu.cn/file/WTPcbsnvnoqYUjxmWrwcFd2XnRb) | 137.4 | 187,689 | 成功¹ |
+| 协作与交接 | 2 | 双臂同时拿起两罐，放入塑料盒 | `006` | 通过 | [MP4](https://my.feishu.cn/file/DRNybx5AvopiFRxDrq2crOXJnWd) | 154.5 | 226,203 | 成功¹ |
+| 协作与交接 | 2 | 把两只鞋鞋尖朝左放入鞋盒 | `007` | 失败 | [MP4](https://my.feishu.cn/file/OYAbbp3YKo9QPvxfz08cxlt7njh) | 198.5 | 333,519 | 成功 |
+| 协作与交接 | 2 | 左手抓红块，交给右手放到蓝垫 | `008` | 通过 | [MP4](https://my.feishu.cn/file/QKhWbocbbo2vQ6xvvMfcZbfAnUh) | 167.7 | 298,062 | 成功¹ |
+| 协作与交接 | 2 | 把麦克风从一只手递给另一只手 | `009` | 失败 | [MP4](https://my.feishu.cn/file/ZPS7basxZotbzjxSKD3cH3EXnpd) | 189.5 | 380,326 | 失败 |
+| 协作与交接 | 2 | 左手转杯放到桌中，右手挂杯 | `010` | 失败 | [MP4](https://my.feishu.cn/file/EMIMbw8hjoCuFoxeMBvcHxxSnPf) | 212.5 | 415,088 | 失败 |
+| 协作与交接 | 2 | 一手端锅，另一手放面包 | `011` | 通过 | [MP4](https://my.feishu.cn/file/GQaebmEveoAoDLxNTUIcS9kvnpe) | 170.9 | 353,179 | 成功¹ |
+| 协作与交接 | 2 | 一手把罐子放进篮子，另一手提篮 | `012` | 通过 | [MP4](https://my.feishu.cn/file/El1fbxXNSoy0o8xM1WKcgBM1nib) | 179.3 | 344,013 | 成功¹ |
+| 协作与交接 | 2 | 一&#8288;手&#8288;把&#8288;物&#8288;体&#8288;放&#8288;入&#8288;篮&#8288;子&#8288;，&#8288;另&#8288;一&#8288;手&#8288;稍&#8288;移&#8288;篮&#8288;子 | `013` | 失败 | [MP4](https://my.feishu.cn/file/DpbFbzECro0SpbxeRxRcNTPZnmb) | 212.8 | 477,741 | 成功 |
+| 协作与交接 | 2 | 一手持物，另一手拉开抽屉再放入 | `014` | 通过 | [MP4](https://my.feishu.cn/file/G4cUb0u05obG6wx9qzIcp9qBnWf) | 196.3 | 520,021 | 成功¹ |
+| 协作与交接 | 2 | 双手同时拿起扫码器和物品，完成扫码 | `015` | 失败 | [MP4](https://my.feishu.cn/file/M07Pb0MjNoSjQOx4HeUcI5aCnzc) | 176.0 | 334,105 | 失败 |
+| 排列与堆叠 | 2 | 按红绿蓝顺序从左到右排列积木 | `016` | 通过 | [MP4](https://my.feishu.cn/file/Mo3ebDCzAoB6amxeqBzcTW3enNh) | 172.2 | 252,237 | 成功¹ |
+| 排列与堆叠 | 2 | 在桌中央从左到右按大小降序排积木 | `017` | 通过 | [MP4](https://my.feishu.cn/file/QMHrb45mUo5bLwxBYkEclKaenWc) | 164.5 | 301,006 | 成功¹ |
+| 排列与堆叠 | 2 | 在桌中央把绿块叠在红块上 | `018` | 通过 | [MP4](https://my.feishu.cn/file/MzvabMN7xoyVGZxDtctcEnmmnCd) | 162.1 | 357,925 | 成功¹ |
+| 排列与堆叠 | 2 | 在桌中央从下到上叠红、绿、蓝积木 | `019` | 通过 | [MP4](https://my.feishu.cn/file/ZXogbpMiToryNzxyHStcoLBYnnd) | 189.2 | 438,770 | 成功¹ |
+| 排列与堆叠 | 2 | 叠两个碗 | `020` | 失败 | [MP4](https://my.feishu.cn/file/YpLjbv7wWoYnTSxLXKoc38SmnUc) | 180.5 | 383,823 | 成功 |
+| 排列与堆叠 | 2 | 叠三个碗 | `021` | 通过 | [MP4](https://my.feishu.cn/file/JEdTbakBLo1pljx0ATccxMuAnyS) | 203.6 | 438,902 | 成功¹ |
+| 按压与开合 | 2 | 按闹钟顶部按钮 | `022` | 通过 | [MP4](https://my.feishu.cn/file/PYKhbvoqpoTC4dx1LMncPQTjntG) | 138.8 | 245,477 | 成功¹ |
+| 按压与开合 | 2 | 按铃 | `023` | 通过 | [MP4](https://my.feishu.cn/file/GgS0bqphBouUF0xgg3yc5fAVnmd) | 86.5 | 86,656 | 成功¹ |
+| 按压与开合 | 2 | 按压订书机 | `024` | 通过 | [MP4](https://my.feishu.cn/file/IlVIbAu9FoF991x0a3wcByJonPd) | 194.0 | 411,388 | 成功¹ |
+| 按压与开合 | 2 | 按开关 | `025` | 通过 | [MP4](https://my.feishu.cn/file/BrbUby7j9oqulkxvZWLcrHdVnaf) | 93.2 | 108,909 | 成功¹ |
+| 按压与开合 | 2 | 打开笔记本电脑 | `026` | 失败 | [MP4](https://my.feishu.cn/file/Lss8bJWQroZazoxuaUrcQs7knZb) | 113.6 | 134,247 | 成功 |
+| 按压与开合 | 2 | 打开微波炉门 | `027` | 失败 | [MP4](https://my.feishu.cn/file/K61qbuLSWol8mixd7ahcmJH7n8g) | 189.1 | 440,792 | 失败 |
+| 姿态与工具 | 2 | 提起瓶子并让瓶口朝上 | `028` | 通过 | [MP4](https://my.feishu.cn/file/FJZAb2UeHoKGOSxFxmAcfpVtnec) | 138.0 | 188,630 | 成功¹ |
+| 姿态与工具 | 2 | 用锤子敲击积木 | `029` | 失败 | [MP4](https://my.feishu.cn/file/WUBlbKgDHoGnAtxhC95cR0VVncg) | 153.9 | 276,347 | 成功 |
+| 姿态与工具 | 5 | 把小桶里的球倒进大桶 | `030` | 失败 | [MP4](https://my.feishu.cn/file/SdP8beBf0oj6Tgx2UqfcitUDnYc) | 204.6 | 437,841 | 成功 |
+| 姿态与工具 | 2 | 将二维码转向机器人再放回桌上 | `031` | 通过 | [MP4](https://my.feishu.cn/file/FeMVbFWVIoJ1N3xzpOTcv5E4nWe) | 149.2 | 262,921 | 成功¹ |
+| 姿态与工具 | 2 | 摇晃瓶子 | `032` | 通过 | [MP4](https://my.feishu.cn/file/NsWwbbC2roKjHJxJWmjcbGvRnKb) | 137.1 | 173,423 | 成功¹ |
+| 姿态与工具 | 2 | 水平摇晃瓶子 | `033` | 通过 | [MP4](https://my.feishu.cn/file/In54b9nndooPi7xfu7ZcnAu8nLs) | 118.2 | 129,383 | 成功¹ |
+| 姿态与工具 | 2 | 在指定色垫上盖章 | `034` | 通过 | [MP4](https://my.feishu.cn/file/V1tsb7Zo5okrETxNst7cLwTMnfd) | 139.4 | 219,531 | 成功¹ |
+| 移动与放置 | 2 | 把罐子移到锅旁 | `035` | 通过 | [MP4](https://my.feishu.cn/file/VJhgbM4JWo48arxhZpDcykxCnlf) | 113.8 | 145,288 | 成功¹ |
+| 移动与放置 | 2 | 把药瓶放到垫子上 | `036` | 通过 | [MP4](https://my.feishu.cn/file/Hk5gbSSXZoNOBExw0cmcRUDknKh) | 133.3 | 238,048 | 成功¹ |
+| 移动与放置 | 2 | 把扑克牌移出桌面 | `037` | 通过 | [MP4](https://my.feishu.cn/file/PzXbbmVN1owZ5cxN2GQcN5PXncT) | 131.5 | 190,666 | 成功¹ |
+| 移动与放置 | 2 | 把订书机放到色垫上 | `038` | 失败 | [MP4](https://my.feishu.cn/file/Yn9HbySKeoN9wMxcgltcrKLSnhd) | 107.0 | 119,414 | 成功 |
+| 移动与放置 | 2 | 把 A 放到 B 左侧 | `039` | 通过 | [MP4](https://my.feishu.cn/file/QKwxbNuwNoi9NBxG7AacmZovnoc) | 101.0 | 102,782 | 成功¹ |
+| 移动与放置 | 2 | 把 A 放到 B 右侧 | `040` | 失败 | [MP4](https://my.feishu.cn/file/VdYQbSMgDolEs2xKVEZcm3tanxe) | 166.0 | 338,402 | 失败 |
+| 移动与放置 | 2 | 把所有面包放入篮子 | `041` | 失败 | [MP4](https://my.feishu.cn/file/HpAmbcIhpoQLFDxRIsEcLOFxnPh) | 222.6 | 562,802 | 失败 |
+| 移动与放置 | 2 | 把容器放到盘子上 | `042` | 通过 | [MP4](https://my.feishu.cn/file/GRw8bG8DXoZjdNxr0gscjMbNnGh) | 111.7 | 137,436 | 成功¹ |
+| 移动与放置 | 2 | 把空杯放到杯垫上 | `043` | 通过 | [MP4](https://my.feishu.cn/file/F2k1bHtnsoAfJgxh8lLcfsBjnQt) | 125.4 | 166,966 | 成功¹ |
+| 移动与放置 | 2 | 把风扇朝向机器人放到色垫上 | `044` | 通过 | [MP4](https://my.feishu.cn/file/VciLbrvLKoj0ZGxk4Y0cX8XGn5e) | 156.7 | 306,106 | 成功¹ |
+| 移动与放置 | 2 | 把鼠标放到色垫上 | `045` | 通过 | [MP4](https://my.feishu.cn/file/DEsIbRdxpo73qLxRP3RcFLtTn2f) | 120.5 | 194,375 | 成功¹ |
+| 移动与放置 | 2 | 把物品放到秤上 | `046` | 通过 | [MP4](https://my.feishu.cn/file/Lq9TbbDImoH4EcxMsDxcbcZRnqc) | 142.7 | 282,171 | 成功¹ |
+| 移动与放置 | 2 | 把物品放到支架上 | `047` | 通过 | [MP4](https://my.feishu.cn/file/RTrBb0yUcoZiqrxjGVGcn9CqnIh) | 128.6 | 195,326 | 成功¹ |
+| 移动与放置 | 2 | 把手机放到手机架上 | `048` | 通过 | [MP4](https://my.feishu.cn/file/G4KybM5hyosa5ExV8kxce2GcnKd) | 195.0 | 423,767 | 成功¹ |
+| 移动与放置 | 2 | 把鞋放到垫子上 | `049` | 失败 | [MP4](https://my.feishu.cn/file/GiQlbDoByoHlQJxRABFcjGVEnvf) | 149.2 | 250,124 | 成功 |
+| 移动与放置 | 2 | 把瓶子放进桌子左侧垃圾桶 | `050` | 通过 | [MP4](https://my.feishu.cn/file/QJEPbgwkDoZShDxhC9XcnKIynYe) | 208.7 | 418,865 | 成功¹ |
 
 <details>
 <summary>任务名、实际种子和指令原文</summary>
@@ -236,7 +238,7 @@
 
 ## 失败分析
 
-环境判定失败的 14 题中，**8 题已完成指令，但未满足额外判据**。另 6 题未完成，其中 3 题属于协作与交接组。[同类项目对比](#同类项目)沿用环境原判 **36/50**。
+环境判定失败的 14 题中，**8 题已完成指令，但未满足额外判据**。另 6 题未完成，其中 3 题属于协作与交接组。
 
 | 编&#8288;号 | 人&#8288;工&#8288;复&#8288;核 | 复&#8288;核&#8288;结&#8288;论 | 录&#8288;像&#8288;时&#8288;间 |
 | --- | --- | --- | --- |
@@ -411,21 +413,23 @@
 
 ## 同类项目
 
-只比较 RoboTwin 2.0 的 **Clean** 成绩。Roz 使用环境判定，包含全部 50 题。各项目的训练数据、输入、初态数和时间预算不同，结果仅供参考。
+只比较 RoboTwin 2.0 的 **Clean** 成绩。Roz 覆盖全部 50 题。各项目的训练数据、输入、初态数和时间预算不同，结果仅供参考。
+
+Roz 原判通过 36 题。人工只复核未通过的 14 题，确认其中 8 题符合指令，合计 **44/50（88.0%）**。复核结果仅供参考。
 
 ### VLA · 视觉语言动作模型
 
 这类模型根据图像和指令预测动作。按[官方逐题数据](https://robotwin-platform.github.io/data/robotwin_leaderboard.json)中的任务名对齐后，分别对六组任务取平均。总体按 50 题等权计算。
 
-| 任&#8288;务&#8288;类&#8288;型 | Roz | RDT | π₀.₅ | X-&#8288;VLA | Xiaomi&nbsp;Robotics-&#8288;0 | EventVLA | SLA |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 抓取抬升 | 4/4（100.0%） | 47.5% | 83.8% | 71.8% | 67.3% | 55.0% | 94.3% |
-| 协作与交接 | 6/11（54.5%） | 28.4% | 56.2% | 67.7% | 48.8% | 53.4% | 80.4% |
-| 排列与堆叠 | 5/6（83.3%） | 25.5% | 76.7% | 38.5% | 67.5% | 83.0% | 80.5% |
-| 按压与开合 | 4/6（66.7%） | 52.2% | 67.7% | 69.5% | 74.8% | 72.0% | 89.7% |
-| 姿态与工具 | 5/7（71.4%） | 61.6% | 89.4% | 85.7% | 78.0% | 77.4% | 92.1% |
-| 移动与放置 | 12/16（75.0%） | 20.4% | 68.0% | 69.9% | 58.6% | 62.5% | 85.7% |
-| **总体** | **36/50（72.0%）** | **34.50%** | **70.66%** | **67.96%** | **62.86%** | **65.58%** | **85.96%** |
+| 任&#8288;务&#8288;类&#8288;型 | Roz&nbsp;原&#8288;判 | Roz&nbsp;复&#8288;核&#8288;后 | RDT | π₀.₅ | X-&#8288;VLA | Xiaomi&nbsp;Robotics-&#8288;0 | EventVLA | SLA |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 抓&#8288;取&#8288;抬&#8288;升 | 4/4&#8288;（100.0%） | 4/4&#8288;（100.0%） | 47.5% | 83.8% | 71.8% | 67.3% | 55.0% | 94.3% |
+| 协&#8288;作&#8288;与&#8288;交&#8288;接 | 6/11&#8288;（54.5%） | 8/11&#8288;（72.7%） | 28.4% | 56.2% | 67.7% | 48.8% | 53.4% | 80.4% |
+| 排&#8288;列&#8288;与&#8288;堆&#8288;叠 | 5/6&#8288;（83.3%） | 6/6&#8288;（100.0%） | 25.5% | 76.7% | 38.5% | 67.5% | 83.0% | 80.5% |
+| 按&#8288;压&#8288;与&#8288;开&#8288;合 | 4/6&#8288;（66.7%） | 5/6&#8288;（83.3%） | 52.2% | 67.7% | 69.5% | 74.8% | 72.0% | 89.7% |
+| 姿&#8288;态&#8288;与&#8288;工&#8288;具 | 5/7&#8288;（71.4%） | 7/7&#8288;（100.0%） | 61.6% | 89.4% | 85.7% | 78.0% | 77.4% | 92.1% |
+| 移&#8288;动&#8288;与&#8288;放&#8288;置 | 12/16&#8288;（75.0%） | 14/16&#8288;（87.5%） | 20.4% | 68.0% | 69.9% | 58.6% | 62.5% | 85.7% |
+| **总&#8288;体** | **36/50&#8288;（72.0%）** | **44/50&#8288;（88.0%）** | **34.50%** | **70.66%** | **67.96%** | **62.86%** | **65.58%** | **85.96%** |
 
 榜单中 RDT 逐题微调，其余五种模型多任务联合训练。六种模型评测时均不要求实测深度，Roz 使用头部 RGB-D。
 
@@ -440,27 +444,38 @@
 
 智能体通过工具或程序控制机器人。RoboScript 和 X-Harness 在正式执行前还会针对每道任务做准备。
 
-| 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 成&#8288;功&#8288;率 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 评&#8288;测&#8288;范&#8288;围 |
-| --- | --- | --- | ---: | ---: | ---: | --- |
-| [Roz](#逐题结果) | GPT-6.3&nbsp;Astra<br>`medium` | 2026-12-31<br>（计划） | 72.0% | 274,842 | 154.2&nbsp;秒 | 50 题 × 1 个种子 |
-| [VoxPoser](https://arxiv.org/html/2612.38306v2#A4.T8) | Claude&nbsp;Opus&nbsp;5.5 | [2023-07-12](https://arxiv.org/abs/2307.05973v1) | 19.6% | 未报告 | 未单列 | 50 题 × 5 个种子 |
-| [OpenRUA](https://arxiv.org/html/2612.38306v2#A4.T8) | Claude&nbsp;Opus&nbsp;5.5 | [2026-09-14](https://github.com/terminalworld/OpenRUA/releases/tag/v0.0.7) | 82.4% | 未报告 | 未单列 | 50 题 × 5 个种子 |
-| [ORA](https://arxiv.org/html/2612.38306v2#S4.T2) | Claude&nbsp;Opus&nbsp;5.5 | [2026-10-15](https://github.com/fast-rua/ORA#readme) | 88.8% | 未报告 | 未单列 | 50 题 × 5 个种子 |
-| [WorldRUA](https://arxiv.org/html/2612.38306v2#S4.T2) | Claude&nbsp;Opus&nbsp;5.5 | [2026-12-23](https://arxiv.org/abs/2612.38306v1) | 96.4% | 未报告 | 未单列 | 50 题 × 5 个种子 |
-| [RoboScript](https://arxiv.org/pdf/2611.12885#page=9) | GPT-6.1&nbsp;Sol | [2026-11-09](https://arxiv.org/abs/2611.12885v1) | 83.6% | 未单列 | 未单列 | 50 题 × 10 回合，先看示范 |
-| [X-&#8288;Harness](https://arxiv.org/html/2611.34778v1#A7.T35) | Claude&nbsp;Opus&nbsp;5.5<br>+&nbsp;π₀.₅ | [2026-11-25](https://arxiv.org/abs/2611.34778v1) | 83.3% | — | 未单列 | 50 题，离线优化代码 |
+表格可左右滑动。复核列的“—”表示未找到同批次的人工复核结果。
+
+| 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 原&#8288;判&#8288;成&#8288;功&#8288;率 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率 | 仿&#8288;真&#8288;特&#8288;权 | 任&#8288;务&#8288;先&#8288;验 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 评&#8288;测&#8288;范&#8288;围 |
+| --- | --- | --- | ---: | ---: | :---: | :---: | ---: | ---: | --- |
+| [Roz](#逐题结果) | GPT-&#8288;6.3&nbsp;Astra&#8288;（medium） | 2026-&#8288;12-&#8288;31&#8288;（计&#8288;划） | 72.0% | 88.0% | ✗ | ✗ | 274,842 | 154.2&nbsp;秒 | 50&nbsp;题&nbsp;×&nbsp;1&nbsp;个&#8288;种&#8288;子 |
+| [VoxPoser](https://arxiv.org/html/2612.38306v2#A4.T8) | Claude&nbsp;Opus&nbsp;5.5 | [2023-07-12](https://arxiv.org/abs/2307.05973v1) | 19.6% | — | ✗ | ✗ | 未&#8288;报&#8288;告 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;5&nbsp;个&#8288;种&#8288;子 |
+| [OpenRUA](https://arxiv.org/html/2612.38306v2#A4.T8) | Claude&nbsp;Opus&nbsp;5.5 | [2026-09-14](https://github.com/terminalworld/OpenRUA/releases/tag/v0.0.7) | 82.4% | — | ✗ | ✗ | 未&#8288;报&#8288;告 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;5&nbsp;个&#8288;种&#8288;子 |
+| [ORA](https://arxiv.org/html/2612.38306v2#S4.T2) | Claude&nbsp;Opus&nbsp;5.5 | [2026-10-15](https://github.com/fast-rua/ORA#readme) | 88.8% | — | ✓ | ✓ | 未&#8288;报&#8288;告 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;5&nbsp;个&#8288;种&#8288;子 |
+| [WorldRUA](https://arxiv.org/html/2612.38306v2#S4.T2) | Claude&nbsp;Opus&nbsp;5.5 | [2026-12-23](https://arxiv.org/abs/2612.38306v1) | 96.4% | — | ✓ | ✗ | 未&#8288;报&#8288;告 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;5&nbsp;个&#8288;种&#8288;子 |
+| [RoboScript](https://arxiv.org/pdf/2611.12885#page=9) | GPT-&#8288;6.1&nbsp;Sol | [2026-11-09](https://arxiv.org/abs/2611.12885v1) | 83.6% | — | ✗ | ✓ | 未&#8288;单&#8288;列 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;10&nbsp;回&#8288;合，&#8288;先&#8288;看&#8288;示&#8288;范 |
+| [X-&#8288;Harness](https://arxiv.org/html/2611.34778v1#A7.T35) | Claude&nbsp;Opus&nbsp;5.5&nbsp;+&nbsp;π₀.₅ | [2026-11-25](https://arxiv.org/abs/2611.34778v1) | 83.3% | — | ✗ | ✓ | — | 未&#8288;单&#8288;列 | 50&nbsp;题，&#8288;离&#8288;线&#8288;优&#8288;化&#8288;代&#8288;码 |
+
+**信息来源**　✓ 可用，✗ 未接入，— 该版本资料不足。按执行时模型、工具和规划器可获得的信息标注。
+
+- [仿真特权](../development/information-access.md#不可用信息)包括场景真值、仿真地图和可查询的成功标志。只在后台计分不算。
+- **任务先验**包括指令之外的同题示范、判据、记忆和专用程序。通用模型权重和本轮自行积累的记录不算。
+
+这些标记说明信息能否被使用，不能单独解释成功率差异。
 
 VoxPoser、OpenRUA、ORA 和 WorldRUA 的成绩取自 WorldRUA 论文[表 2](https://arxiv.org/html/2612.38306v2#S4.T2)和[表 8](https://arxiv.org/html/2612.38306v2#A4.T8)。作者统一使用 Opus 5.5，每回合上限 30 分钟。
 
-日期取项目最早可核实的发布记录，Roz 填写计划首发日期。“未单列”表示没有可直接比较的 Clean 单回合均值。
+Roz 填计划首发日，其余取最早发布记录。“未单列”指没有可比的 Clean 单回合均值。Roz 的平均输入含缓存，计入输出后为 276,040 Token，包含失败回合。
 
-- **Roz** 可直接调工具，也可写短程序。平均输入含缓存，加上输出后每回合为 276,040&nbsp;Token，含失败回合。
-- [VoxPoser](https://arxiv.org/abs/2307.05973) 把指令转换为三维空间中的目标和避让区域，用来规划运动。
-- [OpenRUA](https://github.com/terminalworld/OpenRUA) 编写控制程序，通过 ROS 2 读取传感器和执行动作。
-- [ORA](https://github.com/fast-rua/ORA) 根据观察结果调用工具或写 Python 程序，执行后再检查和纠正。
-- [WorldRUA](https://github.com/WURO-AI/WorldRUA) 用 RGB-D 重建场景，在内部模型中预演动作。
-- [RoboScript](https://archeone-ai.github.io/RoboScript/) 每题先看一条示范并练习，再固定任务记忆进行评测。
-- [X-Harness](https://github.com/google-research/x-as-policies) 用 Opus 5.5 离线优化策略程序，执行时可调用冻结的 π₀.₅。这里取[表 35(a)](https://arxiv.org/html/2611.34778v1#A7.T35)的离线策略。“—”表示执行时不调用编程模型，离线优化仍会消耗 Token。
+ORA 和 WorldRUA 的标记依据公开接口，无法据此确定每个回合是否调用。
+
+- **Roz** 用头部 RGB-D 和双臂反馈调整动作，未接入仿真特权和同题先验。
+- [VoxPoser](https://arxiv.org/abs/2307.05973) 规划目标和避让区域。[复现实验](https://arxiv.org/html/2612.38306v2#A4)用 RGB-D 和 SAM 2 估计物体位置，不读仿真真值，不给同题示范。
+- [OpenRUA](https://github.com/terminalworld/OpenRUA) 通过 ROS 2 读取传感器并写程序。[公开协议](https://arxiv.org/html/2610.02459v1#A3.SS4.SSS2)不开放仿真判据，也不带同题经验。
+- [ORA](https://github.com/fast-rua/ORA) 执行后检查动作结果。[公开接口](https://github.com/fast-rua/ORA/blob/ccd1801ebec262ad5764af163519c14260c943a4/docs/environments/robotwin.md#L18-L19)可查成功标志，还提供同题完成条件。以第 `038` 题为例，公开版另给出[沿长边摆放的要求](https://github.com/fast-rua/ORA/blob/ccd1801ebec262ad5764af163519c14260c943a4/ora/policy/environments/robotwin/task-contracts/move_stapler_pad-completion-v3.md)，Roz 的指令只要求把订书机放到垫上。
+- [WorldRUA](https://github.com/WURO-AI/WorldRUA) 用 RGB-D 重建场景并预演动作。[可向裁判查询是否完成](https://github.com/WURO-AI/WorldRUA/blob/d22db312b518f69ca1be5a09ffdde1f2ad89faa3/agent/CLAUDE.md#L41-L44)，[默认关闭](https://github.com/WURO-AI/WorldRUA/blob/d22db312b518f69ca1be5a09ffdde1f2ad89faa3/docs/SETTINGS.md#L72-L85)同题判据提示。
+- [RoboScript](https://archeone-ai.github.io/RoboScript/) 先练习再固定记忆。[仿真真值只用于学习](https://arxiv.org/pdf/2611.12885#page=3)，执行时的任务先验来自一条示范和同题练习。
+- [X-Harness](https://github.com/google-research/x-as-policies) 用[表 35(a)](https://arxiv.org/html/2611.34778v1#A7.T35)的离线策略，可调用冻结的 π₀.₅。[仿真诊断只用于离线优化](https://arxiv.org/html/2611.34778v1#A6.SS6)，任务先验是逐题优化的程序。执行时不调用编程模型，离线优化仍消耗 Token。
 
 ## 复现
 
