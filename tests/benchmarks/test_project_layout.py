@@ -1,5 +1,6 @@
 """检验开发入口与交付目录，避免改名后留下失效链接或重复注册。"""
 
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -121,6 +122,35 @@ class ProjectLayoutTests(unittest.TestCase):
                 guide = (base / group / "README.md").read_text()
                 self.assertIn(f"({path.relative_to(base / group).as_posix()})", guide)
 
+    def _check_libero_videos(self, text):
+        """逐题核对获准的录像，只从内部链接扫描中移除已验证的单元格。"""
+        section = text.partition("## 逐题结果\n")[2].partition("\n## ")[0]
+        table = next((part for part in section.split("\n\n") if part.startswith("| ")), "")
+        rows = table.splitlines()
+        self.assertEqual(len(rows), 42, "逐题结果首表应包含表头、分隔行和 40 题")
+        header = rows[0].replace("&#8288;", "").split(" | ")
+        self.assertTrue(header[3:6] == ["编号", "判定", "视频观看"], "录像列应紧跟判定列")
+        manifest = []
+        for number, row in enumerate(rows[2:], 1):
+            cells = row.split(" | ")
+            self.assertEqual(len(cells), 7)
+            self.assertTrue(cells[3] == f"`{number:03d}`", f"录像编号错位，第 {number} 题")
+            match = re.fullmatch(
+                r"\[MP4\]\((https://my\.feishu\.cn/file/[A-Za-z0-9]{27})\)", cells[5]
+            )
+            self.assertIsNotNone(match, f"第 {number} 题需要无参数的私有 MP4 文件链接")
+            manifest.append(f"{number:03d} {match[1]}")
+            cells[5] = "MP4"
+            rows[number + 1] = " | ".join(cells)
+
+        # 摘要来自逐个下载核验过的清单。按「三位编号 空格 URL」逐行拼接，末尾不换行。
+        self.assertEqual(
+            hashlib.sha256("\n".join(manifest).encode()).hexdigest(),
+            "0f4bab4fad72b0b265b7636932534f8272b985d559ff2acb6161d79c0faf910d",
+            "录像与已核验清单不符，请核对题号、文件内容和访问权限",
+        )
+        return text.replace(table, "\n".join(rows), 1)
+
     def test_local_links_exist(self):
         pages = list(ROOT.glob("*.md"))
         for folder in ("configs", "docs", "examples", "scripts", "src/roz", "tests"):
@@ -128,6 +158,8 @@ class ProjectLayoutTests(unittest.TestCase):
         broken = []
         for page in pages:
             raw = page.read_text()
+            if page == ROOT / "docs/benchmarks/libero.md":
+                raw = self._check_libero_videos(raw)
             # 失败时只报告文件名，避免把内部地址复制到测试日志。
             if re.search(
                 r"(?i)(?:feishu\.(?:cn|com)|larksuite\.com)/(?:docx?|wiki|sheets|base|drive|file)/",
