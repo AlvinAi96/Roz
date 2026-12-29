@@ -45,7 +45,7 @@ node --test tests/web/*.cjs
 # 根据默认配置生成并打印运行时检查说明，保留现有文件。
 python -m roz.checks
 
-# 核验四套基准的任务清单并显示各自的回合数。
+# 核验默认清单大小。BEHAVIOR 列出 50 回合，本次评测只取前 10 回合。
 python -m scripts.benchmarks
 ```
 

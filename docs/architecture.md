@@ -336,12 +336,14 @@ Roz 使用独立的临时配置目录，回合结束后关闭服务并清理该�
 ```bash
 # 核对 BEHAVIOR 启用的工具、权限和预算。
 roz config behavior
-# 列出 BEHAVIOR 的任务和初始场景。
+# 列出 BEHAVIOR 默认清单。本次评测对应编号 01–10。
 python -m scripts.benchmarks behavior
 # 检查各套基准能否拦截未授权的工具调用。
 PYTHONPATH=src:tests:. python -m unittest benchmarks.test_tool_permissions
 ```
 
-默认清单会列出 2 个子目标各 25 个实例。本轮成绩只取前 10 个回合。先在配置输出里找 `pixels`，再从 [adapter.py](../src/roz/benchmarks/behavior/adapter.py) 的 `SUPPORTED` 追到 [bridge.py](../src/roz/benchmarks/behavior/bridge.py) 的 `measure`。想练习调试，可以在[独立环境](../tests/native/README.md)给 `pixels` 下断点，再跑 `native.behavior_protocol.Tests.test_pixels`。要检查相机是否依赖仿真坐标，运行[三路相机测试](../tests/benchmarks/test_behavior_fk.py)里的 `test_pixel_queries_follow_depth_and_odometry`。
+清单首行的 `behavior  50` 表示可运行的回合数。[本次评测](benchmarks/behavior.md#评测方法)只取前 10 回合。汽水罐和收音机交替执行，各跑实例 1–5。
+
+先在配置输出里找 `pixels`，再从 [adapter.py](../src/roz/benchmarks/behavior/adapter.py) 的 `SUPPORTED` 追到 [bridge.py](../src/roz/benchmarks/behavior/bridge.py) 的 `measure`。想练习调试，可以在[独立环境](../tests/native/README.md)给 `pixels` 下断点，再跑 `native.behavior_protocol.Tests.test_pixels`。要检查相机是否依赖仿真坐标，运行[三路相机测试](../tests/benchmarks/test_behavior_fk.py)里的 `test_pixel_queries_follow_depth_and_odometry`。
 
 改完后按[信息边界](development/information-access.md)复核，特别检查内部函数和程序回执。新能力应能说明真实机器人如何取得每个输入，评分与复核证据只能留在宿主侧。

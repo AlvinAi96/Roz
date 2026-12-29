@@ -35,7 +35,9 @@ python -m scripts.benchmarks robotwin
 | LIBERO-PRO | [控制步、调用次数、时间、GPU](libero/run.json) | [用例与种子](libero/tasks.json) | [单臂](libero/tools.json) |
 | RoboTwin | [双臂调用、起始种子](robotwin/run.json) | [任务顺序](robotwin/tasks.json) | [双臂](robotwin/tools.json) |
 | RoboDojo | [调用、帧与动作等待](robodojo/run.json) | [固定指令](robodojo/tasks.json) | [双臂](robodojo/tools.json) |
-| BEHAVIOR | [步数、正式及自检种子](behavior/run.json) | [抓取目标](behavior/tasks.json) | [移动双臂](behavior/tools.json) |
+| BEHAVIOR | [步数、候选实例和自检实例](behavior/run.json) | [抓取目标](behavior/tasks.json) | [移动双臂](behavior/tools.json) |
+
+[复现 BEHAVIOR](../docs/benchmarks/behavior.md#复现) 时保留 `seeds` 的 1–25，用 `formal --max-cases 10` 选取两项抓取各自的实例 1–5。`smoke_seed` 为 26，自检不计分。
 
 例如，想把双臂单题调用上限改为 24，在 [robotwin/run.json](robotwin/run.json) 把 `limits.calls` 改为 `24`，再运行 `roz config robotwin`。它只影响新会话。调整任务数量后用 `python -m scripts.benchmarks --custom` 查看开发清单。
 

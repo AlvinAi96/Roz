@@ -2,7 +2,7 @@
 
 ## 模块职责
 
-准备 BEHAVIOR 所需的版本和资产，按固定清单自检、运行和核验。
+复现[抓取评测](../../../docs/benchmarks/behavior.md)。汽水罐和收音机各跑实例 1–5，共 10 回合。
 
 从 Roz 仓库根目录执行。只看任务计划无需 GPU。
 
@@ -10,7 +10,7 @@
 # 将 BEHAVIOR 复现脚本的路径保存到 RUN，供后续命令使用。
 RUN=scripts/behavior/reproduce/run.sh
 
-# 查看正式评测的任务顺序、初始种子和执行预算。
+# 查看默认清单和执行预算。清单列出 50 回合，本次只运行前 10 回合。
 bash "$RUN" plan
 ```
 
@@ -26,7 +26,7 @@ export P=/mnt/data/roz-pickup CUDA_HOME=/usr/local/cuda-13.0
 # 创建仅当前用户可访问的工作目录。
 mkdir -m 700 -p "$P"
 
-# 选择 GPU 0，将批次命名为 repro1，并指定 RTX 4090 的编译目标。
+# 选择 GPU 0 和 RTX 4090 的编译目标。首次复现请用未占用的批次名。
 export GPU_ID=0 SERIES=repro1 TORCH_CUDA_ARCH_LIST=8.9
 # 确认已接受 Isaac Sim 许可，并启用工具与程序混合调用模式。
 export OMNI_KIT_ACCEPT_EULA=YES ROZ_POLICY_MODE=hybrid
@@ -37,7 +37,7 @@ bash "$RUN" install
 bash "$RUN" data
 # 检查评测协议、GPU 依赖和 Codex CLI 是否就绪。
 bash "$RUN" check
-# 在两个场景中自检观测、夹爪和规划器，无需调用在线模型。
+# 两项都在实例 26 上自检，不调用在线模型，不计入成绩。
 bash "$RUN" smoke
 ```
 
@@ -45,17 +45,21 @@ bash "$RUN" smoke
 
 ## 评测
 
-`dev` 可选，仅用实例 26。`dev` 和 `formal` 产生模型用量。先核查首题，再逐步增加 `--max-cases`。参数表示累计执行至第几题。
+沿用自检时的 `SERIES`。`--max-cases` 是两项合计的回合上限。省略它会运行默认清单的全部 50 回合。`formal` 和可选的 `dev` 都会调用模型。
 
 ```bash
 # 调用在线模型执行正式清单的第 1 个回合。
 bash "$RUN" formal --max-cases 1
 
-# 核对首题后继续执行到第 2 个回合，跳过已核验的首题。
-bash "$RUN" formal --max-cases 2
+# 确认首回合记录完整后，再跑余下 9 回合。
+bash "$RUN" formal --max-cases 10
 
-# 核验当前批次的正式回合并汇总结果。
+# 核验该系列中已有的正式回合。
 bash "$RUN" report
 ```
 
-完整批次共 50 回合。复用同一 `SERIES` 时，已核验回合跳过，未完成目录保留并停止。结果在 `$P/runs/$SERIES/formal`。只在全部回合通过核验后报告总成功率。[评测规则](../README.md)
+## 核对回合数
+
+在 `$P/runs/$SERIES/formal/comparison.json` 中，两项的 `completed` 都应为 5。把两项的 `wins` 相加再除以 10，得到本次抓取成功率。[统计脚本](../protocol.py)保留完整清单的分母，因此只跑 10 回合时 `roz_pct` 为 `null`，没有 `overall` 字段。
+
+续跑会跳过已核验的回合。遇到未完成的目录时，脚本保留现场并停止。见[复核步骤](../README.md#修改后核对)。

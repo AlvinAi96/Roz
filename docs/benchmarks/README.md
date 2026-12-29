@@ -11,7 +11,7 @@
 | [LIBERO-PRO](libero.md) | 四组各 10 题，各一初态 | 36/40（90.0%） | 36/40 | 272.5 | 674,758 |
 | [RoboTwin](robotwin.md) | 50 题，各一 Clean 初态 | 36/50（72.0%） | 36/50 | 154.2 | 276,040 |
 | [RoboDojo](robodojo.md) | Agent Track 34 题，布局 0 | 28/34（82.4%） | 28/34 | 571.8 | 2,353,486 |
-| [BEHAVIOR](behavior.md) | 两项抓取，各 5 个实例 | 10/10（100.0%） | 10/10 | 395.7 | 354,046 |
+| [BEHAVIOR](behavior.md) | 2 项抓取，各 5 回合 | 10/10（100.0%） | 10/10 | 395.7 | 354,046 |
 
 按每题首个有效终局计分。首轮通过数不含中断后的补测。保留所有有效失败，人工复核只作附注。录像与复现包私有保存，按基准名和三位编号定位。
 
@@ -19,7 +19,7 @@
 
 [此前四套联测的 134 个回合](https://github.com/AlvinAi96/Roz/blob/5f3f0123cb08907b2b3d003041862df6292ce4f3/docs/benchmarks/README.md) · [当时的 LIBERO-PRO 报告](https://github.com/AlvinAi96/Roz/blob/5f3f0123cb08907b2b3d003041862df6292ce4f3/docs/benchmarks/libero.md)。两轮分开归档，按基准名、版本和三位编号查找录像。
 
-## 与上次全量对照
+## 与上次评测对照
 
 LIBERO-PRO 比较 [c198b64](https://github.com/AlvinAi96/Roz/commit/c198b6467029bb5d774f4a20c0d05ce03d42e5d9) → [7e4402d](https://github.com/AlvinAi96/Roz/commit/7e4402d70b84d738eb539f215380a8523ad34395)。其余三套比较 [d1d4120](https://github.com/AlvinAi96/Roz/commit/d1d41206aed76b02aab9bd4e5d56b907243ef810) → [c198b64](https://github.com/AlvinAi96/Roz/commit/c198b6467029bb5d774f4a20c0d05ce03d42e5d9)。每行只比较相同任务、实际初态和指令，不跨版本合并成总分。
 
@@ -141,7 +141,9 @@ P90 取升序第 ⌈0.9 × 回合数⌉ 项。录像编号对应最高值。
 
 ## 复现实验
 
-先看[环境安装](../guides/installation.md)。按各分报告的实测提交运行，核对模型、推理强度和权限。LIBERO-PRO 复测沿用原清单的 40 题。其余三套中，BEHAVIOR 只取前 10 个回合。
+先看[环境安装](../guides/installation.md)。按各分报告的实测提交运行，核对模型、推理强度和权限。
+
+本页共 **134 个实测回合**。LIBERO-PRO 40、RoboTwin 50、RoboDojo 34、[BEHAVIOR 10](behavior.md#复现)。BEHAVIOR 用 `formal --max-cases 10`，两项抓取各跑实例 1–5，实例 26 的自检不计分。
 
 <details>
 <summary>核对当前分支的执行代码</summary>
@@ -158,7 +160,7 @@ git diff --name-only c198b6467029bb5d774f4a20c0d05ce03d42e5d9 7e4402d70b84d738eb
 <details><summary>导出清单并核对 SHA-256</summary>
 
 
-四套标准清单共 174 个回合。下列命令在仓库根目录导出表中 134 个回合的清单，不启动仿真或模型。
+默认清单列出 174 个回合，其中 BEHAVIOR 有 50 个。本次只跑其中前 10 个，因此导出时要去掉其余 40 个。以下命令不启动仿真或模型。
 
 ```bash
 # 保留 BEHAVIOR 的前 10 个回合和其余三套的全部回合，将清单写入 plan.json。
@@ -168,6 +170,9 @@ from scripts.benchmarks import inventory
 
 plan = inventory()
 plan["behavior"] = plan["behavior"][:10]
+assert [(r["task"], r["seed"]) for r in plan["behavior"]] == [
+    (task, seed) for seed in range(1, 6) for task in ("picking_up_trash", "turning_on_radio")
+]
 assert sum(map(len, plan.values())) == 134
 print(json.dumps(plan, ensure_ascii=False, indent=2))
 PY
@@ -176,7 +181,7 @@ PY
 sha256sum plan.json
 ```
 
-清单 SHA-256 为 `b3be29ce036509fa267f21ac7358baf76388ae50bcaece7ae4f4bfcc99f0cff2`。执行时仍需按各套说明启动，BEHAVIOR 使用 `formal --max-cases 10`。
+实测清单 SHA-256 为 `b3be29ce036509fa267f21ac7358baf76388ae50bcaece7ae4f4bfcc99f0cff2`。
 
 </details>
 

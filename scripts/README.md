@@ -13,7 +13,7 @@
 # 让 Python 优先加载当前分支的源码。
 export PYTHONPATH="$PWD/src:$PWD"
 
-# 统计四套基准各有多少个回合。
+# 查看四套基准的默认清单大小。
 python -m scripts.benchmarks
 
 # 按顺序列出 LIBERO-PRO 的任务编号、任务名和初始种子。
@@ -22,5 +22,7 @@ python -m scripts.benchmarks libero
 # 以 JSON 格式输出四套基准的完整任务清单。
 python -m scripts.benchmarks --json
 ```
+
+[BEHAVIOR](behavior/README.md) 默认列出 50 回合。本次只跑前 10 回合，两项抓取各 5 回合。四套实测清单见[复现实验](../docs/benchmarks/README.md#复现实验)。
 
 先核对[配置](../configs/README.md)和[信息边界](../docs/development/information-access.md)，再按各自说明启动。在线回合会消耗额度。大文件和运行目录放到仓库外，结果按[实验目录](../docs/benchmarks/README.md)的统一格式记录。

@@ -130,7 +130,7 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 | [LIBERO-PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 36/40（90.0%） | 272.5 | 674,758 |
 | [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-AgileX 双臂 | Clean 50 题 | 36/50（72.0%） | 154.2 | 276,040 |
 | [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent Track 34 题，固定布局 | 28/34（82.4%） | 571.8 | 2,353,486 |
-| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取，各 5 例 | 10/10（100.0%） | 395.7 | 354,046 |
+| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取，各 5 回合 | 10/10（100.0%） | 395.7 | 354,046 |
 
 每题从启动到退出计时。Token 包含输入和输出，缓存输入已计入。四套均为本地结果，口径与官方有差异。RoboDojo 只测固定布局，BEHAVIOR 只测两个抓取子目标。
 
@@ -145,7 +145,7 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 | [LIBERO-PRO](scripts/libero/README.md) | 选择任务编号，执行单题，按动作记录生成回放。 |
 | [RoboTwin](scripts/robotwin/README.md) | 准备 Clean 场景，从种子 2 开始，核对实际种子和终局。 |
 | [RoboDojo](scripts/robodojo/README.md) | 核对资产和配置，用固定布局自检后按题号运行。 |
-| [BEHAVIOR](docs/benchmarks/behavior.md#复现) | 用实例 26 自检，再以 `--max-cases 10` 交替执行两项的实例 1–5。 |
+| [BEHAVIOR](docs/benchmarks/behavior.md#复现) | 用实例 26 自检，不计分。用 `formal --max-cases 10` 跑两项抓取的实例 1–5。 |
 
 ## 7. 怎么增加一个 benchmark
 
