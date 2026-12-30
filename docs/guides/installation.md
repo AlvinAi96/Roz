@@ -60,7 +60,7 @@ roz host --backend libero-tomato --run ../first-libero --sensors rgbd
 
 Roz 会在导入 LIBERO 前创建临时配置。直接指定任务可用 `libero-task:libero_10:0:joint`，种子选择发布的初态编号 0–49。
 
-另开终端并激活相同环境。下面的策略使用已登录的 Codex CLI，会消耗额度。
+另开终端并激活相同环境。下面的策略使用已登录的 Codex CLI，会消耗额度。直接启动策略模块时，若未设置 `ROZ_CODEX_MODEL_CONFIG`，会沿用本机 Codex 的模型设置。复现评测请用[单臂启动脚本](../../scripts/libero/README.md)，它从[策略配置](../../configs/policy.json)固定模型和推理强度。
 
 ```bash
 python -m roz.benchmarks.libero.policy --run ../first-libero --codex codex
@@ -71,7 +71,14 @@ roz view --run ../first-libero
 
 ## 可选服务
 
-为每项服务准备独立环境。设 `MODEL_DIR` 为权重目录，`SAM_PYTHON` 和 `IK_PYTHON` 为对应解释器的绝对路径。创建 `$HOME/.local/run/roz` 目录，权限设为 700。服务就绪后再在配置中填写 socket 绝对路径。
+为每项服务准备独立环境。将 `MODEL_DIR` 设为权重目录的绝对路径，`SAM_PYTHON` 和 `IK_PYTHON` 设为对应解释器的绝对路径。在运行评测的终端中导出这些变量。
+
+```bash
+export SAM_PYTHON IK_PYTHON
+export SAM_WEIGHTS="$MODEL_DIR/sam3/sam3.pt"
+```
+
+`scripts/libero/run.py --run` 会自行启动和关闭 SAM 3 与 PyRoki。手动运行以下服务时，先创建权限为 700 的 `$HOME/.local/run/roz` 目录，服务就绪后再在配置中填写 socket 绝对路径。
 
 | 模型 | 上游版本 | 推理所需文件 |
 |---|---|---|
@@ -86,7 +93,7 @@ roz view --run ../first-libero
 
 ```bash
 "$SAM_PYTHON" -I src/roz/tools/perception/common/sam3_service.py \
-  --weights "$MODEL_DIR/sam3/sam3.pt" --gpu 0 --socket "$HOME/.local/run/roz/sam3.sock"
+  --weights "$SAM_WEIGHTS" --gpu 0 --socket "$HOME/.local/run/roz/sam3.sock"
 ```
 
 <details>

@@ -35,7 +35,7 @@
 
 本次使用四组基础任务，未遍历五类扰动。结果仅供参考，不能代表完整泛化成绩。
 
-[基准实现](../../src/roz/benchmarks/libero/README.md) · [任务清单](../../configs/libero/tasks.json) · [预算与初态](../../configs/libero/run.json) · [允许的工具](../../configs/libero/tools.json)
+[基准实现](../../src/roz/benchmarks/libero/README.md) · [任务与初态](../../configs/libero/tasks.json) · [运行预算与设备](../../configs/libero/run.json) · [允许的工具](../../configs/libero/tools.json)
 
 ## 结果汇总
 

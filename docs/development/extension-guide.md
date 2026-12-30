@@ -72,7 +72,7 @@ scripts/<基准>/
 ## 新增基准
 
 1. 在 settings.SUITES 登记名称，按 configs 建立三份配置。已有基准调参直接改配置。
-2. 在 `benchmarks/<名称>/spec.py` 校验专属字段，在 `adapter.py` 用 [Interface](../../src/roz/runtime/policy/interface.py) 注册 `profile`、`batch` 和 `control`。核对臂型、工具权限、Skill 和检查规则。
+2. 在 `benchmarks/<名称>/spec.py` 校验专属字段，在 `adapter.py` 用 [Interface](../../src/roz/runtime/policy/interface.py) 注册 `profile`、`batch`、`control` 和 `limit`。从 `run.json` 的 `limits.calls` 读取正整数 `limit`。核对臂型、工具权限、Skill 和检查规则。
 3. 在 robots 查找已有本体定义。新本体的关节、坐标变换和夹爪约定放在这里，场景与评分留在基准侧。
 4. 通过 Policy.run 启动模型。用 Operations 注册单项操作和停止规则，控制器只接收已校验的名称与参数。
 5. 在 `scripts/<名称>/catalog.py` 提供 `COUNT` 和 `cases`，用 `run.py` 启动一题。参考 [RoboTwin](../../scripts/robotwin/catalog.py)。清单检查不能依赖仿真器。

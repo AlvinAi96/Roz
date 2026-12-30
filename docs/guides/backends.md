@@ -18,7 +18,7 @@
 
 格式为 `libero-task:<套件>:<任务编号>:<osc 或 joint>`。编号按上游任务表，从 0 开始。`seed` 是该任务发布的初态索引，范围 0–49，越界拒绝。
 
-`libero-swap-can` 和 `libero-swap-can-joint` 均来自 `libero_object_swap`。复现时核对套件、BDDL、初态和控制器。[本轮清单](../../configs/libero/run.json)
+`libero-swap-can` 和 `libero-swap-can-joint` 均来自 `libero_object_swap`。复现时对照[本轮清单](../../configs/libero/tasks.json)核对套件、BDDL、初态和控制器。
 
 ## 读结果
 

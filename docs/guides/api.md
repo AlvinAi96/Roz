@@ -54,7 +54,7 @@ print(client.call("context")["budget"])
 
 ### 写一段程序
 
-首行可用 `# roz` 加单行 JSON 声明阶段。宿主提供工具函数，脚本给 `result` 赋值返回结果。禁止导入模块、访问文件或直接读取环境。变量只在当前段内有效。
+`roz exec` 读取 Python 文件，首行可用 `# roz` 加单行 JSON 声明阶段。宿主提供工具函数，脚本给 `result` 赋值返回结果。禁止导入模块、访问文件或直接读取环境。变量只在当前段内有效。
 
 | 字段 | 含义 |
 |---|---|
@@ -63,7 +63,11 @@ print(client.call("context")["budget"])
 | `preconditions` | 全部通过才执行 |
 | `postconditions` | 执行后核对。省略时子任务为 NOT_CHECKED |
 
-要预先安排多段，使用 `roz plan --run runs/first --file plan.json`。文件为 `id`、`goal` 对象组成的数组。`roz execute` 接受含 `code` 与后置条件的单段 JSON。
+要预先安排多段，使用 `roz plan --run runs/first --file plan.json`。文件为 `id`、`goal` 对象组成的数组。
+
+`roz execute --run runs/first --file segment.json` 读取[单段 JSON](../../src/roz/runtime/segments/runner.py)。必须填写已有计划阶段的 `id`、源码字符串 `code`、非负整数 `estimated_actions`，以及两个条件数组 `preconditions` 和 `postconditions`。前置条件可为 `[]`，默认模式至少要给一项后置条件。
+
+在线模型通过 [`robot` 的 `execute`](../../src/roz/runtime/policy/README.md) 提交短程序时使用 `code` 和可选的 `goal`，无需阶段编号。
 
 ### 判断结果
 

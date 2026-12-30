@@ -45,7 +45,7 @@ export PYTHONPATH="$ROZ_ROOT/src:$PWD" ROZ_POLICY_MODE=hybrid
 
 ## 运行
 
-按[安装说明](../../docs/guides/installation.md)设置 `SAM_PYTHON` 和 `SAM_WEIGHTS`。以下命令在 RoboTwin 根目录执行。等服务就绪后运行单题，在线调用会消耗额度。
+按[可选服务说明](../../docs/guides/installation.md#可选服务)设置 `SAM_PYTHON` 和 `SAM_WEIGHTS` 的绝对路径。以下命令在 RoboTwin 根目录执行。等服务就绪后运行单题，在线调用会消耗额度。
 
 ```bash
 # 选择 GPU 0，并指定仿真进程连接 SAM 3 的套接字路径。

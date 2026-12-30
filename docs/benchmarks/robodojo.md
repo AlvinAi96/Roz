@@ -31,7 +31,7 @@
 
 **仅供工程参考。** 开发时曾根据部分相同布局的试跑和检查点改进夹爪控制与路径规划，不符合[参榜规则第 3 节](https://robodojo-benchmark.com/leaderboard/agent-rule)。本次固定代码后在本地测试，未经官方隐藏布局核验。
 
-[基准实现](../../src/roz/benchmarks/robodojo/README.md) · [任务清单](../../configs/robodojo/tasks.json) · [预算与初态](../../configs/robodojo/run.json) · [允许的工具](../../configs/robodojo/tools.json)
+[基准实现](../../src/roz/benchmarks/robodojo/README.md) · [任务与种子](../../configs/robodojo/tasks.json) · [运行预算](../../configs/robodojo/run.json) · [允许的工具](../../configs/robodojo/tools.json)
 
 ## 结果汇总
 

@@ -24,10 +24,13 @@
 | 模型拿到的内容、工具请求和用量 | `artifacts/model_calls/` |
 | 原图、标定和测量 | `artifacts/sensing/` |
 | 规划结果和预览图 | `artifacts/planning/`、`artifacts/frames/` |
-| 程序、输出和报错 | `artifacts/segments/` |
+| 固定程序段、输出和报错 | `artifacts/segments/` |
+| 在线短程序、逐项操作和回执 | `policy-events.jsonl` 和各基准模型回执中的 `tool_transcript` |
 | 恢复状态和评分依据，仅运行程序可读 | `checkpoints/`、`private/` |
 
 先找请求，再看下发记录和实测反馈。若断线前发出了请求，之后没有反馈，执行结果记为未知。估价和实付分开记录。
+
+`roz report` 的 `failed_programs` 统计固定程序段。核对在线 `execute` 的异常次数时，用[离线复核脚本](../../../scripts/review/README.md)另算，保留原始报告和终局判定。
 
 ## 共享记录前
 

@@ -39,7 +39,7 @@
 | [`right_grip`](../../../benchmarks/robodojo/joint/motion.py) | 调节右夹爪 | 0 到 1 的目标开度 | 右夹爪指令、实测指距和执行进度 |
 | [`hold`](../../../benchmarks/robodojo/joint/motion.py) | 保持当前目标，等待场景稳定 | 1 至 20 的整数步数，只能单独使用 | 执行步数、剩余预算和新观测 |
 
-[每次返回](../../../benchmarks/robodojo/joint/planner.py)包含三路图像和机器人状态。单次最多执行 20 步。看到 `partial` 时先看实际位置，剩余路径不会自动继续。
+[动作回执](../../../benchmarks/robodojo/joint/planner.py)通常包含三路图像和机器人状态，`measure` 和 `preview` 只返回数值结果。直调被拒绝且执行了 0 步时，可能省略与上次相同的图像。短程序只附最近一次有图的回执中的图像。单次最多执行 20 步。看到 `partial` 时先看实际位置，剩余路径不会自动继续。
 
 ## BEHAVIOR
 

@@ -2,7 +2,7 @@
 
 ## 模块职责
 
-抓取程序执行到一半时，物体可能还在移动。此时若程序要求独立检查抓取结果，Roz 会跳过这次检查并标记 `NOT_CHECKED`。程序仍可继续。
+Roz 根据宿主的 `visual_execution` 标志决定是否跳过独立诊断。固定程序段和在线短程序设置这个标志的时机不同。
 
 ## 能力介绍
 
@@ -14,6 +14,6 @@
 
 `check`、`check_grasp`、`check_place` 和 `check_collision` 受这条规则限制。
 
-- 在视觉控制程序里调用时，返回 `SKIP_DIAGNOSTIC`。它不能证明动作成功。
-- 程序结束后，模型可根据最新画面单独调用已授权的检查。
+- [固定程序段](../../../runtime/segments/runner.py)设置 `visual_execution=true` 时，段内诊断返回 `status=NOT_CHECKED` 和 `incident.action=SKIP_DIAGNOSTIC`。程序可继续，跳过检查不代表动作成功。
+- 在线 `robot` 短程序按[单项操作](../control.py)设置标志。动作结束后标志复位，同一段内后续的 `call` 仍可请求已授权的诊断。
 - 如果执行模式缺失或格式不对，拒绝这次请求。

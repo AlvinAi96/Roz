@@ -23,5 +23,6 @@ python -m unittest discover -s tests/evaluation -p 'test_evaluation.py' -v
 | [test_interruption_review.py](test_interruption_review.py) | 用中断回执验证保守结算，禁止复跑已封存回合 |
 | [test_parallel.py](test_parallel.py) | 验证并发进程隔离、设备分配、场景证据和续跑 |
 | [test_quota.py](test_quota.py) | 模拟剩余额度，验证开跑前暂缓与恢复前复查 |
+| [test_review_checkpoint.py](test_review_checkpoint.py) | 核对新旧评测材料、回传图像、短程序异常和原判，拒绝错序或缺失的证据 |
 | [test_task_split.py](test_task_split.py) | 检查开发任务与正式任务的来源是否重叠 |
 | [tabletop_reference.py](fixtures/tabletop_reference.py) | 合成对照策略，由评测用例调用，禁止用于在线决策 |

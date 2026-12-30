@@ -19,7 +19,7 @@
 
 ## 评测使用哪个模型
 
-[策略配置](../../../configs/policy.json)决定模型和推理强度。每个回合都使用独立的临时会话。查看回执中的 `inherited_model_config` 和 `reasoning_effort`，可以核对实际加载的配置与服务返回的推理强度。
+四套基准的正式启动脚本从[策略配置](../../../configs/policy.json)读取模型和推理强度。单独运行 `python -m roz.benchmarks.libero.policy` 时，若未设置 `ROZ_CODEX_MODEL_CONFIG`，会沿用本机 Codex 的模型设置。每个回合使用独立的临时会话。查看回执中的 `inherited_model_config` 和 `reasoning_effort`，可以核对实际加载的配置与服务返回的推理强度。
 
 ## 排查模型收到了什么
 
