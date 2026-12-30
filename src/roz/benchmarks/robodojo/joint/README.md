@@ -54,5 +54,3 @@
 若归位只因绕行被拒、路径没有下探，且双爪指令与实测均接近全开，控制器可试算本轮首次离开起点时实测的中转点。移动手同时通过归位和中转两项检查才可走一段，另一手不动。`via_departure` 标明中转的手臂，此时只估算到中转点的步数。模型核对新图后决定是否继续。
 
 重复观察只返回当前帧。新动作产生新观测后，三路画面一起更新。出现中断时，先对照 `host.json`、`receipt.json` 和[中断记录](../../../../../scripts/robodojo/incident.py)。
-
-[基准入口](../README.md) · [路径测试](../../../../../tests/benchmarks/test_robodojo_motion.py) · [中断测试](../../../../../tests/benchmarks/test_robodojo_interruptions.py) · [授权范围](../../../../../docs/development/information-access.md)

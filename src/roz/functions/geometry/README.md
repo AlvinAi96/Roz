@@ -33,5 +33,3 @@
 ## 跟一次放置
 
 [放置工具](../../tools/action/single/closed_place.py)先查看测得的目的地。如果夹爪挡住了开口，就尝试换视角，再用新图核对。计算出落点后，还要由[放置检查](../../tools/verification/common/place_check.py)判断实际结果。
-
-[函数索引](../README.md) · [规划工具](../../tools/planning/README.md)

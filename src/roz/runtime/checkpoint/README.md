@@ -61,5 +61,3 @@ roz replay-segment --source "$RUN" --segment 4 --run "$DEBUG-hold" --request fix
 - 缺少快照索引的模型回合无法恢复。原目录内的图像、日志与 `private/` 需要一起保留。
 
 仅使用自己生成、可信且版本兼容的存档。快照包含私有仿真数据，不应传给模型或放进公开复现包。物理接触和渲染可能存在浮点差异。调试通过后，用干净版本从原初态重新评测。
-
-[信息边界](../../../../docs/development/information-access.md) · [运行时](../README.md) · [测试](../../../../tests/runtime/README.md)

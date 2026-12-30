@@ -19,15 +19,15 @@
 
 ## 哪些工具能调用
 
-模型通过 `robot(command, payload)` 发请求。先看[基准配置](../../../configs/README.md)中的 `tools.json`，再看[适配器](../benchmarks/README.md)和当次声明。`observe` 等入口在不同基准接收的参数可能不同。计划、结束等会话命令见[混合策略](../../../docs/development/policy-standard.md)。
+模型通过 `robot(command, payload)` 发请求。先看[基准配置](../../../configs/README.md)中的 `tools.json`，再看适配器和当次声明。`observe` 等入口在不同基准接收的参数可能不同。计划、结束等会话命令见[混合策略](../../../docs/development/policy-standard.md)。
 
 ## 新增工具
 
 1. 按用途和臂型选目录。共用计算放[内部函数](../functions/README.md)，平台专有控制留在对应适配器。
 2. 更新参数校验、分派与目标基准的 `tools.json`。核对权限、动作预算和拒绝回执。
 3. 在所属目录的表格登记工具、用途、输入和输出，链接实际实现。新建目录时补上级导航和本页入口。
-4. 对照[扩展规范](../../../docs/development/extension-guide.md)补[调用示例](../../../docs/guides/tool-guides.md)与[测试](../../../tests/README.md)，验证其他基准仍拒绝未授权操作。
+4. 对照[扩展规范](../../../docs/development/extension-guide.md)补[调用示例](../../../docs/guides/tool-guides.md)与测试，验证其他基准仍拒绝未授权操作。
 
 ## 独立服务
 
-[SAM 3](perception/common/sam3_service.py) 做分割，[PyRoki](planning/single/pyroki_service.py) 算逆解，[VLA](action/single/vla_service.py) 预测动作。服务单独安装，动作经宿主下发。见[安装说明](../../../docs/guides/installation.md)。
+SAM 3 做分割，PyRoki 算逆解，VLA 预测动作。服务单独安装，动作经宿主下发。见[安装说明](../../../docs/guides/installation.md)。

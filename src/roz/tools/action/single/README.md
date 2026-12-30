@@ -53,5 +53,3 @@ LIBERO 可以直接跟踪一条已规划的路径，也可以从当前画面完�
 | [vla_protocol.py](vla_protocol.py) | 编解码策略服务消息 | 彩色图、编码器状态和指令 | 经校验的请求与回复数据 |
 | [vla_service.py](vla_service.py) | 运行本机视觉语言动作模型 | 模型权重和预测请求 | 预测动作序列与来源信息 |
 | [vla_action.py](vla_action.py) | 把模型动作转成机器人指令 | 末端位姿增量和当前关节状态 | 单步关节指令或转换失败原因 |
-
-[操作分类](../README.md) · [调用参数](../../../runtime/segments/worker.py) · [结果检查](../../verification/common/README.md)

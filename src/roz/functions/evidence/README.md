@@ -14,5 +14,3 @@
 [抓取检查](../../tools/verification/common/grasp_check.py) 用 `sample` 找回试提前后的候选，再用 `record` 保存判断依据。[放置工具](../../tools/action/single/closed_place.py) 则通过 `Manipulation` 记录当前阶段和停止原因。
 
 从检查点恢复后，先确认记录属于当前执行分支。找不到对应观测时需要重新测量。
-
-[函数索引](../README.md) · [回合记录](../../records/README.md)

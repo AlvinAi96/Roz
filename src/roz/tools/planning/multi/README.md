@@ -12,5 +12,3 @@
 RoboTwin 目标写成 `[x, y, z, yaw, grip]`，可在末尾追加[倾角](../../action/multi/README.md#robotwin)。位置用米，角度用度。[RoboDojo](../../../benchmarks/robodojo/joint/README.md) 目标使用米和四元数 `[x, y, z, qw, qx, qy, qz]`。省略的一侧保持原位。
 
 RoboTwin 的[腕部和指尖检查](../../../benchmarks/robotwin/checks/README.md)用当前头部深度图筛查张爪路径。预检通过表示能生成路径。是否有其他障碍、机器人能否跟上轨迹，仍需结合画面和执行反馈判断。
-
-[规划分类](../README.md) · [双臂运动计算](../../../benchmarks/robotwin/control.py)

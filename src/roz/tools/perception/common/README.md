@@ -54,5 +54,3 @@
 | [sam3](sam3.py) | 提交分割请求 | RGB、短语或框 | 分割候选与置信度 |
 | [sam3_service](sam3_service.py) | 在独立进程执行 SAM 3 | 客户端请求、已加载的权重 | 编码后的掩码和分数 |
 | [sensor_profile](sensor_profile.py) | 按配置模拟深度误差 | 深度帧、噪声参数与随机状态 | 处理后的深度帧 |
-
-[感知分类](../README.md) · [同帧候选对比](../../../benchmarks/libero/queries.py) · [调用示例](../../../../../docs/guides/tool-guides.md)

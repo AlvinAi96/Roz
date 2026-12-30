@@ -19,8 +19,6 @@ R1 Pro 能移动底盘、调整躯干，也能用左右臂抓取物体。这里�
 
 ## 跟一次抓取
 
-[首次观察](checks/README.md)成功后，可以调整[底盘或躯干](../../tools/action/common/README.md)，再给[左臂或右臂](../../tools/action/multi/README.md)发送目标位姿。底盘位置由速度指令积分估计，移动后要用新图核对。
+[首次观察](checks/README.md)成功后，可以调整底盘或躯干，再给左臂或右臂发送目标位姿。底盘位置由速度指令积分估计，移动后要用新图核对。
 
 例如 `{"left":0}` 表示要求左夹爪闭合。返回的 `opening` 是实测值。夹爪还留有间隙，可能夹住了物体，也可能受阻。原生抓持判据只供[独立评分](../../../../scripts/behavior/episode.py)使用。
-
-[配置](../../../../configs/behavior/tools.json) · [操作指引](../../skills/behavior/SKILL.md) · [运行](../../../../scripts/behavior/README.md) · [基准索引](../README.md)

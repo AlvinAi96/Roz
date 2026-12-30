@@ -29,5 +29,3 @@ python -m unittest discover -s tests/runtime -p 'test_runtime.py' -v
 | [test_session_boundaries.py](test_session_boundaries.py) | 检查停止与恢复、模型回执和进程日志隔离 |
 | [test_task_config.py](test_task_config.py) | 解析四份练习 YAML，核对程序和开发记录的相对路径，启动两个桌面会话并运行示例 |
 | [test_threaded_backend.py](test_threaded_backend.py) | 检查后端线程归属、调用顺序和异常传递 |
-
-[返回测试导航](../README.md)

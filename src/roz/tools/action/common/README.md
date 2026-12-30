@@ -10,5 +10,3 @@ BEHAVIOR 将底盘和躯干登记在 [`action/common`](../../../../../configs/be
 | [`torso`](../../../benchmarks/behavior/bridge.py) | 调整或复位躯干 | 4 个关节目标或 `"reset"` | 实测关节位置、执行步数和新画面 |
 
 [底盘里程](../../../benchmarks/behavior/backend.py)由限速后的指令积分，受阻时可能漂移。移动后用新图复核。
-
-[操作分类](../README.md) · [左右臂操作](../multi/README.md)

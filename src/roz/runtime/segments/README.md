@@ -27,5 +27,3 @@
 手工执行固定脚本时，`runner.py` 确认预算后启动 `worker.py`。脚本中的 `gripper("close")` 传回宿主，[控制器](../../benchmarks/libero/control.py)调用[夹爪工具](../../tools/action/single/gripper.py)。
 
 开发用快照不交给模型，恢复不会退回已消耗的预算。用[检查点入口](../checkpoint/README.md)查看已保存的段号，试跑修改后的程序。
-
-[程序段测试](../../../../tests/runtime/README.md) · [运行时](../README.md)

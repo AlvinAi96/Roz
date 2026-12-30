@@ -34,5 +34,3 @@
 ## 手动抓起后怎么放
 
 在新图中找出持物和目的地。核对持物与原指令一致后，缺少目标编号时可用 `select_target` 补选，再交给 [`place_visible`](../../tools/action/single/README.md) 计算夹爪位置。松爪后还要看图确认结果。
-
-[参数](../../../../configs/libero/run.json) · [操作指引](../../skills/libero/SKILL.md) · [检查](checks/README.md) · [运行](../../../../scripts/libero/README.md) · [基准索引](../README.md)

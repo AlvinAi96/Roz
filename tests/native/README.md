@@ -92,5 +92,3 @@ python -m unittest -v native.behavior_protocol
 ```
 
 只查 BEHAVIOR 的信息边界时，运行 `python -m unittest -v native.behavior_protocol.InformationBoundaryTests`。测试会更换目标标识、支撑物提示、规划错误、奖励和成功标记，核对提示、动作和回执。
-
-[返回测试导航](../README.md)

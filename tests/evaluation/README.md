@@ -25,5 +25,3 @@ python -m unittest discover -s tests/evaluation -p 'test_evaluation.py' -v
 | [test_quota.py](test_quota.py) | 模拟剩余额度，验证开跑前暂缓与恢复前复查 |
 | [test_task_split.py](test_task_split.py) | 检查开发任务与正式任务的来源是否重叠 |
 | [tabletop_reference.py](fixtures/tabletop_reference.py) | 合成对照策略，由评测用例调用，禁止用于在线决策 |
-
-[返回测试导航](../README.md)

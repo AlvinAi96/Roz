@@ -32,10 +32,10 @@ PYTHONPATH=src:tests:. python -m unittest -v agent.test_access agent.test_sensor
 
 - 四套基准共用 [Policy.run 和 Policy.handle](src/roz/runtime/policy/README.md)。默认保留单次调用与受限程序混用。公共层只处理共用协议，不按任务或基准名分流。
 - 新接基准时接入[检查点](src/roz/runtime/checkpoint/README.md)。物理数据只留在仿真宿主。用独立进程验证原动作、替换动作和剩余预算。无法直接恢复时明确标注，不可静默改用旧回执。
-- [本体](src/roz/robots/README.md)定义关节和坐标约定。基准专属参数校验、控制协议放在各自的 `spec.py`、`adapter.py`，任务清单校验放在 `scripts/<基准>/catalog.py`。新增基准先读[扩展清单](docs/development/extension-guide.md)。
-- 只保留有调用方的实现。按[工具](src/roz/tools/README.md)、[函数](src/roz/functions/README.md)、[技能](src/roz/skills/README.md)和[适配器](src/roz/benchmarks/README.md)各自的职责扩展。复用相同逻辑，避免为单题增加分支。ASPIRE 保持独立，引用时注明来源。
+- [本体](src/roz/robots/README.md)定义关节和坐标约定。基准专属参数校验、控制协议放在各自的 `spec.py`、`adapter.py`，任务清单校验放在 `scripts/<基准>/catalog.py`。新增基准先读扩展清单。
+- 只保留有调用方的实现。按工具、函数、技能和适配器各自的职责扩展。复用相同逻辑，避免为单题增加分支。ASPIRE 保持独立，引用时注明来源。
 - 新建核心目录要有 README 和上级链接。新增、迁移或删除能力，同步配置、所属说明、示例、测试和打包清单。工具表按基准列出用途、输入和输出，链接实际源码。每个测试文件都要列在所在目录的 README。
-- README 先写职责和适用范围，再用两列短表逐个说明脚本，最后给出一次实际调用或验证命令。区分共用逻辑和特定基准，避免把调用方当成臂型限制。长参数和错误码用独立代码块或折叠详情。实验结果只在[实验目录](docs/benchmarks/README.md)维护，首页引用摘要。
+- README 先写职责和适用范围，再用两列短表逐个说明脚本，最后给出一次实际调用或验证命令。区分共用逻辑和特定基准，避免把调用方当成臂型限制。长参数和错误码用独立代码块或折叠详情。实验结果只在实验目录维护，首页引用摘要。
 - 提交前跑[测试](tests/README.md)，核对链接及安装包。变更检查项后执行 `python -m roz.checks --write`。调整 RoboDojo 执行代码后先审查差异，再按[协议](scripts/robodojo/README.md)更新摘要。
 
 ## 评测与交付

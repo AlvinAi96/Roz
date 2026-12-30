@@ -53,7 +53,7 @@ scripts/<基准>/
 2. 写清输入、单位、坐标系、输出、副作用、预算和失败回执。先过[信息接入检查](information-access.md)。
 3. 对照下表更新实现、参数校验与 `tools.json` 的 `allow`。只有目标基准显式开通，才允许模型选用。目录不会自动注册工具。
 4. 核对直接调用、批量查询和程序中的调用。合法请求应返回预期证据，未授权请求不得产生动作。
-5. 在[工具目录](../../src/roz/tools/README.md)对应的臂型页补一行，写明用途、输入和输出，并链接源码。同名工具按基准分别写。新建目录时同步上级说明与总表。
+5. 在工具目录对应的臂型页补一行，写明用途、输入和输出，并链接源码。同名工具按基准分别写。新建目录时同步上级说明与总表。
 6. 补一条成功测试、一条拒绝测试，再检查另外三个基准的声明和运行时拒绝路径。
 
 | 改哪套 | 声明 | 实际执行 |
@@ -71,10 +71,10 @@ scripts/<基准>/
 
 ## 新增基准
 
-1. 在 [settings.SUITES](../../src/roz/settings.py) 登记名称，按 [configs](../../configs/README.md) 建立三份配置。已有基准调参直接改配置。
+1. 在 settings.SUITES 登记名称，按 configs 建立三份配置。已有基准调参直接改配置。
 2. 在 `benchmarks/<名称>/spec.py` 校验专属字段，在 `adapter.py` 用 [Interface](../../src/roz/runtime/policy/interface.py) 注册 `profile`、`batch` 和 `control`。核对臂型、工具权限、Skill 和检查规则。
-3. 在 [robots](../../src/roz/robots/README.md) 查找已有本体定义。新本体的关节、坐标变换和夹爪约定放在这里，场景与评分留在基准侧。
-4. 通过 [Policy.run](../../src/roz/runtime/policy/__init__.py) 启动模型。用 [Operations](../../src/roz/runtime/policy/operations.py) 注册单项操作和停止规则，控制器只接收已校验的名称与参数。
+3. 在 robots 查找已有本体定义。新本体的关节、坐标变换和夹爪约定放在这里，场景与评分留在基准侧。
+4. 通过 Policy.run 启动模型。用 Operations 注册单项操作和停止规则，控制器只接收已校验的名称与参数。
 5. 在 `scripts/<名称>/catalog.py` 提供 `COUNT` 和 `cases`，用 `run.py` 启动一题。参考 [RoboTwin](../../scripts/robotwin/catalog.py)。清单检查不能依赖仿真器。
 6. 接入[检查点](../../src/roz/runtime/checkpoint/README.md)。把 `recording` 提供的记录函数接入 `Policy.before_action`，在本基准的 `checkpoint.py` 实现存档与恢复。
 7. 增加[隔离测试](../../tests/benchmarks/test_architecture.py)。在原生环境走完观察、操作、复查和判分。另起进程恢复，先重跑原操作，再试一个替换动作。核对画面、机器人反馈和剩余预算。
@@ -89,7 +89,7 @@ scripts/<基准>/
 | 内部函数 | 调用方与单元测试。共享边界变化时更新模块 README |
 | Skill | 对应 SKILL.md、加载条件和本目录 README。模板变化更新[技能规范](skill-standard.md) |
 | 检查 | 输入来源、执行点、配置、测试及[生成清单](../../src/roz/checks/README.md) |
-| 基准或评测方法 | [基准索引](../../src/roz/benchmarks/README.md)、[运行入口](../../scripts/README.md)、[实验目录](../benchmarks/README.md)、[测试](../../tests/README.md)与依赖说明 |
+| 基准或评测方法 | 基准索引、[运行入口](../../scripts/README.md)、[实验目录](../benchmarks/README.md)、测试与依赖说明 |
 
 ## 提交前
 

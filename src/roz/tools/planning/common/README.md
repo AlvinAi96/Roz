@@ -13,5 +13,3 @@
 | [`propose_relative_placement`](relative_placement.py) | 按物体相对位置选择桌面落点 | 同帧物体、参照物编号和相对关系 | 带方向的候选落点或证据不足的原因 |
 
 这里的 `plan_joint_path` 返回关节路径。[单臂入口](../single/control.py) 负责保存可执行的计划并发放 `plan_id`。
-
-[规划分类](../README.md) · [碰撞与放置检查](../../verification/common/README.md)

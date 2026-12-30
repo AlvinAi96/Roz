@@ -48,5 +48,3 @@ LIBERO 用这些工具选抓取点、算关节轨迹和找落点。拿到 `plan_
 | [payload_clearance.py](payload_clearance.py) | 计算持物贴近障碍时的退让方向 | 当前持物模型和近邻表面 | 短移建议或不可退让的原因 |
 | [pyroki_service.py](pyroki_service.py) | 在独立进程接收逆解请求 | 机器人参数和目标位姿 | 求解结果或错误信息 |
 | [pyroki_solver.py](pyroki_solver.py) | 用 PyRoki 计算关节解 | 运动链、关节初值、末端目标 | 候选关节角和误差 |
-
-[规划分类](../README.md) · [单臂操作](../../action/single/README.md) · [调用参数](../../../runtime/segments/worker.py)

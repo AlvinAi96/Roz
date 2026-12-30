@@ -30,10 +30,10 @@ BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止�
 
 - **RoboDojo**　[路径预检](../../src/roz/benchmarks/robodojo/joint/motion.py)只用机器人结构、关节测量、指令和本轮记录估计路点。核对预检前后的步数、夹爪状态和相机帧号，确认没有执行动作。通过预检也要看画面避开外物。
 - **转腕保护**　[X5](../../src/roz/robots/x5.py) 和 [Aloha](../../src/roz/robots/aloha.py) 用计划关节角和各自的两个固定零件检查干涉。[Aloha 测试](../../tests/native/robotwin_wrist.py)在没有场景的进程里运行。执行时比较当前路点与关节回读。不能查询抓取标志、场景接触或物体位置来决定是否暂停。
-- **RoboTwin**　[下降检查](../../src/roz/benchmarks/robotwin/checks/README.md)用两帧深度图、相机标定、关节读数和指尖尺寸估算指尖下方的空隙。距离不够时，根据计划路径和正运动学缩短下降行程。见[下降指令的对照测试](#如何检查是否使用了特权信息)。
+- **RoboTwin**　下降检查用两帧深度图、相机标定、关节读数和指尖尺寸估算指尖下方的空隙。距离不够时，根据计划路径和正运动学缩短下降行程。见[下降指令的对照测试](#如何检查是否使用了特权信息)。
 - **张爪接近**　[手腕与指尖检查](../../tests/benchmarks/test_robotwin_wrist.py)只用当前深度、相机标定、关节、手部尺寸和请求的目标。替换任务编号、物体真值、接触和奖励，预检路径、改道手臂和中转点必须一致。确认改道计入总步数，不能读取场景做试走。
-- **持物收回**　[`carry`](../../src/roz/tools/action/multi/transport.py) 用初始手位、当前关节、夹爪尺寸、图像尺寸和标定选择行程。更换隐藏字段或图像颜色，目标应相同。收窄视野再查两臂的行程。见[收回测试](../../tests/benchmarks/test_robotwin_review.py)。
-- **口沿测量**　[选区测量](../../src/roz/tools/perception/common/basket.py)只用当前帧的深度和标定。旋转合成图中的长轴时，测量方向也应旋转。更换目标标识、位姿真值或评分时，结果应保持不变。见[几何测试](../../tests/tools/test_visible_geometry.py)。
+- **持物收回**　`carry` 用初始手位、当前关节、夹爪尺寸、图像尺寸和标定选择行程。更换隐藏字段或图像颜色，目标应相同。收窄视野再查两臂的行程。见[收回测试](../../tests/benchmarks/test_robotwin_review.py)。
+- **口沿测量**　选区测量只用当前帧的深度和标定。旋转合成图中的长轴时，测量方向也应旋转。更换目标标识、位姿真值或评分时，结果应保持不变。见[几何测试](../../tests/tools/test_visible_geometry.py)。
 
 ### BEHAVIOR 怎么查
 
@@ -42,7 +42,7 @@ BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止�
 - **动作**　[相机和末端](../../src/roz/benchmarks/behavior/backend.py)用编码器和安装标定换算。[手臂规划](../../src/roz/benchmarks/behavior/planner.py)将虚拟底盘关节归零，不加载场景障碍、物体排除清单或持物网格。
 - **评分**　记录器在每步后独立核对接触与抬升。即使已满足抓取判据，也不能向模型发出结束信号。检查 `witness.json` 的首次达标步和 `policy.json` 的结束请求。
 
-在[独立环境](../../tests/native/README.md)运行 `python -m unittest -v native.behavior_protocol.InformationBoundaryTests benchmarks.test_behavior_fk`，并设置 `ROZ_TEST_BEHAVIOR=1` 启用运动学测试。
+在独立环境运行 `python -m unittest -v native.behavior_protocol.InformationBoundaryTests benchmarks.test_behavior_fk`，并设置 `ROZ_TEST_BEHAVIOR=1` 启用运动学测试。
 
 ## 不可用信息
 
@@ -55,7 +55,7 @@ BEHAVIOR 用已下发的底盘速度估计位移，可能累积漂移。禁止�
 | 判断完成 | 用奖励、成功标记、隐藏裁判或提前停机暗示结果 | 模型依据反馈结束，宿主单独判分 |
 | 调用经验 | 按题名取旧轨迹、坐标、脚本或成败记忆 | 使用通用方法，根据本轮证据重新计算 |
 
-开发者可在[离线复核](../guides/evaluation.md#失败后怎么复核)时查看评分、物体真实位姿和历史轨迹，不能把这些信息写进提示词、技能、工具或控制器来指导动作。[检查点](../../src/roz/runtime/checkpoint/README.md)的物理快照只由仿真宿主保存和恢复，模型、受限程序和在线页面都不能读取。恢复后沿用剩余预算。
+开发者可在离线复核时查看评分、物体真实位姿和历史轨迹，不能把这些信息写进提示词、技能、工具或控制器来指导动作。[检查点](../../src/roz/runtime/checkpoint/README.md)的物理快照只由仿真宿主保存和恢复，模型、受限程序和在线页面都不能读取。恢复后沿用剩余预算。
 
 ## 如何检查是否使用了特权信息
 

@@ -23,7 +23,7 @@
 | [`open`](../../../benchmarks/robotwin/control.py) | 普通放置后原地松开一只手 | `side` 为 `left` 或 `right` | 新的夹爪指令和画面 |
 | [`release`](../../../benchmarks/robotwin/control.py) | 双手交接时只松开交出手 | `giver` 为 `left` 或 `right`，双手都须已下发闭合指令 | 交出手松开后的状态，或交接条件不足的原因 |
 
-[执行入口](../../../benchmarks/robotwin/episode.py)负责下发路径、检查跟踪误差并回传画面。要先试算路径，可用 [`preview`](../../planning/multi/README.md)。
+[执行入口](../../../benchmarks/robotwin/episode.py)负责下发路径、检查跟踪误差并回传画面。要先试算路径，可用 `preview`。
 
 `open` 和 `deposit` 松爪后，`settle_steps` 记录实际保持了几步。若这是最后一次可用操作且仍有控制步，最多保持两步再拍照。交接时用 `release`，不追加保持。见[松爪说明](../../../benchmarks/robotwin/README.md)。
 
@@ -49,5 +49,3 @@
 |---|---|---|---|
 | [`left`](../../../benchmarks/behavior/bridge.py) | 移动左臂或开合左夹爪 | 左手目标位姿，或 `0`、`1` | 左手末端位姿、实测开度、是否接受和执行步数 |
 | [`right`](../../../benchmarks/behavior/bridge.py) | 移动右臂或开合右夹爪 | 右手目标位姿，或 `0`、`1` | 右手末端位姿、实测开度、是否接受和执行步数 |
-
-[底盘与躯干](../common/README.md) · [操作分类](../README.md) · [工具总览](../../README.md)

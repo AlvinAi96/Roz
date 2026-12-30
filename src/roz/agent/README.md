@@ -24,5 +24,3 @@
 ## 排查模型收到了什么
 
 查看 `tool_transcript`。`origin` 区分宿主首帧和模型请求，`image_channel` 标记图片的发送方式，`reply` 保存调用结果。遇到断线先核对动作记录，避免重复抓放。
-
-[通信测试](../../../tests/agent/test_codex_policy.py) · [可接入信息](../../../docs/development/information-access.md) · [源码导航](../README.md)

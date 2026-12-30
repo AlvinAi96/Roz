@@ -22,7 +22,7 @@ LIBERO-PRO、RoboTwin、RoboDojo 和 BEHAVIOR 都向模型提供 `robot` 工具�
 | `execute` | 提交目标 `goal` 和短程序 `code`，程序用 `call` 逐项调用工具 |
 | `finish` | 请求结束任务，由宿主独立判分 |
 
-用 `roz config robotwin` 查看 RoboTwin 开放的工具，换成其他基准名即可查对应配置。要看模型实际提交了什么，打开[请求回放](replay.md)。请求如何执行见[技术导读](../architecture.md#宿主怎样执行请求)。
+用 `roz config robotwin` 查看 RoboTwin 开放的工具，换成其他基准名即可查对应配置。要看模型实际提交了什么，打开请求回放。请求如何执行见[技术导读](../architecture.md#宿主怎样执行请求)。
 
 ## 如何手动操作本地会话
 
@@ -73,5 +73,3 @@ print(client.call("context")["budget"])
 | 证据 UNKNOWN | 检查遮挡、时序和传感器，再决定是否补拍 |
 | 部分执行或超时 | 先读实际步数和最近记录。不得盲目重发 |
 | 已封存 | 用 `roz report` 或 [回放](replay.md)核对终局，不再下发动作 |
-
-[工具指南](tool-guides.md) · [运行层](../../src/roz/runtime/README.md) · [混合策略](../development/policy-standard.md)

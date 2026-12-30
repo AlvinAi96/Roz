@@ -29,5 +29,3 @@
 - 比较一条历史经验能否改善表现，先按[评测说明](../../../docs/guides/evaluation.md)固定两组相同的留出用例。
 
 两组实验只改变待验证的经验。预先指定最低成功率 `min_rate`、最低提升 `min_gain` 和动作上限 `max_actions`。文字经验还要指定 `experience_id`。用 `roz skill admit --config 候选.yaml` 验证，改动后重新登记版本。
-
-[验证测试](../../../tests/agent/test_skill_admission.py) · [权限测试](../../../tests/agent/test_unprivileged_memory.py) · [源码导航](../README.md)

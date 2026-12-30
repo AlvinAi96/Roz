@@ -24,8 +24,6 @@
 
 ## 修改指引
 
-先读[编写模板](../../../docs/development/skill-standard.md)。如果指引依赖某个工具，在对应的 [tools.json](../../../configs/README.md) 中登记 `skill_requires`。新增基准时同步 [settings.py](../settings.py)、本页和[打包清单](../../../pyproject.toml)。
+先读[编写模板](../../../docs/development/skill-standard.md)。如果指引依赖某个工具，在对应的 tools.json 中登记 `skill_requires`。新增基准时同步 settings.py、本页和[打包清单](../../../pyproject.toml)。
 
 运行 `roz config robotwin` 查看实际加载的文件和可用操作。随后跑[权限测试](../../../tests/benchmarks/test_tool_permissions.py)。
-
-[基准适配器](../benchmarks/README.md) · [工具目录](../tools/README.md) · [源码导航](../README.md)

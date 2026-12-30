@@ -75,16 +75,13 @@ def render():
     for code, names in scopes.items():
         rule = rules[code]
         suites = "全部基准" if len(names) == len(SUITES) else "、".join(names)
-        link = (
-            "common/README.md" if rule in COMMON else f"../benchmarks/{names[0]}/checks/README.md"
-        )
         message = rule.hint or "仅记录在运行端"
         if rule.fields:
             message += "。另返回 " + "、".join(f"`{field}`" for field in rule.fields)
         blocks.append(f"""<details>
 <summary><code>{code}</code>　{rule.criterion}</summary>
 
-- 适用范围　[{suites}]({link})，{rule.stage}
+- 适用范围　{suites}，{rule.stage}
 - 系统处理　{ACTIONS[rule.action]}（`{rule.action}`）
 - 模型提示　{message}
 - 检查依据　{rule.target}，读取 {", ".join(f"`{key}`" for key in rule.inputs)}
@@ -104,9 +101,7 @@ python -m roz.benchmarks robotwin
 
 # 修改检查规则后，按四套基准的默认配置重新生成本页。
 python -m roz.checks --write
-```
-
-[新增检查](../../../docs/development/check-standard.md) · [测试用例](../../../tests/benchmarks/test_checks.py) · [源码导航](../README.md)""")
+```""")
     return "\n\n".join(blocks) + "\n"
 
 

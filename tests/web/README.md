@@ -24,5 +24,3 @@ python -m unittest discover -s tests/web -p 'test_viewer.py' -v
 | [test_viewer.py](test_viewer.py) | 检查批次路由、视频分段读取和异常终止页面 |
 | [test_playback.cjs](test_playback.cjs) | 重建存档分支，跳过不可确认的画面 |
 | [test_timeline.cjs](test_timeline.cjs) | 验证计划修订、阶段归属和缺失耗时 |
-
-[返回测试导航](../README.md)

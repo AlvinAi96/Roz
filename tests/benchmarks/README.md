@@ -34,5 +34,3 @@ python -m unittest discover -s tests/benchmarks -p 'test_settings.py' -v
 | [test_project_layout.py](test_project_layout.py) | 核对工具表、源码入口、文档链接和凭据忽略规则。按编号核对四套基准的录像、总耗时和 Token，拦截其他飞书内部链接 |
 | [test_settings.py](test_settings.py) | 修改临时配置，核对预算、模式、任务和权限，检查复现记录排除个人配置 |
 | [test_tool_permissions.py](test_tool_permissions.py) | 核对四套工具权限、参数声明和 LIBERO-PRO 补拍建议，拒绝未授权操作 |
-
-[返回测试导航](../README.md)

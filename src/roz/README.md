@@ -13,7 +13,7 @@
 | [`__init__.py`](__init__.py) | 提供 Roz 的版本号。 |
 | [`__main__.py`](__main__.py) | 让 `python -m roz` 和 `roz` 使用相同的命令入口。 |
 | [`cli.py`](cli.py) | 解析命令，启动会话、执行程序、查看配置或评测报告。 |
-| [`settings.py`](settings.py) | 读取并校验[用户配置](../../configs/README.md)，确定模型、预算和基准目录。 |
+| [`settings.py`](settings.py) | 读取并校验用户配置，确定模型、预算和基准目录。 |
 | [`contracts.py`](contracts.py) | 定义检查结果和常用数据类型，校验数值与向量。 |
 
 ## 一条指令怎样执行
@@ -24,13 +24,13 @@
                    公开反馈 ← 相机和本体读数 ← 控制器
 ```
 
-例如模型收到“把黑碗放到盘子上”。先通过[感知工具](tools/perception/README.md)定位碗，再提交抓取程序。夹爪闭合后，模型看新图，决定继续搬运还是调整抓取。结束后，宿主单独读取仿真判定。
+例如模型收到“把黑碗放到盘子上”。先通过感知工具定位碗，再提交抓取程序。夹爪闭合后，模型看新图，决定继续搬运还是调整抓取。结束后，宿主单独读取仿真判定。
 
 ## 改哪里
 
-- **四套都用**　模型通信在 [agent](agent/README.md)，请求校验在 [runtime/policy](runtime/policy/README.md)。
+- **四套都用**　模型通信在 agent，请求校验在 [runtime/policy](runtime/policy/README.md)。
 - **只跟硬件有关**　相机安装、夹爪偏移、关节换算放在 [robots](robots/README.md)。
-- **只跟某套环境有关**　配置检查、传感器接入、动作格式和本地判据放在 [benchmarks](benchmarks/README.md) 对应目录。
+- **只跟某套环境有关**　配置检查、传感器接入、动作格式和本地判据放在 benchmarks 对应目录。
 - **只想调参数**　改 [configs](../../configs/README.md)，用 `roz config <基准名>` 核对。
 
 ## 按问题找目录
@@ -45,5 +45,3 @@
 | 任务做到哪一步了，能否使用历史经验？ | [任务记忆](memory/README.md) |
 | 怎样追查失败原因？ | [运行记录](records/README.md) · [回放页](web/README.md) |
 | 如何跑评测？ | [单臂批次](eval/README.md) · [四套评测脚本](../../scripts/README.md) |
-
-[开发规范](../../AGENTS.md) · [新增能力](../../docs/development/extension-guide.md) · [测试](../../tests/README.md)

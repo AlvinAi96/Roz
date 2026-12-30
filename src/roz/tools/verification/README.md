@@ -9,5 +9,3 @@
 - [`common`](common/README.md) 核对目标身份、可见位置关系、抓放结果和工具对齐。
 
 区分证据不足、未检查与明确失败。检查结果不得传入奖励或原生成功标记。
-
-[工具总览](../README.md) · [宿主检查](../../checks/README.md) · [信息边界](../../../../docs/development/information-access.md)

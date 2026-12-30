@@ -1,6 +1,6 @@
 # Skill 编写规范
 
-跨环境有效的规则写在[主 Skill](../../src/roz/skills/common/SKILL.md)。涉及特定传感器、机器人或参数的规则，写在[当前基准的补充](../../src/roz/skills/README.md)。每次只组合这两份。
+跨环境有效的规则写在[主 Skill](../../src/roz/skills/common/SKILL.md)。涉及特定传感器、机器人或参数的规则，写在当前基准的补充。每次只组合这两份。
 
 ## 六个必写小节
 

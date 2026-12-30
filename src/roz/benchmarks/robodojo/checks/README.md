@@ -17,5 +17,3 @@
 遇到 `SCENE_MISMATCH`，查看 `scene-rejected.jsonl` 中的 `expected` 和 `actual`。检查种子、文件名和是否重复使用了旧目录。保留已有结果。
 
 等待指令 `hold` 的步数由[通用检查](../../../checks/common/README.md)处理。
-
-[基准入口](../README.md) · [检查测试](../../../../../tests/benchmarks/test_checks.py) · [检查总览](../../../checks/README.md)

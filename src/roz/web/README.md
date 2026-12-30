@@ -39,5 +39,3 @@ roz view --plan "$OUT/plan.json"
 ```
 
 `--run` 指向[单个回合](../../../docs/guides/replay.md#查看单个回合)，`--plan` 用于 Roz 批次。运行中的本地会话不显示私有评分和检查点。双臂与移动双臂回合需先完成运行并生成对应判定文件。
-
-[回放说明](../../../docs/guides/replay.md) · [页面测试](../../../tests/web/README.md) · [运行记录](../records/README.md)

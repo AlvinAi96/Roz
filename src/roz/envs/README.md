@@ -2,7 +2,7 @@
 
 ## 模块职责
 
-[`create_backend`](__init__.py) 负责创建桌面示例、Robosuite 和 LIBERO-PRO 环境。调用方通过 [`Backend`](base.py) 获取观测、执行动作、保存和恢复现场。
+`create_backend` 负责创建桌面示例、Robosuite 和 LIBERO-PRO 环境。调用方通过 `Backend` 获取观测、执行动作、保存和恢复现场。
 
 `Backend` 不限制机械臂数量。这里登记的 Robosuite 和 LIBERO-PRO 使用单臂。RoboTwin、RoboDojo 和 BEHAVIOR 由各自的[仿真入口](#四套评测的仿真入口)启动，支持双臂或移动双臂。
 
@@ -26,5 +26,3 @@
 - [BEHAVIOR](../benchmarks/behavior/backend.py) 连接 OmniGibson，控制底盘、躯干和双臂。
 
 `roz backends` 只列出本目录登记的环境。查看四套基准的任务清单规模，运行 `python -m scripts.benchmarks`。
-
-[机器人本体](../robots/README.md) · [适配器](../benchmarks/README.md) · [原生测试](../../../tests/native/README.md)

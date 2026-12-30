@@ -4,7 +4,7 @@
 
 基准适配器把模型发来的请求翻译成各自仿真器能执行的指令。比如同样是夹爪闭合，在 RoboDojo 使用 `left_grip`，在 BEHAVIOR 则给 `left` 传数字 `0`。参数由当前基准检查。
 
-四套基准都在 `spec.py` 检查运行参数，在 `adapter.py` 注册同一个类型的 [Interface](../runtime/policy/interface.py)。[Policy.handle](../runtime/policy/__init__.py) 检查模型请求，`Interface.dispatch` 把请求交给当前控制器。机械结构和安装参数见[机器人本体](../robots/README.md)。
+四套基准都在 `spec.py` 检查运行参数，在 `adapter.py` 注册同一个类型的 Interface。Policy.handle 检查模型请求，`Interface.dispatch` 把请求交给当前控制器。机械结构和安装参数见[机器人本体](../robots/README.md)。
 
 ## 看一份注册
 
@@ -32,6 +32,4 @@
 
 在仓库根目录执行 `roz config robotwin`。将显示的工具与 [tools.json](../../../configs/robotwin/tools.json) 对照。要一次查看四套声明，运行 `python -m roz.benchmarks`。
 
-增加基准时，按[扩展说明](../../../docs/development/extension-guide.md)登记任务、工具和检查，再补[操作指引](../skills/README.md)、[启动脚本](../../../scripts/README.md)和[隔离测试](../../../tests/benchmarks/README.md)。
-
-[工具目录](../tools/README.md) · [评测说明](../../../docs/benchmarks/README.md) · [源码导航](../README.md)
+增加基准时，按[扩展说明](../../../docs/development/extension-guide.md)登记任务、工具和检查，再补操作指引、启动脚本和隔离测试。

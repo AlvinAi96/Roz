@@ -2,7 +2,7 @@
 
 ## 模块职责
 
-检查模型提交的请求，安排机器人动作，记录已经用掉的时间和步数。四套基准共用 [Policy](policy/README.md) 检查请求，交给 [Interface](policy/interface.py) 分派。不同环境保留各自的控制器和判分规则。
+检查模型提交的请求，安排机器人动作，记录已经用掉的时间和步数。四套基准共用 Policy 检查请求，交给 Interface 分派。不同环境保留各自的控制器和判分规则。
 
 ## 四套基准共用
 
@@ -39,6 +39,4 @@
 
 1. [模型通信](../agent/README.md) 收到请求，交给 [Policy.handle](policy/__init__.py)。
 2. 想看一条 `move` 如何控制两臂，读[逐项执行](policy/operations.py)和 [RoboTwin](../benchmarks/robotwin/episode.py)。
-3. 想看单臂动作如何扣步数，读 [LIBERO-PRO 操作](../benchmarks/libero/control.py)和[步数预算](budget.py)。
-
-[运行时测试](../../../tests/runtime/README.md) · [运行记录](../records/README.md)
+3. 想看单臂动作如何扣步数，读 [LIBERO-PRO 操作](../benchmarks/libero/control.py)和步数预算。

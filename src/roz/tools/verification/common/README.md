@@ -27,5 +27,3 @@
 |---|---|---|---|
 | [destination_identity](destination_identity.py) | 复核静止目的地 | 两帧候选及可见深度 | 共享区域与矛盾比例，证据不足时为空 |
 | [visual_progress](visual_progress.py) | 判断相对位移是否达标 | 部件和参照物前后四次测量、位移阈值 | 相对位移向量、距离与判定 |
-
-[检查分类](../README.md) · [观测条件](../../../benchmarks/libero/prompts.py)

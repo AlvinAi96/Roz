@@ -9,5 +9,3 @@
 - [`common`](common/README.md) 用共享的几何和路径算法计算支撑区、障碍和落点。
 
 预检通过只覆盖已检查的约束。真实跟踪和接触仍要看执行回执。
-
-[工具总览](../README.md) · [扩展规范](../../../../docs/development/extension-guide.md)

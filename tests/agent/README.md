@@ -24,5 +24,3 @@ python -m unittest discover -s tests/agent -p 'test_access.py' -v
 | [test_sensor_boundary.py](test_sensor_boundary.py) | 用缺深度、过期图像和隐藏字段检查观测边界 |
 | [test_skill_admission.py](test_skill_admission.py) | 对比成对证据，检查经验准入与撤销 |
 | [test_unprivileged_memory.py](test_unprivileged_memory.py) | 过滤特权经验，检查普通会话如何绑定当前证据 |
-
-[返回测试导航](../README.md)

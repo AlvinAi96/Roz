@@ -13,5 +13,3 @@
 | [review_interrupted_case.py](review_interrupted_case.py) | 审核未完成回合和重跑依据 |
 | [verify_models.py](verify_models.py) | 核查模型文件与版本 |
 | [verify_public_checkpoint.py](verify_public_checkpoint.py) | 核对 RGB-D 评测导出文件与可信清单 |
-
-[运行入口](../README.md) · [回放说明](../../docs/guides/replay.md)

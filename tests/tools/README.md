@@ -43,5 +43,3 @@ python -m unittest discover -s tests/tools -p 'test_measurement.py' -v
 | [test_visual_feedback.py](test_visual_feedback.py) | 用图像反馈区分持物、空抓和不可见状态 |
 | [test_visual_release.py](test_visual_release.py) | 用合成点云检查松爪高度、偏心夹持、遮挡和失效观测 |
 | [test_vla.py](test_vla.py) | 核对策略输入、动作步数和执行中的取消处理 |
-
-[返回测试导航](../README.md)

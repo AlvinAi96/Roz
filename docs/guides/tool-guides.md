@@ -41,5 +41,3 @@ result = call({"preview": [{"left": a}, {"right": b}]})["paths"]
 - 画面未变且需要多处独立测量，合并为只读批量查询。
 - 只依赖已知参数或数值反馈的连续动作，放在一段短程序中。
 - 接触、遮挡、目标身份变化或动作被截断，先把控制权交还模型。
-
-[实现目录](../../src/roz/tools/README.md) · [观测边界](../development/information-access.md) · [混合策略](../development/policy-standard.md)
