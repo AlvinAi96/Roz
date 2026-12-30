@@ -2,6 +2,12 @@
   <img src="docs/assets/roz-banner.png" width="480" alt="Roz — An Open-Source Robot-Use Agent">
 </h1>
 
+<p align="center">仿真如果不做限制，只会离真实越来越远。所以我们没必要为了一个漂亮的故事，牺牲一个不那么完美的事实。</p>
+
+<p align="center">
+  <a href="docs/assets/roz-paper.pdf"><strong>Paper</strong></a> &nbsp;·&nbsp; <strong>Video</strong>
+</p>
+
 ## 1. 项目介绍
 
 Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Code as Policies** 为核心。模型读懂自然语言指令后，可以直接调用感知、规划、操作和检查工具，也可以编写受限的 Python 短程序组合这些工具，控制机器人在仿真环境中完成任务。
@@ -18,14 +24,9 @@ Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Cod
 - **采用模块化架构，支持按需扩展。** Roz 将智能体决策逻辑与仿真环境、机器人本体解耦，开发者可复用统一的决策入口，接入新的仿真基准和机器人本体，或按扩展指南添加工具（Tool）、技能（Skill）和运行时检查（Check）。
 - **跨仿真平台和机器人本体执行任务。** Roz 在四套基准上完成了 134 个回合的评测，覆盖单臂、双臂和移动双臂机器人。
 
-| 基准 | 原&#8288;判&#8288;成&#8288;功&#8288;率 | 平&#8288;均&#8288;耗&#8288;时 | 平&#8288;均&nbsp;Token | 平&#8288;均&nbsp;Token&nbsp;费&#8288;用 |
-|---|---:|---:|---:|---:|
-| LIBERO-&#8288;PRO | 90.0% | 272.5&nbsp;秒 | 674,758 | $0.505 |
-| RoboTwin&#8288;（Clean） | 72.0% | 154.2&nbsp;秒 | 276,040 | $0.262 |
-| RoboDojo&#8288;（布&#8288;局&nbsp;0） | 82.4% | 571.8&nbsp;秒 | 2,353,486 | $1.561 |
-| BEHAVIOR&#8288;（抓&#8288;取） | 100.0% | 395.7&nbsp;秒 | 354,046 | $0.357 |
+![论文图 1 展示 Roz 的决策流程与四套基准的环境原判成功率。LIBERO-PRO 为 90.0%，RoboTwin Clean 为 72.0%，RoboDojo 布局 0 为 82.4%，BEHAVIOR 两项抓取子目标为 100.0%。](docs/assets/roz-figure-1.png)
 
-各项均值按单个回合计算，包含失败回合。Token 计入输入和输出，缓存输入只计一次。费用按[项目费率](docs/benchmarks/README.md#费用怎么算)估算，单位为美元。
+蓝条表示环境原判成功率。耗时、Token 和[预估费用](docs/benchmarks/README.md#费用怎么算)按回合取平均，含失败回合。缓存输入只计一次。
 
 [文档导读](docs/README.md)
 
@@ -132,7 +133,7 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 ## 5. 评测结果
 
-四套基准均在本地评测，模型为 `gpt-6.3-astra`，推理强度为 `medium`。每回合从进程启动计时到退出，含模型推理等待。[平均耗时、Token 和费用](#核心贡献)
+四套基准均在本地评测，模型为 `gpt-6.3-astra`，推理强度为 `medium`。每回合从进程启动计时到退出，含模型推理等待。[平均耗时、Token 和费用](docs/benchmarks/README.md#评测结果)
 
 | 基准 | 机器人 | 评&#8288;测&#8288;范&#8288;围 | 原&#8288;判&#8288;成&#8288;功&#8288;率 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率 | 逐&#8288;题&#8288;录&#8288;像 |
 |---|---|---|---:|---:|---:|
@@ -171,6 +172,14 @@ roz view --plan "$OUT/batch/plan.json" --port 0
 
 四套基准都支持[查看单个回合](docs/guides/replay.md#查看单个回合)。要把多个批次的录像放在同一页，用 `roz view --catalog` 打开[回放清单](docs/guides/replay.md#把多个批次放在同一页)。可以按基准、类别和结果筛选，再依次播放选中的任务。
 
+<p align="center">
+  <a href="docs/assets/roz-replay.mp4?raw=true">
+    <img src="docs/assets/roz-replay.webp" alt="论文图 6 中的任务回放。机器人把白杯放上盘子，再把布丁放到盘子右侧。双机位画面与计划和程序同步播放，随后展示工具耗时和 Agent 输入输出。">
+  </a>
+  <br>
+  LIBERO-PRO #004 · <a href="docs/assets/roz-replay.mp4?raw=true">下载录屏（MP4）</a>
+</p>
+
 ## 8. 怎么增加一个 benchmark
 
 1. 在 settings.SUITES 登记名称，在 configs 新建基准目录，分别用 `tasks.json`、`run.json`、`tools.json` 声明任务、运行参数和授权工具。
@@ -207,3 +216,16 @@ Roz 是我和 Codex 一起开发的开源项目。也欢迎你用 Codex 玩转 R
 **排错和复测**
 
 > 按[失败复核流程](docs/guides/evaluation.md#失败后怎么复核)对照任务原句、录像和动作记录，标出出错的时间点。确认执行有误后，用检查点验证通用修复，再从原初态复测，对比成功情况、耗时和 Token。
+
+## 10. 论文引用
+
+如果 Roz 对你有帮助，欢迎点个 Star 或 Fork 仓库。在研究中使用 Roz 时，请引用[这篇论文](docs/assets/roz-paper.pdf)。
+
+```bibtex
+@misc{ai2026roz,
+  author = {Ai, Hongfeng},
+  title  = {{Roz}: An Open-Source Robot-Use Agent},
+  year   = {2026},
+  url    = {https://github.com/AlvinAi96/Roz/blob/main/docs/assets/roz-paper.pdf}
+}
+```
