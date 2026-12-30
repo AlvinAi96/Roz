@@ -148,10 +148,6 @@ function playbackView(model, replay, state, goal, onChange, previous) {
         const b = button(parent === labels ? label : "", () => go(seg.items[0].index), "seg");
         b.title = title;
         b.setAttribute("aria-label", title);
-        b.style.setProperty(
-          "--color",
-          ["#2e69d9", "#8259ca", "#1684ac", "#ca7426", "#4b57b9", "#bd547e"][i % 6],
-        );
         if (parent === sequence) b.style.flexGrow = Math.max(0, seg.stop - seg.start);
         parent.append(b);
       }

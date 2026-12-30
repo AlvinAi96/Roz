@@ -23,7 +23,15 @@ roz = "roz.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-roz = ["skills/*/SKILL.md", "benchmarks/robodojo/joint/deploy.yml", "web/templates/*.html", "web/templates/*.css", "web/templates/*.js"]
+roz = [
+    "skills/*/SKILL.md",
+    "benchmarks/robodojo/joint/deploy.yml",
+    "web/templates/*.html",
+    "web/templates/*.css",
+    "web/templates/*.js",
+    "web/templates/fonts/*.woff2",
+    "web/templates/fonts/OFL.txt",
+]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["README.md"]

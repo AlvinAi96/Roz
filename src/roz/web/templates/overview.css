@@ -1,5 +1,5 @@
 #suites { border-left: 1px solid var(--line); padding-left: 22px; }
-#suites span { font-size: 12px; opacity: 0.8; font-weight: 530; }
+#suites span { font-size: 12px; opacity: 0.86; font-weight: 450; }
 .heading,
 .toolbar,
 .tags,
@@ -8,26 +8,30 @@
 .consumption > span,
 #verdict-count,
 .no-video { display: flex; align-items: center; }
+.date,
+.length,
+#verdict-count { font-variant-numeric: tabular-nums; }
 .heading { justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-.heading h1 span { color: #1d4fa8; letter-spacing: -0.02em; }
+.heading h1 span { color: var(--accent); letter-spacing: -0.03em; }
 #verdict-count { gap: 11px; font-size: 14px; color: var(--muted); white-space: nowrap; }
-#verdict-count b { font-size: 20px; font-weight: 650; color: var(--ink); }
+#verdict-count b { font-size: 20px; font-weight: 600; color: var(--ink); }
 #verdict-count strong {
   padding: 2px 9px;
   border-radius: 6px;
-  background: #e4edff;
+  background: var(--soft);
   font-size: 16px;
-  color: var(--blue);
-  font-weight: 620;
+  color: var(--accent);
+  font-weight: 600;
 }
 .description {
-  background: white;
+  text-autospace: normal;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: var(--shadow);
   padding: 0 21px;
 }
-.description details + details { border-top: 1px solid #e6ebf3; }
+.description details + details { border-top: 1px solid var(--line); }
 .description summary {
   list-style: none;
   display: flex;
@@ -44,14 +48,14 @@ summary::-webkit-details-marker { display: none; }
   display: flex;
   align-items: center;
   gap: 11px;
-  color: #273e62;
+  color: var(--ink);
   font-size: 15px;
 }
 .description summary strong:before {
   content: "";
   height: 6px;
   width: 6px;
-  background: #487add;
+  background: var(--tone);
   border-radius: 50%;
 }
 .description summary span {
@@ -63,7 +67,7 @@ summary::-webkit-details-marker { display: none; }
 }
 .description [open] summary span { white-space: normal; }
 .description summary:hover strong,
-.description [open] strong { color: var(--blue); }
+.description [open] strong { color: var(--accent); }
 .description summary:after {
   position: absolute;
   content: "";
@@ -87,7 +91,7 @@ summary::-webkit-details-marker { display: none; }
 .copy p + p { margin-top: 10px; }
 .copy ul { padding-left: 20px; margin: 8px 0; }
 .copy li { padding: 2px 0; }
-.copy li::marker { color: #577ed4; }
+.copy li::marker { color: var(--muted); }
 .copy dl {
   margin: 10px 0 5px;
   display: grid;
@@ -112,19 +116,19 @@ summary::-webkit-details-marker { display: none; }
   border-radius: 15px;
   box-shadow: var(--shadow);
   border: 1px solid var(--line);
-  background: white;
+  background: var(--paper);
   overflow: hidden;
   min-width: 0;
   color: var(--ink);
 }
 #cards .empty { grid-column: 1/-1; }
-a.case-card:hover { color: var(--blue); border-color: #b2c9f4; box-shadow: 0 7px 24px #233d8012; }
+a.case-card:hover { color: var(--accent); border-color: var(--edge); box-shadow: 0 7px 24px #00000012; }
 .cover {
   position: relative;
   width: 100%;
   aspect-ratio: 16/9;
   overflow: hidden;
-  background: #0a1221;
+  background: #0a0a0a;
   display: grid;
   place-items: center;
 }
@@ -138,8 +142,8 @@ a.case-card:hover { color: var(--blue); border-color: #b2c9f4; box-shadow: 0 7px
   display: block;
 }
 .no-video {
-  background: linear-gradient(115deg, #e9f1ff, #f0f4fd);
-  color: #5879b6;
+  background: var(--soft);
+  color: var(--muted);
   gap: 10px;
   justify-content: center;
 }
@@ -152,22 +156,22 @@ a.case-card:hover { color: var(--blue); border-color: #b2c9f4; box-shadow: 0 7px
   position: absolute;
   border-radius: 50%;
   border: 1px solid #ffffff9c;
-  color: white;
-  background: #0b1c4175;
+  color: var(--paper);
+  background: #00000073;
   backdrop-filter: blur(5px);
   transition:
     transform 0.18s,
     background 0.18s;
 }
 .play-ring svg { width: 20px; height: 20px; }
-.case-card:hover .play-ring { transform: scale(1.09); background: var(--blue); }
+.case-card:hover .play-ring { transform: scale(1.09); background: var(--accent); }
 .length {
   position: absolute;
   bottom: 10px;
   right: 11px;
-  background: rgba(7, 17, 36, 0.84);
+  background: #000000d6;
   backdrop-filter: blur(4px);
-  color: white;
+  color: var(--paper);
   padding: 1px 7px;
   font-size: 12px;
   border-radius: 5px;
@@ -175,11 +179,11 @@ a.case-card:hover { color: var(--blue); border-color: #b2c9f4; box-shadow: 0 7px
   font-weight: 550;
 }
 .case-info { padding: 16px 18px 15px; display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.tags { font-size: 13px; color: #586c89; line-height: 1.4; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
-.tags b { color: var(--blue); font-weight: 630; }
+.tags { font-size: 13px; color: var(--muted); line-height: 1.4; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.tags b { color: var(--ink); font-weight: 550; }
 .tags .verdict { margin-left: auto; }
-.tags small { color: #465b79; font-size: 12px; }
-.case-info h3 { font-size: 18px; font-weight: 650; margin-bottom: 6px; letter-spacing: -0.012em; }
+.tags small { color: var(--tone); font-size: 12px; }
+.case-info h3 { font-size: 18px; font-weight: 550; margin-bottom: 6px; letter-spacing: -0.01em; }
 .case-info h3,
 .instruction {
   display: -webkit-box;
@@ -190,26 +194,34 @@ a.case-card:hover { color: var(--blue); border-color: #b2c9f4; box-shadow: 0 7px
 }
 .instruction { font-size: 14px; line-height: 1.48; color: var(--muted); margin-bottom: 9px; }
 .date {
+  container-type: inline-size;
   font-size: clamp(12px, 0.9vw, 13px);
-  color: #637793;
+  color: var(--muted);
   margin-top: auto;
   padding: 4px 0 13px;
   gap: 6px;
   letter-spacing: -0.01em;
 }
+/* 按卡片内的实际宽度收紧时间戳，给两端的秒数留出空间。 */
+@container (max-width: 28em) {
+  .date span { letter-spacing: -0.05em; }
+}
+@container (max-width: 24em) {
+  .date span { letter-spacing: -0.075em; }
+}
 .date svg,
-.consumption svg { width: 15px; height: 15px; color: #6a82a7; }
+.consumption svg { width: 15px; height: 15px; color: var(--muted); }
 .consumption {
   font-size: 12px;
-  color: #596b86;
-  border-top: 1px solid #e6ecf5;
+  color: var(--tone);
+  border-top: 1px solid var(--line);
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
   padding-top: 13px;
 }
 .consumption > span { gap: 5px; white-space: nowrap; }
-.consumption b { font-size: 13px; color: #1f365a; font-weight: 610; }
+.consumption b { font-size: 13px; color: var(--ink); font-weight: 550; }
 @media (min-width: 1760px) {
   #cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -296,6 +308,7 @@ a.case-card:hover { color: var(--blue); border-color: #b2c9f4; box-shadow: 0 7px
   .toolbar { gap: 6px; }
 }
 @media (max-width: 354px) {
+  #suites a { letter-spacing: -0.03em; }
   .consumption > span > span { display: none; }
   .toolbar .segmented { width: 100%; justify-content: space-between; }
   .toolbar .segmented button { flex: 1; }

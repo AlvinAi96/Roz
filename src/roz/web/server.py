@@ -240,7 +240,9 @@ def viewer(root, *, plan=None, demos=None, catalog=None):
 
         def send_meta(self, status, size, content_type, headers):
             self.send_response(status)
-            media = content_type.startswith(("video/", "image/"))
+            media = content_type.startswith(("video/", "image/")) or (
+                content_type == "font/woff2" and self.path in FILES
+            )
             self.send_header("Cache-Control", "private, max-age=3600" if media else "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Content-Type", content_type)

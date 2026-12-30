@@ -15,7 +15,7 @@
 | [`outcomes.py`](outcomes.py) | 只从已完成的原生回合提取任务和判定字段。 |
 | [`activity.py`](activity.py) | 匹配模型请求时间和公开反馈，核对逐次用量并估算费用。 |
 | [`overview.py`](overview.py) | 从[分报告](../../../docs/benchmarks/README.md)读取基准介绍和评测方法。 |
-| [`pages.py`](pages.py) | 按固定资源表加载网页模板、脚本、样式和横幅。 |
+| [`pages.py`](pages.py) | 按固定资源表加载网页模板、脚本、样式、字体和横幅。 |
 
 ## 展示与交互
 
@@ -33,6 +33,8 @@
 | [`journal.js`](templates/journal.js) | 在 Agent 调用行对照输入、输出和执行反馈，支持从日志跳回录像。 |
 
 [总览模板](templates/overview.html)和[详情模板](templates/index.html)共用[基础样式](templates/viewer.css)，各自的布局在[总览样式](templates/overview.css)与[详情样式](templates/detail.css)。
+
+字体随安装包提供，浏览器只从本地服务加载。英文和数字用 Geist，代码用 Fira Code，中文用 Noto Sans SC。中文字体只保留仓库源码和文档中的汉字及常用标点，其他字由系统字体补齐。来源和许可见 [OFL.txt](templates/fonts/OFL.txt)。
 
 ## 启动回放
 

@@ -8,6 +8,8 @@ FILES = {
     "/debug": ("index.html", "text/html; charset=utf-8"),
     "/assets/roz/roz-banner.png": ("roz-banner.png", "image/png"),
 }
+for _name in ("geist.woff2", "noto-sans-sc.woff2", "fira-code.woff2"):
+    FILES["/assets/roz/fonts/" + _name] = ("fonts/" + _name, "font/woff2")
 for _name in (
     "overview.js",
     "common.js",

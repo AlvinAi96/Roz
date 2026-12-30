@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -187,11 +188,22 @@ class CatalogTests(unittest.TestCase):
 
             try:
                 with get("/cases/sample/api/replay") as result:
+                    self.assertEqual(result.headers["Cache-Control"], "no-store")
                     summary = json.load(result)
                     self.assertEqual(summary["siblings"], ["sample"])
                     self.assertNotIn("private trial", json.dumps(summary))
                 with get("/assets/roz/detail.css", **{"Accept-Encoding": "gzip"}) as css:
                     self.assertEqual(gzip.decompress(css.read()), page("/assets/roz/detail.css")[0])
+                styles = page("/assets/roz/viewer.css")[0].decode()
+                fonts = re.findall(r'url\("([^"]+\.woff2)"\)', styles)
+                self.assertTrue(fonts)
+                self.assertCountEqual(fonts, [path for path in FILES if path.endswith(".woff2")])
+                for path in fonts:
+                    self.assertIn(path, FILES)
+                    with get(path) as font:
+                        self.assertEqual(font.headers["Content-Type"], "font/woff2")
+                        self.assertEqual(font.headers["Cache-Control"], "private, max-age=3600")
+                        self.assertEqual(font.read(4), b"wOF2")
                 with get("/videos/sample.mp4", "HEAD") as result:
                     self.assertEqual(
                         int(result.headers["Content-Length"]), self.video.stat().st_size
@@ -211,6 +223,8 @@ class CatalogTests(unittest.TestCase):
                     "/cases/sample/api/events",
                     "/cases/missing/",
                     "/posters/unknown.jpg",
+                    "/assets/roz/fonts/unknown.woff2",
+                    "/assets/roz/fonts/OFL.txt",
                 ]:
                     with self.assertRaises(HTTPError) as failure:
                         get(path)
