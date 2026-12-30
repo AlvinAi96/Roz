@@ -53,8 +53,8 @@ Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Cod
 先准备 Git 和 [uv](https://docs.astral.sh/uv/)。基础安装就能查看配置、导出任务清单和离线试跑。
 
 ```bash
-# 克隆 Roz 仓库并检出 roz1.1 分支。
-git clone --branch roz1.1 https://github.com/AlvinAi96/Roz.git
+# 克隆 Roz 仓库，默认检出 main 分支。
+git clone https://github.com/AlvinAi96/Roz.git
 # 进入仓库根目录，后续命令都从这里运行。
 cd Roz
 

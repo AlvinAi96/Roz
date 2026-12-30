@@ -26,7 +26,7 @@ def inline(text):
         label, url, bold, code = match.groups()
         if label:
             if url.startswith("../../"):
-                url = "https://github.com/AlvinAi96/Roz/blob/roz1.1/" + url[6:]
+                url = "https://github.com/AlvinAi96/Roz/blob/main/" + url[6:]
             target = urlsplit(url)
             content = inline(label)
             if target.scheme == "https" and target.hostname and not target.username:

@@ -240,6 +240,10 @@ class CatalogTests(unittest.TestCase):
             self.assertIn("评测方法", body)
             self.assertNotIn("逐题结果", body)
             self.assertNotIn("feishu.cn", body)
+        self.assertIn(
+            'href="https://github.com/AlvinAi96/Roz/blob/main/docs/architecture.md#2-跟一次抓取"',
+            inline("[跟一次抓取](../../docs/architecture.md#2-跟一次抓取)"),
+        )
         self.assertNotIn("<a ", inline("[危险链接](javascript:bad)"))
         for route in FILES:
             self.assertTrue(page(route)[0], route)
