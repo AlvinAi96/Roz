@@ -2,40 +2,48 @@
 
 ## 模块职责
 
-用 `roz view` 查看四套基准的请求、操作、相机画面与终局。只读运行目录，无需连接模型或仿真器。
+`roz view` 只读现有记录，无需连接模型或仿真器。总览按基准列出任务，详情页将录像位置与计划、实际请求和工具回执关联。运行中的本地会话沿用原有的可见信息限制。
 
-## 启动页面
-
-| 脚本名称 | 负责做什么 |
-|---|---|
-| [`server.py`](server.py) | 在本机提供只读页面和允许下载的文件，限制可见范围。 |
-| [`batch.py`](batch.py) | 从批次计划找到各题的结果，检查文件是否完整。 |
-| [`requests.py`](requests.py) | 按请求号和操作号配对回执，校验每张图的文件名与内容摘要。 |
-| [`outcomes.py`](outcomes.py) | 从双臂和移动双臂的原生结果中读取已完成回合的任务和判定。 |
-| [`pages.py`](pages.py) | 将网页地址映射到模板、样式和脚本，读取对应文件。 |
-
-## 修改页面内容
+## 读取记录
 
 | 脚本名称 | 负责做什么 |
 |---|---|
-| [`templates/viewer.js`](templates/viewer.js) | 加载运行记录，管理筛选、选中状态与页面刷新。 |
-| [`templates/requests.js`](templates/requests.js) | 逐项展示一次请求中的操作、代码、工具回执和多机位画面。 |
-| [`templates/timeline.js`](templates/timeline.js) | 把执行记录整理为可定位的时间线。 |
-| [`templates/timeline-view.js`](templates/timeline-view.js) | 显示时间线，处理展开步骤和切换片段。 |
-| [`templates/playback.js`](templates/playback.js) | 把当前操作和视频播放位置对应起来。 |
-| [`templates/evidence.js`](templates/evidence.js) | 整理并展示观测、程序和调用依据。 |
-| [`templates/tool-table.js`](templates/tool-table.js) | 按工具展示调用数据。 |
+| [`server.py`](server.py) | 在本机提供只读路由，按字节范围发送录像，限制可下载的文件。 |
+| [`catalog.py`](catalog.py) | 合并多个批次与原生回合，核对录像、封面和清单路径。 |
+| [`batch.py`](batch.py) | 从 Roz 批次计划找到各题的封存结果，核对录像的时间信息。 |
+| [`requests.py`](requests.py) | 按请求号、操作号配对回执，校验本次操作引用的图片。 |
+| [`outcomes.py`](outcomes.py) | 只从已完成的原生回合提取任务和判定字段。 |
+| [`activity.py`](activity.py) | 匹配模型请求时间和公开反馈，核对逐次用量并估算费用。 |
+| [`overview.py`](overview.py) | 从[分报告](../../../docs/benchmarks/README.md)读取基准介绍和评测方法。 |
+| [`pages.py`](pages.py) | 按固定资源表加载网页模板、脚本、样式和横幅。 |
 
-页面结构在 [index.html](templates/index.html)，布局和样式在 [viewer.css](templates/viewer.css)。
+## 展示与交互
 
-## 查看一个回合或一批任务
+| 脚本名称 | 负责做什么 |
+|---|---|
+| [`common.js`](templates/common.js) | 共用的图标、文本节点和单位格式。 |
+| [`overview.js`](templates/overview.js) | 生成用例卡片，处理基准切换、筛选、搜索和返回位置。 |
+| [`viewer.js`](templates/viewer.js) | 加载当前回合，展示运行摘要，更新导航和相邻用例。 |
+| [`requests.js`](templates/requests.js) | 整理计划版本、操作与对应控制步，保留不产生动作的请求。 |
+| [`timeline.js`](templates/timeline.js) | 还原本地会话阶段，计算工具调用统计。 |
+| [`playback.js`](templates/playback.js) | 还原存档路径，按录像采样方式计算各操作的时间区间。 |
+| [`timeline-view.js`](templates/timeline-view.js) | 同步播放器、计划、程序和多机位画面。 |
+| [`tool-table.js`](templates/tool-table.js) | 将工具调用次数和耗时画成可排序、缩放的条形图。 |
+| [`journal.js`](templates/journal.js) | 按时间展示输入、请求、回执和用量，支持从日志跳回录像。 |
+
+[总览模板](templates/overview.html)和[详情模板](templates/index.html)共用[基础样式](templates/viewer.css)，各自的布局在[总览样式](templates/overview.css)与[详情样式](templates/detail.css)。
+
+## 启动回放
 
 ```bash
-# 启动单个回合的回放页，查看观测、操作时间线和任务结果。
+# 查看单个回合的公开记录。
 roz view --run "$RUN"
 
-# 按批次计划启动回放页，浏览各题结果并切换到单题记录。
+# 根据 Roz 批次计划浏览各题。
 roz view --plan "$OUT/plan.json"
+
+# 把多套基准放进同一页。
+roz view --catalog replays.json
 ```
 
-`--run` 指向[单个回合](../../../docs/guides/replay.md#查看单个回合)，`--plan` 用于 Roz 批次。运行中的本地会话不显示私有评分和检查点。双臂与移动双臂回合需先完成运行并生成对应判定文件。
+目录选择、清单格式和远程访问见[回放指南](../../../docs/guides/replay.md)。修改后运行[页面测试](../../../tests/web/README.md)。

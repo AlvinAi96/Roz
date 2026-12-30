@@ -165,11 +165,11 @@ roz view --plan "$OUT/plan.json" --port 0
 roz view --plan "$OUT/batch/plan.json" --port 0
 ```
 
-在浏览器中打开终端输出的 `viewer` 地址，选一个回合，点击「打开回放与过程记录」。CPU 示例可查看程序和执行结果，黑碗示例还可点击「播放观测」查看相机画面。回到终端按 `Ctrl+C` 停止服务。
+在浏览器中打开终端输出的 `viewer` 地址，点击任务卡片。CPU 示例可对照程序执行前后的数值观测，黑碗示例可逐条查看相机画面和工具回执。回到终端按 `Ctrl+C` 停止服务。
 
-若已[渲染 LIBERO-PRO 双机位录像](scripts/libero/README.md#回放)，在第二条命令末尾加上 `--demos "$OUT/video"` 即可同步播放。
+若已[渲染 LIBERO-PRO 双机位录像](scripts/libero/README.md#回放)，在第二条命令末尾加上 `--demos "$OUT/video"`。点击录像下方的彩色片段，对照当时的计划、程序和详细日志。
 
-**四套基准都支持按请求回放。** LIBERO-PRO 在回合页点击「按请求回放」。RoboTwin、RoboDojo 和 BEHAVIOR 使用 `roz view --run "$RUN" --port 0` 打开已完成的单个回合。选择请求，逐项对照程序、工具回执和相机画面，无需重启仿真器。各基准的 `$RUN` 路径见[回放指南](docs/guides/replay.md#查看单个回合)。
+四套基准都支持[查看单个回合](docs/guides/replay.md#查看单个回合)。要把多个批次的录像放在同一页，用 `roz view --catalog` 打开[回放清单](docs/guides/replay.md#把多个批次放在同一页)。可以按基准、类别和结果筛选，再依次播放选中的任务。
 
 ## 8. 怎么增加一个 benchmark
 

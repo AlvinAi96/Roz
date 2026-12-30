@@ -139,6 +139,7 @@ def parser():
     source = cmd.add_mutually_exclusive_group(required=True)
     source.add_argument("--run", help="Roz 运行目录或含 policy-events.jsonl 的已完成回合目录")
     source.add_argument("--plan", help="查看 Roz 批次的 plan.json")
+    source.add_argument("--catalog", help="浏览多批次、跨基准的本地回放清单")
     cmd.add_argument("--demos", help="批次的 MP4 目录，文件名使用用例编号")
     cmd.add_argument("--port", type=int, default=8766)
     exp = sub.add_parser("experience")
@@ -239,7 +240,7 @@ def main():
         elif args.operation == "view":
             from roz.web.server import serve
 
-            serve(args.run, args.port, plan=args.plan, demos=args.demos)
+            serve(args.run, args.port, plan=args.plan, demos=args.demos, catalog=args.catalog)
         elif args.operation == "experience":
             from roz.memory.library import ExperienceStore, rank_cases, strings_map
 

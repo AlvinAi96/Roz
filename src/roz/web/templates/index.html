@@ -1,241 +1,183 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Roz · 任务回放</title>
-  <link rel="stylesheet" href="/assets/roz/viewer.css">
-</head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/">Roz<span>.</span></a>
-    <nav aria-label="页面内导航">
-      <a id="batch-link" href="/" hidden>所有用例</a>
-      <a id="requests-link" href="?requests" hidden>按请求回放</a>
-      <a href="#replay">执行回放</a>
-      <a href="#diagnostics">诊断记录</a>
-      <a href="#tool-stats">工具统计</a>
-      <a href="#how-to-read">字段说明</a>
-    </nav>
-  </header>
-  <main>
-    <div id="error" class="error" role="alert"></div>
-    <section class="summary" aria-labelledby="task-title">
-      <div class="summary-intro">
-        <div>
-          <p class="meta muted" id="identity">正在读取运行记录…</p>
-          <h1 id="task-title">任务回放</h1>
-          <p id="instruction" class="instruction"></p>
-        </div>
-        <div class="terminal-box">
-          <span id="terminal-label">宿主终局判定</span>
-          <strong id="terminal" aria-live="polite">等待记录</strong>
-          <small id="terminal-note" class="muted">宿主封存后读取</small>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Roz · 任务回放</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/assets/roz/viewer.css" />
+    <link rel="stylesheet" href="/assets/roz/detail.css" />
+    <script defer src="/assets/roz/common.js"></script>
+    <script defer src="/assets/roz/playback.js"></script>
+    <script defer src="/assets/roz/timeline.js"></script>
+    <script defer src="/assets/roz/requests.js"></script>
+    <script defer src="/assets/roz/tool-table.js"></script>
+    <script defer src="/assets/roz/journal.js"></script>
+    <script defer src="/assets/roz/timeline-view.js"></script>
+    <script defer src="/assets/roz/viewer.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap bar">
+        <a href="/" class="brand" aria-label="Roz 首页"></a>
+        <a id="batch-link" href="/" data-icon="back" hidden>全部用例</a>
+        <nav aria-label="详情页导航" id="navigation">
+          <a href="#summary" aria-current="location">任务概览</a>
+          <a href="#replay">执行回放</a>
+          <a href="#tool-stats">工具统计</a>
+          <a href="#journal">详细日志</a>
+        </nav>
+        <div id="paging" hidden>
+          <a class="quiet" id="previous-case" aria-label="上一题" title="上一题" data-icon="prev"></a>
+          <span id="case-number"></span>
+          <a class="quiet" id="next-case" aria-label="下一题" title="下一题" data-icon="next"></a>
         </div>
       </div>
-      <details class="task-source" id="task-source" hidden>
-        <summary>具体基准任务与运行配置</summary><p id="task-key"></p>
-        <a href="artifacts/run.json" target="_blank" rel="noopener">查看运行配置</a>
-      </details>
-      <div class="stats">
-        <div class="stat"><span>动作步预算</span><strong id="actions">—</strong><small id="actions-caption">已扣除步数 / 允许上限</small></div>
-        <div class="stat"><span>程序提交预算</span><strong id="programs">—</strong><small>已启动的 Python 程序 / 允许上限</small></div>
-        <div class="stat"><span>实际运行耗时</span><strong id="time">—</strong><small id="time-caption">包括 Agent 推理和等待</small></div>
-        <div class="stat"><span>最终执行路径</span><strong id="branch">—</strong><small>发生恢复时会开启新分支</small></div>
-      </div>
-    </section>
+    </header>
+    <main class="wrap">
+      <div id="error" class="error" role="alert"></div>
+      <section id="summary" aria-labelledby="task-title">
+        <div class="summary-line">
+          <div id="identity" class="meta">正在读取任务…</div>
+          <a id="config" data-icon="open" target="_blank" rel="noopener" href="artifacts/run.json"
+            >查看运行配置</a
+          >
+        </div>
+        <div class="title-line">
+          <h1 id="task-title"></h1>
+          <span id="terminal" aria-live="polite"></span>
+          <span id="review" class="muted" hidden></span>
+        </div>
+        <div id="instruction" hidden></div>
+        <div class="metrics panel">
+          <div><span data-icon="steps" id="actions-label">动作步预算</span><b id="actions">—</b></div>
+          <div><span data-icon="code" id="programs-label">程序提交预算</span><b id="programs">—</b></div>
+          <div><span data-icon="clock">运行耗时</span><b id="time">—</b></div>
+          <div><span data-icon="token">Token 用量</span><b id="tokens">—</b></div>
+          <div><span data-icon="money">预估费用</span><b id="cost">—</b></div>
+        </div>
+      </section>
 
-    <section id="replay" class="review-grid" aria-label="执行回放与任务阶段">
-      <section class="panel playback-panel" aria-labelledby="playback-title">
-        <div class="section-heading">
-          <h2 id="playback-title">执行回放</h2>
-          <span id="player-stage" class="muted"></span>
-        </div>
-        <div id="video-area" hidden>
-          <div class="camera-labels"><span>主相机</span><span>腕部相机</span></div>
-          <video id="run-video" controls playsinline preload="metadata" aria-label="主相机与腕部相机同步视频"></video>
-          <div id="program-track" aria-label="按程序定位视频"></div>
-          <p id="video-position" class="muted position"></p>
+      <section id="replay" aria-labelledby="playback-title">
+        <div class="panel player">
+          <div class="section-header">
+            <h2 data-icon="video" id="playback-title">执行回放</h2>
+            <div class="inline-links">
+              <button id="mode" class="quiet" type="button" hidden>按请求回放</button>
+              <a id="download" data-icon="download" class="quiet" download hidden>MP4</a>
+            </div>
+          </div>
+          <div class="screen">
+            <video
+              id="run-video"
+              playsinline
+              controls
+              muted
+              preload="metadata"
+              aria-label="仿真录像"
+              hidden
+            ></video>
+            <button id="start-video" data-icon="play" aria-label="播放录像" hidden></button>
+            <img id="frame" alt="当前操作返回的相机画面" hidden />
+            <div id="no-frame">正在加载画面…</div>
+          </div>
+          <div class="media-line">
+            <span id="video-position"></span>
+            <div id="video-controls" hidden>
+              <label id="autoplay"><input type="checkbox" id="chain" />连播</label>
+              <select id="speed" aria-label="播放速度">
+                <option value=".5">0.5×</option>
+                <option value="1" selected>1.0×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2.0×</option>
+                <option value="4">4.0×</option>
+              </select>
+            </div>
+            <div id="image-options" class="inline-links" hidden></div>
+          </div>
+          <div id="scrub" hidden>
+            <button class="quiet" id="play">播放</button>
+            <input type="range" min="0" max="0" value="0" id="scrubber" aria-label="操作或观测序号" />
+          </div>
+          <div id="program-track" aria-label="按执行片段定位" hidden></div>
+          <div class="current-segment" id="segment-caption"></div>
           <p id="video-note" class="muted"></p>
         </div>
-        <div id="observation-area">
-          <div id="image-options" class="inline-links" hidden></div>
-          <figure>
-            <img id="frame" alt="机器人观测画面" hidden>
-            <p id="no-frame" class="muted">等待观测画面。</p>
-          </figure>
-          <div class="scrub">
-            <button id="previous" type="button" hidden aria-label="上一步">←</button>
-            <button id="play" type="button">播放观测</button>
-            <input id="scrubber" type="range" min="0" max="0" value="0" aria-label="原始观测序列">
-            <button id="next" type="button" hidden aria-label="下一步">→</button>
-          </div>
-          <p id="caption" class="muted"></p>
+        <div class="panel activity">
+          <section class="plan">
+            <div class="section-header">
+              <h2 data-icon="plan">计划</h2>
+              <span id="plan-type" class="meta"></span>
+            </div>
+            <div id="plan-text"></div>
+          </section>
+          <section class="execution" aria-label="当前执行内容">
+            <div class="section-header">
+              <h2 data-icon="code">执行</h2>
+              <div class="inline-links" id="choose-request">
+                <button class="quiet" id="previous" data-icon="prev" aria-label="上一条请求"></button>
+                <select id="stage-list" aria-label="选择请求"></select>
+                <button class="quiet" id="next" data-icon="next" aria-label="下一条请求"></button>
+              </div>
+            </div>
+            <p id="stage-goal"></p>
+            <div id="stage-programs" class="inline-links"></div>
+            <div id="program-detail"></div>
+          </section>
         </div>
       </section>
-      <section class="panel stage-panel" aria-labelledby="stage-title">
-        <h2 id="stage-title">Agent 计划与执行</h2>
-        <p class="muted">选择一个阶段，查看原计划和实际提交的程序。</p>
-        <div id="stage-list"></div>
-        <p id="stage-goal" class="stage-goal"></p>
-        <p id="stage-duration" class="muted"></p>
-        <div id="stage-programs" class="inline-links"></div>
-        <div id="program-detail"></div>
-        <details id="plan-versions" hidden><summary>查看 Agent 的计划修订</summary><div id="plan-history"></div></details>
-      </section>
-    </section>
 
-    <section class="panel block" id="diagnostics">
-      <h2>诊断记录</h2>
-      <p class="muted">这里按原记录列出失败和不确定结果。先看发生在哪一步，再结合该阶段的程序及输入定位。单条失败可能已经被后续尝试修复。</p>
-      <div id="issue-filters" class="inline-links" aria-label="按环节筛选诊断记录"></div>
-      <div id="issues"></div>
-    </section>
-    <section class="panel block" id="tool-stats">
-      <h2>工具调用统计</h2>
-      <p class="muted">调用次数按开始记录计数。耗时取工具返回时记录的值，包括有计时的失败调用。点击列标题切换排序。</p>
-      <div class="table-scroll"><table>
-        <thead><tr>
-          <th scope="col">工具</th><th scope="col"><button data-sort-tool="count">调用次数 <span></span></button></th>
-          <th scope="col"><button data-sort-tool="samples">有计时次数 <span></span></button></th>
-          <th scope="col"><button data-sort-tool="total">累计（秒） <span></span></button></th>
-          <th scope="col"><button data-sort-tool="mean">平均（秒） <span></span></button></th>
-          <th scope="col"><button data-sort-tool="max">最长（秒） <span></span></button></th>
-          <th scope="col"><button data-sort-tool="min">最短（秒） <span></span></button></th>
-        </tr></thead><tbody id="tools"></tbody>
-      </table></div>
-      <p id="tools-empty" class="muted" hidden>此运行暂无工具调用记录。</p>
-      <details><summary>模型调用与用量</summary>
-        <p class="muted" id="model-cost"></p><div id="model-calls"></div>
-        <p class="muted" id="learned-cost"></p><p class="muted" id="vla-cost"></p>
-        <div id="learned-models"></div>
-      </details>
-    </section>
-    <details class="panel block" id="advanced">
-      <summary>原始取证、分支和事件</summary>
-      <div class="advanced-grid">
-      <section class="panel wide" aria-label="证据追溯">
-        <h2>按分支追溯</h2>
-        <p class="muted">main 是初始执行路径。恢复存档后会得到另一条路径。# 是同一运行内可搜索的记录编号；动作步是当时场景已经推进的步数。</p>
-        <div class="evidence-controls">
-          <label
-            >分支
-            <select id="evidence-branch"></select
-          ></label>
-          <label
-            >检查或失败事件
-            <select id="evidence-select"></select
-          ></label>
-        </div>
-        <p class="muted" id="evidence-lineage"></p>
-        <div id="evidence-detail"></div>
-      </section>
-      <section class="panel wide">
-        <h2>检查点与恢复</h2>
-        <p class="muted">检查点是开发模式下可恢复的场景存档。未发生恢复时通常只有 main。</p>
-        <div id="checkpoints"></div>
-      </section>
-      <section id="perception-panel" class="debug panel wide">
-        <h2>相机取证与测量</h2>
-        <p class="muted">这里是 Agent 当时获取的原图。彩色图显示外观，深度图显示各像素距离，分割图显示参与测量的区域。点云覆盖相机看见的表面。</p>
-        <label for="capture-select">相机与观测 </label
-        ><select id="capture-select" aria-label="选择相机观测"></select>
-        <p id="sensing-status" class="muted">此运行尚无相机捕获记录。</p>
-        <div class="sensing-images">
-          <div>
-            <img id="rgb-evidence" alt="相机 RGB 观测" hidden />
-            <p>RGB</p>
-          </div>
-          <div>
-            <img id="depth-evidence" alt="深度归一化预览" hidden />
-            <p>深度预览（原始米制深度另存）</p>
-          </div>
-          <div>
-            <img id="mask-evidence" alt="图像选区/分割掩码" hidden />
-            <p>图像选区/分割掩码</p>
+      <section id="tool-stats" class="panel block" aria-labelledby="tools-title">
+        <div class="section-header">
+          <h2 data-icon="chart" id="tools-title">工具调用统计</h2>
+          <div class="inline-links">
+            <button class="quiet" id="zoom" data-icon="expand" aria-pressed="false" aria-label="放大统计图">
+              放大
+            </button>
+            <button class="quiet" id="fold" data-icon="down" aria-expanded="true" aria-controls="charts">
+              收起
+            </button>
           </div>
         </div>
-        <div class="grid">
-          <div id="cloud-panel">
-            <canvas
-              id="cloud"
-              width="640"
-              height="360"
-              aria-label="世界坐标表面点云，拖动旋转"
-              role="img"
-            ></canvas>
-            <p class="muted" id="cloud-caption">
-              拖动旋转点云。坐标轴：X 红、Y 绿、Z 蓝。
-            </p>
-            <label
-              >缩放
-              <input
-                id="cloud-zoom"
-                type="range"
-                min="50"
-                max="200"
-                value="100"
-                aria-label="点云缩放"
+        <div id="charts">
+          <div id="tool-caption" class="muted"></div>
+          <div class="table-scroll" tabindex="0" aria-label="各工具的次数与耗时">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col"><button data-sort="name">工具</button></th>
+                  <th scope="col"><button data-sort="count">调用次数</button></th>
+                  <th scope="col"><button data-sort="total">累计耗时</button></th>
+                  <th scope="col"><button data-sort="mean">平均耗时</button></th>
+                  <th scope="col"><button data-sort="max">最长耗时</button></th>
+                  <th scope="col"><button data-sort="min">最短耗时</button></th>
+                </tr>
+              </thead>
+              <tbody id="tools"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="tools-empty" hidden>暂未记录工具调用</p>
+        </div>
+      </section>
+      <section id="journal" class="panel block" aria-labelledby="journal-title">
+        <div class="section-header">
+          <h2 data-icon="system" id="journal-title">详细日志</h2>
+          <div class="inline-links">
+            <button id="current-log" class="quiet" aria-pressed="false" data-icon="video">
+              只看当前片段
+            </button>
+            <label class="search" data-icon="search"
+              ><input type="search" id="filter" placeholder="搜索事件或参数" aria-label="搜索日志"
             /></label>
           </div>
-          <div>
-            <h3>如何理解这次测量</h3>
-            <p id="sensing-summary" class="muted"></p>
-            <details><summary>原始测量字段</summary>
-            <pre id="sensing-quality"></pre></details>
-            <div id="sensing-downloads"></div>
-          </div>
         </div>
-      </section>
-      <section class="panel wide">
-        <h2>跨任务经验复用</h2>
-        <p class="muted" id="experience-mode">本次运行尚未检索经验。</p>
-        <p class="muted">
-          经验是 Agent
-          对历史证据的总结。使用前需核对当前观测，当前任务结果仍由宿主单独检查。
-        </p>
-        <div id="experience-cases"></div>
-        <div id="experience-rejected" class="error"></div>
-      </section>
-      <section class="panel wide">
-        <h2>事件时间线</h2>
-        <input
-          id="filter"
-          class="event-filter"
-          placeholder="筛选事件类型、阶段、工具或错误"
-          aria-label="筛选事件"
-        />
-        <p id="event-count" class="muted"></p>
+        <div class="journal-filters">
+          <div class="segmented" id="kinds" role="group" aria-label="按事件类型筛选"></div>
+          <span class="meta" id="event-count"></span>
+        </div>
         <div id="events"></div>
-        <button id="more-events" hidden>再显示 200 条</button>
+        <button class="quiet" id="more-events" hidden>加载更多事件</button>
       </section>
-      <section class="panel wide">
-        <h2>任务记忆与失败记录</h2>
-        <pre id="memory"></pre>
-      </section>
-      </div>
-    </details>
-    <details class="panel block" id="how-to-read">
-      <summary>怎样读这张回放页</summary>
-      <dl class="glossary">
-        <dt>动作步、程序次数与阶段</dt>
-        <dd>动作步是仿真器收到的一步控制。预算会记录扣除和确认执行。一次 Python 程序可以发多个动作，同一个计划阶段也可以提交多次程序。预算里的上限是这次运行最多允许的数量。</dd>
-        <dt>为什么视频只有几十秒</dt>
-        <dd>视频来自封存动作的离线重放。每确认一个动作保留一组双相机画面。真实运行耗时还包括模型推理、测量、工具和宿主等待。</dd>
-        <dt>程序、阶段与原生判定</dt>
-        <dd>程序状态描述 Python 是否正常退出。阶段检查记录提交时声明的条件，例如夹爪是否到位。最终原生 PASS/FAIL 由 LIBERO 在封存后按整任务条件给出。</dd>
-        <dt>事件、分支与传感器证据</dt>
-        <dd># 是记录编号。main 是初始执行分支。RGB 是彩色画面，深度是像素距相机的距离，测量质量描述当时画面中有多少有效信息。遇到遮挡或目标身份不清，几何到位也需要单独核实物体身份。</dd>
-      </dl>
-    </details>
-    <footer><a href="artifacts/events.jsonl" target="_blank" rel="noopener">原始事件文件</a></footer>
-  </main>
-  <script defer src="/assets/roz/playback.js"></script>
-  <script defer src="/assets/roz/timeline.js"></script>
-  <script defer src="/assets/roz/viewer.js"></script>
-  <script defer src="/assets/roz/timeline-view.js"></script>
-  <script defer src="/assets/roz/tool-table.js"></script>
-  <script defer src="/assets/roz/requests.js"></script>
-  <script defer src="/assets/roz/evidence.js"></script>
-</body>
+    </main>
+  </body>
 </html>

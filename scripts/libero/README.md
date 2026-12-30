@@ -28,7 +28,7 @@ python scripts/libero/run.py --case spatial-06-36 --gpu 0 \
 
 ## 回放
 
-用 `roz view --plan "$OUT/batch/plan.json" --port 0` 在[网页](../../docs/guides/replay.md)中选择回合，点击「按请求回放」查看操作与画面。要生成连续录像，再执行以下命令。
+用 `roz view --plan "$OUT/batch/plan.json" --port 0` 在[网页](../../docs/guides/replay.md)中点击任务卡片，按请求查看操作与画面。要生成连续录像，再执行以下命令。
 
 ```bash
 # 让 MuJoCo 在 GPU 0 上用 EGL 离屏渲染。

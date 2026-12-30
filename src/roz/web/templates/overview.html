@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Roz · 验收回放</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/assets/roz/viewer.css" />
+    <link rel="stylesheet" href="/assets/roz/overview.css" />
+    <script defer src="/assets/roz/common.js"></script>
+    <script defer src="/assets/roz/overview.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap bar">
+        <a href="/" class="brand" aria-label="Roz 回放首页"></a>
+        <nav id="suites" aria-label="切换基准"></nav>
+        <span class="meta" id="total"></span>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading">
+        <h1>验收回放：<span id="suite-name"></span></h1>
+        <div id="verdict-count"></div>
+      </div>
+      <!--reports-->
+      <div class="toolbar">
+        <h2 data-icon="grid">全部用例</h2>
+        <div id="results" class="segmented" role="group" aria-label="按环境原判筛选"></div>
+        <label class="category">
+          <select id="category" aria-label="按任务类别筛选"></select>
+        </label>
+        <label class="search" data-icon="search">
+          <input
+            type="search"
+            id="search"
+            autocomplete="off"
+            aria-label="搜索任务"
+            placeholder="搜索任务名、指令或编号"
+          />
+        </label>
+      </div>
+      <div id="cards" aria-label="回放用例"></div>
+    </main>
+    <script type="application/json" id="data">
+      <!--catalog-->
+    </script>
+  </body>
+</html>

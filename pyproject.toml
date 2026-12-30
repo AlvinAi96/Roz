@@ -38,6 +38,13 @@ line-length = 100
 "examples/libero_single_gpu.py" = ["F821"]
 
 [tool.setuptools.data-files]
+"share/roz/docs/assets" = ["docs/assets/roz-banner.png"]
+"share/roz/docs/benchmarks" = [
+    "docs/benchmarks/libero.md",
+    "docs/benchmarks/robotwin.md",
+    "docs/benchmarks/robodojo.md",
+    "docs/benchmarks/behavior.md",
+]
 "share/roz/configs" = ["configs/policy.json"]
 "share/roz/configs/examples" = [
     "configs/examples/tabletop.yaml",

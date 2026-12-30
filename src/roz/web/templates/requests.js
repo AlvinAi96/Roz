@@ -1,25 +1,40 @@
 // 同一条请求可以没有操作，也可以产生多次调用。仅展示每次操作自己返回的画面。
 function requestTimeline(requests) {
-  const items = [], calls = [], issues = [], rows = [];
+  const items = [],
+    calls = [],
+    issues = [],
+    rows = [];
   for (const request of requests) {
     const first = items.length;
     const operations = request.operations;
     for (const op of operations) {
       const args = op.submitted;
-      const tool = typeof args?.op === "string" ? args.op
-        : Object.keys(args || {}).join(" + ") || request.command;
+      const tool =
+        typeof args?.op === "string"
+          ? args.op
+          : Array.isArray(args)
+            ? request.command
+            : Object.keys(args || {}).join(" + ") || request.command;
       const reply = op.receipt;
       const status = reply?.feedback?.status || reply?.status;
-      const issue = !reply ? "缺少回执"
-        : !op.ok || status === "FAIL" || reply.accepted === false ? "执行未通过"
-        : status === "partial" ? "部分执行"
-        : status === "UNKNOWN" ? "结果未知" : "";
+      const issue = !reply
+        ? "缺少回执"
+        : !op.ok || status === "FAIL" || reply.accepted === false
+          ? "执行未通过"
+          : status === "partial"
+            ? "部分执行"
+            : status === "UNKNOWN"
+              ? "结果未知"
+              : "";
       if (issue) issues.push({ at: items.length, issue, tool });
       items.push({ request, op, first, tool, issue });
       calls.push({ kind: "tool_started", tool });
-      if (reply) calls.push({
-        kind: op.ok ? "tool_finished" : "tool_failed", tool, duration_s: op.seconds,
-      });
+      if (reply)
+        calls.push({
+          kind: op.ok ? "tool_finished" : "tool_failed",
+          tool,
+          duration_s: op.seconds,
+        });
     }
     if (!operations.length) items.push({ request, first });
     rows.push({ request, first, label: request.payload.goal || items[first].tool || request.command });
@@ -27,177 +42,197 @@ function requestTimeline(requests) {
   return { items, calls, issues, rows };
 }
 
-async function requestView(outcome) {
-  const response = await fetch("api/requests");
-  if (!response.ok) throw Error("无法读取本回合的请求与回执，请检查 policy-events.jsonl。");
-  const { items, calls, issues, rows } = requestTimeline(await response.json());
-  const commandNames = {
-    observe: "观测", plan: "计划", tool: "工具", batch: "批量查询", execute: "程序", finish: "结束",
-  };
-  const button = (label, select, style = "quiet") => {
-    const b = node("button", label, style);
-    b.type = "button";
-    b.onclick = select;
-    return b;
-  };
-  const detail = (label, value) => {
-    const d = node("details");
-    d.append(node("summary", label), node("pre", JSON.stringify(value, null, 2)));
-    return d;
-  };
+const commandNames = {
+  observe: "观测",
+  plan: "计划",
+  tool: "工具",
+  batch: "批量查询",
+  execute: "程序",
+  finish: "结束",
+};
 
-  document.body.classList.add("request-mode");
-  $("error").textContent = "";
-  $("identity").textContent = [
-    outcome.backend, outcome.task,
-    Number.isInteger(outcome.seed) ? "初态 " + outcome.seed : "",
-    Number.isInteger(outcome.layout) ? "布局 " + outcome.layout : "",
-  ].filter(Boolean).join(" · ");
-  $("task-title").textContent = outcome.instruction || outcome.task?.replaceAll("_", " ") || "任务回放";
-  $("terminal-label").textContent = "回合判定";
-  $("terminal").textContent = outcome.status === "PASS" ? "任务通过"
-    : outcome.status === "FAIL" ? "任务未通过" : "未确认";
-  $("terminal").className = outcome.status;
-  $("terminal-note").textContent = [outcome.status, Number.isFinite(outcome.score)
-    ? "得分 " + outcome.score : "取自运行记录"].join(" · ");
-  const stat = (id, label, value, note) => {
-    const el = $(id);
-    el.previousElementSibling.textContent = label;
-    el.textContent = value ?? "—";
-    el.nextElementSibling.textContent = note;
+function requestLabel(item) {
+  const { request, tool } = item;
+  if (request.payload.goal) return request.payload.goal;
+  if (request.command === "batch") return "批量查询 · " + request.operations.length + " 项";
+  if (request.command !== "tool") return commandNames[request.command];
+  const names = {
+    observe: "观察场景",
+    grasp_visible: "抓取目标",
+    place_visible: "放置目标",
+    step: "执行控制动作",
+    move: "移动机械臂",
+    base: "移动底盘",
+    left: "左臂",
+    right: "右臂",
+    left_grip: "左夹爪",
+    right_grip: "右夹爪",
+    hold: "保持姿态",
+    pixels: "像素定位",
+    torso: "调整躯干",
+    measure: "测量",
+    plan_motion: "规划路径",
+    execute_joint_path: "执行轨迹",
   };
-  stat("actions", "控制步", outcome.steps, "回合记录的实际步数");
-  stat("programs", "请求", rows.length, "包含宿主发起的首帧观测");
-  const elapsed = outcome.wall_s ?? outcome.session_s;
-  stat("time", outcome.wall_s == null ? "会话耗时" : "运行耗时",
-    Number.isFinite(elapsed) ? elapsed.toFixed(1) + " 秒" : null,
-    outcome.wall_s == null ? "按会话预算计时" : "来自回合记录，含模型等待");
-  stat("branch", "操作", items.filter(i => i.op).length, "一次请求可调用多个工具");
-  $("advanced").hidden = true;
-  document.querySelector("footer").hidden = true;
-  document.querySelector("#tool-stats details").hidden = true;
-  toolTable(calls);
-  $("stage-title").textContent = "请求与操作";
-  $("stage-title").nextElementSibling.textContent = "选择请求，再逐项查看调用参数和回执。";
-  $("playback-title").textContent = "操作返回的画面";
-  $("diagnostics").querySelector("p").textContent = issues.length
-    ? "点击记录定位操作。单次操作的状态与整题判定分别记录。"
-    : "回执中没有明确标出失败、部分执行或未知的操作。";
-  $("issues").className = "inline-links";
-  $("issues").replaceChildren(...issues.map(({ at, issue, tool }) =>
-    button("#" + items[at].op.operation + " · " + tool + " · " + issue, () => {
-      select(at);
-      $("replay").scrollIntoView({ block: "start" });
-    })));
-  $("how-to-read").querySelector("dl").replaceChildren(
-    node("dt", "请求、操作与控制步"),
-    node("dd", "一段程序可调用多个工具。观察和查询可以不移动机器人，一次移动也可以执行多个控制步。"),
-    node("dt", "画面和回执"),
-    node("dd", "按操作顺序切换画面。多张图按回执原顺序排列，未返回图片时不补用上一帧。播放速度与仿真实际耗时无关。"),
+  if (tool === "gripper")
+    return { open: "张开夹爪", close: "闭合夹爪" }[request.payload.command] || "调整夹爪";
+  return (
+    tool
+      ?.split(" + ")
+      .map((k) => (Object.hasOwn(names, k) ? names[k] : k))
+      .join(" + ") || "工具"
   );
-
-  const list = $("stage-list"), slider = $("scrubber");
-  let position = 0, camera = 0, timer = null;
-  const buttons = rows.map(({ request, first, label }) => {
-    const b = button("", () => select(first), "stage-button");
-    b.title = label;
-    b.append(node("span", request.request, "stage-number"),
-      node("span", label, "stage-name"), node("span", commandNames[request.command], "pill"));
-    return b;
-  });
-  list.replaceChildren(...buttons);
-  const img = $("frame");
-  const noImage = (message) => {
-    img.hidden = true;
-    img.removeAttribute("src");
-    $("no-frame").hidden = false;
-    $("no-frame").textContent = message;
-  };
-  img.onload = () => {
-    img.hidden = false;
-    $("no-frame").hidden = true;
-  };
-  img.onerror = () => noImage("图片缺失或内容校验未通过。");
-  function displayImage(op) {
-    const names = op?.images || [];
-    const index = camera < names.length ? camera : 0;
-    $("image-options").hidden = names.length < 2;
-    $("image-options").replaceChildren(...names.map((_, i) => {
-      const label = names.length === outcome.cameras?.length ? outcome.cameras[i] : "图 " + (i + 1);
-      const b = button(label, () => { camera = i; displayImage(op); });
-      b.setAttribute("aria-pressed", String(i === index));
-      return b;
-    }));
-    if (!names.length) {
-      noImage(op ? "本次操作未返回画面。" : "这条请求没有对应的操作画面。");
-      return;
-    }
-    img.hidden = true;
-    $("no-frame").textContent = "正在读取画面…";
-    $("no-frame").hidden = false;
-    img.alt = "操作 #" + op.operation + " · " + (outcome.cameras?.[index] || "观测画面");
-    img.src = "policy-frames/" + names[index];
-  }
-  function select(at, auto = false) {
-    if (!auto) pause();
-    position = at;
-    slider.value = at;
-    $("previous").disabled = at === 0;
-    $("next").disabled = at === items.length - 1;
-    const { request, op, first, tool, issue } = items[at];
-    buttons.forEach((b, i) => b.setAttribute("aria-current", String(rows[i].first === first)));
-    const active = list.querySelector('[aria-current="true"]');
-    const offset = active.getBoundingClientRect().top - list.getBoundingClientRect().top;
-    if (offset < 0 || offset + active.offsetHeight > list.clientHeight)
-      list.scrollTop += offset - list.clientHeight / 2;
-    $("player-stage").textContent = "请求 #" + request.request + (op ? " · 操作 #" + op.operation : "");
-    displayImage(op);
-    const receipt = op?.receipt;
-    const step = receipt?.step ?? receipt?.env_step;
-    $("caption").textContent = [
-      tool, issue, Number.isInteger(step) ? "控制步 " + step : "",
-      Number.isInteger(receipt?.frame) ? "回执帧号 " + receipt.frame : "",
-      Number.isFinite(op?.seconds) ? op.seconds.toFixed(3) + " 秒" : "",
-    ].filter(Boolean).join(" · ");
-    $("stage-goal").textContent = request.payload.goal || commandNames[request.command];
-    $("stage-programs").replaceChildren(...request.operations.map((other, i) => {
-      const b = button("#" + other.operation + " " + items[first + i].tool, () => select(first + i));
-      b.setAttribute("aria-pressed", String(first + i === at));
-      return b;
-    }));
-    const box = $("program-detail");
-    box.replaceChildren();
-    if (request.payload.code) box.append(node("pre", request.payload.code));
-    if (op) {
-      box.append(detail("操作参数", op.submitted), receipt
-        ? detail("工具回执", receipt) : node("p", "未找到对应的工具回执。", "muted"));
-    }
-    const req = detail("原始请求", { command: request.command, payload: request.payload });
-    req.open = !op;
-    box.append(req);
-  }
-  function pause() {
-    clearInterval(timer);
-    timer = null;
-    $("play").textContent = "播放";
-  }
-  slider.max = items.length - 1;
-  slider.setAttribute("aria-label", "按操作顺序回放");
-  slider.oninput = () => select(Number(slider.value));
-  $("previous").hidden = $("next").hidden = false;
-  $("previous").onclick = () => select(position - 1);
-  $("next").onclick = () => select(position + 1);
-  $("play").disabled = items.length < 2;
-  $("play").onclick = () => {
-    if (timer) return pause();
-    if (position === items.length - 1) select(0);
-    $("play").textContent = "暂停";
-    timer = setInterval(() => {
-      select(position + 1, true);
-      if (position === items.length - 1) pause();
-    }, 1200);
-  };
-  select(0);
 }
 
-if (typeof module !== "undefined") module.exports = { requestTimeline };
+// 用 call_id 配对同一次操作的起止事件。编号、顺序或步数不符时不猜测位置。
+function operationSpans(events, operations) {
+  const ends = new Map(),
+    starts = [];
+  for (const e of events) {
+    if (e.tool !== "operation") continue;
+    if (e.kind === "call_started") starts.push(e);
+    if (e.kind === "call_finished" || e.kind === "call_failed") ends.set(e.call_id, e);
+  }
+  if (!starts.length || starts.length !== operations.length || ends.size !== starts.length) return null;
+  let last = 0;
+  const spans = [];
+  for (const [i, start] of starts.entries()) {
+    const end = ends.get(start.call_id);
+    if (
+      operations[i].op.operation !== i + 1 ||
+      !end ||
+      !start.call_id ||
+      end.id <= start.id ||
+      !Number.isInteger(start.env_step) ||
+      !Number.isInteger(end.env_step) ||
+      start.env_step !== last ||
+      end.env_step < last ||
+      end.branch !== start.branch
+    )
+      return null;
+    spans.push({ callId: start.call_id, begin: start.env_step, end: end.env_step });
+    last = end.env_step;
+  }
+  return spans;
+}
+
+function policyTimeline(requests, events, replay, state) {
+  const model = requestTimeline(requests);
+  const operations = model.items.filter((item) => item.op);
+  const spans = operationSpans(events, operations);
+  const merged = replay.sync === "dojo-merged";
+  let cursor = 0,
+    operation = 0,
+    plan = null,
+    version = 0,
+    valid = true,
+    initial = null,
+    sample = 0;
+  for (const [index, item] of model.items.entries()) {
+    const { request, op } = item;
+    if (
+      request.command === "plan" &&
+      Array.isArray(request.payload.stages) &&
+      index === item.first &&
+      request.payload.stages.every((stage) => typeof stage?.goal === "string")
+    ) {
+      plan = { stages: request.payload.stages, number: request.request, version: ++version };
+    }
+    const span = op && spans?.[operation++];
+    let end = cursor;
+    if (span) end = span.end;
+    else if (merged) {
+      // 同步三路相机时，只有扣除控制步的操作才在合成录像中新增一帧。
+      const remaining = op?.receipt?.remaining;
+      if (Number.isInteger(remaining)) {
+        initial ??= remaining;
+        end = initial - remaining;
+      }
+      if (end > cursor) sample++;
+      item.sample = sample;
+    } else if (state.outcome && Number.isInteger(op?.receipt?.step)) {
+      end = op.receipt.step;
+    }
+    if (end < cursor) valid = false;
+    Object.assign(item, {
+      index,
+      plan,
+      begin: cursor,
+      end,
+      callId: span?.callId,
+      label: requestLabel(item),
+      images: (op?.images || []).map((file) => "policy-frames/" + file),
+    });
+    cursor = end;
+  }
+  const target = replay.timing?.steps ?? state.outcome?.steps;
+  model.versions = version;
+  model.samples = sample;
+  model.extent = valid && (merged ? cursor <= target : target === cursor) ? cursor : 0;
+  return model;
+}
+
+// 旧的本地会话没有 policy-events。按当时生效的计划和存档路径还原观测与程序。
+function sessionTimeline(state, history, frames) {
+  const items = [],
+    rows = [];
+  const pictures = (e) => (e?.frame ? ["artifacts/" + e.frame] : []);
+  for (const program of history.programs) {
+    const { start, finish, stage } = program;
+    const version = history.versions.findLast(
+      (v) => v.event.branch === start.branch && v.event.id <= start.id,
+    );
+    const frame = frames.findLast((f) => f.id <= (finish?.id ?? Infinity));
+    const first = items.length;
+    const request = {
+      request: start.segment_no ?? first + 1,
+      command: "execute",
+      operations: [],
+      payload: { goal: stage.goal || stage.title || stage.id },
+    };
+    const item = {
+      request,
+      first,
+      index: first,
+      program,
+      label: requestLabel({ request }),
+      begin: start.env_step,
+      end: finish?.env_step ?? start.env_step,
+      images: pictures(frame),
+      plan: version && { stages: version.plan, version: history.versions.indexOf(version) + 1 },
+    };
+    items.push(item);
+    rows.push({ request, first, label: item.label });
+  }
+  if (!items.length) {
+    for (const f of frames) {
+      const index = items.length;
+      const request = { request: f.id, command: "observe", operations: [], payload: {} };
+      const item = {
+        request,
+        first: index,
+        index,
+        label: f.camera || "观测",
+        images: pictures(f),
+        frame: f,
+        plan: state.plan?.length ? { stages: state.plan } : null,
+        begin: f.env_step,
+        end: f.env_step,
+      };
+      items.push(item);
+      rows.push({ request, first: index, label: item.label });
+    }
+  }
+  return {
+    items,
+    rows,
+    session: true,
+    frames,
+    versions: history.versions.length,
+    plan: state.plan,
+    extent: state.branch === "main" ? items.at(-1)?.end : 0,
+  };
+}
+
+if (typeof module !== "undefined")
+  module.exports = { requestTimeline, requestLabel, operationSpans, policyTimeline, sessionTimeline };

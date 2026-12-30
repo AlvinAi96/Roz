@@ -1,375 +1,393 @@
-// 同一个媒体时钟驱动阶段、程序和证据定位。图片保留原始取证时的步数。
-const timelineView = (() => {
-  const video = $("run-video");
-  let model, media, selected, rendered, state, lastStep, submissions;
-  let follow = true;
-  const verdicts = { PASS: "通过", FAIL: "未通过", UNKNOWN: "证据不足", NOT_CHECKED: "未检查" };
-  const reasons = {
-    "FK end-effector tolerance": "夹爪末端到位检查",
-    "start configuration is in collision": "运动规划器判断起始姿态存在碰撞",
-    "preconditions not PASS": "启动程序前的条件未通过",
-    "target outside tolerance": "目标超出容许误差",
-    "program deadline exceeded": "程序达到时限",
-    "worker error": "程序进程异常",
-    "Python worker exited": "Python 程序已退出",
-    "success by native backend": "LIBERO 按环境成功条件评分",
-  };
-  const label = (value) => verdicts[value] || value || "待记录";
-  const time = (seconds) => Number.isFinite(seconds) ? seconds.toFixed(2) + " 秒" : "—";
-  const stepTime = (step) => (step / media.fps).toFixed(2);
-  const title = (stage) => stage.title || stage.goal?.trim().replace(/\s+/g, " ").slice(0, 80) || stage.id;
-  const programNumber = (p) => p.start.segment_no ?? model.programs.indexOf(p) + 1;
-  const badge = (status, text = label(status)) => node("span", text, "pill " + (status || ""));
-  const camera = (name) => ({ agentview: "主相机", robot0_eye_in_hand: "腕部相机" })[name] || name;
-  const reason = (text) => reasons[text] || text || "";
-  const link = (text, path) => {
-    const a = node("a", text);
-    a.href = "artifacts/" + path.split("/").map(encodeURIComponent).join("/");
-    a.target = "_blank";
-    a.rel = "noopener";
-    return a;
-  };
-  const disclosure = (text) => {
-    const details = node("details");
-    details.append(node("summary", text));
-    return details;
-  };
-  const button = (text, callback, cls) => {
-    const b = node("button", text, cls);
-    b.type = "button";
-    b.onclick = callback;
-    return b;
-  };
-  function seek(step, branch = state.branch) {
-    if (!media || branch !== "main" || !Number.isInteger(step) || step < 0 || step > media.steps) return;
-    video.pause();
-    // 定位到帧内部，避免解码器在帧边界舍入到前一帧。
-    video.currentTime = (step + 0.25) / media.fps;
-  }
-
-  function stageStatus(stage) {
-    return stage.current ? stage.status : stage.programs.at(-1)?.finish?.subtask.status;
-  }
-
-  function showPlan() {
-    $("stage-list").replaceChildren(...model.stages.map((stage) => {
-      const first = stage.programs[0];
-      const b = button("", () => {
-        if (first) pick(first);
-        else {
-          video.pause();
-          follow = false;
-          showSelection(stage);
-        }
-      }, "stage-button");
-      b.dataset.stage = stage.number;
-      const text = node("span", title(stage), "stage-name");
-      b.append(node("span", String(stage.number).padStart(2, "0"), "stage-number"),
-        text, badge(stageStatus(stage), stage.current ? undefined : label(stageStatus(stage)) + " · 旧计划"));
-      return b;
-    }));
-    const planVersions = $("plan-versions");
-    planVersions.hidden = !model.versions.length;
-    $("plan-history").replaceChildren(...model.versions.map(({ event, plan }, index) => {
-      const d = disclosure(`第 ${index + 1} 版 · 动作步 ${event.env_step} · 记录 #${event.id}`);
-      const list = node("ol");
-      for (const stage of plan) list.append(node("li", stage.goal || title(stage)));
-      d.append(list);
-      return d;
-    }));
-    const track = $("program-track");
-    track.hidden = !media || !model.programs.some(({ finish }) => finish);
-    track.replaceChildren(...model.programs.filter(({ start, finish }) =>
-      media && start.branch === "main" && finish?.env_step > start.env_step
-    ).map((p) => {
-      const status = p.finish.program.status === "FAIL" ? "FAIL" : p.finish.subtask.status;
-      const b = button("", () => pick(p), `track-part ${status}`);
-      b.dataset.program = programNumber(p);
-      b.style.flexGrow = p.finish.env_step - p.start.env_step;
-      b.title = `程序 ${programNumber(p)} · ${title(p.stage)} · ${stepTime(p.start.env_step)}–${stepTime(p.finish.env_step)} 秒`;
-      b.setAttribute("aria-label", b.title);
-      return b;
-    }));
-  }
-
-  function showSelection(stage, program) {
-    selected = program;
-    for (const b of $("stage-list").children)
-      b.setAttribute("aria-current", String(Number(b.dataset.stage) === stage?.number));
-    for (const b of $("program-track").children)
-      b.setAttribute("aria-current", String(Boolean(program && Number(b.dataset.program) === programNumber(program))));
-    if (rendered?.stage === stage && rendered?.program === program) return;
-    rendered = { stage, program };
-    $("stage-goal").textContent = stage?.goal || (stage ? title(stage) : "等待 Agent 提交计划。");
-    const measured = stage?.programs.filter((p) => Number.isFinite(p.finish?.duration_s)) || [];
-    $("stage-duration").textContent = measured.length
-      ? `已记录 ${measured.length} 次程序用时，合计 ${time(measured.reduce((total, p) => total + p.finish.duration_s, 0))}` : "";
-    $("stage-programs").replaceChildren(...(stage?.programs || []).map((p) => {
-      const b = button(`程序 ${String(programNumber(p)).padStart(2, "0")}`, () => pick(p), "program-button");
-      b.setAttribute("aria-pressed", String(p === program));
-      return b;
-    }));
-    $("player-stage").textContent = stage ? title(stage) : "初始画面";
-    $("program-detail").replaceChildren(program ? programCard(program) :
-      node("p", stage ? "这一阶段暂无程序执行记录。" : "", "muted"));
-  }
-
-  function pick(program) {
-    follow = false;
-    showSelection(program.stage, program);
-    const { start, finish } = program;
-    seek(start.env_step + Number(finish?.env_step > start.env_step), start.branch);
-  }
-
-  function sync(frameTime = video.currentTime) {
-    if (!media) return;
-    const step = playbackStep(frameTime, media);
-    $("video-position").textContent = `动作步 ${step} / ${media.steps} · ${stepTime(step)} 秒`;
-    if (!follow || step === lastStep) return;
-    lastStep = step;
-    const program = programAt(model.programs, step);
-    if (program) showSelection(program.stage, program);
-  }
-  function resumeFollow() {
-    follow = true;
-    lastStep = undefined;
-    sync();
-  }
-  video.addEventListener("play", resumeFollow);
-  video.addEventListener("timeupdate", () => sync());
-  video.addEventListener("seeking", () => {
-    // 手动拖动原生进度条时恢复自动跟随，程序跳转保留用户选择。
-    if (selected && !follow) {
-      const { start, finish } = selected;
-      const target = start.env_step + Number(finish?.env_step > start.env_step);
-      if (playbackStep(video.currentTime, media) === target) return;
+// 计划和执行只读当前请求之前的记录。没有明确计划时，任务目标和程序目标分别标注。
+function showPlan(item, model, goal) {
+  const text = $("plan-text");
+  text.replaceChildren();
+  const plan = item?.plan ?? (!item && model.plan?.length ? { stages: model.plan } : null);
+  if (plan?.stages?.length) {
+    $("plan-type").textContent = [
+      plan.version ? "第 " + plan.version + " 版" : null,
+      plan.number ? "请求 #" + plan.number : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const stages = node("ol");
+    for (const stage of plan.stages) {
+      const step = node("li", stage.goal || stage.title || stage.id);
+      if (item.program?.stage.id === stage.id) step.classList.add("current");
+      stages.append(step);
     }
-    resumeFollow();
-  });
-  if (video.requestVideoFrameCallback) {
-    const onFrame = (_, metadata) => {
-      if (!video.seeking) sync(metadata.mediaTime);
-      video.requestVideoFrameCallback(onFrame);
-    };
-    video.requestVideoFrameCallback(onFrame);
-  }
-
-  function eventValue(event) {
-    return event.check || event.measurement || event.result || event;
-  }
-
-  function picture(event) {
-    const value = eventValue(event);
-    const original = model.indexed.get(value.capture_evidence_event ?? event.capture_evidence_event) || event;
-    const capture = original.capture || original;
-    const paths = capture.artifacts || {};
-    const rgb = (event.kind === "candidate_image" ? value.artifacts?.rgb : null) || paths.rgb || original.frame;
-    if (!rgb) return null;
-    const figure = node("figure", undefined, "evidence-image");
-    const a = link("", rgb);
-    const img = node("img");
-    const cameraName = camera(capture.camera || value.camera) || "相机";
-    img.alt = `${cameraName} · 动作步 ${original.env_step}`;
-    img.loading = "lazy";
-    img.src = a.href;
-    a.append(img);
-    figure.append(a, node("figcaption", img.alt));
-    const files = node("div", undefined, "inline-links");
-    for (const [text, path] of [["深度预览", paths.depth_preview],
-      ["分割区域", value.artifacts?.mask], ["测量记录", value.artifacts?.measurement]]) {
-      if (path) files.append(link(text, path));
-    }
-    if (files.children.length) figure.append(files);
-    return figure;
-  }
-
-  function eventRow(event) {
-    const [kind, name] = EVIDENCE_LABELS[event.kind];
-    const value = eventValue(event);
-    const d = disclosure("");
-    const summary = d.querySelector("summary");
-    summary.append(node("span", kind + " · " + name), badge(value.status),
-      node("small", `动作步 ${event.env_step} · #${event.id}`, "muted"));
-    const info = node("p", [value.target && `目标 ${value.target}`, reason(value.reason)]
-      .filter(Boolean).join(" · "), "muted");
-    if (info.textContent) d.append(info);
-    const rejected = submissions.get(event.id);
-    if (event.kind === "segment_rejected" && rejected) d.append(conditionRows(rejected.preconditions));
-    if (media && event.branch === "main")
-      d.append(button("定位视频", () => {
-        follow = true;
-        seek(event.env_step);
-      }, "quiet"));
-    const related = model.programs.find(({ start, finish }) =>
-      event.branch === start.branch && event.id >= start.id && event.id <= (finish?.id ?? Infinity)
+    text.append(stages);
+  } else {
+    const declared = item?.request.payload.goal;
+    $("plan-type").textContent = declared ? "程序目标" : "任务目标";
+    text.append(node("p", declared || goal || "尚无任务指令"));
+    text.append(
+      node("div", model.versions ? "此时尚未提交分步计划。" : "本回合未单独提交分步计划。", "muted"),
     );
-    const next = related || model.programs.find(({ start }) =>
-      event.branch === start.branch && event.id < start.id && event.env_step === start.env_step
-    );
-    if (next && !["rgbd_capture", "observation"].includes(event.kind)) {
-      const jump = button(`查看${related ? "" : "随后"}程序 ${programNumber(next)}`, () => {
-        pick(next);
-        $("replay").scrollIntoView({ block: "start" });
-      }, "quiet");
-      d.append(jump);
-    }
-    // 只有展开行才创建图片，避免拉取整批历史图像。
-    d.addEventListener("toggle", () => {
-      if (d.open && !d.querySelector("figure")) {
-        const frame = picture(event);
-        if (frame) d.append(frame);
-      }
+  }
+  text.scrollTop = 0;
+}
+
+function showExecution(item, model, go) {
+  const detail = $("program-detail"),
+    list = $("stage-programs");
+  list.replaceChildren();
+  detail.replaceChildren();
+  $("choose-request").hidden = !item;
+  if (!item) {
+    $("stage-goal").textContent = "等待首条执行记录";
+    return;
+  }
+  const { request, op, tool, program } = item;
+  $("stage-list").value = item.first;
+  $("previous").disabled = item.first === 0;
+  $("next").disabled = $("stage-list").selectedIndex === model.rows.length - 1;
+  const title = $("stage-goal");
+  const name = commandNames[request.command] || request.command;
+  const info = [name + " #" + request.request];
+  if (item.end > item.begin) info.push("控制步 " + item.begin + " → " + item.end);
+  if (Number.isFinite(op?.seconds)) info.push(fmt.precise(op.seconds));
+  title.replaceChildren(node("span", info.join(" · "), "meta"));
+  title.append(node("strong", item.label));
+  if (item.issue) title.append(node("small", item.issue, "problem"));
+  if (request.operations.length > 1) {
+    request.operations.forEach((operation, i) => {
+      const target = model.items[item.first + i];
+      const b = button(i + 1 + " · " + target.tool, () => go(target.index));
+      b.setAttribute("aria-pressed", String(target === item));
+      list.append(b);
     });
-    const raw = disclosure("原始记录（JSON）");
-    raw.addEventListener("toggle", () => {
-      if (raw.open && !raw.querySelector("pre")) raw.append(node("pre", JSON.stringify(event, null, 2)));
-    });
-    d.append(raw);
-    return d;
+    fitTabs(list, list.children[item.index - item.first]);
   }
-
-  function evidenceList(evidence, text) {
-    const box = node("div", undefined, "record-list");
-    if (evidence.length) box.append(...evidence.map(eventRow));
-    else box.append(node("p", text, "muted"));
-    return box;
-  }
-
-  function conditionRows(gate) {
-    const box = node("div", undefined, "record-list");
-    box.append(node("strong", "程序前置条件"));
-    if (gate?.state === "undeclared") box.append(node("p", "未声明", "muted"));
-    else if (gate?.state !== "recorded") box.append(node("p", "无完整的检查记录", "muted"));
-    for (const item of gate?.checks || []) {
-      const { predicate, result } = item;
-      const row = node("p");
-      const error = result.evidence?.error_m;
-      const tolerance = result.evidence?.tolerance_m ?? predicate.tolerance;
-      row.append(badge(result.status), " ", reason(result.reason) || predicate.kind,
-        Number.isFinite(error) ? ` · 实测误差 ${(error * 1000).toFixed(1)} mm` : "",
-        Number.isFinite(tolerance) && predicate.kind === "eef_at" ? ` · 上限 ${(tolerance * 1000).toFixed(1)} mm` : "");
-      const event = model.indexed.get(item.observation_event) || model.indexed.get(item.check_event);
-      const more = disclosure(`要求与实测 · 检查 #${item.check_event}`);
-      more.append(node("pre", JSON.stringify({ 要求: predicate, 实测: result.evidence }, null, 2)));
-      if (event) {
-        const frame = picture(event);
-        if (frame) more.append(frame);
-        if (media && event.branch === "main") more.append(button("定位取证动作步", () => seek(event.env_step), "quiet"));
-      }
-      box.append(row, more);
-    }
-    return box;
-  }
-
-  function programCard(program) {
-    const { start, finish } = program;
-    const card = node("div", undefined, "program-card");
-    card.append(conditionRows(submissions.get(start.id)?.preconditions));
-    const stepRange = finish ? `动作步 ${start.env_step} → ${finish.env_step}` : `起始动作步 ${start.env_step}`;
-    const clip = media && finish && start.branch === "main" && finish.env_step > start.env_step
-      ? ` · 视频 ${stepTime(start.env_step + 1)}–${stepTime(finish.env_step)} 秒` : "";
-    card.append(node("p", stepRange + clip + ` · 运行耗时 ${time(finish?.duration_s)}`, "muted"));
-    if (finish?.env_step === start.env_step) card.append(node("p", "本次程序未推进场景，没有独立视频段。", "muted"));
-    const results = node("div", undefined, "inline-links");
-    results.append(badge(finish?.program.status, "程序 " + label(finish?.program.status)),
-      badge(finish?.subtask.status, "阶段检查 " + label(finish?.subtask.status)));
-    card.append(results);
-    if (finish?.program.status === "FAIL") {
-      const exit = finish.program.evidence?.exit_code;
-      const stderr = finish.program_output?.stderr?.trim().split("\n").at(-1);
-      card.append(node("p", [reason(finish.program.reason), Number.isInteger(exit) ? "退出码 " + exit : "", stderr]
-        .filter(Boolean).join(" · "), "warning-text"));
-    }
-    for (const check of finish?.subtask.evidence?.checks || []) {
-      const row = node("p", undefined, check.status === "FAIL" ? "warning-text" : "");
-      const error = check.evidence?.error_m ?? check.evidence?.position_error_m;
-      row.append(badge(check.status), " ", reason(check.reason),
-        Number.isFinite(error) ? ` · 位置误差 ${(error * 1000).toFixed(1)} mm` : "");
-      const event = model.indexed.get(check.evidence_event);
-      if (event && media && event.branch === "main")
-        row.append(" ", button("看验证画面", () => seek(event.env_step), "quiet"));
-      card.append(row);
-    }
-    const files = finish?.artifacts;
-    if (files) {
-      const code = disclosure("查看 Agent 提交的 Python 程序");
-      code.addEventListener("toggle", async () => {
-        if (!code.open || code.querySelector("pre")) return;
-        const pre = node("pre", "正在读取程序…");
-        code.append(pre);
-        try {
-          const r = await fetch(link("", files + "/program.py").href);
-          if (!r.ok) throw Error();
-          pre.textContent = await r.text();
-        } catch { pre.textContent = "此记录的程序文件不可读取。"; }
-      });
-      const refs = node("p", undefined, "inline-links");
-      for (const [name, file] of [["提交条件", "request.json"], ["完整结果", "result.json"],
-        ["程序输出", "stdout.txt"], ["错误输出", "stderr.txt"]]) refs.append(link(name, files + "/" + file));
-      card.append(code, refs);
-    }
-    const previous = model.programs[model.programs.indexOf(program) - 1]?.finish?.id ?? 0;
-    const inProgram = model.evidence.filter((e) => e.branch === start.branch && e.id >= start.id &&
-      e.id <= (finish?.id ?? Infinity));
-    const beforeProgram = model.evidence.filter((e) => e.branch === start.branch &&
-      e.id > previous && e.id < start.id);
-    for (const [heading, list] of [["程序执行中的辅助记录", inProgram], ["前序观测与检查", beforeProgram]]) {
-      if (!list.length) continue;
-      const d = disclosure(`${heading}（${list.length}）`);
-      d.addEventListener("toggle", () => {
-        if (d.open && d.childElementCount === 1) d.append(evidenceList(list));
-      });
-      card.append(d);
-    }
-    return card;
-  }
-
-  function showIssues() {
-    const highlighted = model.evidence.filter((e) =>
-      ["FAIL", "UNKNOWN"].includes(eventValue(e).status) || e.kind.endsWith("_failed") ||
-      ["action_error", "segment_rejected"].includes(e.kind));
-    const filters = $("issue-filters");
-    const draw = (selectedFilter) => {
-      const matching = selectedFilter ? highlighted.filter((e) => EVIDENCE_LABELS[e.kind][0] === selectedFilter)
-        : highlighted;
-      const visible = 12;
-      for (const b of filters.children)
-        b.setAttribute("aria-pressed", String(b.dataset.category === selectedFilter));
-      $("issues").replaceChildren(evidenceList(matching.slice(0, visible), "本次记录没有这一类异常或不确定结果。"));
-      if (matching.length > visible) {
-        const more = disclosure(`展开剩余 ${matching.length - visible} 条`);
-        more.addEventListener("toggle", () => {
-          if (more.open && more.childElementCount === 1) more.append(evidenceList(matching.slice(visible)));
+  if (request.payload.code) detail.append(codeBox("Python 程序", request.payload.code, "python"));
+  if (op) {
+    detail.append(codeBox("调用参数 · " + tool, op.submitted), codeBox("工具回执", op.receipt));
+  } else if (program) {
+    const dir = program.finish?.artifacts;
+    if (dir) {
+      const code = codeBox("Python 程序", "读取中…", "python");
+      const pre = code.querySelector("pre");
+      detail.append(code);
+      fetch("artifacts/" + dir + "/program.py")
+        .then((response) => {
+          if (!response.ok) throw Error();
+          return response.text();
+        })
+        .then((source) => code.replaceWith(codeBox("Python 程序", source, "python")))
+        .catch(() => {
+          pre.textContent = "未找到可读的程序文件";
         });
-        $("issues").append(more);
-      }
-    };
-    filters.replaceChildren(...["", "输入", "规划", "执行", "判定"].map((group) => {
-      const count = group ? highlighted.filter((e) => EVIDENCE_LABELS[e.kind][0] === group).length : highlighted.length;
-      const b = button(`${group || "全部"} ${count}`, () => draw(group), "program-button");
-      b.dataset.category = group;
-      return b;
-    }));
-    draw("");
+    }
+    detail.append(codeBox("阶段记录", program.finish || program.start));
+  } else if (item.frame) {
+    detail.append(codeBox("观测记录", item.frame));
+  } else {
+    detail.append(codeBox("提交的请求", { command: request.command, payload: request.payload }));
   }
+  detail.scrollTop = 0;
+}
 
-  function update(events, current, replay, execution) {
-    state = current;
-    model = buildTimeline(events, state);
-    submissions = new Map((execution?.submissions || []).map((item) => [item.start_event ?? item.rejection_event, item]));
-    media = replay?.timing;
-    $("video-area").hidden = !replay?.video;
-    $("observation-area").hidden = Boolean(replay?.video);
-    if (replay?.video && video.getAttribute("src") !== replay.video) video.src = replay.video;
-    $("video-position").textContent = media ? `动作步 0 / ${media.steps}` : "";
-    $("video-note").textContent = media
-      ? "每个确认动作之后渲染一帧；回放略过 Agent 思考与工具等待，真实用时见上方。"
-      : "此视频没有与封存结果匹配的逐步索引。";
-    rendered = null;
-    showPlan();
-    showIssues();
-    if (media) resumeFollow();
-    else showSelection(model.programs[0]?.stage || model.stages[0], model.programs[0]);
+function playbackView(model, replay, state, goal, onChange, previous) {
+  const video = $("run-video"),
+    frame = $("frame"),
+    mode = $("mode"),
+    slider = $("scrubber");
+  const hasVideo = !!replay.video,
+    items = model.items;
+  const options = new URLSearchParams(location.search);
+  let movie = hasVideo && !options.has("requests"),
+    camera = 0,
+    current = null,
+    segments = [],
+    timer = null,
+    locked = null;
+  let frameIndex = 0;
+  previous?.stop();
+  const frames = model.frames || [];
+  const useFrames = model.session && frames.length > 0;
+  const count = useFrames ? frames.length : items.length;
+  const available = hasVideo && count > 0;
+  $("stage-list").replaceChildren(
+    ...model.rows.map(({ request, first, label }) => new Option("#" + request.request + "  " + label, first)),
+  );
+  $("stage-list").onchange = () => go(Number($("stage-list").value));
+  $("previous").onclick = () => go(model.rows[$("stage-list").selectedIndex - 1].first);
+  $("next").onclick = () => go(model.rows[$("stage-list").selectedIndex + 1].first);
+  slider.max = Math.max(0, count - 1);
+  slider.oninput = () => {
+    stop();
+    showIndex(Number(slider.value));
+  };
+  const position = $("video-position"),
+    note = $("video-note"),
+    track = $("program-track");
+  const caption = $("segment-caption");
+  function drawTrack() {
+    segments = mediaSegments(model, replay, video.duration);
+    track.hidden = !movie || !segments.length;
+    track.replaceChildren();
+    const sequence = node("div", null, "segments");
+    const labels = node("div", null, "segment-labels");
+    segments.forEach((seg, i) => {
+      const label = i + 1 + " · " + seg.label;
+      const title = label + "  " + seg.start.toFixed(2) + "–" + seg.stop.toFixed(2) + " s";
+      for (const parent of [sequence, labels]) {
+        const b = button(parent === labels ? label : "", () => go(seg.items[0].index), "seg");
+        b.title = title;
+        b.setAttribute("aria-label", title);
+        b.style.setProperty(
+          "--color",
+          ["#2e69d9", "#8259ca", "#1684ac", "#ca7426", "#4b57b9", "#bd547e"][i % 6],
+        );
+        if (parent === sequence) b.style.flexGrow = Math.max(0, seg.stop - seg.start);
+        parent.append(b);
+      }
+    });
+    track.append(sequence, labels);
+    if (!movie) return;
+    note.textContent = !segments.length
+      ? "缺少与录像匹配的时间信息，可按请求查看操作。"
+      : replay.timing
+        ? "点击色带定位动作。查询和计划不推进控制步，可在「执行」中逐条查看。"
+        : replay.sync === "behavior-sampled"
+          ? "录像每 6 个控制步采样一次，按最近的采样画面定位。"
+          : replay.sync === "dojo-merged"
+            ? "按实际推进控制步的操作对齐三路相机。" +
+              (model.extent < state.outcome.steps ? "末尾未返回画面的动作没有独立片段。" : "")
+            : "按控制步估算录像位置，精确画面请切换到按请求回放。";
   }
-  return { update };
-})();
+  function updatePosition(time = video.currentTime) {
+    if (!movie) return;
+    const step = replay.timing && segments.length ? playbackStep(time, replay.timing) : null;
+    position.textContent = [
+      fmt.duration(time) + " / " + fmt.duration(video.duration),
+      step != null ? "第 " + step + " 步" : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    track.style.setProperty("--playhead", Math.min(100, (time / video.duration) * 100 || 0) + "%");
+  }
+  function sync(time = video.currentTime) {
+    if (!movie) return;
+    updatePosition(time);
+    if (locked != null && video.paused && Math.abs(time - locked) < 0.001) return;
+    locked = null;
+    const active = activeItem(segments, time);
+    if (active && active !== current) select(active);
+  }
+  function showImage() {
+    const choices = $("image-options"),
+      missing = $("no-frame");
+    const entry = useFrames ? frames[frameIndex] : null;
+    const images = entry ? (entry.frame ? ["artifacts/" + entry.frame] : []) : current?.images || [];
+    choices.replaceChildren();
+    choices.hidden = images.length <= 1;
+    if (camera >= images.length) camera = 0;
+    if (images.length > 1)
+      images.forEach((_, i) => {
+        const b = button(state.outcome?.cameras?.[i] || "画面 " + (i + 1), () => {
+          camera = i;
+          showImage();
+        });
+        b.setAttribute("aria-pressed", String(camera === i));
+        choices.append(b);
+      });
+    frame.hidden = !images.length;
+    missing.hidden = !!images.length;
+    if (images.length) frame.src = images[camera];
+    else {
+      frame.removeAttribute("src");
+      if (entry?.observation) {
+        missing.replaceChildren(codeBox("数值观测 · 第 " + entry.env_step + " 步", entry.observation));
+      } else {
+        missing.textContent = current ? "该请求没有返回相机画面" : "暂时没有相机画面";
+        const jumps = node("div", null, "inline-links");
+        const before = items.findLast((i) => i.index < current?.index && i.images.length);
+        const after = items.find((i) => i.index > current?.index && i.images.length);
+        if (before) jumps.append(button("上一张画面", () => go(before.index)));
+        if (after) jumps.append(button("下一张画面", () => go(after.index)));
+        if (jumps.childElementCount) missing.append(jumps);
+      }
+    }
+    const index = entry ? frameIndex : (current?.index ?? 0);
+    const number = (count ? index + 1 : 0) + " / " + count;
+    position.textContent = entry ? "观测 " + number + " · 第 " + entry.env_step + " 步" : "记录 " + number;
+    slider.value = index;
+    note.textContent = entry
+      ? entry.frame
+        ? "沿当前执行路径查看相机观测。"
+        : "本次会话只记录数值观测，可拖动进度条对照前后变化。"
+      : "仅显示这次操作返回的画面。";
+  }
+  function select(item, fromFrame = false) {
+    current = item;
+    if (!fromFrame && useFrames) {
+      const id = item?.program?.finish?.id ?? item?.frame?.id ?? Infinity;
+      frameIndex = Math.max(
+        0,
+        frames.findLastIndex((f) => f.id <= id),
+      );
+    }
+    showPlan(item, model, goal);
+    showExecution(item, model, go);
+    if (!movie) showImage();
+    caption.replaceChildren();
+    if (item) {
+      const marker = node(
+        "span",
+        item.segment != null && movie
+          ? "片段 " + (item.segment + 1) + " / " + segments.length
+          : "请求 #" + item.request.request,
+      );
+      caption.append(marker, node("b", item.label));
+      if (item.time != null && item.begin === item.end && movie)
+        caption.append(node("small", "无单独动作段", "muted"));
+    }
+    if (movie && segments.length) {
+      const which = item?.segment;
+      for (const bar of track.children) {
+        [...bar.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === which)));
+      }
+      const labels = track.lastElementChild;
+      if (which != null) fitTabs(labels, labels.children[which]);
+    }
+    onChange(item);
+  }
+  function go(index) {
+    const item = items[index];
+    if (!item) return;
+    stop();
+    if (movie && item.time != null) {
+      locked = item.time;
+      video.currentTime = item.time;
+      updatePosition();
+    }
+    select(item);
+  }
+  function showIndex(index) {
+    if (useFrames) {
+      frameIndex = index;
+      const frame = frames[index];
+      const item =
+        items.find(
+          (i) =>
+            i.frame === frame ||
+            (i.program && i.program.start.id <= frame.id && frame.id <= (i.program.finish?.id ?? Infinity)),
+        ) ?? items.findLast((i) => i.program?.finish?.id <= frame.id && i.end === frame.env_step);
+      select(item, true);
+    } else select(items[index]);
+  }
+  function stop() {
+    video.pause();
+    clearInterval(timer);
+    timer = null;
+    $("play").textContent = "播放";
+  }
+  $("play").onclick = () => {
+    if (timer) return stop();
+    if (+slider.value === count - 1) showIndex(0);
+    $("play").textContent = "暂停";
+    timer = setInterval(() => {
+      showIndex(+slider.value + 1);
+      if (+slider.value >= count - 1) stop();
+    }, 1200);
+  };
+  function showMode() {
+    video.hidden = !movie;
+    frame.hidden = $("no-frame").hidden = $("image-options").hidden = true;
+    $("video-controls").hidden = !movie;
+    $("scrub").hidden = movie || count < 2;
+    track.hidden = !movie || !segments.length;
+    mode.hidden = !available;
+    mode.textContent = movie ? (useFrames ? "查看观测" : "按请求回放") : "返回录像";
+    $("start-video").hidden = !movie || !video.paused || video.currentTime > 0;
+    if (movie && video.readyState >= 1) {
+      drawTrack();
+      updatePosition();
+    }
+  }
+  mode.onclick = () => {
+    stop();
+    movie = !movie;
+    showMode();
+    go(current?.index ?? 0);
+    const url = new URL(location.href);
+    if (movie) url.searchParams.delete("requests");
+    else url.searchParams.set("requests", "1");
+    history.replaceState(null, "", url);
+  };
+  frame.onerror = () => {
+    if (movie || !frame.hasAttribute("src")) return;
+    frame.hidden = true;
+    $("no-frame").hidden = false;
+    $("no-frame").textContent = "无法读取或核验本次返回的相机画面";
+  };
+  showMode();
+  if (hasVideo) {
+    $("download").hidden = false;
+    $("download").href = replay.video;
+    const next = $("next-case");
+    $("autoplay").hidden = !next.hasAttribute("href");
+    try {
+      $("chain").checked = sessionStorage.getItem("roz-chain") === "true";
+      $("speed").value = sessionStorage.getItem("roz-speed") || "1";
+    } catch {}
+    $("chain").onchange = () => {
+      try {
+        sessionStorage.setItem("roz-chain", String($("chain").checked));
+      } catch {}
+    };
+    $("speed").onchange = () => {
+      video.playbackRate = Number($("speed").value) || 1;
+      try {
+        sessionStorage.setItem("roz-speed", $("speed").value);
+      } catch {}
+    };
+    video.onended = () => {
+      if ($("chain").checked && next.hasAttribute("href")) location.assign(next.href + "?play=1#replay");
+    };
+    video.onloadedmetadata = () => {
+      drawTrack();
+      updatePosition();
+      if (movie) {
+        select(activeItem(segments, video.currentTime) || current);
+        if (options.has("play")) video.play().catch(() => {});
+      }
+      $("speed").onchange();
+    };
+    // 低频 timeupdate 容易跳过很短的动作。支持逐帧通知时跟随实际呈现的帧。
+    let frameCallback;
+    function followFrame(_now, meta) {
+      if (video.paused || !movie) return;
+      sync(meta.mediaTime);
+      frameCallback = video.requestVideoFrameCallback(followFrame);
+    }
+    video.onplay = () => {
+      $("start-video").hidden = true;
+      locked = null;
+      sync();
+      if (video.requestVideoFrameCallback) frameCallback = video.requestVideoFrameCallback(followFrame);
+    };
+    video.onpause = () => {
+      if (frameCallback != null) video.cancelVideoFrameCallback(frameCallback);
+      frameCallback = null;
+    };
+    $("start-video").onclick = () => video.play().catch(() => {});
+    video.ontimeupdate = () => {
+      if (frameCallback == null) sync();
+    };
+    video.onseeking = video.onseeked = () => sync();
+    video.onerror = () => {
+      movie = false;
+      showMode();
+      mode.hidden = true;
+      select(current);
+      note.textContent = "无法播放录像，已切换到相机画面。";
+    };
+    if (replay.poster) video.poster = replay.poster;
+    video.src = replay.video;
+  }
+  select(items[0]);
+  if (!movie && useFrames) showIndex(Math.max(0, frames.length - 1));
+  return { go, stop };
+}

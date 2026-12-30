@@ -2,12 +2,13 @@
 
 import json
 import re
-from html import escape
 from pathlib import Path
 
 from roz.eval.evidence import load_plan, verify_results
 from roz.memory.library import file_hash
 from roz.records.store import digest
+from roz.web.outcomes import number
+from roz.web.overview import overview
 
 
 class BatchView:
@@ -20,6 +21,10 @@ class BatchView:
         self.runs = {}
         self.videos = {}
         self.replays = {}
+        self.cards = []
+        self.posters = {}
+        self.native = set()
+        self.activity = {}
         demo_directory = Path(demos).resolve() if demos is not None else None
         for row in self.rows:
             key = row["case"]["id"]
@@ -30,8 +35,10 @@ class BatchView:
                 video = demo_directory / f"{key}.mp4"
                 if not video.is_symlink() and video.is_file():
                     self.videos[key] = video
+            replay = self.replay(row, self.videos.get(key))
             if key in self.runs:
-                self.replays[key] = self.replay(row, self.videos.get(key))
+                self.replays[key] = replay
+            self.cards.append(replay)
 
     def replay(self, row, video):
         """只对与当前封存和视频字节都匹配的媒体启用逐步定位。"""
@@ -55,7 +62,25 @@ class BatchView:
                     timing = {"fps": data["fps"], "steps": data["steps"]}
             except (OSError, ValueError, KeyError, TypeError):
                 pass
+        report = row.get("report") or {}
+        model = report.get("model") or {}
+        counts = [number(model.get(k)) for k in ("input_tokens", "output_tokens")]
+        meta = self.runs.get(case["id"], (None, {}))[1]
+        started = number(row.get("started_at")) or number(meta.get("created"))
+        elapsed = number(row.get("wall_s"))
+        source = case.get("source_group") or ""
+        libero = source.startswith("LIBERO") or case["backend"].startswith("libero")
         return {
+            "key": case["id"],
+            "suite": "libero" if libero else "local",
+            "status": row["task_status"],
+            "available": case["id"] in self.runs,
+            "instruction": meta.get("instruction") or case.get("label") or case["backend"],
+            "started": started,
+            "ended": started + elapsed if started is not None and elapsed is not None else None,
+            "model": (meta.get("model_versions") or {}).get("codex-cli"),
+            "tokens": sum(counts) if None not in counts else None,
+            "usd": number(model.get("total_model_cost_usd")),
             "case": case["id"],
             "label": case.get("label"),
             "seed": case.get("seed"),
@@ -66,40 +91,4 @@ class BatchView:
         }
 
     def page(self):
-        """按冻结顺序展示成绩、动作账和视频入口。"""
-        cards = []
-        for row in self.rows:
-            key = row["case"]["id"]
-            report = row.get("report") or {}
-            actions = escape(str(report.get("actions_confirmed", "—")))
-            programs = escape(str(report.get("programs", "—")))
-            meta = self.runs.get(key, (None, {}))[1]
-            label = row["case"].get("label") or key
-            status = row["task_status"]
-            video = (
-                f'<video controls preload="metadata" playsinline src="/videos/{key}.mp4"></video>'
-                if key in self.videos
-                else ""
-            )
-            links = (
-                f'<a class="primary-link" href="/cases/{key}/">打开回放与过程记录 <span aria-hidden="true">↗</span></a>'
-                if key in self.runs
-                else "尚无已封存的运行记录"
-            )
-            cards.append(
-                f'<article class="panel batch-case"><header><h2>{escape(label)}</h2>'
-                f'<span class="pill {escape(status)}">原生 {escape(status)}</span></header>'
-                f"<p>{escape(meta.get('instruction', row['case']['backend']))}</p>"
-                f'<p class="muted">{escape(key)} · {actions} 步动作 · {programs} 次程序 · '
-                f"用时 {row['wall_s']:.1f} 秒</p>"
-                f'{video}<nav aria-label="{key}">{links}</nav></article>'
-            )
-        caption = "左侧为主相机，右侧为腕部相机。视频按封存动作离线重放。" if self.videos else ""
-        return (
-            '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>Roz · 验收回放</title><link rel="stylesheet" href="/assets/roz/viewer.css">'
-            '<header class="topbar"><div class="brand">Roz<span>.</span></div></header><main>'
-            f'<h1>验收回放</h1><p class="muted">{escape(self.plan["name"])} · {caption}</p>'
-            f'<div class="batch-grid">{"".join(cards)}</div></main></html>'
-        ).encode()
+        return overview(self.cards, self.plan["name"])
