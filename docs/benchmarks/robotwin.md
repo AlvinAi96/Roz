@@ -449,7 +449,6 @@ Roz 原判通过 36 题。人工只复核未通过的 14 题，确认其中 8 �
 | 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 原&#8288;判&#8288;成&#8288;功&#8288;率 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率 | 仿&#8288;真&#8288;特&#8288;权 | 任&#8288;务&#8288;先&#8288;验 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 评&#8288;测&#8288;范&#8288;围 |
 | --- | --- | --- | ---: | ---: | :---: | :---: | ---: | ---: | --- |
 | [Roz](#逐题结果) | GPT-&#8288;6.3&nbsp;Astra&#8288;（medium） | 2026-&#8288;12-&#8288;31&#8288;（计&#8288;划） | 72.0% | 88.0% | ✗ | ✗ | 274,842 | 154.2&nbsp;秒 | 50&nbsp;题&nbsp;×&nbsp;1&nbsp;个&#8288;种&#8288;子 |
-| [VoxPoser](https://arxiv.org/html/2612.38306v2#A4.T8) | Claude&nbsp;Opus&nbsp;5.5 | [2023-07-12](https://arxiv.org/abs/2307.05973v1) | 19.6% | — | ✗ | ✗ | 未&#8288;报&#8288;告 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;5&nbsp;个&#8288;种&#8288;子 |
 | [OpenRUA](https://arxiv.org/html/2612.38306v2#A4.T8) | Claude&nbsp;Opus&nbsp;5.5 | [2026-09-14](https://github.com/terminalworld/OpenRUA/releases/tag/v0.0.7) | 82.4% | — | ✗ | ✗ | 未&#8288;报&#8288;告 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;5&nbsp;个&#8288;种&#8288;子 |
 | [ORA](https://arxiv.org/html/2612.38306v2#S4.T2) | Claude&nbsp;Opus&nbsp;5.5 | [2026-10-15](https://github.com/fast-rua/ORA#readme) | 88.8% | — | ✓ | ✓ | 未&#8288;报&#8288;告 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;5&nbsp;个&#8288;种&#8288;子 |
 | [WorldRUA](https://arxiv.org/html/2612.38306v2#S4.T2) | Claude&nbsp;Opus&nbsp;5.5 | [2026-12-23](https://arxiv.org/abs/2612.38306v1) | 96.4% | — | ✓ | ✗ | 未&#8288;报&#8288;告 | 未&#8288;单&#8288;列 | 50&nbsp;题&nbsp;×&nbsp;5&nbsp;个&#8288;种&#8288;子 |
@@ -463,14 +462,13 @@ Roz 原判通过 36 题。人工只复核未通过的 14 题，确认其中 8 �
 
 这些标记说明信息能否被使用，不能单独解释成功率差异。
 
-VoxPoser、OpenRUA、ORA 和 WorldRUA 的成绩取自 WorldRUA 论文[表 2](https://arxiv.org/html/2612.38306v2#S4.T2)和[表 8](https://arxiv.org/html/2612.38306v2#A4.T8)。作者统一使用 Opus 5.5，每回合上限 30 分钟。
+OpenRUA、ORA 和 WorldRUA 的成绩取自 WorldRUA 论文[表 2](https://arxiv.org/html/2612.38306v2#S4.T2)和[表 8](https://arxiv.org/html/2612.38306v2#A4.T8)。作者统一使用 Opus 5.5，每回合上限 30 分钟。
 
 Roz 填计划首发日，其余取最早发布记录。“未单列”指没有可比的 Clean 单回合均值。Roz 的平均输入含缓存，计入输出后为 276,040 Token，包含失败回合。
 
 ORA 和 WorldRUA 的标记依据公开接口，无法据此确定每个回合是否调用。
 
 - **Roz** 用头部 RGB-D 和双臂反馈调整动作，未接入仿真特权和同题先验。
-- [VoxPoser](https://arxiv.org/abs/2307.05973) 规划目标和避让区域。[复现实验](https://arxiv.org/html/2612.38306v2#A4)用 RGB-D 和 SAM 2 估计物体位置，不读仿真真值，不给同题示范。
 - [OpenRUA](https://github.com/terminalworld/OpenRUA) 通过 ROS 2 读取传感器并写程序。[公开协议](https://arxiv.org/html/2610.02459v1#A3.SS4.SSS2)不开放仿真判据，也不带同题经验。
 - [ORA](https://github.com/fast-rua/ORA) 执行后检查动作结果。[公开接口](https://github.com/fast-rua/ORA/blob/ccd1801ebec262ad5764af163519c14260c943a4/docs/environments/robotwin.md#L18-L19)可查成功标志，还提供同题完成条件。以第 `038` 题为例，公开版另给出[沿长边摆放的要求](https://github.com/fast-rua/ORA/blob/ccd1801ebec262ad5764af163519c14260c943a4/ora/policy/environments/robotwin/task-contracts/move_stapler_pad-completion-v3.md)，Roz 的指令只要求把订书机放到垫上。
 - [WorldRUA](https://github.com/WURO-AI/WorldRUA) 用 RGB-D 重建场景并预演动作。[可向裁判查询是否完成](https://github.com/WURO-AI/WorldRUA/blob/d22db312b518f69ca1be5a09ffdde1f2ad89faa3/agent/CLAUDE.md#L41-L44)，[默认关闭](https://github.com/WURO-AI/WorldRUA/blob/d22db312b518f69ca1be5a09ffdde1f2ad89faa3/docs/SETTINGS.md#L72-L85)同题判据提示。

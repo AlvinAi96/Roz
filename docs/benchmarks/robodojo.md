@@ -298,14 +298,13 @@ Roz 只对原判未通过的 6 题做人工复核。敲木琴和装鸡蛋改计�
 
 ### RUA · 机器人智能体
 
-智能体通过工具或程序控制机器人。下表按 [Agent Track](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) 的 34 题统计。除 Roz 外，均为榜单未标星的参评版本。日期取该版本首次上榜时间，Roz 填写计划首发日期。
+智能体通过工具或程序控制机器人。下表按 [Agent Track](https://robodojo-benchmark.com/leaderboard?bench=sim#agent) 的 34 题统计。对比项目选自榜单中未标星的参评版本。日期取该版本首次上榜时间，Roz 填写计划首发日期。
 
 表格可左右滑动。复核列的“—”表示未找到同批次的人工复核结果。
 
 | 方&#8288;法 | 基&#8288;模 | 最&#8288;早&#8288;发&#8288;布&#8288;时&#8288;间 | 原&#8288;判&#8288;成&#8288;功&#8288;率 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率 | 仿&#8288;真&#8288;特&#8288;权 | 任&#8288;务&#8288;先&#8288;验 | 平&#8288;均&#8288;得&#8288;分 | 平&#8288;均&#8288;输&#8288;入&nbsp;Token | 平&#8288;均&#8288;耗&#8288;时 | 每&#8288;题&#8288;评&#8288;测 |
 | --- | --- | --- | ---: | ---: | :---: | :---: | ---: | ---: | ---: | --- |
 | [Roz](#逐题结果) | GPT-&#8288;6.3&nbsp;Astra&#8288;（medium） | 2026-&#8288;12-&#8288;31&#8288;（计&#8288;划） | 84.38% | 90.63% | ✗ | ✗ | 86.61 | 2,349,897 | 571.8&nbsp;秒 | 1&nbsp;个&#8288;布&#8288;局 |
-| [Galbot-&#8288;RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) | GPT-&#8288;6.3&nbsp;Astra | [2026-12-27](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) | 95.65% | — | ✗ | — | 96.73 | — | — | 多&#8288;个&#8288;布&#8288;局 |
 | [KnowinAgent-&#8288;Uni&nbsp;Lite](https://robodojo-benchmark.com/leaderboard/rollouts/KnowinAgent?bench=sim) | GPT-&#8288;6.3&nbsp;Astra | [2026-12-17](https://robodojo-benchmark.com/leaderboard/rollouts/KnowinAgent?bench=sim) | 83.69% | — | ✗ | ✓ | 85.45 | — | — | 50&nbsp;回&#8288;合 |
 | [HERON-&#8288;WorldRUA](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | [2026-12-15](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) | 82.81% | — | ✗ | — | 85.87 | — | — | 多&#8288;个&#8288;布&#8288;局 |
 | [SOLVE-&#8288;Base](https://robodojo-benchmark.com/leaderboard/rollouts/SOLVE?bench=sim) | GPT-&#8288;6.2&nbsp;Astra | [2026-12-15](https://robodojo-benchmark.com/leaderboard/rollouts/SOLVE?bench=sim) | 69.52% | — | ✗ | — | 74.78 | — | — | 多&#8288;个&#8288;布&#8288;局 |
@@ -323,7 +322,6 @@ Roz 只对原判未通过的 6 题做人工复核。敲木琴和装鸡蛋改计�
 榜单未列单回合用量和耗时。Roz 的输入含缓存，计入输出后每回合平均 2,353,486 Token。
 
 - **Roz** 用两路相机中的对应点估算位置，未接入仿真特权和同题先验。
-- [Galbot-RUA](https://robodojo-benchmark.com/leaderboard/rollouts/Galbot_RUA?bench=sim) 四类成功率均超过 90%。按规则不读仿真真值，未披露是否查阅示范。
 - [KnowinAgent-Uni Lite](https://github.com/Robo-Harness/KnowinAgent-for-RoboDojo) 用多视角图像估深度，[报告](https://arxiv.org/html/2612.01893v2)用种子 `3` 评测 1,700 回合。不读仿真深度，同题先验来自当轮可查的[官方示范视频](https://arxiv.org/html/2612.01893v2#S3.SS1)。
 - [HERON-WorldRUA](https://robodojo-benchmark.com/leaderboard/rollouts/InnerLoop?bench=sim) 的记忆类成功率为 98%。按规则不读仿真真值。[Preview 论文](https://arxiv.org/html/2612.29099v1)基模不同，榜单版能否查阅示范待核实。
 - [SOLVE-Base](https://serenos.github.io/solve-website/) 生成关键位姿，再由控制器执行。按规则不读仿真真值，未确认此版是否查阅示范。
@@ -337,7 +335,6 @@ Roz 只对原判未通过的 6 题做人工复核。敲木琴和装鸡蛋改计�
 | 方&#8288;法 | 泛&#8288;化 | 精&#8288;细&#8288;操&#8288;作 | 长&#8288;程 | 记&#8288;忆 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率&#8288;（四&#8288;类&#8288;等&#8288;权） | 仿&#8288;真&#8288;特&#8288;权 | 任&#8288;务&#8288;先&#8288;验 |
 | --- | ---: | ---: | ---: | ---: | ---: | :---: | :---: |
 | **Roz** | **75.00%** | **75.00%** | **87.50%** | **100.00%** | **90.63%** | ✗ | ✗ |
-| Galbot-&#8288;RUA | 93.83% | 97.50% | 92.25% | 99.00% | — | ✗ | — |
 | KnowinAgent-&#8288;Uni&nbsp;Lite | 79.33% | 81.00% | 83.75% | 90.67% | — | ✗ | ✓ |
 | HERON-&#8288;WorldRUA | 73.50% | 79.25% | 80.50% | 98.00% | — | ✗ | — |
 | SOLVE-&#8288;Base | 63.67% | 59.00% | 62.75% | 92.67% | — | ✗ | — |

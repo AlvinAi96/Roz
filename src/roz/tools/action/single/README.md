@@ -31,14 +31,17 @@ LIBERO 可以直接跟踪一条已规划的路径，也可以从当前画面完�
 
 ## 可选策略
 
-只有当前会话配置了对应模型或服务，才会开放这些工具。
+**默认关闭。** 只有当前会话配置了对应服务，[适配器](../../../benchmarks/libero/adapter.py)才会把工具提供给模型。上面的抓取和放置工具无需配置这两项策略。
 
 | 工具与源码 | 用途 | 输入 | 输出 |
 |---|---|---|---|
-| [`execute_learned_policy`](learned.py) | 调用已登记的本机 HTTP 动作服务 | `policy_id`、`instruction`，可选目标、夹爪指令、步数和容差 | 状态、实际步数、推理时间和停止检查 |
+| [`execute_learned_policy`](learned.py) | 让本机 HTTP 服务预测动作，由 Roz 检查并执行 | `policy_id`、`instruction`，可选目标、夹爪指令、步数和容差 | 状态、实际步数、推理时间和停止检查 |
 | [`run_vla`](vla.py) | 用当前图像和指令预测并执行短动作 | `instruction`，默认 15 步 | 执行状态、实际步数、最近观测和事件编号 |
 
-通过 `roz policy inspect --file SERVICE.json` 校验外部动作服务的配置。启动本地会话时用 `--learned-policy SERVICE.json` 登记服务，批次计划用 `learned_policies` 固定配置与摘要。默认不加载外部策略。配置字段见[本机服务示例](../../../../../tests/tools/test_remote_policy.py)。
+如果你有自己训练的动作策略，可以把它部署为本机 HTTP 服务，用 `execute_learned_policy` 接入。
+
+1. 按[本机服务示例](../../../../../tests/tools/test_remote_policy.py)准备配置，运行 `roz policy inspect --file SERVICE.json` 校验。
+2. 手动会话在 `roz host` 命令中加入 `--learned-policy SERVICE.json`。批量评测在[冻结计划](../../../eval/plan.py)前，把配置文件路径写入评测规格的 `learned_policies` 列表。
 
 ## 内部实现
 

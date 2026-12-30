@@ -16,7 +16,16 @@ Roz 是一个开源的 Robot Use Agent（RUA）具身智能体项目，以 **Cod
 - **支持任务执行全过程追溯与前端可视化回放。** 在[网页回放](#7-前端可视化回放)中，可以沿时间线对照相机画面、模型生成的程序、工具调用和机器人实际动作，定位哪一步偏离了预期。
 - **支持基于快照检查点（Checkpoint）的现场恢复与分段调试。** 四套基准共用[调试入口](src/roz/runtime/checkpoint/README.md)。恢复动作前的现场，单独验证改动。无法直接还原的场景可按已确认的动作重建。
 - **采用模块化架构，支持按需扩展。** Roz 将智能体决策逻辑与仿真环境、机器人本体解耦，开发者可复用统一的[决策入口](src/roz/runtime/policy/README.md)，接入新的仿真基准和机器人本体，或按[扩展指南](docs/development/extension-guide.md)添加工具（Tool）、技能（Skill）和运行时检查（Check）。
-- **具备跨仿真平台、跨机器人本体的任务执行能力。** Roz 已在 LIBERO-PRO、RoboTwin、RoboDojo 和 BEHAVIOR 四套基准上完成 [134 个回合的评测](docs/benchmarks/README.md)，覆盖单臂、双臂和移动双臂机器人，分别分析任务成功率、Token 消耗和任务耗时。
+- **跨仿真平台和机器人本体执行任务。** Roz 在四套基准上完成了 [134 个回合的评测](#5-评测结果)，覆盖单臂、双臂和移动双臂机器人。
+
+| 基准 | 原&#8288;判&#8288;成&#8288;功&#8288;率 | 平&#8288;均&#8288;耗&#8288;时 | 平&#8288;均&nbsp;Token | 平&#8288;均&nbsp;Token&nbsp;费&#8288;用 |
+|---|---:|---:|---:|---:|
+| [LIBERO-&#8288;PRO](docs/benchmarks/libero.md) | 90.0% | 272.5&nbsp;秒 | 674,758 | $0.505 |
+| [RoboTwin](docs/benchmarks/robotwin.md)&#8288;（Clean） | 72.0% | 154.2&nbsp;秒 | 276,040 | $0.262 |
+| [RoboDojo](docs/benchmarks/robodojo.md)&#8288;（布&#8288;局&nbsp;0） | 82.4% | 571.8&nbsp;秒 | 2,353,486 | $1.561 |
+| [BEHAVIOR](docs/benchmarks/behavior.md)&#8288;（抓&#8288;取） | 100.0% | 395.7&nbsp;秒 | 354,046 | $0.357 |
+
+各项均值按单个回合计算，包含失败回合。Token 计入输入和输出，缓存输入只计一次。费用按[项目费率](docs/benchmarks/README.md#费用怎么算)估算，单位为美元。
 
 **核心文档**　[文档导读](docs/README.md) · [技术导读](docs/architecture.md) · [源码导航](src/roz/README.md) · [可用与不可用信息清单](docs/development/information-access.md) · [工具清单](src/roz/tools/README.md)
 
@@ -123,18 +132,18 @@ roz evaluate report --plan "$OUT/batch/plan.json" --summary
 
 ## 5. 评测结果
 
-四套基准均在本地评测，模型为 `gpt-6.3-astra`，推理强度为 `medium`。
+四套基准均在本地评测，模型为 `gpt-6.3-astra`，推理强度为 `medium`。每回合从进程启动计时到退出，含模型推理等待。[平均耗时、Token 和费用](#核心贡献)
 
-| 基准 | 机器人 | 范围 | 通过率 | 平&#8288;均&#8288;耗&#8288;时 | 平&#8288;均&nbsp;Token |
+| 基准 | 机器人 | 评&#8288;测&#8288;范&#8288;围 | 原&#8288;判&#8288;成&#8288;功&#8288;率 | 复&#8288;核&#8288;后&#8288;成&#8288;功&#8288;率 | 逐&#8288;题&#8288;录&#8288;像 |
 |---|---|---|---:|---:|---:|
-| [LIBERO-&#8288;PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 36/40（90.0%） | 272.5 s | 674.8k |
-| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-&#8288;AgileX&nbsp;双&#8288;臂 | Clean 50 题 | 36/50（72.0%） | 154.2 s | 276.0k |
-| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent&nbsp;Track&nbsp;34&nbsp;题 | 28/34（82.4%） | 571.8 s | 2,353.5k |
-| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2 项抓取各 5 例 | 10/10&#8288;（100.0%） | 395.7 s | 354.0k |
+| [LIBERO-&#8288;PRO](docs/benchmarks/libero.md) | Panda 单臂 | 4 组各 10 题 | 36/40（90.0%） | 38/40（95.0%） | [40&nbsp;段](docs/benchmarks/libero.md#逐题结果) |
+| [RoboTwin](docs/benchmarks/robotwin.md) | Aloha-&#8288;AgileX&nbsp;双&#8288;臂 | Clean 50 题 | 36/50（72.0%） | 44/50（88.0%） | [50&nbsp;段](docs/benchmarks/robotwin.md#逐题结果) |
+| [RoboDojo](docs/benchmarks/robodojo.md) | X5 双臂 | Agent&nbsp;Track&nbsp;34&nbsp;题 | 28/34（82.4%） | 30/34（88.2%） | [34&nbsp;段](docs/benchmarks/robodojo.md#逐题结果) |
+| [BEHAVIOR](docs/benchmarks/behavior.md) | R1 Pro 移动双臂 | 2&nbsp;项&#8288;抓&#8288;取&#8288;各&nbsp;5&nbsp;回&#8288;合 | 10/10&#8288;（100.0%） | 10/10&#8288;（100.0%） | [10&nbsp;段](docs/benchmarks/behavior.md#逐题结果) |
 
-每题从启动到退出计时。Token 包含输入和输出，缓存输入已计入。1k 表示 1,000 个 Token。
+**对外比较采用环境原判。** 110 个通过回合沿用原判。人工只复核了未通过的 24 个回合，其中 12 个符合任务指令。[复核依据与逐题分析](docs/benchmarks/README.md#失败回合怎么复核)
 
-表中通过率沿用各基准的本地判定。[逐题记录与用量](docs/benchmarks/README.md) · [人工复核结果](docs/benchmarks/README.md#失败回合怎么复核)
+RoboDojo 在此按 34 题等权统计，[同类项目对比](docs/benchmarks/robodojo.md#同类项目)按四类任务等权统计。BEHAVIOR 只评测抓取子目标。
 
 ## 6. 怎么复现评测
 
