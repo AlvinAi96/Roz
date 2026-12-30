@@ -267,7 +267,7 @@ flowchart TD
 
 Roz 使用独立的临时配置目录，回合结束后关闭服务并清理该目录。临时线程不会出现在 ChatGPT 或 Codex App 的会话历史中。
 
-从单个回合的输出目录开始。先在模型记录里读 `visible_messages` 和 `tool_transcript`，再按请求号查逐项执行日志。
+新回合在 `policy-events.jsonl` 同级目录下保存 [`private/interactions.json`](../src/roz/agent/README.md#读取模型交互记录)。从初始提示词和首帧开始，按事件顺序查看模型请求与反馈。旧回合可从下表的模型记录读取 `visible_messages` 和 `tool_transcript`。
 
 | 基准 | 模型记录 | 逐项执行日志 |
 |---|---|---|

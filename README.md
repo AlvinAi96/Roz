@@ -167,7 +167,7 @@ roz view --plan "$OUT/batch/plan.json" --port 0
 
 在浏览器中打开终端输出的 `viewer` 地址，点击任务卡片。CPU 示例可对照程序执行前后的数值观测，黑碗示例可逐条查看相机画面和工具回执。回到终端按 `Ctrl+C` 停止服务。
 
-若已[渲染 LIBERO-PRO 双机位录像](scripts/libero/README.md#回放)，在第二条命令末尾加上 `--demos "$OUT/video"`。点击录像下方的彩色片段，对照当时的计划、程序和详细日志。
+若已[渲染 LIBERO-PRO 双机位录像](scripts/libero/README.md#回放)，在第二条命令末尾加上 `--demos "$OUT/video"`。点击录像下方的彩色片段，对照当时的计划和操作。在「详细日志」中展开 Agent 调用，查看新增观测、模型输出、执行反馈和可关联的输入、输出 Token。
 
 四套基准都支持[查看单个回合](docs/guides/replay.md#查看单个回合)。要把多个批次的录像放在同一页，用 `roz view --catalog` 打开[回放清单](docs/guides/replay.md#把多个批次放在同一页)。可以按基准、类别和结果筛选，再依次播放选中的任务。
 

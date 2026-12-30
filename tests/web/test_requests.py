@@ -191,6 +191,8 @@ class RequestTests(unittest.TestCase):
             },
         )
         (self.root / "host.json").write_text("unpublished")
+        (self.root / "private").mkdir()
+        (self.root / "private/interactions.json").write_text('{"initial":"unpublished"}')
         with viewer(self.root) as get:
             self.assertIn(b"requests.js", get("/"))
             state = get("/api/state")
@@ -205,6 +207,8 @@ class RequestTests(unittest.TestCase):
                 "/artifacts/host.json",
                 "/api/events",
                 "/private/terminal-grade.json",
+                "/private/interactions.json",
+                "/artifacts/private/interactions.json",
                 "/policy-frames/%2E%2E%2Fhost.json",
                 "/policy-frames/" + ("a" * 64) + ".png",
             ):
@@ -220,8 +224,26 @@ class RequestTests(unittest.TestCase):
         (run.records.root / "policy-events.jsonl").write_text(
             json.dumps({"benchmark": "libero", **self.rows[0]}) + "\n"
         )
+        private = run.records.root / "private"
+        private.mkdir(exist_ok=True)
+        usage = dict(totalTokens=5, inputTokens=3, cachedInputTokens=0, outputTokens=2)
+        atomic_json(
+            private / "codex-policy-result.json",
+            dict(
+                status="completed",
+                audit_request="unpublished",
+                provider_usage=usage,
+                usage_events=[dict(elapsed_s=1, total=usage, last=usage)],
+            ),
+        )
         with viewer(run.records.root) as get:
+            self.assertNotIn("activity", json.loads(get("/api/state")))
             with self.assertRaises(HTTPError):
                 get("/api/requests")
             run.finish("completed")
             self.assertEqual(json.loads(get("/api/requests"))[0]["command"], "observe")
+            state = get("/api/state")
+            self.assertNotIn(b"unpublished", state)
+            self.assertEqual(json.loads(state)["activity"]["usage"][0]["tokens"], 5)
+            with self.assertRaises(HTTPError):
+                get("/private/codex-policy-result.json")

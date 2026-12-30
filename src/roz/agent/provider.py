@@ -162,7 +162,7 @@ def clean_profile(path, original, model_config=None):
     return inherited
 
 
-def initial_input(reply):
+def initial_input(reply, images=None):
     """把公开 observe 回包转成首轮输入。宿主存档、路径及其余字段不进入请求。"""
     if reply.get("success") is not True:
         raise ValueError("初始观察失败，本轮未启动")
@@ -174,11 +174,11 @@ def initial_input(reply):
         raise ValueError("初始观察状态无效")
     return [
         {"type": "text", "text": "初始 observe 回执（已计入预算）\n" + state},
-        *camera_input(items[1:]),
+        *camera_input(items[1:], images),
     ]
 
 
-def camera_input(items):
+def camera_input(items, images=None):
     """只从获准回包提取有序 PNG。不能借图片路径读取宿主文件。"""
     result = []
     for item in items:
@@ -192,6 +192,9 @@ def camera_input(items):
         image = base64.b64decode(url.split(",", 1)[1], validate=True)
         if not image.startswith(b"\x89PNG\r\n\x1a\n"):
             raise ValueError("观察图像不是 PNG")
+        if images is not None:
+            # 与 policy-frames 同名。只索引实际发送的图片，不在交互记录中重复保存大图。
+            images.append(hashlib.sha256(image).hexdigest() + ".png")
         result.append({"type": "image", "url": url})
     return result
 
@@ -316,7 +319,7 @@ class ProductClient:
                 return value.get("result")
             self.pending.append(value)
 
-    def send_reply(self, identifier, reply, thread, turn, deadline):
+    def send_reply(self, identifier, reply, thread, turn, deadline, images=None):
         """同回合附图，工具只返回结构化状态。任何一步失败均不重放动作。"""
         items = reply.get("contentItems", [])
         if items and items[0].get("type") != "inputText":
@@ -328,7 +331,7 @@ class ProductClient:
             params = {
                 "threadId": thread,
                 "expectedTurnId": turn,
-                "input": camera_input(items[1:]),
+                "input": camera_input(items[1:], images),
             }
             self.check_cancelled()
             remaining = deadline - time.monotonic()
@@ -358,6 +361,7 @@ class ProductClient:
         max_tools=250,
         *,
         initial_observation=False,
+        interactions=None,
     ):
         from roz.checks.common import budget
         from roz.checks.common.model_stream import disconnected
@@ -366,6 +370,7 @@ class ProductClient:
         start = time.monotonic()
         deadline = start + timeout
         pinned = {"model": self.model_config["model"]} if self.model_config is not None else {}
+        developer = "Use only the declared product tools. No other data source is authorized."
         session = self.request(
             "thread/start",
             {
@@ -373,7 +378,7 @@ class ProductClient:
                 "ephemeral": True,
                 "experimentalRawEvents": False,
                 "baseInstructions": base_instructions,
-                "developerInstructions": "Use only the declared product tools. No other data source is authorized.",
+                "developerInstructions": developer,
                 "dynamicTools": tools,
                 "environments": [],
                 "approvalPolicy": "never",
@@ -390,6 +395,8 @@ class ProductClient:
         if expected_effort is not None and effort != expected_effort:
             raise RuntimeError(f"在线推理未开始。声明推理强度 {expected_effort}，服务返回 {effort}")
         turn_id = None
+        if interactions is not None:
+            interactions.start(prompt, base_instructions, developer, tools)
         transcript = []
         usage = None
         usage_events = []
@@ -417,6 +424,16 @@ class ProductClient:
                 raise RuntimeError("undeclared tool requested")
             calls += 1
             received_at = time.monotonic()
+            if interactions is not None:
+                interactions.add(
+                    "request",
+                    received_at - start,
+                    request=calls,
+                    origin=origin,
+                    tool=name,
+                    arguments=args,
+                    call_id=call_id,
+                )
             handling = True
             response, record = handler(name, args)
             handling = False
@@ -439,7 +456,8 @@ class ProductClient:
                 observation, first, ready = invoke(
                     "robot", {"command": "observe", "payload": {}}, "host"
                 )
-                inputs.extend(initial_input(observation))
+                images = [] if interactions is not None else None
+                inputs.extend(initial_input(observation, images))
                 self.check_cancelled()
                 budget.guard_deadline()
             started = self.request("turn/start", {"threadId": thread, "input": inputs})
@@ -448,6 +466,16 @@ class ProductClient:
                 last_tool_reply = time.monotonic()
                 first["timing"]["reply_send_s"] = last_tool_reply - ready
                 first["delivery"] = delivery(observation)
+                if interactions is not None:
+                    interactions.add(
+                        "feedback",
+                        last_tool_reply - start,
+                        request=calls,
+                        channel="turn/start",
+                        success=True,
+                        text=inputs[1]["text"],
+                        images=images,
+                    )
                 if first["delivery"]["images"]:
                     first["image_channel"] = "turn/start"
             while True:
@@ -462,12 +490,24 @@ class ProductClient:
                     call_id, receipt = value["id"], False
                     reply, entry, handled_at = invoke(params.get("tool"), arguments, "model")
                     receipt = True
-                    self.send_reply(call_id, reply, thread, turn_id, deadline)
+                    images = [] if interactions is not None else None
+                    self.send_reply(call_id, reply, thread, turn_id, deadline, images)
                     last_tool_reply = time.monotonic()
                     entry["timing"]["reply_send_s"] = last_tool_reply - handled_at
                     entry["delivery"] = delivery(reply)
                     if entry["delivery"]["images"]:
                         entry["image_channel"] = "turn/steer"
+                    if interactions is not None:
+                        items = reply.get("contentItems") or []
+                        interactions.add(
+                            "feedback",
+                            last_tool_reply - start,
+                            request=calls,
+                            channel="turn/steer" if images else "tool",
+                            success=reply.get("success"),
+                            text=items[0].get("text") if items else None,
+                            images=images,
+                        )
                 elif method in ("item/started", "item/completed"):
                     item = params.get("item", {})
                     seen_types.add(item.get("type", "unknown"))
@@ -505,6 +545,11 @@ class ProductClient:
                         raise RuntimeError("unexpected non-product tool: " + item["type"])
                     if method == "item/completed" and item.get("type") == "agentMessage":
                         text.append(item.get("text", ""))
+                        if interactions is not None:
+                            interactions.add("message", time.monotonic() - start, text=text[-1])
+                    elif method == "item/completed" and item.get("type") == "contextCompaction":
+                        if interactions is not None:
+                            interactions.add("compaction", time.monotonic() - start)
                 elif method == "thread/tokenUsage/updated":
                     snapshot = params.get("tokenUsage") or {}
                     usage = snapshot.get("total")
@@ -516,6 +561,8 @@ class ProductClient:
                             "total": usage,
                         }
                     )
+                    if interactions is not None:
+                        interactions.usage(usage_events[-1])
                 elif method == "turn/completed":
                     turn = params.get("turn", {})
                     terminal_received = True

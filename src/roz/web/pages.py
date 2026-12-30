@@ -16,6 +16,7 @@ for _name in (
     "timeline-view.js",
     "tool-table.js",
     "requests.js",
+    "usage.js",
     "journal.js",
     "viewer.js",
     "viewer.css",

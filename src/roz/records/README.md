@@ -21,6 +21,7 @@
 
 | 要看什么 | 运行目录内的位置 |
 |---|---|
+| 四套基准的初始输入、模型请求、反馈与用量 | [`private/interactions.json`](../agent/README.md#读取模型交互记录)，图片按文件名引用同级运行目录里的 `policy-frames/` |
 | 模型拿到的内容、工具请求和用量 | `artifacts/model_calls/` |
 | 原图、标定和测量 | `artifacts/sensing/` |
 | 规划结果和预览图 | `artifacts/planning/`、`artifacts/frames/` |

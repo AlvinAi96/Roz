@@ -14,4 +14,4 @@ include scripts/robodojo/protocol/layouts.json scripts/robodojo/protocol/revisio
 include scripts/robodojo/protocol/sensor_policy.json scripts/robodojo/protocol/tasks.json
 recursive-include examples *.py *.md *.ipynb
 include examples/evaluation-tabletop.json
-global-exclude *.py[cod] .env .env.* *.feishu.json
+global-exclude *.py[cod] .env .env.* *.feishu.json interactions.json

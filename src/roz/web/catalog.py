@@ -6,7 +6,7 @@ from pathlib import Path
 
 from roz.memory.library import file_hash
 from roz.records.redaction import redact
-from roz.web.activity import native_activity, recorded_usage
+from roz.web.activity import recorded_activity, recorded_usage
 from roz.web.batch import BatchView
 from roz.web.outcomes import number, outcome, text
 from roz.web.overview import overview
@@ -93,7 +93,7 @@ class Catalog:
                 meta = outcome(root, log.benchmark)
                 self.native.add(key)
                 self.runs[key] = (root, meta)
-                stats = native_activity(root, log)
+                stats = recorded_activity(root, log)
                 self.activity[key] = stats
                 replay = dict(
                     suite=log.benchmark,

@@ -82,18 +82,57 @@ function header(state, terminal, replay, activity, usage, model) {
     panel.append(node("summary", "查看完整任务指令"), node("p", instruction));
     $("instruction").replaceChildren(panel);
   }
-  function metric(id, value, limit) {
+  const budget = policyCounts(model, state, replay, activity);
+  const programsOnly = model.session && !state.has_policy_log && !result;
+  const metric = (id, label, value, limit, hint) => {
     const el = $(id);
+    el.parentElement.title = hint;
     el.textContent = Number.isFinite(value) ? value.toLocaleString("en-US") : "—";
-    if (Number.isFinite(limit)) el.append(node("small", " / " + limit.toLocaleString("en-US")));
-    else $(id + "-label").lastChild.textContent = id === "actions" ? "动作步数" : "操作次数";
+    const known = Number.isFinite(limit);
+    $(id + "-label").lastChild.textContent = label + (known ? "预算" : "");
+    if (known) el.append(node("small", " / " + limit.toLocaleString("en-US")));
+  };
+  const steps = result?.steps ?? state.budget?.actions_used;
+  metric(
+    "actions",
+    "动作步",
+    steps,
+    budget.steps,
+    "控制器执行的动作步数。一次操作可能消耗多个动作步。" +
+      (Number.isFinite(state.budget?.actions_confirmed)
+        ? " 已确认 " +
+          state.budget.actions_confirmed +
+          " 步，待确认 " +
+          state.budget.actions_unconfirmed +
+          " 步。"
+        : ""),
+  );
+  $("requests").parentElement.hidden = programsOnly;
+  if (programsOnly) {
+    metric(
+      "operations",
+      "程序提交",
+      state.budget.programs_used,
+      state.limits.programs,
+      "本地会话按提交的程序段计数。",
+    );
+  } else {
+    metric(
+      "requests",
+      "请求次数",
+      budget.requests,
+      budget.calls,
+      "每次向 Roz 提交请求计一次，含宿主首帧、计划和结束。一个程序只计一次请求。",
+    );
+    metric(
+      "operations",
+      "操作次数",
+      budget.operations,
+      budget.calls,
+      "实际交给控制器的操作数。批量查询和程序按内部调用次数计，提交计划不消耗操作次数。",
+    );
   }
   if (result) {
-    const calls = model.items.filter((item) => item.op).length;
-    $("programs-label").lastChild.textContent = "操作次数预算";
-    metric("actions", result.steps, replay.max_steps);
-    metric("programs", calls, replay.max_calls);
-    $("programs").title = "实际提交的操作次数，含同一请求中的多次调用";
     const config = {
       benchmark: backend,
       task: result.task,
@@ -101,19 +140,14 @@ function header(state, terminal, replay, activity, usage, model) {
       layout: result.layout,
       model: modelName,
       reasoning_effort: activity.effort,
-      max_steps: replay.max_steps,
-      max_operations: replay.max_calls,
+      max_steps: budget.steps,
+      max_requests: budget.calls,
+      max_operations: budget.calls,
     };
     $("config").href = URL.createObjectURL(
       new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }),
     );
     $("config").title = "查看运行记录中可用的配置字段";
-  } else {
-    metric("actions", state.budget.actions_used, state.limits.actions);
-    metric("programs", state.budget.programs_used, state.limits.programs);
-    $("actions").title =
-      "已确认 " + state.budget.actions_confirmed + " 步，待确认 " + state.budget.actions_unconfirmed + " 步";
-    $("programs").title = "一次程序提交可包含多次操作。单独的工具调用不占用程序预算。";
   }
   const spent =
     replay.wall_s ??
@@ -127,12 +161,24 @@ function header(state, terminal, replay, activity, usage, model) {
       ? usage.input_tokens + usage.output_tokens
       : null);
   const price = replay.usd ?? activity.usd ?? usage.total_model_cost_usd;
-  $("time").textContent = fmt.seconds(spent);
-  $("time").title = "评测耗时 " + fmt.precise(spent);
+  $("time").textContent =
+    Number.isFinite(spent) && spent >= 60
+      ? Math.floor(Math.round(spent) / 60) + " 分 " + (Math.round(spent) % 60) + " 秒"
+      : fmt.seconds(spent);
+  $("time").parentElement.title = "评测耗时 " + fmt.precise(spent);
   $("tokens").textContent = fmt.tokens(total);
-  $("tokens").title = Number.isFinite(total) ? total.toLocaleString("en-US") + " Tokens" : "未提供完整用量";
+  const parts = activity.usage || [];
+  const sum = (field) => parts.reduce((n, u) => n + u[field], 0);
+  $("tokens").parentElement.title =
+    parts.length && sum("tokens") === total
+      ? tokenHint({ input: sum("input"), output: sum("output"), cached: sum("cached"), tokens: total })
+      : Number.isFinite(total)
+        ? total.toLocaleString("en-US") + " Tokens"
+        : "未提供完整用量";
   $("cost").textContent = fmt.usd(price);
-  $("cost").title = Number.isFinite(price) ? "等效 API 费用（美元），不代表实际扣款" : "未提供完整费用";
+  $("cost").parentElement.title = Number.isFinite(price)
+    ? "等效 API 费用（美元），不代表实际扣款"
+    : "未提供完整费用";
   return instruction || title;
 }
 
@@ -166,7 +212,7 @@ async function update() {
     native ? {} : readApi("costs"),
     readRequests(),
   ]);
-  const activity = sessionActivity(events, requests, replay.activity || state.activity || {});
+  const activity = sessionActivity(events, requests, { ...state.activity, ...replay.activity });
   const model = requests.length
     ? policyTimeline(requests, events, replay, state)
     : sessionTimeline(
@@ -188,7 +234,10 @@ async function update() {
     if (replay.siblings) paging(replay);
     const internals = events.some((e) => e.kind === "tool_started");
     toolChart(toolStatistics(internals ? events : model.calls || []), internals);
-    const journal = journalView(recordRows(model, events, activity, instruction, terminal), (i) =>
+    const ledger = usageByRequest(activity);
+    $("usage-note").textContent = usageNote(ledger);
+    $("usage-note").hidden = model.session || !$("usage-note").textContent;
+    const journal = journalView(recordRows(model, events, activity, instruction, terminal, ledger), (i) =>
       player.go(i),
     );
     player = playbackView(model, replay, state, replay.label || instruction, journal, player);

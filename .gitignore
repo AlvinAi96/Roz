@@ -50,6 +50,7 @@ agent.json
 policy.json
 !/configs/policy.json
 receipt.json
+interactions.json
 events.jsonl
 policy-events.jsonl
 commands.jsonl

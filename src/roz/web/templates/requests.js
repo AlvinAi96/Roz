@@ -37,7 +37,7 @@ function requestTimeline(requests) {
         });
     }
     if (!operations.length) items.push({ request, first });
-    rows.push({ request, first, label: request.payload.goal || items[first].tool || request.command });
+    rows.push({ request, first, label: requestLabel(items[first]) });
   }
   return { items, calls, issues, rows };
 }
@@ -51,13 +51,53 @@ const commandNames = {
   finish: "结束",
 };
 
+// 单工具参数中的 goal 也可能是目标物编号，不代表模型提交了程序或计划。
+function programGoal(request) {
+  return request?.command === "execute" && typeof request.payload.goal === "string"
+    ? request.payload.goal.trim()
+    : "";
+}
+
 function requestLabel(item) {
   const { request, tool } = item;
-  if (request.payload.goal) return request.payload.goal;
+  if (request.command === "execute") return programGoal(request) || "运行程序";
+  if (request.command === "plan") return "分步计划";
   if (request.command === "batch") return "批量查询 · " + request.operations.length + " 项";
   if (request.command !== "tool") return commandNames[request.command];
+  return operationLabel(tool, request.payload);
+}
+
+function operationLabel(tool, args) {
   const names = {
     observe: "观察场景",
+    look: "观察场景",
+    capture: "采集画面",
+    select_target: "选择目标",
+    prepare_grasp: "准备抓取",
+    measure_region: "测量区域",
+    measure_rim: "测量口沿",
+    inspect_candidate: "核对候选外观",
+    adjust_view: "调整视角",
+    basket_opening: "测量容器开口",
+    placement_candidates: "查找放置点",
+    grasp_candidates: "估计抓取位姿",
+    plan_candidates: "选择可行路径",
+    solve_ik: "求解关节角度",
+    translate_visible: "平移物体",
+    alignment: "检查对准情况",
+    compare: "比较物体与支撑面",
+    trial: "闭爪试提",
+    carry: "持物收回",
+    deposit: "移至目标点并松爪",
+    check_collision: "检查碰撞",
+    preview: "预检动作",
+    inspect: "检查目标",
+    open: "张开夹爪",
+    shift: "移动末端",
+    place: "放置目标",
+    finish: "结束任务",
+    release: "松开夹爪",
+    go_home: "返回初始姿态",
     grasp_visible: "抓取目标",
     place_visible: "放置目标",
     step: "执行控制动作",
@@ -74,8 +114,7 @@ function requestLabel(item) {
     plan_motion: "规划路径",
     execute_joint_path: "执行轨迹",
   };
-  if (tool === "gripper")
-    return { open: "张开夹爪", close: "闭合夹爪" }[request.payload.command] || "调整夹爪";
+  if (tool === "gripper") return { open: "张开夹爪", close: "闭合夹爪" }[args?.command] || "调整夹爪";
   return (
     tool
       ?.split(" + ")
@@ -132,9 +171,19 @@ function policyTimeline(requests, events, replay, state) {
     const { request, op } = item;
     if (
       request.command === "plan" &&
+      Object.keys(request.payload).length === 1 &&
       Array.isArray(request.payload.stages) &&
       index === item.first &&
-      request.payload.stages.every((stage) => typeof stage?.goal === "string")
+      request.payload.stages.length > 0 &&
+      request.payload.stages.length <= 32 &&
+      request.payload.stages.every(
+        (stage) =>
+          typeof stage?.goal === "string" &&
+          stage.goal.trim() &&
+          typeof stage.id === "string" &&
+          stage.id.trim(),
+      ) &&
+      new Set(request.payload.stages.map((s) => s.id)).size === request.payload.stages.length
     ) {
       plan = { stages: request.payload.stages, number: request.request, version: ++version };
     }

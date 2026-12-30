@@ -19,7 +19,7 @@ python -m unittest discover -s tests/web -p 'test_viewer.py' -v
 | 文件 | 核对内容 |
 |---|---|
 | [test_catalog.py](test_catalog.py) | 验证跨批次清单、媒体摘要、分段读取、回执脱敏和报告内容 |
-| [test_replay.cjs](test_replay.cjs) | 核对视频片段、计划版本、请求时序和独立用量回执 |
+| [test_replay.cjs](test_replay.cjs) | 核对预算、视频片段、计划版本、送达图片和 Agent 行的 Token 归属 |
 | [test_requests.py](test_requests.py) | 检查请求与回执配对、终局隔离、脱敏、图片校验和文件访问范围 |
 | [test_requests.cjs](test_requests.cjs) | 验证多次调用、无动作请求与部分执行提示 |
 | [test_terminal_ui.py](test_terminal_ui.py) | 封存前隐藏终局，离线展示完整证据 |

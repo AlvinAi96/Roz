@@ -122,6 +122,39 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             recorded_usage([dict(at=1, tokens=2, input=1, output=1, cached=2)])
 
+    def test_interactions_only_supply_verified_counts_and_timing(self):
+        private = self.run / "private"
+        private.mkdir()
+        path = private / "interactions.json"
+        trace = dict(
+            schema="roz.interactions.v1",
+            benchmark="robotwin",
+            status="completed",
+            initial=dict(prompt="private prompt"),
+            counts=dict(requests=1, operations=1),
+            limits=dict(calls=32, private="private note"),
+            events=[
+                dict(kind="request", request=1, arguments=dict(command="observe", payload={})),
+                dict(kind="feedback", text="private feedback"),
+                dict(kind="message", text="完成", at=3.25),
+            ],
+        )
+        path.write_text(json.dumps(trace))
+        summary = Catalog(self.save(self.entry)).activity["sample"]
+        self.assertEqual(summary["limits"], {"calls": 32})
+        self.assertEqual(summary["counts"], {"requests": 1, "operations": 1})
+        self.assertEqual(summary["messageTimes"], [3.25])
+        self.assertNotIn("private", json.dumps(summary))
+        trace["events"][0]["arguments"]["payload"] = {"different": True}
+        path.write_text(json.dumps(trace))
+        summary = Catalog(self.save(self.entry)).activity["sample"]
+        self.assertNotIn("counts", summary)
+        self.assertNotIn("messageTimes", summary)
+        self.assertEqual(summary["tokens"], 12)
+        path.unlink()
+        path.symlink_to(self.run / "agent.json")
+        self.assertNotIn("limits", Catalog(self.save(self.entry)).activity["sample"])
+
     def test_bad_paths_duplicate_keys_unverified_or_unfinished_content_rejected(self):
         (self.base / "alias").symlink_to(self.run)
         for change in [

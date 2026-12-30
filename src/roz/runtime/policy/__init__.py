@@ -7,6 +7,7 @@ from roz.checks.common.access import denied
 from roz.checks.common.budget import guard_deadline
 from roz.records.redaction import redact
 from .interface import Interface
+from .interactions import Interactions
 from .operations import MAX_CALLS, Operations, json_operation
 from .protocol import ObservationImages, declaration, mode, reply, validate_mode
 
@@ -43,6 +44,7 @@ class Policy:
 
     def run(self, client, prompt, timeout):
         """从首帧开始。模型只收到同一个 robot 声明和当前会话的公开回执。"""
+        interactions = Interactions()
         result = client.run(
             prompt,
             self.instructions,
@@ -51,7 +53,9 @@ class Policy:
             timeout=timeout,
             initial_observation=True,
             max_tools=self.spec.limit,
+            interactions=interactions,
         )
+        interactions.save(self, result, timeout)
         # 四套基准各自归档这份终局回执。在线请求和工具回包保持原样。
         return redact(result)
 

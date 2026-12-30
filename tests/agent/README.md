@@ -16,6 +16,7 @@ python -m unittest discover -s tests/agent -p 'test_access.py' -v
 
 | 文件 | 核对内容 |
 |---|---|
+| [test_interactions.py](test_interactions.py) | 对比四套基准开启采集前后的请求和操作，验证图片顺序、脱敏、断线与写入失败 |
 | [test_access.py](test_access.py) | 固定公开输入，逐项切换权限并检查隐藏标记不会泄漏 |
 | [test_codex_policy.py](test_codex_policy.py) | 检查首帧权限、相机顺序、图文一起发送、回合确认、用量和断线处理 |
 | [test_experience.py](test_experience.py) | 核对经验来源、真实终局和可检索范围 |

@@ -7,14 +7,17 @@ function callClocks(transcript, requests) {
       args = t.arguments;
     if (
       !args ||
+      !["host", "model"].includes(t.origin) ||
       args.command !== request.command ||
       JSON.stringify(args.payload) !== JSON.stringify(request.payload)
     )
       return [];
+    const { received_offset_s: at, host_handling_s: handling, reply_send_s: delay } = t.timing || {};
     times.push({
       request: request.request,
-      at: t.timing?.received_offset_s,
-      handling: t.timing?.host_handling_s,
+      at,
+      handling,
+      sent: [at, handling, delay].every(Number.isFinite) ? at + handling + delay : null,
       wait: t.timing?.since_previous_reply_s,
       host: t.origin === "host",
       reply: t.reply,
@@ -36,7 +39,14 @@ function sessionActivity(events, requests, activity) {
   };
 }
 
-function recordRows(model, events, activity, instruction, terminal) {
+// 批量查询和程序只交付最近一次带图操作的整组图片，连续重复帧可能被省略。
+function deliveredFrames(request, clock) {
+  if (!clock?.images) return [];
+  const images = request?.operations.findLast((op) => op.images?.length)?.images || [];
+  return clock.images === images.length ? images.map((file) => "policy-frames/" + file) : [];
+}
+
+function recordRows(model, events, activity, instruction, terminal, usage = usageByRequest(activity)) {
   const rows = [{ kind: "input", title: "任务指令", preview: instruction, output: instruction, at: 0 }];
   if (model.session) {
     const zero = Date.parse(events[0]?.time);
@@ -73,7 +83,15 @@ function recordRows(model, events, activity, instruction, terminal) {
         input: call?.request ?? event.arguments,
         output: call?.response ?? event.result ?? event,
         seconds: call?.elapsed_s ?? event.duration_s,
-        tokens: call?.usage?.input_tokens + call?.usage?.output_tokens,
+        usage:
+          Number.isFinite(call?.usage?.input_tokens) && Number.isFinite(call?.usage?.output_tokens)
+            ? {
+                input: call.usage.input_tokens,
+                output: call.usage.output_tokens,
+                cached: call.usage.cached_input_tokens,
+                tokens: call.usage.input_tokens + call.usage.output_tokens,
+              }
+            : null,
         images: event.frame ? ["artifacts/" + event.frame] : [],
       });
     }
@@ -93,24 +111,32 @@ function recordRows(model, events, activity, instruction, terminal) {
       const title = (host ? "初始观测" : commandNames[request.command]) + " #" + request.request;
       const before = clock.get(previous?.request);
       const last = previous?.operations.map((o) => o.receipt).filter(Boolean) ?? [];
-      const pictures = previous?.operations.flatMap((o) => o.images || []) ?? [];
+      const pictures = deliveredFrames(previous, before);
       rows.push({
         kind: host ? "system" : "agent",
         title,
         item,
-        preview: label,
+        preview:
+          request.command === "plan" && Array.isArray(request.payload.stages)
+            ? request.payload.stages.map((s) => s?.goal).join(" → ") || label
+            : label,
         at: time?.at,
         wait: time?.wait,
         handling: time?.handling,
+        usage: host ? null : usage.assigned.get(request.request),
+        task: !host && before?.host ? instruction : null,
         input: previous ? (before?.reply ?? (last.length ? last : undefined)) : instruction,
-        inputLabel: previous
-          ? before?.reply
-            ? "输入 · 上一次返回给模型的内容"
-            : "上一条请求的操作回执"
-          : "任务输入",
-        images: before?.images === pictures.length ? pictures.map((file) => "policy-frames/" + file) : [],
+        inputLabel: previous ? (before?.reply ? "上次工具反馈" : "上一条请求的操作回执") : "任务输入",
+        images: pictures,
         output: { command: request.command, payload: request.payload },
-        outputLabel: "提交的请求",
+        outputLabel: host ? "宿主请求" : "提交的请求",
+        feedback: host
+          ? null
+          : {
+              reply: time?.reply,
+              images: deliveredFrames(request, time),
+              items: model.items.slice(first, first + request.operations.length),
+            },
       });
       for (const [index, op] of request.operations.entries()) {
         const current = model.items[first + index];
@@ -132,33 +158,19 @@ function recordRows(model, events, activity, instruction, terminal) {
       }
       previous = request;
     }
-    (activity.usage || []).forEach((u, i) => {
-      rows.push({
-        kind: "agent",
-        title: "用量回执 " + (i + 1),
-        at: u.at,
-        tokens: u.tokens,
-        preview: "输入 " + u.input.toLocaleString("en-US") + " · 输出 " + u.output.toLocaleString("en-US"),
-        output: {
-          input_tokens: u.input,
-          cached_input_tokens: u.cached,
-          output_tokens: u.output,
-          total_tokens: u.tokens,
-        },
-        outputLabel: "模型服务返回的用量",
-      });
-    });
-    if (rows.every((row) => Number.isFinite(row.at))) rows.sort((a, b) => a.at - b.at);
-    if (!activity.usage?.length && Number.isFinite(activity.tokens)) {
-      rows.push({
-        kind: "agent",
-        title: "累计用量",
-        tokens: activity.tokens,
-        output: { total_tokens: activity.tokens },
-        preview: "仅记录了回合总数",
-      });
-    }
-    if (activity.messages?.length)
+    if (activity.messageTimes?.length && activity.messageTimes.length === activity.messages?.length) {
+      activity.messages.forEach((text, i) =>
+        rows.push({
+          kind: "agent",
+          title: "文字回复",
+          at: activity.messageTimes[i],
+          preview: text,
+          outputLabel: "模型输出",
+          output: text,
+        }),
+      );
+      rows.sort((a, b) => a.at - b.at);
+    } else if (activity.messages?.length)
       rows.push({
         kind: "agent",
         title: "会话结束",
@@ -224,6 +236,76 @@ function codeBox(title, value, syntax = "json") {
   return box;
 }
 
+function filmstrip(images, label) {
+  const strip = node("div", null, "filmstrip");
+  images.forEach((src, i) => {
+    const a = node("a"),
+      img = node("img");
+    a.href = img.src = src;
+    a.target = "_blank";
+    a.rel = "noopener";
+    img.alt = label + " " + (i + 1);
+    img.loading = "lazy";
+    a.append(img);
+    strip.append(a);
+  });
+  return strip;
+}
+
+function agentDetails(row, box) {
+  const incoming = node("div", null, "exchange");
+  const outgoing = node("div", null, "exchange");
+  const result = node("div", null, "exchange feedback");
+  const feedback = row.feedback;
+  const { command, payload } = row.output;
+  incoming.append(node("h3", "模型输入 · 本次新增"));
+  if (row.task) incoming.append(node("p", row.task));
+  const budget = row.input?.policy_budget;
+  if (Number.isInteger(budget?.requests_left) && Number.isInteger(budget?.operations_left))
+    incoming.append(
+      node(
+        "p",
+        "剩余请求 " + budget.requests_left + " 次 · 剩余操作 " + budget.operations_left + " 次",
+        "meta",
+      ),
+    );
+  if (row.images.length) incoming.append(filmstrip(row.images, "输入画面"));
+  if (row.input != null) {
+    incoming.append(codeBox(row.inputLabel, row.input));
+  } else if (!row.task) incoming.append(node("p", "未记录上次反馈", "muted"));
+  outgoing.append(node("h3", "模型输出"));
+  if (command === "execute" && typeof payload.code === "string") {
+    if (payload.goal) outgoing.append(node("p", payload.goal));
+    outgoing.append(codeBox("Python 程序", payload.code, "python"));
+    const raw = node("details", null, "subcalls");
+    raw.append(node("summary", "查看完整请求"), codeBox("提交的请求", row.output));
+    outgoing.append(raw);
+  } else outgoing.append(codeBox("提交的请求", row.output));
+  result.append(node("h3", "执行反馈"));
+  const list = node("div", null, "op-results");
+  feedback.items.forEach(({ tool, issue, op }, i) => {
+    const badge = node(
+      "span",
+      (issue ? "" : "✓ ") + tool + (issue ? " · " + issue : ""),
+      issue ? "problem" : "",
+    );
+    badge.title = "第 " + (i + 1) + " 项操作 · " + (issue || "工具已返回") + " · " + fmt.precise(op.seconds);
+    list.append(badge);
+  });
+  if (list.childElementCount) result.append(list);
+  if (feedback.images.length) result.append(filmstrip(feedback.images, "本次返回的画面"));
+  const raw = feedback.reply ?? feedback.items.map((item) => item.op.receipt).filter(Boolean);
+  if (feedback.reply || raw.length) {
+    const detail = node("details", null, "subcalls");
+    detail.append(node("summary", feedback.reply ? "查看返回给模型的反馈" : "查看操作回执"));
+    detail.ontoggle = () => {
+      if (detail.open && detail.children.length === 1) detail.append(codeBox("反馈内容", raw));
+    };
+    result.append(detail);
+  } else result.append(node("p", "未记录反馈", "muted"));
+  box.append(incoming, outgoing, result);
+}
+
 function journalView(rows, select) {
   const names = { all: "全部", input: "输入", agent: "Agent", tool: "工具", system: "其他" };
   const searchIndex = new Map(),
@@ -234,11 +316,13 @@ function journalView(rows, select) {
     limit = 80,
     buttons = [];
   function details(row, box) {
-    if (Number.isFinite(row.handling)) {
-      box.append(
-        node("p", "宿主处理 " + fmt.precise(row.handling) + "，含本次请求触发的操作。", "meta timing"),
-      );
-    }
+    const meta = [
+      row.usage ? tokenHint(row.usage) : null,
+      Number.isFinite(row.wait) ? "等待 " + fmt.precise(row.wait) : null,
+      Number.isFinite(row.handling) ? "宿主处理 " + fmt.precise(row.handling) : null,
+    ].filter(Boolean);
+    if (meta.length) box.append(node("p", meta.join(" · "), "meta timing"));
+    if (row.feedback) return agentDetails(row, box);
     if (row.input != null) box.append(codeBox(row.inputLabel || "输入", row.input));
     if (row.output != null) box.append(codeBox(row.outputLabel || "输出", row.output));
     if (row.nested?.length) {
@@ -249,21 +333,7 @@ function journalView(rows, select) {
       };
       box.append(nested);
     }
-    if (row.images?.length) {
-      const strip = node("div", null, "filmstrip");
-      row.images.forEach((src, i) => {
-        const a = node("a"),
-          img = node("img");
-        a.href = img.src = src;
-        a.target = "_blank";
-        a.rel = "noopener";
-        img.alt = "操作返回的画面 " + (i + 1);
-        img.loading = "lazy";
-        a.append(img);
-        strip.append(a);
-      });
-      box.append(strip);
-    }
+    if (row.images?.length) box.append(filmstrip(row.images, "操作返回的画面"));
   }
   function renderRow(row) {
     const outer = node("article", null, "event " + row.kind + (row.issue ? " problem" : ""));
@@ -285,15 +355,25 @@ function journalView(rows, select) {
     const at = node("span", Number.isFinite(row.at) ? "+" + row.at.toFixed(2) + " s" : "—", "at");
     at.title = row.operation ? "所属请求到达时间" : "距会话开始的时间";
     const cost = node("span", null, "event-cost");
-    if (Number.isFinite(row.tokens)) {
-      cost.textContent = row.tokens.toLocaleString("en-US") + " Tokens";
-    } else if (Number.isFinite(row.seconds)) {
+    const meter = node("span", null, "row-tokens");
+    if (row.usage || row.feedback) {
+      meter.title = tokenHint(row.usage);
+      meter.setAttribute("aria-label", meter.title);
+      if (row.usage?.shared) meter.textContent = "共用 " + row.usage.shared;
+      else if (row.usage) {
+        meter.append(
+          node("span", "↓ " + row.usage.input.toLocaleString("en-US")),
+          node("span", "↑ " + row.usage.output.toLocaleString("en-US")),
+        );
+      } else meter.textContent = "—";
+    }
+    if (Number.isFinite(row.seconds)) {
       cost.textContent = fmt.precise(row.seconds);
     } else if (Number.isFinite(row.wait)) {
-      cost.textContent = "等待 " + row.wait.toFixed(2) + " s";
-      cost.title = "上次回执发出后到本次请求到达的间隔";
+      cost.textContent = row.wait.toFixed(2) + " s";
+      cost.title = "上次反馈发出后到本次请求到达的间隔，含通信和模型等待";
     }
-    toggle.append(icon("down"), type, title, info, at, cost);
+    toggle.append(icon("down"), type, title, info, at, meter, cost);
     line.append(toggle);
     if (row.item) {
       const jump = button(
@@ -336,7 +416,15 @@ function journalView(rows, select) {
       if (!searchIndex.has(row))
         searchIndex.set(
           row,
-          JSON.stringify([row.title, row.preview, row.input, row.output, row.nested]).toLowerCase(),
+          JSON.stringify([
+            row.title,
+            row.preview,
+            row.task,
+            row.input,
+            row.output,
+            row.feedback?.reply,
+            row.nested,
+          ]).toLowerCase(),
         );
       return searchIndex.get(row).includes(q);
     });

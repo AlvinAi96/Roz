@@ -12,6 +12,7 @@
     <script defer src="/assets/roz/timeline.js"></script>
     <script defer src="/assets/roz/requests.js"></script>
     <script defer src="/assets/roz/tool-table.js"></script>
+    <script defer src="/assets/roz/usage.js"></script>
     <script defer src="/assets/roz/journal.js"></script>
     <script defer src="/assets/roz/timeline-view.js"></script>
     <script defer src="/assets/roz/viewer.js"></script>
@@ -51,7 +52,8 @@
         <div id="instruction" hidden></div>
         <div class="metrics panel">
           <div><span data-icon="steps" id="actions-label">动作步预算</span><b id="actions">—</b></div>
-          <div><span data-icon="code" id="programs-label">程序提交预算</span><b id="programs">—</b></div>
+          <div><span data-icon="agent" id="requests-label">请求次数预算</span><b id="requests">—</b></div>
+          <div><span data-icon="tool" id="operations-label">操作次数预算</span><b id="operations">—</b></div>
           <div><span data-icon="clock">运行耗时</span><b id="time">—</b></div>
           <div><span data-icon="token">Token 用量</span><b id="tokens">—</b></div>
           <div><span data-icon="money">预估费用</span><b id="cost">—</b></div>
@@ -106,14 +108,14 @@
         <div class="panel activity">
           <section class="plan">
             <div class="section-header">
-              <h2 data-icon="plan">计划</h2>
+              <h2 data-icon="plan" id="plan-title">计划</h2>
               <span id="plan-type" class="meta"></span>
             </div>
             <div id="plan-text"></div>
           </section>
           <section class="execution" aria-label="当前执行内容">
             <div class="section-header">
-              <h2 data-icon="code">执行</h2>
+              <h2 data-icon="code">当前执行</h2>
               <div class="inline-links" id="choose-request">
                 <button class="quiet" id="previous" data-icon="prev" aria-label="上一条请求"></button>
                 <select id="stage-list" aria-label="选择请求"></select>
@@ -175,6 +177,7 @@
           <div class="segmented" id="kinds" role="group" aria-label="按事件类型筛选"></div>
           <span class="meta" id="event-count"></span>
         </div>
+        <p id="usage-note" class="meta" hidden></p>
         <div id="events"></div>
         <button class="quiet" id="more-events" hidden>加载更多事件</button>
       </section>

@@ -14,6 +14,7 @@
 | [`operations.py`](operations.py) | 检查每次操作的参数和剩余次数，遇到中止条件就交还控制权。 |
 | [`program.py`](program.py) | 在隔离进程里解释短程序。每次 `call` 都回到宿主检查和执行。 |
 | [`images.py`](images.py) | 把允许发送的相机图像存成无损 PNG。 |
+| [`interactions.py`](interactions.py) | 记录模型可见的交互顺序和实际发送的图片引用，会话结束后脱敏写入[私有记录](../../agent/README.md#读取模型交互记录)。 |
 | [`replay.py`](replay.py) | 用保存的公开回执复演短程序。若操作或参数不同，立即停止。 |
 
 ## 一次请求算几步

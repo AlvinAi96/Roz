@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 from roz.records.store import dumps, read_events
 from roz.runtime.access import public_artifact
-from roz.web.activity import native_activity
+from roz.web.activity import recorded_activity
 from roz.web.pages import FILES, page
 from roz.web.requests import RequestLog
 
@@ -58,7 +58,7 @@ def viewer(root, *, plan=None, demos=None, catalog=None):
 
             native = RequestLog(root)
             single = (root, outcome(root, native.benchmark))
-            single_activity = native_activity(root, native)
+            single_activity = recorded_activity(root, native)
 
     @lru_cache(maxsize=8)
     def requests_for(directory, is_native):
@@ -180,6 +180,16 @@ def viewer(root, *, plan=None, demos=None, catalog=None):
                     if supervision["status"] == "timeout":
                         state["budget"]["seconds_remaining"] = 0.0
                 state["has_policy_log"] = (root / "policy-events.jsonl").is_file()
+                if (
+                    state["has_policy_log"]
+                    and (batch is None or not batch.activity.get(key))
+                    and not (root / "private").is_symlink()
+                    and (root / "private/codex-policy-result.json").is_file()
+                ):
+                    try:
+                        state["activity"] = recorded_activity(root, requests_for(root, False))
+                    except (ValueError, OSError):
+                        pass  # 运行中或记录不完整时继续展示原有状态。
                 body = dumps({**meta, **state}).encode()
             elif path == "/api/terminal":
                 from roz.records.terminal import terminal_summary

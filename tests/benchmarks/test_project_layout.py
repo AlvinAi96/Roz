@@ -54,6 +54,8 @@ class ProjectLayoutTests(unittest.TestCase):
             "tls.key",
             "case/artifacts/model_calls/a.json",
             "case/private/codex-policy-result.json",
+            "case/private/interactions.json",
+            "case/interactions.json",
             "events.jsonl",
             "policy-events.jsonl",
             "case/run.sqlite-wal",

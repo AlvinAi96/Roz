@@ -29,7 +29,8 @@
 | [`playback.js`](templates/playback.js) | 还原存档路径，按录像采样方式计算各操作的时间区间。 |
 | [`timeline-view.js`](templates/timeline-view.js) | 同步播放器、计划、程序和多机位画面。 |
 | [`tool-table.js`](templates/tool-table.js) | 将工具调用次数和耗时画成可排序、缩放的条形图。 |
-| [`journal.js`](templates/journal.js) | 按时间展示输入、请求、回执和用量，支持从日志跳回录像。 |
+| [`usage.js`](templates/usage.js) | 分开统计请求、操作与动作步，按时序关联用量，共用的 Token 不摊派。 |
+| [`journal.js`](templates/journal.js) | 在 Agent 调用行对照输入、输出和执行反馈，支持从日志跳回录像。 |
 
 [总览模板](templates/overview.html)和[详情模板](templates/index.html)共用[基础样式](templates/viewer.css)，各自的布局在[总览样式](templates/overview.css)与[详情样式](templates/detail.css)。
 

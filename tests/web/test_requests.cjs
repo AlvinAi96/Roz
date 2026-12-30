@@ -30,3 +30,12 @@ test("工具返回成功标记时也保留部分执行提示", () => {
   assert.equal(log.issues[0].issue, "部分执行");
   assert.equal(log.items[0].tool, "left + right");
 });
+
+test("单工具中的目标物编号不作程序目标", () => {
+  const { rows } = requestTimeline([
+    {request: 1, command: "tool", payload: {op: "compare", item: 1, goal: 2},
+     operations: [{operation: 1, submitted: {op: "compare", item: 1, goal: 2}}]},
+    {request: 2, command: "execute", payload: {goal: "放下物体"}, operations: []},
+  ]);
+  assert.deepEqual(rows.map((r) => r.label), ["比较物体与支撑面", "放下物体"]);
+});

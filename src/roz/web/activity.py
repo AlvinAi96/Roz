@@ -77,16 +77,25 @@ def activity(agent, requests):
     if len(transcript) == len(requests):
         for call, request in zip(transcript, requests):
             args = dict(command=request["command"], payload=request["payload"])
-            if not isinstance(call, dict) or redact(call.get("arguments")) != args:
+            if (
+                not isinstance(call, dict)
+                or call.get("origin") not in ("host", "model")
+                or redact(call.get("arguments")) != args
+            ):
                 clocks = []
                 break
             timing = call.get("timing") or {}
+            sent = [
+                number(timing.get(key))
+                for key in ("received_offset_s", "host_handling_s", "reply_send_s")
+            ]
             clocks.append(
                 dict(
                     request=request["request"],
-                    at=number(timing.get("received_offset_s")),
+                    at=sent[0],
+                    sent=sum(sent) if None not in sent else None,
                     wait=number(timing.get("since_previous_reply_s")),
-                    handling=number(timing.get("host_handling_s")),
+                    handling=sent[1],
                     host=call.get("origin") == "host",
                     reply=public_reply(call, request),
                     images=number((call.get("delivery") or {}).get("images")),
@@ -120,13 +129,63 @@ def activity(agent, requests):
     )
 
 
-def native_activity(root, log):
+def interaction_summary(private, log, messages):
+    """交互记录只补充已核对的数字。提示、图片路径和私有事件不进网页。"""
+    if private.is_symlink() or not (private / "interactions.json").is_file():
+        return {}
+    try:
+        data = read(private, "interactions.json")
+        limit = data["limits"]["calls"]
+        requests = data["counts"]["requests"]
+        operations = data["counts"]["operations"]
+        submitted = [e for e in data["events"] if e["kind"] == "request"]
+        if (
+            data.get("schema") == "roz.interactions.v1"
+            and data["benchmark"] == log.benchmark
+            and data["status"] == "completed"
+            and all(type(x) is int for x in (limit, requests, operations))
+            and len(submitted) == requests <= limit
+            and [e["request"] for e in submitted] == list(range(1, requests + 1))
+            and operations == sum(len(r["operations"]) for r in log.requests) <= limit
+            and all(
+                submitted[r["request"] - 1]["arguments"]
+                == {"command": r["command"], "payload": r["payload"]}
+                for r in log.requests
+            )
+        ):
+            result = dict(
+                limits=dict(calls=limit), counts=dict(requests=requests, operations=operations)
+            )
+            replies = [e for e in data["events"] if e["kind"] == "message"]
+            times = [number(e.get("at")) for e in replies]
+            if (
+                messages
+                and [e.get("text") for e in replies] == messages
+                and None not in times
+                and times == sorted(times)
+            ):
+                result["messageTimes"] = times
+            return result
+    except (KeyError, IndexError, ValueError, OSError, TypeError, AttributeError, RecursionError):
+        pass
+    return {}
+
+
+def recorded_activity(root, log):
     """只从已结束回合的标准回执读取，不打开回执内的文件路径。"""
     filename = {"behavior": "policy.json", "robotwin": "agent.json", "robodojo": "receipt.json"}
+    private = root / "private"
     try:
-        agent = read(root, filename[log.benchmark])
+        if log.benchmark == "libero":
+            if private.is_symlink():
+                return {}
+            agent = read(private, "codex-policy-result.json")
+        else:
+            agent = read(root, filename[log.benchmark])
         if agent.get("status") == "completed":
-            return activity(agent, log.requests)
+            summary = activity(agent, log.requests)
+            summary.update(interaction_summary(private, log, summary["messages"]))
+            return summary
     except (KeyError, ValueError, OSError, TypeError, AttributeError):
         pass
     return {}

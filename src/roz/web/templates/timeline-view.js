@@ -1,29 +1,36 @@
 // 计划和执行只读当前请求之前的记录。没有明确计划时，任务目标和程序目标分别标注。
 function showPlan(item, model, goal) {
   const text = $("plan-text");
-  text.replaceChildren();
   const plan = item?.plan ?? (!item && model.plan?.length ? { stages: model.plan } : null);
+  // 同一版计划跨多个动作，不要在播放中打断用户滚动阅读。
+  const previous = $("plan-type").textContent;
+  const heading = $("plan-title").lastChild;
   if (plan?.stages?.length) {
+    heading.textContent = "分步计划";
     $("plan-type").textContent = [
       plan.version ? "第 " + plan.version + " 版" : null,
       plan.number ? "请求 #" + plan.number : null,
     ]
       .filter(Boolean)
       .join(" · ");
+    if (item?.plan?.number && previous === $("plan-type").textContent && text.firstChild?.tagName === "OL")
+      return;
     const stages = node("ol");
     for (const stage of plan.stages) {
       const step = node("li", stage.goal || stage.title || stage.id);
-      if (item.program?.stage.id === stage.id) step.classList.add("current");
+      if (item?.program?.stage.id === stage.id) step.classList.add("current");
       stages.append(step);
     }
-    text.append(stages);
+    text.replaceChildren(stages);
   } else {
-    const declared = item?.request.payload.goal;
-    $("plan-type").textContent = declared ? "程序目标" : "任务目标";
-    text.append(node("p", declared || goal || "尚无任务指令"));
-    text.append(
-      node("div", model.versions ? "此时尚未提交分步计划。" : "本回合未单独提交分步计划。", "muted"),
-    );
+    const declared = programGoal(item?.request);
+    heading.textContent = declared ? "程序目标" : "任务目标";
+    $("plan-type").textContent = declared
+      ? "请求 #" + item.request.request
+      : model.versions
+        ? "尚未提交计划"
+        : "未单独提交计划";
+    text.replaceChildren(node("p", declared || goal || "尚无任务指令"));
   }
   text.scrollTop = 0;
 }
@@ -48,18 +55,24 @@ function showExecution(item, model, go) {
   if (item.end > item.begin) info.push("控制步 " + item.begin + " → " + item.end);
   if (Number.isFinite(op?.seconds)) info.push(fmt.precise(op.seconds));
   title.replaceChildren(node("span", info.join(" · "), "meta"));
-  title.append(node("strong", item.label));
+  const composite = request.command === "execute" || request.command === "batch";
+  const action = op && composite ? operationLabel(tool, op.submitted) : item.label;
+  title.append(node("strong", action));
+  if (op && item.plan && programGoal(request))
+    title.append(node("span", programGoal(request), "program-goal"));
   if (item.issue) title.append(node("small", item.issue, "problem"));
   if (request.operations.length > 1) {
     request.operations.forEach((operation, i) => {
       const target = model.items[item.first + i];
       const b = button(i + 1 + " · " + target.tool, () => go(target.index));
+      b.title = target === item ? "当前操作" : "查看本次请求中的第 " + (i + 1) + " 项操作";
       b.setAttribute("aria-pressed", String(target === item));
       list.append(b);
     });
     fitTabs(list, list.children[item.index - item.first]);
   }
-  if (request.payload.code) detail.append(codeBox("Python 程序", request.payload.code, "python"));
+  if (request.command === "execute" && request.payload.code)
+    detail.append(codeBox("Python 程序", request.payload.code, "python"));
   if (op) {
     detail.append(codeBox("调用参数 · " + tool, op.submitted), codeBox("工具回执", op.receipt));
   } else if (program) {
