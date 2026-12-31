@@ -1,11 +1,13 @@
-<h1 align="center">
-  <img src="docs/assets/roz-banner.png" width="480" alt="Roz — An Open-Source Robot-Use Agent">
-</h1>
+<p align="center">
+  <a href="https://cdn.jsdelivr.net/gh/AlvinAi96/Roz@e0f9c53ecf5700bfd390ebe04113a7c9b3b210a3/docs/assets/roz.mp4">
+    <img src="docs/assets/roz-video.webp" width="640" alt="播放 Roz 项目介绍视频（配乐版，1 分 31 秒）">
+  </a>
+</p>
 
 <p align="center">仿真如果不做限制，只会离真实越来越远。所以我们没必要为了一个漂亮的故事，牺牲一个不那么完美的事实。</p>
 
 <p align="center">
-  <a href="docs/assets/roz-paper.pdf"><strong>Paper</strong></a> &nbsp;·&nbsp; <strong>Video</strong>
+  <a href="docs/assets/roz-paper.pdf"><strong>Paper</strong></a> &nbsp;·&nbsp; <a href="https://cdn.jsdelivr.net/gh/AlvinAi96/Roz@e0f9c53ecf5700bfd390ebe04113a7c9b3b210a3/docs/assets/roz.mp4"><strong>Video</strong></a>
 </p>
 
 ## 1. 项目介绍
